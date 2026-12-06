@@ -12,7 +12,7 @@ Find the report that leads to the crash site, fight through an Army camp held by
 that was hauling the other half of the saucer, and bring home the visitors' three things: the **Ray**, the **Blade**
 and the **Visitor's Core**. Seven papers tell what happened that night.
 
-Version **0.5.4** · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.5.5** · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -434,9 +434,9 @@ Full list (in French): [docs/technique.md](docs/technique.md#limites-connues); t
 
 ## Languages
 
-English, French, Spanish, Brazilian Portuguese, Russian and Simplified Chinese. The last four translations are made
-by AI: corrections welcome. In Chinese, the papers stay in English (the game's paper fonts have no Chinese
-characters). Street names stay in English, as on the game's map.
+English, French, Spanish (also for Mexico, Chile and Argentina), Brazilian Portuguese, Russian and Simplified Chinese.
+The last four translations are made by AI: corrections welcome. In Chinese, the papers stay in English (the game's
+paper fonts have no Chinese characters). Street names stay in English, as on the game's map.
 
 ## FAQ
 

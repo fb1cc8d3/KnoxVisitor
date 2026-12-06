@@ -2,6 +2,32 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.5.5 — 06/12/2026 (l'espagnol aussi pour l'Argentine)
+
+Un joueur dont le jeu est en espagnol d'Argentine voyait le mod en anglais. La langue « Español (Argentina) » du jeu
+(`AR`) ne reprend pas l'espagnol d'elle-même : son `language.json` n'a pas de clé `base`, comme `ES_MX` et `ES_CL`,
+que le mod recopie déjà. Il manquait le dossier `AR`. Trouvé par pz-modkit (`check_translations`), corrigé par son
+outil `fix_translations`. Rien d'autre ne change, ni dans le monde ni dans une partie en cours.
+
+### Ce qui change pour les joueurs
+
+- Jeu en espagnol d'Argentine : le mod est en espagnol (objets, options, papiers, balise).
+- Serveur réglé en espagnol d'Argentine : la chaîne et la radio de la balise sont en espagnol, chez tous les joueurs.
+
+### Technique
+
+- `Translate/AR/` : copie exacte de `ES` (8 fichiers), comme `ES_MX` et `ES_CL`.
+- `KV_BeaconServer.lua` : `AR` dans `S.LANGS` (le serveur lit nos fichiers dans sa langue depuis la 0.5.4).
+- `dev/test_lore.lua` : `AR` contrôlé comme copie exacte de `ES` ; `dev/test_balise.lua` : un serveur `AR` lit nos
+  fichiers espagnols.
+- README (langues), `docs/technique.md`, `docs/sources.md`, `docs/essais.md`, `workshop.txt` (version).
+
+### Tests
+
+- Hors jeu ✅ : les 10 bancs passent (`test_lore` 14 102 vérifications, `test_balise` 1 429 contrôles), mutations de
+  `test_balise` et `test_lore` comprises.
+- En jeu ⏳ : pas encore essayé avec un jeu en espagnol d'Argentine.
+
 ## 0.5.4 — 06/12/2026 (la balise parle la langue du serveur)
 
 Un serveur, dédié ou hébergé, ne charge pas les traductions des mods. Jusqu'ici, la chaîne de la balise s'appelait donc

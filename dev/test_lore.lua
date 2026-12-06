@@ -1,5 +1,5 @@
 -- Banc d'essai hors jeu de l'HISTOIRE de Knox Visitor (reprise de Retro Ray Gun 0.3.0) : objets à lire, textes
--- dans toutes les langues du mod (EN, FR, ES et ses copies ES_MX / ES_CL, PTBR, RU, CN), affichage, marque du site
+-- dans toutes les langues du mod (EN, FR, ES et ses copies ES_MX / ES_CL / AR, PTBR, RU, CN), affichage, marque du site
 -- sur la carte (KnoxVisitor.Site.revealOnMap), butin et option, objets de la caisse du site, chaînes ASCII dans le
 -- code, phrases de l'histoire encore à décider (LORE_SENTENCES).
 --
@@ -22,7 +22,7 @@
 -- Parties :
 --   1. scripts des objets (scripts/KnoxVisitor/KV_Lore.txt) : champs connus du jeu, valeurs ;
 --   2. traductions (toutes les langues) : JSON valide, pas de clé en double, mêmes clés que EN, clés citées
---      présentes, Mod.json, copies ES_MX / ES_CL, phrases protégées et mots interdits de chaque langue, textes de
+--      présentes, Mod.json, copies ES_MX / ES_CL / AR, phrases protégées et mots interdits de chaque langue, textes de
 --      4 à 10 lignes qui tiennent sur la feuille, caractères présents dans les polices des papiers, tampons sur la
 --      feuille, repère {texte}, conseils de chargement (largeur à l'écran), option de partie ;
 --   3. avec les fichiers du jeu : icônes, modèles, textures, listes de butin vraiment tirées par une pièce ;
@@ -170,15 +170,15 @@ local LORE_MARKS = {
     RU = { log = { "4 июля", "6 июля" }, freq = "243.0", fall = "22:52", logForbidden = { "сбит", "сбил", "выстрел", "стрел", "огонь" },
            memo = "6 июля 1993", report = "5 июля 1993", broke = "раскололся надвое" },
 }
--- Langues du mod. RULES : langue dont une copie suit les règles (ES_MX et ES_CL sont des copies de ES : sans copie, ces
+-- Langues du mod. RULES : langue dont une copie suit les règles (ES_MX, ES_CL et AR sont des copies de ES : sans copie, ces
 -- joueurs verraient l'anglais, leur language.json n'ayant pas de « base » : Translator.forLanguageStack, jeu 42.22.2).
 -- PAPERLESS : pas de Print_Media ni de Print_Text. Le jeu écrit les papiers (PZAPI/ui/organisms/PrintMedia.lua) avec
 -- les polices SDF de media/fonts/ (SdfOldRegular, SdfCaveat, SdfOldBold sur la feuille ; SdfRegular pour la vue
 -- « texte » et le titre de la fenêtre), qu'aucune langue ne remplace (media/fonts/CN/fonts.txt n'en parle pas) et qui
 -- n'ont aucun caractère chinois : un caractère absent n'est pas dessiné (feuille) ou devient « ? » (SdfRegular),
 -- AtomUIText.updateInternalValues. Les papiers chinois du jeu ont le même défaut. Le joueur chinois lit l'anglais.
-local LANGS = { "EN", "FR", "ES", "ES_MX", "ES_CL", "PTBR", "RU", "CN" }
-local RULES = { ES_MX = "ES", ES_CL = "ES" }
+local LANGS = { "EN", "FR", "ES", "ES_MX", "ES_CL", "AR", "PTBR", "RU", "CN" }
+local RULES = { ES_MX = "ES", ES_CL = "ES", AR = "ES" }
 local PAPERLESS = { CN = true }
 local function rulesOf(lang) return RULES[lang] or lang end
 
@@ -237,7 +237,7 @@ for _, n in ipairs(ITEM_NAMES) do table.insert(iconList, n .. "=" .. tostring(IT
 say("%d objets, champs connus du jeu ; icônes : %s", nItems, table.concat(iconList, ", "))
 
 -- ================================================================== 2. traductions
-print("== 2. traductions (" .. "EN, FR, ES, ES_MX, ES_CL, PTBR, RU, CN" .. ")")
+print("== 2. traductions (" .. "EN, FR, ES, ES_MX, ES_CL, AR, PTBR, RU, CN" .. ")")
 -- Lecteur JSON strict d'un objet { "clé": "texte", ... } : refuse le JSON invalide et les clés en double.
 local function parseJSON(src, where)
     local i, n = 1, #src
@@ -345,7 +345,7 @@ for _, lang in ipairs(LANGS) do
         end
     end
 end
--- copies : ES_MX et ES_CL = ES, fichier pour fichier
+-- copies : ES_MX, ES_CL et AR = ES, fichier pour fichier
 for copy, base in pairs(RULES) do
     local list = { "Mod.json" }
     for _, f in ipairs(FILES) do list[#list + 1] = f end

@@ -915,6 +915,8 @@ local function run_all()
             -- getTextOrNull qui rend la clé : nos fichiers quand même
             Q, S = server("ES_MX", "key")
             check(S.text("IGUI_KV_BeaconChannel", "Distress beacon") == "Baliza de socorro", "serveur ES_MX (clé rendue) : nos fichiers")
+            Q, S = server("AR")
+            check(S.text("IGUI_KV_BeaconChannel", "Distress beacon") == "Baliza de socorro", "serveur AR (0.5.5) : espagnol, nos fichiers")
             Q, S = server("RU")
             check(S.text("IGUI_KV_BeaconRadio", "beep") ~= "beep" and S.text("IGUI_KV_BeaconRadio", "beep"):find("\208\191", 1, true) ~= nil,
                 "serveur RU : radio en russe (UTF-8)")

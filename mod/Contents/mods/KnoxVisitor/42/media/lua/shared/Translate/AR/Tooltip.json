@@ -1,0 +1,22 @@
+{
+    "Tooltip_KV_VisitorRay": "El arma de los visitantes, incautada por el ejército: etiquetada \"Pruebas K-7\".<br>Un disparo que acierta mata a un zombi (opción de mundo abierto); solo queda el esqueleto.<br>Sin células: 6 cargas que vuelven solas. Nunca se desgasta.",
+    "Tooltip_KV_VisitorRayCharge": "Una carga del Rayo del Visitante. Vuelve sola al rayo.",
+    "Tooltip_KV_RayCharges": "Cargas",
+    "Tooltip_KV_RayNextCharge": "Próxima carga en",
+    "Tooltip_KV_RayMinutes": "%1 min de juego",
+    "Tooltip_KV_RayFull": "Carga completa",
+    "Tooltip_KV_TVListing1954": "Una página amarillenta arrancada de un periódico de 1954. Alguien escribió en el margen, a lápiz.",
+    "Tooltip_KV_PawnTicket": "Una papeleta de empeño, doblada en cuatro.",
+    "Tooltip_KV_ArmyMemo": "Una nota del ejército escrita a máquina. Con el sello DIFUSIÓN LIMITADA.",
+    "Tooltip_KV_JulietReport": "Un informe del ejército con un croquis del lugar. Al leerlo, el lugar queda marcado en tu mapa.",
+    "Tooltip_KV_VisitorJournal": "Un cuaderno diminuto, escrito con muchísimo cuidado.",
+    "Tooltip_KV_NameBadge": "Una etiqueta adhesiva con un nombre, demasiado pequeña para un adulto.",
+    "Tooltip_KV_VisitorBlade": "Una de las hojas de los visitantes, incautada por el ejército en los restos del platillo.<br>Encendida, un golpe mata a un zombi (opción de mundo abierto). Apagada, solo es una empuñadura de metal desgastada.<br>Sin célula: la carga vuelve sola mientras la hoja está apagada, incluso dentro de una bolsa. Nunca se desgasta.<br>Para encenderla: haz clic derecho sobre ella mientras la empuñas, o pulsa la tecla elegida en Opciones > Mods.",
+    "Tooltip_KV_BladeCharge": "Carga:",
+    "Tooltip_KV_BladeFullIn": "Llena en:",
+    "Tooltip_KV_BladeLitLeft": "Encendida, queda:",
+    "Tooltip_KV_BladeFull": "Llena",
+    "Tooltip_KV_VisitorCore": "Energía sin fin. El corazón del motor del platillo, incautado por el ejército.<br>Colócalo, conéctalo y enciéndelo como un generador: nunca se vacía, nunca se desgasta, no echa gases y apenas zumba (opción de mundo abierto, activada por defecto).",
+    "Tooltip_KV_RadioLog": "Un diario del ejército, escrito a lápiz, hora por hora.",
+    "Tooltip_KV_DistressBeacon": "Una baliza de socorro del ejército, sintonizada en 243.0 MHz. Estarcido en la carcasa: WHIPPOORWILL 2."
+}

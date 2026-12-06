@@ -110,7 +110,7 @@ end
 -- Translate.
 S.MOD_ID = "KnoxVisitor"
 S.TRANSLATE = "media/lua/shared/Translate/"
-S.LANGS = { EN = true, FR = true, ES = true, ES_CL = true, ES_MX = true, PTBR = true, RU = true, CN = true }
+S.LANGS = { EN = true, FR = true, ES = true, ES_CL = true, ES_MX = true, AR = true, PTBR = true, RU = true, CN = true }
 
 -- La langue de cette machine (Translator.getLanguage : « FR », « ES_MX »…), « EN » si on ne la connaît pas.
 function S.lang()

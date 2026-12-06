@@ -508,7 +508,7 @@ Détails et preuves dans [convoi.md](convoi.md) (et, pour le joueur, [le convoi 
   1. `getTextOrNull(clé)` : la traduction chargée par le jeu (solo), sans ligne d'erreur au journal ;
   2. sinon nos fichiers, lus par le serveur : `getModFileReader("KnoxVisitor", "media/lua/shared/Translate/<langue>/IG_UI.json", false)`
      (chemin depuis le dossier `42` du mod), lus une seule fois par langue et analysés par `S.parseJson` ; la langue
-     est `Translator.getLanguage():name()`, et seulement l'une de nos 8 (`S.LANGS`) ;
+     est `Translator.getLanguage():name()`, et seulement l'une de nos 9 (`S.LANGS`, `AR` depuis la 0.5.5) ;
   3. sinon l'anglais (0.5.2 : « Distress beacon », « beep... ... beep... ... beep... »).
 
   La langue d'un serveur dédié est celle de **Java** (`-Duser.language=es -Duser.country=ES` : « translator: language
@@ -835,7 +835,7 @@ Liste complète de l'ancien README (la version courte est dans le README).
 |---|---|---|
 | Anglais | EN | `media/lua/shared/Translate/EN/` : `IG_UI.json`, `ItemName.json`, `Print_Media.json`, `Print_Text.json`, `Sandbox.json`, `Tooltip.json`, `UI.json` |
 | Français | FR | `media/lua/shared/Translate/FR/` : mêmes fichiers, mêmes clés ; plus `Mod.json` |
-| Espagnol | ES, ES_MX, ES_CL | `media/lua/shared/Translate/ES/`, copié tel quel dans `ES_MX/` et `ES_CL/` ; plus `Mod.json` |
+| Espagnol | ES, ES_MX, ES_CL, AR | `media/lua/shared/Translate/ES/`, copié tel quel dans `ES_MX/`, `ES_CL/` et `AR/` ; plus `Mod.json` |
 | Portugais du Brésil | PTBR | `media/lua/shared/Translate/PTBR/` ; plus `Mod.json` |
 | Russe | RU | `media/lua/shared/Translate/RU/` ; plus `Mod.json` |
 | Chinois simplifié | CN | `media/lua/shared/Translate/CN/` : tout **sauf les papiers** (`Print_Media.json`, `Print_Text.json`) ; plus `Mod.json` |
@@ -856,7 +856,7 @@ dessiné sur la feuille, ou devient « ? » dans la vue texte (`AtomUIText.updat
 jeu ont le même défaut. Le joueur chinois lit donc les papiers en anglais, en entier.
 
 Vérifié aussi dans le code du jeu 42.22.2 (détails dans « Sources et outils ») :
-- l'espagnol du Mexique et du Chili (`ES_MX`, `ES_CL`) ne reprend pas `ES` tout seul : sans la copie, ces joueurs
+- l'espagnol du Mexique, du Chili et d'Argentine (`ES_MX`, `ES_CL`, `AR`) ne reprend pas `ES` tout seul : sans la copie, ces joueurs
   verraient l'anglais ;
 - `Mod.json` traduit la description dans la liste des mods (aussi en français) ; le nom reste « Knox Visitor » ;
 - le jeu prend lui-même ses polices russe et chinoise. Sa police chinoise n'a pas tous les caractères simplifiés :

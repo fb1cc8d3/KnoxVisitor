@@ -1,0 +1,10 @@
+{
+    "UI_quick_tip_KV_1": "\"Nadie hace la guerra a los muertos.\" Informe de pruebas n.º 14, 1962.",
+    "UI_quick_tip_KV_2": "La noche del 4 de julio, entre dos fuegos artificiales, la tele habló de meteoritos. Oficialmente.",
+    "UI_quick_tip_joke_KV_1": "Si alguien muy pequeño te ofrece un pastel y te dice \"¡Buenas noches, vecino!\", sé educado.",
+    "UI_KV_BladeModOptions": "Hoja del Visitante",
+    "UI_KV_BladeKey": "Encender / apagar la hoja",
+    "UI_KV_BladeKey_tooltip": "Enciende o apaga la Hoja del Visitante que empuñas.",
+    "UI_KV_BladeHumVolume": "Volumen del zumbido de la hoja",
+    "UI_KV_BladeHumVolume_tooltip": "Zumbido de fondo de tu hoja encendida. 100 = normal, 0 = apagado. Solo cambia el zumbido de tu propia hoja; a 0, nadie lo oye."
+}

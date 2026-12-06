@@ -12,7 +12,7 @@ Trouvez le rapport qui mène au site du crash, traversez un camp de l'armée ten
 volant du convoi qui emportait l'autre moitié de la soucoupe, et rapportez chez vous les trois objets des visiteurs :
 le **Rayon**, la **Lame** et le **Cœur du Visiteur**. Sept papiers racontent ce qui s'est passé cette nuit-là.
 
-Version **0.5.4** · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.5.5** · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -444,9 +444,10 @@ Liste complète : [docs/technique.md](docs/technique.md#limites-connues) ; essai
 
 ## Langues
 
-Anglais, français, espagnol, portugais du Brésil, russe et chinois simplifié. Les quatre dernières traductions sont
-faites par IA : corrections bienvenues. En chinois, les papiers restent en anglais (les polices des papiers du jeu
-n'ont aucun caractère chinois). Les noms de rues restent en anglais, comme sur la carte du jeu.
+Anglais, français, espagnol (aussi Mexique, Chili, Argentine), portugais du Brésil, russe et chinois simplifié. Les
+quatre dernières sont traduites par IA : corrections bienvenues. En chinois, les papiers restent en anglais (les
+polices des papiers du jeu n'ont aucun caractère chinois). Les noms de rues restent en anglais, comme sur la carte du
+jeu.
 
 ## Questions fréquentes
 
