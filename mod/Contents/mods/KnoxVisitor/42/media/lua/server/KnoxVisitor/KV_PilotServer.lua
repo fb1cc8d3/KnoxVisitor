@@ -25,6 +25,9 @@
 --     OnZombieDead est donc sur le cadavre, chez tous ;
 --   - un zombie qui brûle lance OnZombieDead une fois de plus (IsoGameCharacter.ReduceHealthWhenBurning @229-251),
 --     avant DoZombieInventory, qui vide l'inventaire (@36-40) : le parachute n'est ajouté que s'il n'y est pas déjà.
+-- 0.5.6 : on reconnaît le pilote au NUMÉRO de sa tenue (KV_Dress.lua, D.isIn), plus à getOutfitName : un objet
+-- zombie réutilisé par le jeu garde le nom de tenue de l'ancien zombie, et un habillage en attente de vêtements le laisse
+-- vide (trouvé par pz-modkit 0.4.2 ; voir D.numberOfId).
 -- On reconnaît le pilote à sa tenue, pas à sa ModData : quand sa case se décharge, le zombie part dans la réserve de
 -- la population avec son numéro de tenue (ZombiePopulationManager.removeChunkFromWorld @275-297 et @364-382 :
 -- n_addZombie(..., getPersistentOutfitID(), ...)) mais sans sa ModData ; au retour, il est rhabillé dans la même tenue
@@ -222,7 +225,7 @@ end
 -- 4. Sa mort (serveur et solo) : UN parachute de Knox Parachute dans son inventaire, qui passe au cadavre. Rejouable
 -- sans doublon (zombie qui brûle : l'événement part deux fois, l'inventaire vidé entre les deux).
 function P.onZombieDead(zombie)
-    if zombie == nil or zombie:getOutfitName() ~= P.OUTFIT then return end
+    if not KV.Dress.isIn(zombie, P.OUTFIT) then return end
     if not P.kpActive() then return end
     local inv = zombie:getInventory()
     if inv == nil or inv:containsTypeRecurse(P.PARACHUTE) then return end

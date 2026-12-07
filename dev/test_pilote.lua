@@ -199,7 +199,9 @@ local Zombie = Class("IsoZombie")
 function Zombie.methods:getInventory() return self._inv end
 -- 0.4.0 : la tenue comme le jeu 42.22.2 (voir dev/test_site.lua) : _id = numéro de tenue (nom, sexe, graine) ;
 -- _visual = getOutfitName (nil : nu) ; _outfit = nom de la tenue du numéro ; _record = fiche de la réserve.
-local OUTFIT_SEQ = 0
+-- 0.5.6 : le numéro comme le jeu (PersistentOutfits.initOutfit, pickOutfitMale/Female) : place de la tenue dans la liste
+-- du monde (une par nom, la même pour les deux sexes) x 65536 + graine ; une femme a le bit 31, donc un int Java négatif.
+local OUTFIT_PLACE, OUTFIT_PLACES, OUTFIT_SEED = {}, 40, 0
 local OUTFIT_OF = {}        -- numéro -> { name, female }
 local function outfitSexOk(name, female)
     local mo = MOD_OUTFITS[name]
@@ -208,9 +210,12 @@ local function outfitSexOk(name, female)
 end
 local function pickOutfitId(name, female)
     if not outfitSexOk(name, female) then return 0 end
-    OUTFIT_SEQ = OUTFIT_SEQ + 1
-    OUTFIT_OF[OUTFIT_SEQ] = { name = name, female = female }
-    return OUTFIT_SEQ
+    if not OUTFIT_PLACE[name] then OUTFIT_PLACES = OUTFIT_PLACES + 1; OUTFIT_PLACE[name] = OUTFIT_PLACES end
+    OUTFIT_SEED = OUTFIT_SEED % 32767 + 1
+    local id = OUTFIT_PLACE[name] * 65536 + OUTFIT_SEED
+    if female then id = id - 2147483648 end
+    OUTFIT_OF[id] = { name = name, female = female }
+    return id
 end
 function Zombie.methods:getOutfitName() return self._visual end
 function Zombie.methods:getPersistentOutfitID() return self._id or 0 end
@@ -340,6 +345,14 @@ local function newProcess(kind, W, opts)
         return math.floor(P.seed / 2147483648 * n)
     end
     env.ZombRand = function(n) return P.rand(n) end
+    -- 0.5.6 : IsoZombie.new(nil), un objet zombie jamais posé dans le monde (KV_Dress.lua, D.outfitNumbers)
+    if not opts.noIsoZombie then
+        env.IsoZombie = { new = function(cell)
+            if cell ~= nil then P.fault("IsoZombie.new(nil) attendu") end
+            P.newZombies = (P.newZombies or 0) + 1
+            return Zombie.make({ _id = 0, _female = false, _md = {} })
+        end }
+    end
     env.Events = setmetatable({}, { __index = function(t, k)
         if not KNOWN_EVENTS[k] then error("événement inconnu du banc : " .. tostring(k), 2) end
         local e = { Add = function(f) P.handlers[k] = P.handlers[k] or {}; table.insert(P.handlers[k], f) end,
@@ -957,6 +970,36 @@ local function run()
         end
         check(#P.unknownItems == 0, "autres zombies : rien demandé au jeu")
     end
+    -- 0.5.6 (trouvé par pz-modkit 0.4.2) : le pilote reconnu au NUMÉRO de sa tenue. Un objet zombie réutilisé par le jeu
+    -- garde le nom de tenue de l'ancien zombie (IsoZombie.resetForReuse ne vide pas le HumanVisual) ; un habillage en
+    -- attente de vêtements laisse le nom vide (DoZombieInventory @15-33 rhabille par le numéro au moment de la mort).
+    do
+        local W = newWorld()
+        local P = pilotProcess("server", W, { kp = true, started = false })
+        local other = Zombie.make({ _proc = P, _female = false, _md = {} })
+        other._inv = Container.make({ _items = {}, _proc = P })
+        other:dressInPersistentOutfit("Generic01")
+        other._visual = "KV_Pilot"                          -- le nom de l'ancien zombie de cet objet
+        check(count(kill(P, other, "normal"), "KnoxParachute.Parachute") == 0,
+            "objet réutilisé, nom KV_Pilot périmé, numéro d'une autre tenue : pas de parachute")
+        for _, female in ipairs({ false, true }) do
+            local pz = Zombie.make({ _proc = P, _female = female, _md = {} })
+            pz._inv = Container.make({ _items = {}, _proc = P })
+            pz:dressInPersistentOutfit("KV_Pilot")
+            pz._visual = nil                                -- vêtements en attente : nom vide
+            check((pz._id < 0) == female, "numéro négatif pour une femme (bit 31)")
+            check(count(kill(P, pz, "normal"), "KnoxParachute.Parachute") == 1,
+                (female and "pilote femme" or "pilote homme") .. " au nom vide : reconnu à son numéro, un parachute")
+        end
+        check(P.newZombies == 1, "numéros des tenues calculés une fois (IsoZombie.new : " .. tostring(P.newZombies) .. ")")
+        check(P.logged("outfit numbers: KV_Pilot"), "une ligne au journal avec le numéro du pilote")
+        -- sans IsoZombie.new (numéros inconnus) : reconnu à son nom, comme avant la 0.5.6
+        local P2 = pilotProcess("server", newWorld(), { kp = true, started = false, noIsoZombie = true })
+        local named = Zombie.make({ _proc = P2, _female = false, _md = {} })
+        named._inv = Container.make({ _items = {}, _proc = P2 })
+        named:dressInPersistentOutfit("KV_Pilot")
+        check(count(kill(P2, named, "normal"), "KnoxParachute.Parachute") == 1, "sans IsoZombie.new : reconnu à son nom")
+    end
     -- Knox Parachute absent à sa mort (retiré de la partie après la création) : rien, aucun objet inconnu demandé
     do
         local W = newWorld()
@@ -1143,7 +1186,9 @@ local MUTATIONS = {
     { "server", { { "or not d.started or d.spot == nil then return end", "or d.spot == nil then return end" } }, "avant le début du site" },
     { "server", { { "    if not P.kpActive() then return end\n    local zone", "    local zone" } }, "pilote sans Knox Parachute" },
     { "server", { { "return getScriptManager():FindItem(P.PARACHUTE) ~= nil", "return true" } }, "Knox Parachute toujours vu" },
-    { "server", { { "if zombie == nil or zombie:getOutfitName() ~= P.OUTFIT then return end", "if zombie == nil then return end" } }, "parachute à tous les zombies" },
+    { "server", { { "if not KV.Dress.isIn(zombie, P.OUTFIT) then return end", "if zombie == nil then return end" } }, "parachute à tous les zombies" },
+    { "server", { { "if not KV.Dress.isIn(zombie, P.OUTFIT) then return end",
+                    "if zombie == nil or zombie:getOutfitName() ~= P.OUTFIT then return end" } }, "pilote reconnu à son nom (0.5.5)" },
     { "server", { { "    if not P.kpActive() then return end\n    local inv", "    local inv" } }, "parachute sans Knox Parachute" },
     { "server", { { "if inv == nil or inv:containsTypeRecurse(P.PARACHUTE) then return end", "if inv == nil then return end" } }, "parachute en double" },
     { "server", { { 'if md and md.KV_sq then return "no" end', "" } }, "case du site prise" },

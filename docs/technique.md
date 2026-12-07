@@ -481,8 +481,14 @@ Détails et preuves dans [convoi.md](convoi.md) (et, pour le joueur, [le convoi 
   lance `OnZombieDead`, puis fait le cadavre, qui reprend cet inventaire et l'envoie aux joueurs : le parachute ajouté
   dans `OnZombieDead` est sur le cadavre, chez tous. Un zombie qui brûle lance l'événement une fois de plus : le
   parachute n'est ajouté que s'il n'y est pas déjà. (vérifié avec `dev/jdis.py` : voir [Sources](sources.md#code-du-jeu-42222))
-- **On le reconnaît à sa tenue** (`getOutfitName() == "KV_Pilot"`), pas à sa ModData : quand sa case se décharge, le
-  zombie part dans la réserve de la population avec son numéro de tenue, sans sa ModData, et revient habillé pareil.
+- **On le reconnaît au numéro de sa tenue** (`KV.Dress.isIn(zombie, "KV_Pilot")`, 0.5.6), pas à sa ModData : quand sa
+  case se décharge, le zombie part dans la réserve de la population avec son numéro de tenue, sans sa ModData, et
+  revient habillé pareil. Pas au nom de la tenue non plus (`getOutfitName()`, jusqu'à la 0.5.5) : un objet zombie
+  réutilisé par le jeu garde le nom de l'ancien zombie, et un habillage qui attend ses vêtements le laisse vide. Le
+  numéro (`getPersistentOutfitID()`) : bits 16 à 30 = place de la tenue dans la liste du monde, la même pour les deux
+  sexes ; bit 31 = femme (numéro négatif en Lua) ; bits bas = graine. Le numéro de nos tenues est donné par le jeu
+  lui-même, une fois par partie : un objet zombie jamais posé dans le monde (`IsoZombie.new(nil)`) habillé dans chaque
+  tenue (`D.outfitNumbers`). Le balayage du site lit aussi le numéro (`D.outfitOf`).
 - **Rien de neuf à part la tenue** : ni objet, ni vêtement à nous, ni texte, ni image ; la tenue reprend `AirCrew` du jeu
   (casque de vol et plaque toujours, sans montre ni lunettes).
 

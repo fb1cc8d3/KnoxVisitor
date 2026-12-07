@@ -4,9 +4,20 @@
 
 L'historique des essais, version par version et avec les journaux, est dans le [CHANGELOG](../CHANGELOG.md). Cette
 page reprend la liste « Essais en jeu » de l'ancien README et le tableau des bancs d'essai hors jeu, mis à jour pour la
-0.5.4. Le README n'en garde qu'une ligne (section « Multijoueur »).
+0.5.6. Le README n'en garde qu'une ligne (section « Multijoueur »).
 
-## Dernier essai en jeu (0.5.4, 2026-12-06, multijoueur local et solo)
+## Dernier essai en jeu (0.5.6, 2026-12-07, multijoueur local et solo)
+
+Banc de pz-modkit 0.4.2 (serveur dédié + 1 joueur, puis une partie solo) ; aucune erreur Lua du mod dans les journaux.
+- ✅ **Numéros des tenues** donnés par le jeu, les mêmes au serveur et en solo (pilote : 90) ; le calcul n'ajoute aucun
+  zombie au monde.
+- ✅ **Serveur dédié** : pilote tué, le parachute est sur son cadavre, au serveur et chez le joueur ; zombie ordinaire
+  tué à côté : pas de parachute.
+- ✅ **Solo** : pilote femme (numéro négatif) tué avec son parachute ; zombie ordinaire sans.
+- ⏳ Partie hébergée (même code serveur que le serveur dédié).
+Détail : [CHANGELOG](../CHANGELOG.md) (0.5.6) et [technique.md](technique.md#le-pilote-030).
+
+## Essai de la 0.5.4 (2026-12-06, multijoueur local et solo)
 
 Même banc ; aucune erreur Lua du mod dans les journaux.
 - ✅ **Serveur dédié en français** (`-Duser.language=fr -Duser.country=FR`) : chaîne « Balise de détresse » au serveur
@@ -140,15 +151,15 @@ chaque banc doit attraper) :
 | `lua dev/test_convoi.lua mod/Contents/mods/KnoxVisitor/42/media --mutations` (0.5.3 : message du convoi ; angle, seuils sur la courbe mesurée en jeu, une fois par manœuvre, 4 s, marche arrière, conducteur et convoi seulement, un seul accrochage) | 8 cas | 10 tuées sur 10 |
 | `lua dev/test_saucer.lua` (soucoupe et camion) | 18 cas | 73 tuées sur 73 |
 | `lua dev/test_core.lua` (Cœur du Visiteur) | 16 cas | 70 tuées sur 70 |
-| `lua dev/test_pilote.lua` (le pilote, 0.3.0 : sa place aux 9 endroits contre 45 vrais plans, choix de la case et refus, Knox Parachute absent puis ajouté, une seule fois, mort et feu, multijoueur, tenue ; 0.4.0 : par `KV_Dress.lua`, né nu puis rhabillé, retour par sa fiche) | 432 contrôles | 44 tuées sur 44 |
+| `lua dev/test_pilote.lua` (le pilote, 0.3.0 : sa place aux 9 endroits contre 45 vrais plans, choix de la case et refus, Knox Parachute absent puis ajouté, une seule fois, mort et feu, multijoueur, tenue ; 0.4.0 : par `KV_Dress.lua`, né nu puis rhabillé, retour par sa fiche) | 440 contrôles | 45 tuées sur 45 |
 | `lua dev/test_balise.lua` (la balise, 0.5.0 : les 69 points contre les centres et 45 vrais plans, la chaîne, le point du monde, les objets une fois, l'émission, les 6 niveaux et la cadence, radios posées et télés, trouvée, la pile, multijoueur à 2 et joueur en retard, messages dans le désordre, sans site, radios du jeu ; 0.5.2 : texte anglais quand le serveur n'a pas les traductions ; 0.5.4 : serveur qui lit nos fichiers Translate dans sa langue, une seule lecture, langue inconnue ou fichier absent ou illisible → anglais, `S.LANGS` = nos dossiers, les 8 fichiers lus par `S.parseJson`) | 1 429 contrôles | 92 tuées sur 92 |
 | `python3 -I dev/kahlua_limits.py mod` (limite de 200 variables locales par fonction de Kahlua) | 40 fichiers, 128 locales au plus | — |
 | `python3 -I dev/check_vehicles.py` (scripts des véhicules ; 0.5.0 : centre de masse à l'origine, seuils de roulis du tracteur attelé, hauteur de l'attelage, boîtes attelées de −90° à +90° de lacet) | 6 véhicules, 0 erreur, 0 attention | — |
 
-Cas et contrôles revérifiés le 2026-12-06 sur la 0.5.5 (bancs lancés sans `--mutations`) : `test_site` 51 cas,
+Cas et contrôles revérifiés le 2026-12-07 sur la 0.5.6 (bancs lancés sans `--mutations`) : `test_site` 51 cas,
 `test_lore` 14 102 vérifications, `test_effect` 13 cas, `test_blade` 11 cas, `test_saucer` 18 cas, `test_core`
-16 cas, `test_pilote` 432 contrôles, `test_convoi` 8 cas, `test_balise` 1 429 contrôles (92 mutations tuées sur 92),
+16 cas, `test_pilote` 440 contrôles, `test_convoi` 8 cas, `test_balise` 1 429 contrôles (92 mutations tuées sur 92),
 tous sans échec ; `kahlua_limits.py` : 40 fichiers, 128 locales au plus ; `check_vehicles.py` : 0 erreur. Les mutations de `test_effect` et
 `test_blade` sont celles de la 0.5.2, celles de `test_convoi` de la 0.5.3 ; les autres, celles notées au CHANGELOG de
-la 0.5.1.
+la 0.5.1, plus celles de la 0.5.6 sur `KV_Dress.lua` (23 tuées sur 23 dans `test_site`) et `test_pilote` (45 sur 45).
 Commandes : [developper.md](developper.md).

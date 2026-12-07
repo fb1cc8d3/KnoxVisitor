@@ -36,8 +36,8 @@
 -- Multijoueur : tout se passe sur le serveur. Le numéro de tenue part chez les joueurs avec le zombie (ZombiePacket.set
 -- @15-18), après la fin de l'appel ; les joueurs habillent par ce numéro (NetworkZombieSimulator.parseZombie @156-164),
 -- et le rhabillage différé garde le même numéro : rien à renvoyer. Il habille la copie du serveur, celle qui compte
--- pour le cadavre (IsoZombie.DoZombieInventory @22-33 ne rhabille pas un zombie dont persistentOutfitInit est vrai) et
--- pour reconnaître le pilote (getOutfitName).
+-- pour le cadavre (IsoZombie.DoZombieInventory @22-33 ne rhabille pas un zombie dont persistentOutfitInit est vrai).
+-- 0.5.6 : le pilote et les tenues du balayage sont reconnus à leur numéro de tenue, plus à getOutfitName (D.outfitOf).
 -- Kahlua : pas de next(), pas de goto, pas de math.random ; chaînes ASCII seulement.
 
 if isClient() then return end
@@ -97,6 +97,7 @@ function D.hasItem(zb, frag)
     return ok and found
 end
 function D.badSeed(zb, outfit)
+    -- pz-modkit: ignore outfit-name -- juste après notre habillage : nil = vêtements en attente, pas une tenue à lire
     local name = zb:getOutfitName()
     if name == nil then return false end
     if D.isNaked(zb) then return true end
@@ -166,7 +167,7 @@ function D.spawn(x, y, z, outfit, femalePct)
         return made
     end
     if zb:getPersistentOutfitID() ~= id then zb:dressInPersistentOutfitID(id) end
-    if zb:getOutfitName() ~= nil then
+    if zb:getOutfitName() ~= nil then   -- pz-modkit: ignore outfit-name -- habillé à l'instant : nil = en attente
         st.dressed = st.dressed + 1
     else
         st.waiting = st.waiting + 1
@@ -187,13 +188,14 @@ function D.onTick()
             table.insert(keep, w)
         elseif zb:getPersistentOutfitID() ~= w.id then
             st.lost = st.lost + 1                      -- objet réutilisé pour un autre zombie, ou parti en réserve
+        -- pz-modkit: ignore outfit-name -- même numéro (contrôlé juste avant) : nil = encore en attente de vêtements
         elseif zb:getOutfitName() ~= nil then
             st.byGame = st.byGame + 1                  -- habillé par le jeu entre-temps (affiché à l'écran)
         else
             zb:dressInPersistentOutfitID(w.id)
             zb:resetModelNextFrame()
             w.tries = w.tries + 1
-            if zb:getOutfitName() ~= nil then
+            if zb:getOutfitName() ~= nil then   -- pz-modkit: ignore outfit-name -- rhabillé à l'instant
                 st.redressed = st.redressed + 1
             elseif w.tries >= D.MAX_TRIES then
                 st.naked = st.naked + 1
@@ -272,6 +274,68 @@ function D.isManaged(name)
     return name == nil or D.MANAGED[tostring(name)] == true
 end
 
+-- 0.5.6 : reconnaître une tenue à son NUMÉRO, plus à son nom. Trouvé par pz-modkit 0.4.2 (contrôle multiplayer) et vu
+-- en jeu le 07/12/2026 sur un serveur dédié (mod d'essai Zombie Conductor) : getOutfitName() lit le HumanVisual du
+-- zombie, que le jeu ne vide pas quand il réutilise un objet zombie (IsoZombie.resetForReuse remet seulement le numéro
+-- à zéro) et que setPersistentOutfitID(id) laisse tel quel (numéro posé, pas d'habillage) : sur un serveur, un zombie
+-- vivant peut porter le nom de tenue d'un ancien zombie ; à sa mort, DoZombieInventory (@15-33) le rhabille d'après
+-- son numéro, mais un habillage en attente de vêtements laisse le nom vide. Le numéro (getPersistentOutfitID) est
+-- toujours le sien : bits 16 à 30 = place de la tenue dans la liste du monde (PersistentOutfits.initOutfit : une place
+-- par nom de tenue, la même pour les deux sexes), bit 31 = femme, bits bas = graine du tirage.
+-- Le numéro de nos tenues : le jeu le donne lui-même, en habillant un objet zombie jamais posé dans le monde
+-- (IsoZombie.new(nil) puis dressInPersistentOutfit), une fois par partie (D.outfitNumbers). Aucune de ces tenues n'a de
+-- version « avancée » (ZombiesStageDefinitions : seulement Bandit et Survivalist).
+function D.numberOfId(id)
+    if id == nil or id == 0 then return nil end
+    if id < 0 then id = id + 4294967296 end   -- int Java signé : une femme (bit 31) a un numéro négatif
+    return math.floor(id / 65536) % 32768
+end
+function D.numberOf(zb)
+    return D.numberOfId(zb:getPersistentOutfitID())
+end
+D.numbers, D.names = nil, nil   -- { [nom] = numéro } et { [numéro] = nom } des tenues de D.MANAGED
+D.NUMBERS_RETRY = 600           -- ticks entre deux essais ratés
+D.numbersTried = nil
+function D.outfitNumbers()
+    if D.numbers ~= nil then return D.numbers end
+    if IsoZombie == nil or (D.numbersTried ~= nil and D.tick - D.numbersTried < D.NUMBERS_RETRY) then return nil end
+    D.numbersTried = D.tick
+    local made, z = pcall(IsoZombie.new, nil)
+    if not made or z == nil then return nil end
+    local numbers, names = {}, {}
+    for name in pairs(D.MANAGED) do
+        for _, female in ipairs({ false, true }) do   -- une tenue d'un seul sexe donne 0 pour l'autre (Ghillie)
+            if numbers[name] == nil then
+                local ok = pcall(function()
+                    z:setFemaleEtc(female)
+                    z:dressInPersistentOutfit(name)
+                end)
+                local n = ok and D.numberOf(z) or nil
+                if n ~= nil then numbers[name], names[n] = n, name end
+            end
+        end
+    end
+    if numbers.KV_Pilot == nil then return nil end
+    D.numbers, D.names = numbers, names
+    log("outfit numbers: KV_Pilot " .. tostring(numbers.KV_Pilot))
+    return numbers
+end
+-- La tenue d'un zombie d'après son numéro : un nom de D.MANAGED, D.OTHER pour une autre tenue, nil sans tenue (numéro
+-- 0). Tant que les numéros ne sont pas connus : getOutfitName(), comme avant la 0.5.6.
+D.OTHER = "other"
+function D.outfitOf(zb)
+    if D.outfitNumbers() == nil then
+        return zb:getOutfitName()   -- pz-modkit: ignore outfit-name -- repli, tant que les numéros ne sont pas connus
+    end
+    local n = D.numberOf(zb)
+    if n == nil then return nil end
+    return D.names[n] or D.OTHER
+end
+-- Est-ce un zombie dans cette tenue ? (le pilote : KV_PilotServer.lua)
+function D.isIn(zb, outfit)
+    return zb ~= nil and D.outfitOf(zb) == outfit
+end
+
 function D.sweep()
     local x0, y0, x1, y1 = D.siteRect()
     if x0 == nil then return end
@@ -285,7 +349,7 @@ function D.sweep()
         local x, y = zb:getX(), zb:getY()
         if x >= x0 and x < x1 and y >= y0 and y < y1 and not zb:isDead() then
             n = n + 1
-            local name = zb:getOutfitName()
+            local name = D.outfitOf(zb)   -- 0.5.6 : d'après son numéro (un objet réutilisé garde l'ancien nom)
             local key = name ~= nil and tostring(name) or "none"
             -- 0.4.1 : seulement les zombies nus ; un zombie habille sans sa piece obligatoire est laisse tel quel (le
             -- rhabiller chaque minute changeait ses vetements sans cesse et pouvait le laisser nu)
@@ -310,8 +374,9 @@ function D.sweep()
                         D.reseed(zb, name)
                     end
                 else
-                    zb:dressInPersistentOutfit(D.SWEEP_OUTFITS[ZombRand(#D.SWEEP_OUTFITS) + 1])
-                    D.reseed(zb, zb:getOutfitName() or "KV_ArmyCombat")
+                    local pick = D.SWEEP_OUTFITS[ZombRand(#D.SWEEP_OUTFITS) + 1]
+                    zb:dressInPersistentOutfit(pick)
+                    D.reseed(zb, pick)   -- 0.5.6 : la tenue tirée (avant : son nom, vide si l'habillage attendait)
                 end
                 zb:resetModelNextFrame()
                 if not D.isNaked(zb) then fixed = fixed + 1 end

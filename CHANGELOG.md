@@ -2,6 +2,45 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.5.6 — 07/12/2026 (le pilote reconnu au numéro de sa tenue)
+
+Le pilote et les zombies du site étaient reconnus au nom de leur tenue (`getOutfitName()`). Ce nom n'est pas fiable sur
+un serveur : quand le jeu réutilise un objet zombie, il remet le numéro de tenue à zéro mais garde le nom de l'ancien
+zombie, et un habillage qui attend ses vêtements laisse le nom vide. Un zombie quelconque pouvait donc mourir avec le
+parachute du pilote, et le vrai pilote mourir sans. Trouvé par pz-modkit 0.4.2 (nouveau contrôle du multijoueur), après
+que le même piège a été vu en jeu dans un autre mod. Le mod reconnaît maintenant une tenue à son numéro, que le jeu
+garde toujours juste. Rien ne change dans le monde : une partie en cours prend la version telle quelle.
+
+### Ce qui change pour les joueurs
+
+- Le parachute de Knox Parachute est sur le cadavre du pilote, et seulement sur le sien, en solo comme en
+  multijoueur.
+- Le balayage du site rhabille les bons zombies : un zombie nu est jugé d'après sa vraie tenue, plus d'après le nom
+  d'un ancien zombie.
+
+### Technique
+
+- `KV_Dress.lua` : `D.numberOfId` (bits 16 à 30 du numéro de tenue ; bit 31 = femme, numéro négatif en Lua),
+  `D.outfitNumbers` (le numéro de nos tenues, donné par le jeu : `IsoZombie.new(nil)` puis `dressInPersistentOutfit`,
+  une fois par partie, sans zombie ajouté au monde), `D.outfitOf`, `D.isIn` ; le balayage lit `D.outfitOf`, et un
+  zombie sans numéro est rhabillé dans la tenue tirée. Tant que les numéros ne sont pas connus : le nom, comme avant.
+- `KV_PilotServer.lua` : `onZombieDead` reconnaît le pilote avec `KV.Dress.isIn`.
+- Les appels de `getOutfitName()` qui restent (juste après notre habillage) sont marqués pour pz-modkit
+  (`-- pz-modkit: ignore outfit-name`, avec la raison).
+- `docs/technique.md`, `docs/sources.md`, `docs/essais.md`, README (version), `workshop.txt` (version).
+
+### Tests
+
+- Hors jeu ✅ : `test_pilote` 440 contrôles (vrais numéros signés ; objet réutilisé au nom périmé « KV_Pilot » : pas
+  de parachute ; pilote homme et femme au nom vide : parachute), 45 mutations tuées sur 45 ; `test_site` 51 cas, les
+  23 mutations de `KV_Dress.lua` tuées (4 nouvelles sur le numéro) ; les 10 bancs passent.
+- En jeu ✅ (07/12/2026, banc pz-modkit) :
+  - serveur dédié : numéros trouvés (pilote 90), aucun zombie ajouté ; pilote tué : parachute sur son cadavre, chez
+    le serveur et chez le joueur ; zombie ordinaire : pas de parachute ;
+  - solo : mêmes numéros, pilote femme (numéro négatif) avec son parachute, zombie ordinaire sans ;
+  - aucune erreur Lua du mod dans les journaux.
+- En jeu ⏳ : partie hébergée (même code serveur que le serveur dédié).
+
 ## 0.5.5 — 06/12/2026 (l'espagnol aussi pour l'Argentine)
 
 Un joueur dont le jeu est en espagnol d'Argentine voyait le mod en anglais. La langue « Español (Argentina) » du jeu

@@ -322,10 +322,11 @@ local function outfitIdName(id)
     if id == nil or id == 0 then return nil end
     return OUTFIT_NAMES[(id % FEMALE_BIT) // 65536]
 end
-local function outfitIdFemale(id) return id ~= nil and id >= FEMALE_BIT end
+-- 0.5.6 : getPersistentOutfitID est un int Java signé : une femme (bit 31) a un numéro négatif
+local function outfitIdFemale(id) return id ~= nil and id < 0 end
 local function pickOutfitId(proc, name, female)
     if not OUTFIT_INDEX[name] or not hasSex(name, female) then return 0 end
-    return (female and FEMALE_BIT or 0) + OUTFIT_INDEX[name] * 65536 + proc:rand(500) + 1
+    return OUTFIT_INDEX[name] * 65536 + proc:rand(500) + 1 - (female and FEMALE_BIT or 0)
 end
 -- Vêtements chargés de façon asynchrone (ClothingItemAssetManager.startLoading, FileTask) : ceux d'une tenue sont
 -- prêts CLOTHES_TICKS ticks après la première demande dans ce processus ; avant, le zombie reste nu
@@ -1306,6 +1307,14 @@ function Process:makeEnv()
     env.isServer = function() return p.kind == "server" end
     env.getDebug = function() return p.debug == true end
     env.ZombRand = function(a, b) return p:rand(a, b) end
+    -- 0.5.6 : IsoZombie.new(nil), un objet zombie jamais posé dans le monde (KV_Dress.lua, D.outfitNumbers) ; ses
+    -- habillages ne comptent pas dans le chargement des vêtements du processus
+    env.IsoZombie = { new = function(cell)
+        check(cell == nil, "IsoZombie.new(nil)")
+        p.newZombies = (p.newZombies or 0) + 1
+        local temp = { syncClothes = true, rand = function() return 0 end }
+        return Zombie.make({ _proc = temp, _x = 0, _y = 0, _z = 0, _female = false, _id = 0, _md = {} })
+    end }
     -- WorldGenParams.INSTANCE (zombie/iso/worldgen/WorldGenParams, exposé : MainScreen.lua l. 672) : getSeedString, et
     -- getSeed() = hashCode() Java de la chaîne (setSeedString @0-13), entier signé de 32 bits ; getWorld():getWorld() =
     -- nom de la sauvegarde (IsoWorld.getWorld)
@@ -2884,6 +2893,40 @@ scenario("solo L : construit au fil du chargement, case par case, jamais deux fo
             "balayage (0.4.1) : un zombie en culotte d'une sauvegarde rhabillé d'abord dans sa propre tenue (même numéro)")
         check(nid ~= 0 and nk._undies and nk._id == nid and (nk._resets or 0) == 0,
             "balayage (0.4.1) : une tenue du jeu faite pour les sous-vêtements (Naked) jamais rhabillée")
+    end
+    -- 0.5.6 (trouvé par pz-modkit 0.4.2) : la tenue d'un zombie lue à son NUMÉRO. Un objet zombie réutilisé par le jeu
+    -- garde le nom de tenue de l'ancien zombie (IsoZombie.resetForReuse ne vide pas le HumanVisual) : un zombie Naked
+    -- dont l'objet a porté une combinaison kaki n'est pas rhabillé en combinaison (avant : son propre numéro, puis un
+    -- nouveau tirage de KV_HazmatArmy, la tenue du nom périmé, faute de sa pièce obligatoire)
+    do
+        local st = solo:realizeZombie(bb.x0 + 9, bb.y0 + 4, 0, 0)
+        local sid = pickOutfitId(solo, "Naked", false)
+        st._id, st._outfit, st._record, st._undies = sid, "Naked", sid, true
+        st._visual = "KV_HazmatArmy"                         -- le nom de l'ancien zombie de cet objet
+        local r0 = st._resets or 0
+        solo.syncClothes = true
+        solo:advance(2)
+        solo.syncClothes = nil
+        check(st._id == sid and st._outfit == "Naked" and (st._resets or 0) == r0,
+            "balayage (0.5.6) : un zombie Naked au nom de tenue périmé (KV_HazmatArmy) laissé tel quel (" ..
+            tostring(st._outfit) .. ")")
+        -- une femme (numéro négatif) et une tenue d'homme seulement (Ghillie), nues dans le site : rhabillées
+        local fz = solo:realizeZombie(bb.x0 + 10, bb.y0 + 4, 0, 0)
+        local fid = pickOutfitId(solo, "ArmyCamoGreen", true)
+        fz._id, fz._outfit, fz._visual, fz._record, fz._undies, fz._female = fid, "ArmyCamoGreen", "ArmyCamoGreen", fid, true, true
+        local gz = solo:realizeZombie(bb.x0 + 11, bb.y0 + 4, 0, 0)
+        local ghid = pickOutfitId(solo, "Ghillie", false)
+        gz._id, gz._outfit, gz._visual, gz._record, gz._undies, gz._female = ghid, "Ghillie", "Ghillie", ghid, true, false
+        solo.syncClothes = true
+        solo:advance(2)
+        solo.syncClothes = nil
+        check(fid < 0 and not fz._undies and fz._outfit == "ArmyCamoGreen",
+            "balayage (0.5.6) : une femme nue (numéro négatif) rhabillée dans sa tenue")
+        check(ghid ~= 0 and not gz._undies and gz._outfit == "Ghillie",
+            "balayage (0.5.6) : un Ghillie nu (tenue d'homme seulement) rhabillé dans sa tenue")
+        check((solo.newZombies or 0) == 1, "numéros des tenues calculés une fois (IsoZombie.new : " ..
+            tostring(solo.newZombies) .. ")")
+        check(logged(solo, "outfit numbers: KV_Pilot"), "une ligne au journal avec le numéro du pilote")
     end
     -- rechargement : même ModData, même carte (et ses véhicules), tout a été pris ou cassé
     local saved = deepcopy(solo.moddata)
@@ -7733,7 +7776,7 @@ local MUTATIONS = {
     { "convoi et camp : convoi garé vers la porte (hors de sa place)", "shared/KnoxVisitor/KV_SitePlan.lua", "t.frontV + 0.5 + d[2] * 0.5", "t.frontV + 0.5 - d[2] * 13.5" },
     { "épave brûlée revenue à la place de l'ambulance (0.4.0)", "shared/KnoxVisitor/KV_SiteLayouts.lua", "{ kind = \"truck\", u = 4, v = 29, w = 2, h = 5, facing = \"N\", script = \"Base.KV_VanAmbulance\" },", "{ kind = \"truck\", u = 4, v = 29, w = 2, h = 5, facing = \"N\", script = \"Base.PickUpVanBurnt\" }," },
     { "balayage : nu malgré le nom de tenue pas vu (0.4.0)", "server/KnoxVisitor/KV_Dress.lua", "    return ok and v == true\n", "    return false\n" },
-    { "balayage : zombie de la région laissé nu (0.4.0)", "server/KnoxVisitor/KV_Dress.lua", "zb:dressInPersistentOutfit(D.SWEEP_OUTFITS[ZombRand(#D.SWEEP_OUTFITS) + 1])", "local _ = 0" },
+    { "balayage : zombie de la région laissé nu (0.4.0)", "server/KnoxVisitor/KV_Dress.lua", "zb:dressInPersistentOutfit(pick)", "local _ = 0" },
     { "balayage : hors du site aussi (0.4.0)", "server/KnoxVisitor/KV_Dress.lua", "if x >= x0 and x < x1 and y >= y0 and y < y1 and not zb:isDead() then", "if not zb:isDead() then" },
     { "template entier après les boîtes du tracteur (0.4.0 : les efface)", "media/scripts/KnoxVisitor/KV_Convoy.txt", "        useChassisPhysicsCollision = false,\n        physics box\n        {\n            /* châssis arrière et sellette */", "        useChassisPhysicsCollision = false,\n        template = Radio,\n        physics box\n        {\n            /* châssis arrière et sellette */" },
     { "habillage : pas de nouveau tirage pour une graine qui laisse nu (0.4.0)", "server/KnoxVisitor/KV_Dress.lua", "D.RESEED = 8\n", "D.RESEED = 0\n" },
@@ -7779,6 +7822,11 @@ local MUTATIONS = {
     { "habillage : pas de contrôle différé (zombies nus)", "server/KnoxVisitor/KV_Dress.lua", "Events.OnTick.Add(D.onTick)\n", "" },
     { "habillage : rhabille sans comparer le numéro (objet réutilisé)", "server/KnoxVisitor/KV_Dress.lua", "        elseif zb:getPersistentOutfitID() ~= w.id then\n            st.lost = st.lost + 1", "        elseif false then\n            st.lost = st.lost + 1" },
     { "habillage : pas de resetModelNextFrame", "server/KnoxVisitor/KV_Dress.lua", "            zb:resetModelNextFrame()\n", "" },
+    -- 0.5.6 : tenues reconnues à leur numéro (pz-modkit 0.4.2)
+    { "numéro : balayage par le nom de tenue (périmé sur un objet réutilisé)", "server/KnoxVisitor/KV_Dress.lua", "            local name = D.outfitOf(zb)", "            local name = zb:getOutfitName()" },
+    { "numéro : bit 31 (femme) pas retiré", "server/KnoxVisitor/KV_Dress.lua", "    return math.floor(id / 65536) % 32768", "    return math.floor(id / 65536)" },
+    { "numéro : calculé à chaque appel", "server/KnoxVisitor/KV_Dress.lua", "    D.numbers, D.names = numbers, names\n", "" },
+    { "numéro : un seul sexe essayé (tenue d'homme seulement sans numéro)", "server/KnoxVisitor/KV_Dress.lua", "for _, female in ipairs({ false, true }) do", "for _, female in ipairs({ true }) do" },
     { "habillage : pas de ligne dans le journal", "server/KnoxVisitor/KV_Dress.lua", "function D.everyMinuteAll()\n    D.everyMinute()\n", "function D.everyMinuteAll()\n" },
     { "site : zombies sans KV_Dress (addZombiesInOutfit direct)", "server/KnoxVisitor/KV_SiteServer.lua", "KV.Dress.spawn(sq:getX(), sq:getY(), sq:getZ(), z[1], z[2])", "addZombiesInOutfit(sq:getX(), sq:getY(), sq:getZ(), 1, z[1], z[2])" },
     { "zone : total des chances 99 (des tenues ordinaires)", "shared/KnoxVisitor/KV_SiteZone.lua", "ArmyCamoGreen = { name = \"ArmyCamoGreen\", chance = 126 },", "ArmyCamoGreen = { name = \"ArmyCamoGreen\", chance = 25 }," },
