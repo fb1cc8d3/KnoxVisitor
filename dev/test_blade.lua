@@ -375,10 +375,15 @@ local KNOWN_EVENTS = { OnWeaponHitCharacter = true, OnTick = true, EveryOneMinut
     OnServerCommand = true }   -- 0.5.2 : la charge envoyée au porteur (LuaEventManager.AddEvents, Umbrella events.lua)
 local TRANSLATIONS_USED = {}
 
--- Sources du mod : seulement les fichiers de ce lot (KV_Blade*), une copie modifiée pour les mutations.
+-- Sources du mod : seulement les fichiers de ce lot (KV_Blade*), plus KV_Core.lua et KV_KillsClient.lua (0.5.7 : le
+-- nombre de zombies tués envoyé au tueur), une copie modifiée pour les mutations. Ordre alphabétique, comme le jeu.
 local SOURCES, FILE_ORDER = {}, {}
 for _, dir in ipairs({ "shared", "client", "server" }) do
-    for _, path in ipairs(listFiles(MEDIA .. "/lua/" .. dir, "KV_Blade*.lua")) do
+    local paths = listFiles(MEDIA .. "/lua/" .. dir, "KV_Blade*.lua")
+    for _, extra in ipairs(listFiles(MEDIA .. "/lua/" .. dir, "KV_Core.lua")) do table.insert(paths, extra) end
+    for _, extra in ipairs(listFiles(MEDIA .. "/lua/" .. dir, "KV_KillsClient.lua")) do table.insert(paths, extra) end
+    table.sort(paths)
+    for _, path in ipairs(paths) do
         local rel = path:sub(#(MEDIA .. "/lua/" .. dir .. "/") + 1)
         SOURCES[dir .. "/" .. rel] = readFile(path)
         table.insert(FILE_ORDER, { dir = dir, key = dir .. "/" .. rel })

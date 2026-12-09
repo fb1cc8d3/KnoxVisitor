@@ -285,6 +285,12 @@ moitié B sanglée sur le plateau) reste dans les mondes commencés en 0.1.0 et 
   dégâts ; le jeu tue ensuite le zombie par son chemin normal (tué compté, mort décidée par le serveur). Le mod
   n'appelle jamais `Kill`. Si le jeu ignore le coup, la santé est rendue au tick suivant. (vérifié :
   `IsoGameCharacter.Hit` lance l'événement @115-125, avant `processHitDamage` @261 et `hitConsequences` @275)
+- **Le compte du tueur en multijoueur (0.5.7)** : quand le jeu du joueur n'applique pas lui-même le coup, c'est le
+  serveur qui tue et compte le zombie (`getZombieKills()`) ; le jeu du joueur ne reçoit ce compte qu'à la connexion
+  (`ConnectedPacket`) : l'écran du personnage (« Zombies tués ») oubliait ces zombies jusqu'à la reconnexion (banc
+  pz-modkit du 09/12/2026, au milieu de 45 zombies : 3 sur le serveur, 1 chez le joueur). À l'image suivante, si le zombie est mort, le serveur envoie au tueur son
+  compte (`KV.sendKills`, commande `kills`) et son jeu le pose avec `setZombieKills` s'il est plus grand
+  (`KV_KillsClient.lua`). Même chose pour la Lame (`KV_Blade.lua`). En solo, le jeu compte lui-même.
 - À la mort : `setSkeleton(true)` dans `OnZombieDead`, avant que le jeu crée le cadavre, qui reste squelette. En
   multijoueur, le serveur et le tireur le posent d'après la marque de leur coup (`KV_rayHit`).
 - **Chez les autres joueurs (0.5.2)** : la mort envoyée par le serveur (`DeadZombiePacket`, priorité « immédiate »)

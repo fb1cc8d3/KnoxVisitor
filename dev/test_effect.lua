@@ -134,6 +134,8 @@ local axe = { getFullType = function() return "Base.Axe" end }
 
 
 -- Le mod : KV_Core (la table et KnoxVisitor.sandbox) puis KV_Effect.
+SENT = {}   -- 0.5.7 : commandes envoyées par le serveur (nombre de zombies tués au tueur)
+function sendServerCommand(p, module, command, args) table.insert(SENT, { p = p, m = module, c = command, a = args }) end
 dofile(DIR .. "/KV_Core.lua")
 dofile(DIR .. "/KV_Effect.lua")
 
@@ -404,5 +406,31 @@ SandboxVars.KnoxVisitor.VisitorRayOneHitKill = nil
 SandboxVars.KnoxVisitor.RayDisintegrateChance = 0
 ok("coup de crosse ou coup de pied, le Rayon en main (solo, serveur, tireur ; en visant ou non ; option coupée) : "
     .. "santé jamais touchée, pas de marque (celle d'un tir d'avant effacée), pas de squelette ; un tir juste après tue")
+
+-- 0.5.7 : sur le serveur, le tueur reçoit son nombre de zombies tués (son jeu ne le voyait qu'à la reconnexion) ;
+-- rien pour un tir ignoré ni en solo ; chez le joueur, le compte du serveur est repris, jamais en baisse.
+SERVER, CLIENT = true, false
+SENT = {}
+local kz = Zombie(2.2)
+hit(kz, 0.9, true)
+tick()
+assert(kz.dead, "tué sur le serveur")
+local got = nil
+for _, s in ipairs(SENT) do if s.c == "kills" then got = s end end
+assert(got and got.p == player and got.m == "KnoxVisitor" and got.a.n == player:getZombieKills(), "compte envoyé au tueur")
+SENT = {}
+local kmiss = Zombie(2.2); hit(kmiss, 0.9, false); tick()
+for _, s in ipairs(SENT) do assert(s.c ~= "kills", "tir ignoré : rien envoyé") end
+SERVER = false
+local ksolo = Zombie(2.2); hit(ksolo, 0.9, true); tick()
+assert(ksolo.dead and #SENT == 0, "solo : rien envoyé")
+local me = { k = 2 }
+function me:getZombieKills() return self.k end
+function me:setZombieKills(v) self.k = v end
+assert(KnoxVisitor.receiveKills(me, { n = 6 }) and me.k == 6, "le joueur reprend le compte du serveur")
+assert(not KnoxVisitor.receiveKills(me, { n = 4 }) and me.k == 6, "jamais en baisse")
+assert(not KnoxVisitor.receiveKills(nil, { n = 9 }) and not KnoxVisitor.receiveKills(me, { n = "x" }), "entrée invalide ignorée")
+ok("serveur : nombre de zombies tués envoyé au tueur après un tir mortel (rien si le tir est ignoré, rien en solo) ; "
+    .. "joueur : compte repris, jamais en baisse")
 
 realPrint("test_effect : " .. n .. " cas OK")

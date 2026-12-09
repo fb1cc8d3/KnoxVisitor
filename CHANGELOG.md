@@ -2,6 +2,33 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.5.7 — 09/12/2026 (les zombies tués comptent tout de suite en multijoueur)
+
+Sur un serveur, quand le jeu du joueur n'applique pas lui-même le coup mortel du Rayon ou de la Lame du Visiteur, c'est le serveur qui tue le zombie : il le comptait bien, mais l'écran du personnage (« Zombies tués ») du joueur ne l'apprenait qu'à sa prochaine connexion. Vu une fois sur le banc de pz-modkit, au milieu de 45 zombies : 3 tués pour le serveur, 1 dans le jeu du joueur (celui de la batte de baseball). Ailleurs (20 coups : joueur seul, autre joueur à côté, 40 zombies autour), le jeu appliquait le coup et comptait lui-même ; le correctif ne change rien quand les deux comptes sont déjà égaux. Trouvé en ré-essayant la série Knox avec la dernière version de pz-modkit ; sa règle `kills-not-sent` (0.5.46) le repère maintenant. Rien ne change dans le monde, ni en solo : une partie en cours prend la version telle quelle.
+
+### Ce qui change pour les joueurs
+
+- En multijoueur (serveur dédié ou partie hébergée), un zombie tué par le Rayon ou la Lame du Visiteur compte tout de
+  suite dans l'écran du personnage, sans attendre la reconnexion.
+
+### Technique
+
+- `KV_Core.lua` : `KV.sendKills` (serveur seulement : `sendServerCommand`, commande `kills`) et `KV.receiveKills`
+  (pose le nombre avec `setZombieKills`, seulement s'il est plus grand).
+- `KV_Effect.lua` (Rayon) et `KV_Blade.lua` (Lame) : le coup mortel retient le tueur (`doom(zombie, attacker)`) ; à
+  l'image suivante, si le zombie est mort, le serveur envoie au tueur son nombre de tués.
+- `client/KnoxVisitor/KV_KillsClient.lua` (nouveau) : reçoit la commande dans le jeu du joueur.
+- `docs/technique.md` : le compte du tueur, au Rayon et à la Lame.
+- `dev/test_effect.lua` : nouveau cas 14 ; `dev/test_blade.lua` charge aussi `KV_Core.lua` et `KV_KillsClient.lua`.
+
+**Tests** :
+
+- Hors jeu ✅ : tous les bancs de `dev/` passent.
+- En jeu (42.22.2, banc pz-modkit) : Lame ✅ sur serveur dédié à 2 joueurs (1 tué sur 1 compté dans le jeu du joueur) ;
+  Rayon ⏳ (le banc ne sait pas viser : essai à la main). Le reste du mod revérifié le 09/12/2026 sur serveur dédié
+  (site, reliques, caisse, pilote et parachute, convoi, Cœur, rapport de Juliet, balise 243 MHz) ✅ ; partie hébergée
+  et solo avec toute la série : aucune erreur ✅.
+
 ## 0.5.6 — 07/12/2026 (le pilote reconnu au numéro de sa tenue)
 
 Le pilote et les zombies du site étaient reconnus au nom de leur tenue (`getOutfitName()`). Ce nom n'est pas fiable sur

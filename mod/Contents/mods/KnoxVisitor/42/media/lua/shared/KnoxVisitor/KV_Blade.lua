@@ -300,12 +300,12 @@ end
 local doomed = {}
 local doomedCount = 0 -- Kahlua n'a pas next() : on tient le compte
 
-local function doom(zombie)
+local function doom(zombie, attacker)
     local health = zombie:getHealth()
     if health <= B.KILL_HEALTH then return end
     if doomed[zombie] == nil then
         doomedCount = doomedCount + 1
-        doomed[zombie] = health
+        doomed[zombie] = { health = health, attacker = attacker }
     end
     zombie:setHealth(B.KILL_HEALTH)
     B.log(string.format("one-hit kill: health %.2f -> %.4f", health, zombie:getHealth()))
@@ -315,14 +315,16 @@ end
 function B.restoreIgnored()
     if doomedCount == 0 then return end
     local list = {}
-    for zombie, health in pairs(doomed) do
-        table.insert(list, { zombie = zombie, health = health })
+    for zombie, d in pairs(doomed) do
+        table.insert(list, { zombie = zombie, health = d.health, attacker = d.attacker })
     end
     doomed = {}
     doomedCount = 0
     for _, e in ipairs(list) do
         local zombie = e.zombie
-        if not zombie:isDead() and math.abs(zombie:getHealth() - B.KILL_HEALTH) < B.KILL_HEALTH * 0.01 then
+        if zombie:isDead() then
+            KV.sendKills(e.attacker)   -- 0.5.7 : le tueur voit ce zombie dans ses tués (KV_Core.lua)
+        elseif math.abs(zombie:getHealth() - B.KILL_HEALTH) < B.KILL_HEALTH * 0.01 then
             zombie:setHealth(e.health)
             B.log(string.format("one-hit kill: health back to %.2f", e.health))
         end
@@ -333,7 +335,7 @@ function B.onWeaponHitCharacter(attacker, target, weapon, damage)
     if not B.isBlade(weapon) or not weapon:isActivated() then return end
     if B.chargeAt(weapon, getGameTime():getWorldAgeHours()) <= 0 then return end
     if B.oneHitKill() and instanceof(target, "IsoZombie") and not target:isDead() then
-        doom(target)
+        doom(target, attacker)
     end
 end
 

@@ -115,13 +115,13 @@ KV.KILL_HEALTH = 0.0001
 local doomed = {}
 local doomedCount = 0
 
-local function doom(zombie)
+local function doom(zombie, attacker)
     local health = zombie:getHealth()
     if health <= KV.KILL_HEALTH then return end -- déjà presque mort : rien à faire
     -- Deux tirs avant le tick : on garde la santé d'avant le PREMIER tir.
     if doomed[zombie] == nil then
         doomedCount = doomedCount + 1
-        doomed[zombie] = health
+        doomed[zombie] = { health = health, attacker = attacker }
     end
     zombie:setHealth(KV.KILL_HEALTH)
 end
@@ -170,7 +170,7 @@ local function onWeaponHitCharacter(attacker, target, weapon, damage)
         return
     end
     local before = target:getHealth()
-    doom(target)
+    doom(target, attacker)
     debugLog(string.format("hit zombie %d: health %.2f -> %.4f, roll %d/%d",
         target:getOnlineID() or -1, before, target:getHealth(), roll, chance))
 end
@@ -180,14 +180,16 @@ end
 local function restoreIgnored()
     if doomedCount == 0 then return end
     local list = {}
-    for zombie, health in pairs(doomed) do
-        table.insert(list, { zombie = zombie, health = health })
+    for zombie, d in pairs(doomed) do
+        table.insert(list, { zombie = zombie, health = d.health, attacker = d.attacker })
     end
     doomed = {}
     doomedCount = 0
     for _, e in ipairs(list) do
         local zombie = e.zombie
-        if not zombie:isDead() and healthUnchanged(zombie) then
+        if zombie:isDead() then
+            KV.sendKills(e.attacker)   -- 0.5.7 : le tueur voit ce zombie dans ses tués (KV_Core.lua)
+        elseif healthUnchanged(zombie) then
             zombie:setHealth(e.health)
             -- Là où le jeu décide de la mort (solo, serveur), le tir raté n'a rien désintégré. Pas chez un joueur en
             -- multijoueur : la mort envoyée par le serveur peut arriver après ce tick et doit garder son effet.

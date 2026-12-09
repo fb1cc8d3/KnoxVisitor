@@ -27,6 +27,28 @@ function KV.sandbox(name, default)
     return default
 end
 
+-- Zombies tués envoyés au tueur (0.5.7). Quand le jeu du joueur n'applique pas lui-même le coup mortel du Rayon ou de
+-- la Lame, c'est le serveur qui tue et compte le zombie dans les tués du joueur ; le jeu du joueur ne compte que les
+-- zombies qu'il tue lui-même et ne reçoit le compte du serveur qu'à la connexion (ConnectedPacket) : sans cet envoi,
+-- l'écran du personnage (« Zombies tués ») oubliait ces zombies jusqu'à la reconnexion (banc de pz-modkit du
+-- 09/12/2026, au milieu de 45 zombies : 3 sur le serveur, 1 chez le joueur).
+-- Serveur seulement : en solo, le jeu compte lui-même. Chez le joueur (client/KnoxVisitor/KV_KillsClient.lua), le
+-- compte ne baisse jamais.
+KV.CMD_KILLS = "kills"
+
+function KV.sendKills(character)
+    if not isServer() or character == nil or not instanceof(character, "IsoPlayer") then return end
+    sendServerCommand(character, KV.MODULE, KV.CMD_KILLS, { n = character:getZombieKills() })
+end
+
+function KV.receiveKills(player, args)
+    local n = type(args) == "table" and tonumber(args.n) or nil
+    if player == nil or n == nil or n <= player:getZombieKills() then return false end
+    player:setZombieKills(n)
+    return true
+end
+
+
 -- Lignes du mod dans ~/Zomboid/console.txt (et dans le journal du serveur).
 function KV.log(part, msg)
     print("[KnoxVisitor] " .. tostring(part) .. ": " .. tostring(msg))
