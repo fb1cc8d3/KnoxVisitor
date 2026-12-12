@@ -2,6 +2,43 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.5.9 — 12/12/2026 (la marque du Rayon expire)
+
+Un zombie touché par un tir que le jeu **ignore** (gilet pare-balles, cible invulnérable) portait la marque du Rayon
+(`KV_rayHit`) sans limite. S'il mourait une heure plus tard d'un incendie, d'une voiture ou d'un autre zombie, il
+devenait un squelette avec l'éclair de désintégration, sans aucun rapport avec le tir. Trouvé en relisant le code
+pendant l'audit du 12/12/2026 ; le banc de `dev/test_effect.lua` figeait ce comportement, il est mis à jour.
+
+- En **solo et sur le serveur**, un tir ignoré efface maintenant la marque : le jeu a tout rendu, il n'y a rien à
+  garder.
+- Chez un **joueur en multijoueur**, la marque reste le temps que la mort décidée par le serveur arrive, puis expire
+  au bout de 4 s (`KV.RAY_HIT_MS`) : une mort plus tardive n'est plus prise pour celle du Rayon.
+- Une marque enregistrée par une partie d'avant (sans heure) est traitée comme fraîche, pour ne pas changer le
+  comportement des sauvegardes en cours.
+- `KV_SiteServer.lua` : `S.giveRay`, jamais appelée depuis la 0.1.0, est retirée.
+- `mod/workshop.txt` : la version annoncée passe à 0.5.9 (elle était restée à 0.5.7 en 0.5.8, ce que
+  `dev/test_lore.lua` signale).
+
+### Ce qui change pour les joueurs
+
+- Un zombie touché par un tir sans effet ne devient plus un squelette s'il meurt plus tard d'autre chose.
+
+### Technique
+
+- `KV_Core.lua` : `KV.RAY_HIT_MS` (4000 ms).
+- `KV_Effect.lua` : `KV_rayHitAt` posé à chaque tir, effacé avec la marque ; `restoreIgnored` efface tout quand le jeu
+  a ignoré le tir et que c'est ce côté qui décide ; `onZombieDead` ne croit plus une marque plus vieille que
+  `KV.RAY_HIT_MS`.
+- `dev/test_effect.lua` : horloge simulée (`getTimestampMs`, +16 ms par image), cas « marque périmée : cadavre
+  normal », cas « marque fraîche : squelette », et les cas d'un tir ignoré distinguent le tireur du serveur.
+
+**Tests** :
+
+- Hors jeu ✅ : `dev/test_effect.lua` (14 cas), `test_blade` (11), `test_core` (16), `test_site` (51), `test_saucer`
+  (18), `test_convoi` (8), `test_pilote` (440 contrôles), `test_balise` (1429 contrôles), `test_lore` (14 102
+  vérifications).
+- En jeu ⏳ : à refaire au banc (serveur dédié à deux joueurs) pour la marque chez le tireur.
+
 ## 0.5.8 — 12/12/2026 (deux `%` signalés par pz-modkit : faux positifs)
 
 pz-modkit signalait un `%` de ce mod comme un index qui pourrait être négatif, à cause du `%` de Kahlua qui garde le

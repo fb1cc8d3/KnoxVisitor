@@ -94,6 +94,8 @@ local CLIENT, SERVER = false, false
 isClient = function() return CLIENT end
 isServer = function() return SERVER end
 ZombRand = function(n) return 0 end
+local G = { now = 0 }   -- 0.5.9 : l'heure réelle (getTimestampMs), avancée à chaque image
+getTimestampMs = function() return G.now end
 SandboxVars = { KnoxVisitor = {} } -- options absentes = valeurs par défaut
 ScriptManager = { instance = { getItem = function() return nil end } }
 instanceof = function(o, c) return type(o) == "table" and o.class == c end
@@ -158,7 +160,7 @@ local function hit(z, damage, applied, where, weapon)
         if not CLIENT then z:die() end -- en multijoueur, chez un joueur : le serveur s'en charge
     end
 end
-local tick = function() handlers.OnTick() end
+local tick = function() G.now = G.now + 16; handlers.OnTick() end   -- ~60 images par seconde
 local n = 0
 local function ok(name) n = n + 1; realPrint("  ok " .. n .. " : " .. name) end
 
@@ -196,10 +198,13 @@ hit(b, 1.2, false)
 assert(b:getHealth() < 0.001, "santé descendue pendant le coup")
 tick()
 assert(not b.dead and b:getHealth() == before and not b.skel, "tir ignoré : santé rendue")
-assert(b.md.KV_rayHit == true, "toujours marqué par le rayon")
+-- 0.5.9 : en solo et sur le serveur, un tir que le jeu a ignoré ne laisse plus de marque (le zombie ne doit pas
+-- devenir un squelette s'il meurt plus tard d'un incendie ou d'une voiture). Chez le tireur en multijoueur,
+-- la marque reste, le temps que la mort décidée par le serveur arrive (KV.RAY_HIT_MS).
+assert(b.md.KV_rayHit == nil and b.md.KV_disintegrated == nil, "tir ignoré en solo : plus de marque")
 tick()
 assert(b:getHealth() == before, "rien au tick d'après")
-ok("tir ignoré : santé rendue (2,87), zombie vivant, pas de squelette")
+ok("tir ignoré : santé rendue (2,87), zombie vivant, plus de marque, pas de squelette")
 
 -- C. Deux tirs avant le tick : le premier ignoré, le second porte ; deux ignorés : la santé d'avant le PREMIER tir.
 local c = Zombie(3.0)
@@ -374,7 +379,11 @@ for _, side in ipairs({ "solo", "serveur", "tireur en multijoueur" }) do
     assert(l1.md.KV_rayHit == nil and l1.md.KV_disintegrated == nil, side .. " : coup de crosse, pas de marque du rayon")
     -- la marque d'un tir ignoré juste avant est effacée ; achevé ensuite d'un coup de pied au sol : cadavre normal
     hit(l1, 1.0, false); tick()
-    assert(l1.md.KV_rayHit == true, side .. " : tir ignoré, marqué")
+    -- 0.5.9 : chez le serveur et en solo, un tir ignoré ne marque plus (le jeu a tout rendu) ; chez le tireur en
+    -- multijoueur, la marque reste le temps que la mort décidée par le serveur arrive (KV.RAY_HIT_MS)
+    local marked = l1.md.KV_rayHit == true
+    assert(marked == (side == "tireur en multijoueur"),
+        side .. " : tir ignoré, marque " .. (marked and "gardée" or "effacée"))
     shove(l1, 1.0, false, true)
     assert(l1.md.KV_rayHit == nil and l1.md.KV_disintegrated == nil, side .. " : coup de crosse après un tir, marque effacée")
     local kl = player.k
@@ -395,6 +404,20 @@ for _, side in ipairs({ "solo", "serveur", "tireur en multijoueur" }) do
     assert(l2.dead and l2.skel == true and l2.fx == true, side .. " : tir juste après le coup de crosse, tué, squelette")
 end
 SERVER, CLIENT = false, false
+-- N. 0.5.9 : la marque du rayon expire. Chez le tireur en multijoueur, la mort décidée par le serveur arrive
+-- dans l'image qui suit (marque fraîche : squelette) ; un zombie qui meurt plus tard d'autre chose, non.
+CLIENT = true
+local s1 = Zombie(1.0); s1.remote = true
+hit(s1, 1.0, false); tick()
+assert(s1.md.KV_rayHit == true, "tir ignoré chez le tireur : marque gardée en attendant le serveur")
+s1:Kill()                                        -- la mort du serveur, juste après : squelette
+assert(s1.skel == true, "marque fraîche : squelette")
+local s2 = Zombie(1.0); s2.remote = true
+hit(s2, 1.0, false); tick()
+G.now = G.now + KnoxVisitor.RAY_HIT_MS + 1       -- le tir ignoré date maintenant de plus de 4 s
+s2:Kill()                                        -- le jeu reçoit une mort sans rapport (incendie, voiture)
+assert(not s2.skel and s2.fx == nil, "marque périmée : cadavre normal")
+CLIENT = false
 -- Option « un tir tue » coupée : le coup de crosse ne marque pas non plus ; achevé au pied, cadavre normal.
 SandboxVars.KnoxVisitor.VisitorRayOneHitKill = false
 local l3 = Zombie(1.0)

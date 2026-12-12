@@ -147,7 +147,7 @@ local function onWeaponHitCharacter(attacker, target, weapon, damage)
         -- Touché ensuite par une autre arme, ou par un coup qui n'est pas un tir : pas un « kill » du rayon.
         if target:hasModData() then
             local md = target:getModData()
-            if md.KV_rayHit then md.KV_rayHit = nil end
+            if md.KV_rayHit then md.KV_rayHit = nil; md.KV_rayHitAt = nil end
             if md.KV_disintegrated then md.KV_disintegrated = nil end
         end
         if shove then
@@ -158,6 +158,7 @@ local function onWeaponHitCharacter(attacker, target, weapon, damage)
     end
     local md = target:getModData()
     md.KV_rayHit = true
+    md.KV_rayHitAt = getTimestampMs()   -- 0.5.9 : la marque expire (KV.RAY_HIT_MS), voir onZombieDead
     local chance = KV.disintegrateChance()
     local roll = rollPercent(target)
     -- Chaque tir refait le tirage (le même de tous les côtés en multijoueur) ; onZombieDead le lit à la mort.
@@ -193,7 +194,10 @@ local function restoreIgnored()
             zombie:setHealth(e.health)
             -- Là où le jeu décide de la mort (solo, serveur), le tir raté n'a rien désintégré. Pas chez un joueur en
             -- multijoueur : la mort envoyée par le serveur peut arriver après ce tick et doit garder son effet.
-            if not isClient() and zombie:hasModData() then zombie:getModData().KV_disintegrated = nil end
+            if not isClient() and zombie:hasModData() then
+                local md = zombie:getModData()
+                md.KV_disintegrated, md.KV_rayHit, md.KV_rayHitAt = nil, nil, nil   -- 0.5.9 : le tir n'a rien fait
+            end
             debugLog(string.format("shot ignored by the game: health back to %.2f", e.health))
         end
     end
@@ -212,11 +216,16 @@ end
 -- Appelé au moment où le zombie meurt, avant que son cadavre soit créé.
 local function onZombieDead(zombie)
     local md = zombie:hasModData() and zombie:getModData() or nil
-    local disintegrated
+    local disintegrated, rayKill = nil, false
     if md and md.KV_rayHit then
-        disintegrated = md.KV_disintegrated == true
-        md.KV_rayHit = nil
-        md.KV_disintegrated = nil
+        local at = md.KV_rayHitAt
+        -- 0.5.9 : une marque sans heure (partie d'avant) ou trop vieille ne compte plus : le zombie meurt d'autre chose
+        rayKill = at == nil or getTimestampMs() - at <= KV.RAY_HIT_MS
+        if rayKill then disintegrated = md.KV_disintegrated == true end
+        md.KV_rayHit, md.KV_disintegrated, md.KV_rayHitAt = nil, nil, nil
+    end
+    if rayKill then
+        -- squelette : voir plus bas
     elseif killedByRemoteRay(zombie) then
         local chance = KV.disintegrateChance()
         disintegrated = chance > 0 and rollPercent(zombie) < chance

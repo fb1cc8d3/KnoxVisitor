@@ -19,6 +19,11 @@ local KV = KnoxVisitor
 
 KV.MODULE = "KnoxVisitor"   -- module des commandes réseau (sendClientCommand / sendServerCommand) et des scripts
 
+-- Millisecondes pendant lesquelles un tir du Rayon marque un zombie (KV_rayHit) : la mort qu'il provoque arrive dans
+-- l'image qui suit, chez le serveur comme dans le jeu du tireur. Passé ce délai, la marque est périmée : un zombie qui
+-- meurt ensuite d'autre chose (incendie, voiture, un autre zombie) ne devient pas un squelette. 0.5.9.
+KV.RAY_HIT_MS = 4000
+
 -- Lit une option de partie (page « Knox Visitor » : SandboxVars.KnoxVisitor.<Nom>), avec une valeur par défaut.
 -- Une partie qui ne connaît pas encore l'option prend la valeur par défaut.
 function KV.sandbox(name, default)

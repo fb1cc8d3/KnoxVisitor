@@ -1582,10 +1582,6 @@ function S.giveRelic(player, relic)
     return item
 end
 
-function S.giveRay(player)
-    return S.giveRelic(player, S.RELICS[1])
-end
-
 function S.checkK7()
     local d = data()
     if not d.k7 then return end
