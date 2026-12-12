@@ -267,6 +267,7 @@ function S.pickTarget(d)
     if n then start = KV.hash(n, string.byte(tostring(d.spot), 1) or 0, 243) % #list + 1 end
     local grid = srv and type(srv.metaGrid) == "function" and srv.metaGrid() or nil
     for k = 0, #list - 1 do
+        -- pz-modkit: ignore kahlua-modulo -- start vaut 1 à #list + 1 et k va de 0 à #list - 1 : la somme n'est jamais négative
         local i = (start - 1 + k) % #list + 1
         if not S.roomsNear(grid, list[i]) then return list[i], i end
         log(string.format("spot %s point %d (%d,%d) skipped: building rooms around (map mod?)", tostring(d.spot), i,

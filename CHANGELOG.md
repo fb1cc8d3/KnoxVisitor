@@ -2,6 +2,32 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.5.8 — 12/12/2026 (deux `%` signalés par pz-modkit : faux positifs)
+
+pz-modkit signalait un `%` de ce mod comme un index qui pourrait être négatif, à cause du `%` de Kahlua qui garde le
+signe de son opérande : `(start - 1 + k) % #list + 1` dans `S.pickTarget`, et les 25 `%` du plan du site. Les deux sont
+des faux positifs. Dans `S.pickTarget`, `start` vaut de 1 à `#list + 1` et `k` va de 0 à `#list - 1` : la somme ne peut
+pas être négative. Dans le plan, `e.x` et `e.y` sont des coordonnées du monde, que le jeu tient toujours à 0 ou plus.
+
+La correction utile était donc dans l'outil, pas dans le mod : pz-modkit 0.5.85 ne signale plus un `%` dont l'opérande
+est la somme des coordonnées d'un même objet, ni l'appel d'une fonction du mod qui remet une valeur négative dans
+l'intervalle (`KV.hash` le fait déjà, avec son `if h < 0 then h = h + 1000003 end`). Les 9 signalements du plan ont
+disparu sans qu'une ligne du plan change. Le seul `%` que l'outil ne sait pas prouver garde un marqueur sur place.
+Rien ne change pour les joueurs : aucune ligne exécutée ne change, ni le monde, ni le solo, ni les parties en cours.
+
+### Ce qui change pour les joueurs
+
+- Rien.
+
+### Technique
+
+- `KV_BeaconServer.lua` (`S.pickTarget`) : `-- pz-modkit: ignore kahlua-modulo` et la raison, au-dessus du calcul.
+
+**Tests** :
+
+- Hors jeu ✅ : les bancs de `dev/`, inchangés (aucune ligne exécutée ne change).
+- En jeu : sans objet pour cette version ; les essais de la 0.5.7 restent valables.
+
 ## 0.5.7 — 09/12/2026 (les zombies tués comptent tout de suite en multijoueur)
 
 Sur un serveur, quand le jeu du joueur n'applique pas lui-même le coup mortel du Rayon ou de la Lame du Visiteur, c'est le serveur qui tue le zombie : il le comptait bien, mais l'écran du personnage (« Zombies tués ») du joueur ne l'apprenait qu'à sa prochaine connexion. Vu une fois sur le banc de pz-modkit, au milieu de 45 zombies : 3 tués pour le serveur, 1 dans le jeu du joueur (celui de la batte de baseball). Ailleurs (20 coups : joueur seul, autre joueur à côté, 40 zombies autour), le jeu appliquait le coup et comptait lui-même ; le correctif ne change rien quand les deux comptes sont déjà égaux. Trouvé en ré-essayant la série Knox avec la dernière version de pz-modkit ; sa règle `kills-not-sent` (0.5.46) le repère maintenant. Rien ne change dans le monde, ni en solo : une partie en cours prend la version telle quelle.
