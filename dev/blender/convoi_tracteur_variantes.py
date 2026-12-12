@@ -33,6 +33,7 @@ STYLES = {
     "A": dict(geo="fini", peinture="fini", nom="Finition"),
     "B": dict(geo="fini", peinture="otan", nom="Peinture d'époque"),
     "C": dict(geo="silhouette", peinture="fini", nom="Silhouette"),
+    "D": dict(geo="silhouette_detail", peinture="otan", nom="Silhouette détaillée"),
 }
 GEO, PEINT = "actuel", "actuel"
 
@@ -824,7 +825,13 @@ def decals_silhouette(g):
 
 # ------------------------------------------------------------------ points d'entrée (convoi_tracteur.py)
 def build_body(g):
-    (body_fini if GEO == "fini" else body_silhouette)(g)
+    if GEO == "fini":
+        body_fini(g)
+        return
+    body_silhouette(g)
+    if GEO == "silhouette_detail":     # 0.5, style D : la silhouette C et ses détails visibles (convoi_tracteur_detail)
+        import convoi_tracteur_detail as DT
+        DT.grand(g)
 
 
 def build_decals(g):

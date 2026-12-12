@@ -2,6 +2,36 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.5.10 — 12/12/2026 (le camp de la zone Juliette donne du matériel militaire)
+
+Une position tenue par 40 à 180 soldats laissait des caisses presque vides : un masque à gaz, de la corde, des
+conserves. Le camp donne maintenant ce qu'un camp de l'armée laisse derrière lui, réparti en trois lots.
+
+- **Caisse 1** : fusil d'assaut, cartouches 5,56 (deux lots), cartouches 9 mm (deux lots), masque à gaz et deux
+  filtres, trois bandages.
+- **Caisse 2** : pistolet et son chargeur, gilet pare-balles de l'armée, sac ALICE, corde, fil de fer barbelé, ruban
+  adhésif, deux batteries.
+- **Caisse 3** : casque de l'armée, veste de camouflage, pantalon de combat, rangers, deux bouteilles d'eau, deux
+  conserves, une lampe de poche — de quoi s'équiper entièrement sur place.
+- **Casiers du poste** : la tenue de rechange du soldat (casque et gilet en plus).
+
+Tous les noms d'objets sont vérifiés dans les scripts du jeu (42.22.2), rien n'est inventé ; les caisses de la tente
+médicale, la caisse J-07 et la caisse K-7 ne changent pas.
+
+### Ce qui change pour les joueurs
+
+- Le camp de la zone Juliette devient une raison d'y aller : armes, munitions et tenue militaire complète.
+
+### Technique
+
+- `KV_SiteServer.lua` : `S.CRATE_LOOT` (crate1, crate2, crate3, locker).
+- `dev/test_site.lua` : 51 cas, verts (le plan et le camp ne changent pas).
+
+**Tests** :
+
+- Hors jeu ✅ : `test_site` (51 cas), `test_core` (16 cas).
+- En jeu ⏳ : à refaire au banc pour voir les caisses remplies sur un site de taille L.
+
 ## 0.5.9 — 12/12/2026 (la marque du Rayon expire)
 
 Un zombie touché par un tir que le jeu **ignore** (gilet pare-balles, cible invulnérable) portait la marque du Rayon

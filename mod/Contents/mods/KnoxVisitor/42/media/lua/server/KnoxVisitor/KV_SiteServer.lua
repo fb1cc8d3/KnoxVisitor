@@ -533,12 +533,22 @@ local function addLore(container, where)
     return n
 end
 
--- Caisses de l'armée (hors K-7) : matériel ordinaire, trois lots.
+-- Caisses de l'armée (hors K-7) : matériel de caserne, trois lots. 0.5.10 : le camp de la zone Juliette est une
+-- position militaire tenue par 40 à 180 soldats : les caisses donnent maintenant ce qu'un camp laisse derrière lui —
+-- fusils et munitions, pistolet et chargeur, gilet pare-balles, casque, tenue de combat complète, sac ALICE. Noms
+-- d'objets vérifiés dans les scripts du jeu (42.22.2) ; rien d'inventé.
 S.CRATE_LOOT = {
-    crate1 = { { "Base.Hat_GasMask", 1 }, { "Base.GasmaskFilter", 2 }, { "Base.Bandage", 3 } },
-    crate2 = { { "Base.Rope", 1 }, { "Base.BarbedWire", 2 }, { "Base.DuctTape", 1 }, { "Base.Battery", 2 } },
-    crate3 = { { "Base.WaterBottle", 2 }, { "Base.CannedCorn", 2 }, { "Base.HandTorch", 1 } },
-    locker = { { "Base.Bandage", 2 }, { "Base.WaterBottle", 1 } },                       -- casiers du poste
+    crate1 = { { "Base.AssaultRifle", 1 }, { "Base.556Bullets", 2 }, { "Base.Bullets9mm", 2 },
+               { "Base.Hat_GasMask", 1 }, { "Base.GasmaskFilter", 2 }, { "Base.Bandage", 3 } },
+    crate2 = { { "Base.Pistol", 1 }, { "Base.9mmClip", 1 }, { "Base.Vest_BulletArmy", 1 },
+               { "Base.Bag_ALICEpack_Army", 1 }, { "Base.Rope", 1 }, { "Base.BarbedWire", 2 },
+               { "Base.DuctTape", 1 }, { "Base.Battery", 2 } },
+    crate3 = { { "Base.Hat_Army", 1 }, { "Base.Jacket_ArmyCamoDesert", 1 }, { "Base.Trousers_CamoGreen", 1 },
+               { "Base.Shoes_ArmyBoots", 1 }, { "Base.WaterBottle", 2 }, { "Base.CannedCorn", 2 },
+               { "Base.HandTorch", 1 } },
+    -- casiers du poste : la tenue de rechange du soldat
+    locker = { { "Base.Bandage", 2 }, { "Base.WaterBottle", 1 }, { "Base.Hat_Army", 1 },
+               { "Base.Vest_BulletArmy", 1 } },
     -- tente médicale du site (S, M, L) : un peu de matériel de premiers soins, en plus des papiers « tent » de
     -- l'histoire (noms vérifiés dans media/scripts/generated/items : normal.txt, drainable.txt, clothing.txt)
     tent_medical = { { "Base.Bandage", 2 }, { "Base.AlcoholWipes", 1 }, { "Base.SutureNeedle", 1 }, { "Base.Gloves_Surgical", 1 } },

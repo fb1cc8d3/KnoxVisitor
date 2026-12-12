@@ -12,7 +12,7 @@ Find the report that leads to the crash site, fight through an Army camp held by
 that was hauling the other half of the saucer, and bring home the visitors' three things: the **Ray**, the **Blade**
 and the **Visitor's Core**. Seven papers tell what happened that night.
 
-Version **0.5.9** · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.5.10** · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -36,6 +36,8 @@ All five in one click: [the Knox series collection](https://steamcommunity.com/s
 - **Find** the Zone Juliet report in Army or police loot: it marks the site on your map.
 - **Explore** the crash site, one per world: an abandoned Army camp, the broken saucer in 3D, and 40 to 180 zombies,
   all military.
+- **Loot** the camp's crates and lockers: assault rifle and ammunition, pistol and clip, body armour, helmet,
+  full combat uniform, ALICE pack.
 - **Collect** the visitors' three things from the "Evidence K-7" crate. They never wear out.
 - **Drive away** the Army convoy, with the other half of the saucer strapped to the trailer.
 - **Follow** a missing airman's distress beacon on the radio, on 243.0 MHz.

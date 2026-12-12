@@ -234,6 +234,8 @@ def build_body(g, hb):
     CG.build_cage(g)
     if hi:
         details(g)
+    import convoi_remorque_militaire as MB   # 12/12/2026 : le kit militaire (caisse, roue, bidons, filet, sacs, feux)
+    MB.grand(g)
 
 
 def _drop_down_faces(P):
