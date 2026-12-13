@@ -59,15 +59,16 @@ Une case de Project Zomboid vaut 1 m ; les cotes se lisent donc directement en c
 5. `KV_Convoy.txt` : `extents`, `wheel`/`axle` (4 + 5), `trailer` (attache), places, capacité.
 6. Plan du site : la place du convoi (`KV_SitePlan`, `KV_Convoy`) et le contrôle du **col de cygne** (`convoi.py`,
    `neck_check`) — avec 23,7 m attelés, le col balaie beaucoup plus large. La case réservée du convoi est à revoir.
-7. La **moitié B** de la soucoupe : elle doit tenir sur le tablier de 3,05 m de large (elle fait 3,3 m aujourd'hui) —
-   soit elle est sanglée en travers, soit le tablier s'élargit.
+7. La **moitié B** de la soucoupe : elle fait 3,3 m et le tablier 3,05 m. **Décidé par le joueur le 13/12/2026 :
+   elle est sanglée en travers** (chargement hors gabarit, avec ses cales et ses chaînes adaptées).
 8. Docs : `convoi.md` (mesures, modèles), `technique.md` (le convoi), et la note de version.
 
 ## Le risque à trancher au moment de conduire
 
 23,7 m attelés, c'est **deux fois** la plus longue remorque vanilla (~7 m) et 40 % de plus que le convoi actuel. Le
-joueur a accepté la longueur réelle. Prévoir : impossible de faire demi-tour dans le camp, et la place réservée du
-convoi dans le plan du site devra s'agrandir (ou le convoi sera posé sur la route, cap au sud, sans manœuvre).
+joueur a accepté la longueur réelle, et **décidé le 13/12/2026 que le convoi est posé sur la route, cap au sud**, et
+non dans le camp : demi-tour impossible, aucun besoin de manœuvre. Conséquence pour le plan du site : la case réservée
+du convoi (`KV_SitePlan`, `KV_Convoy`) devient une place sur la route, à revoir avec l'étape 4.
 
 ## Plan de reprise
 
