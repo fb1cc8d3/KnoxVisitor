@@ -161,7 +161,10 @@ def wheel_places(key):
     """(modèle, position Blender du centre) pour chaque roue physique : le modèle de la pièce, recentré."""
     r = CM.TRACTOR_R if key == "tracteur" else CM.TRAILER_R
     phys = CM.PHYS[key]
-    if key == "remorque" and _HET:                 # la M1000 sur ses 5 essieux
+    if key == "remorque" and RE.M1000:             # la M1000 d'après les photos (m1000.py)
+        import m1000
+        r, phys = m1000.R, m1000.PHYS
+    elif key == "remorque" and _HET:               # la M1000 sur ses 5 essieux
         r, phys = CM.HET["remorque"]["r"], CM.PHYS_HET["remorque"]
     if key == "tracteur" and _HET:                 # 13/12/2026 : cotes et roues du M1070 (docs/het.md)
         r, phys = CM.HET["tracteur"]["r"], CM.PHYS_HET["tracteur"]
@@ -507,7 +510,12 @@ def main():
     global _HET
     _HET = (style == "HET")
     import convoi_remorque as _R
-    _R.HET = _HET        # la remorque suit le même style   # 0.5.0 : version B « Peinture d'époque », choisie par le joueur le 03/12/2026
+    _R.HET = _HET        # la remorque suit le même style
+    m10 = opt(opts, "--m1000")        # 13/12/2026 : --m1000=A|B|C [--travers] : la M1000 refaite d'après photos
+    if m10:
+        import m1000
+        m1000.configure(m10, "--travers" in opts)
+        _R.M1000 = m10   # 0.5.0 : version B « Peinture d'époque », choisie par le joueur le 03/12/2026
     seule = cmds == ["remorque"]        # --peinture : celle de la remorque quand on ne fait qu'elle
     PEINT["tracteur"] = None if seule else opt(opts, "--peinture")
     # 0.5.0 : « Tout en OTAN », choisie par le joueur le 04/12/2026 ; « actuel » refait la remorque de la 0.4.0

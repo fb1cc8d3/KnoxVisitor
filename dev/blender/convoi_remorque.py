@@ -86,7 +86,13 @@ def configure(peinture="actuel"):
 
 
 # ------------------------------------------------------------------ moitié B
+M1000 = None           # 13/12/2026 : version de la M1000 refaite d'après photos (m1000.py) : "A", "B", "C" ou None
+
+
 def half_b():
+    if M1000:
+        import m1000
+        return m1000.half_b()
     """Triangles de la moitié B dans le repère du script : [(3 points, 3 uv du .x (v vers le bas))].
     Le .x est dans le repère du camion statique (x vers l'arrière, y haut, z gauche) : on le tourne (sans miroir)
     pour que la coupe (les bobines) regarde la gauche (+X), comme le prototype B choisi."""
@@ -176,6 +182,9 @@ GEAR_Y = 0.555                      # axe de la boîte de manivelle
 
 # ------------------------------------------------------------------ roues
 def build_wheel(g):
+    if M1000:
+        import m1000
+        return m1000.build_wheel(g)
     if HET:
         import het_remorque
         return het_remorque.build_wheel(g)
@@ -186,6 +195,9 @@ def build_wheel(g):
 
 
 def build_axle(g):
+    if M1000:
+        import m1000
+        return m1000.build_axle(g)
     if HET:
         import het_remorque
         return het_remorque.build_axle(g)
@@ -202,6 +214,9 @@ HET = False            # 13/12/2026 : la remorque est la M1000 (het_remorque.py)
 
 
 def build_body(g, hb):
+    if M1000:
+        import m1000
+        return m1000.build_body(g, hb)
     if HET:
         import het_remorque
         return het_remorque.build_body(g)
@@ -431,6 +446,9 @@ def details(g):
 
 
 def build_decals(g):
+    if M1000:
+        import m1000
+        return m1000.build_decals(g)
     """Pochoirs : « M-377 » sur le côté gauche du col, « OVERSIZE LOAD » sur la plaque (lue de l'arrière : vers -X)."""
     g.text("M-377", (1.00, 1.215, 3.60), (0, 0, -1), (0, -1, 0), 0.08, (1, 0, 0), "pochoir")
     g.text("OVERSIZE LOAD", (0.55, 0.585, -6.535), (-1, 0, 0), (0, -1, 0), 0.095, (0, 0, -1), "pochoir")
