@@ -31,7 +31,7 @@ HET = {
     "remorque": {
         "longueur": 14.63, "largeur": 3.05,
         "r": 0.50,
-        "z_essieux": (-8.20, -9.60, -11.00, -12.40, -13.80),   # 5 essieux, en 2 + 3
+        "z_essieux": (-5.60, -6.80, -8.00, -9.20, -10.40),   # 5 essieux, espacés de 1,20 m, sous le tablier
         "col_z": (1.60, 4.20),              # col de cygne hydraulique
         "tablier_y": (0.62, 0.78),          # dessus du tablier : plus haut que l'ancien (0,50)
     },
@@ -52,10 +52,10 @@ PHYS_HET = {
         "RearRight": (-1.10, -2.37, "Axle", 1.10),
     },
     "remorque": {
-        "FrontLeft": (1.20, -8.20, "Wheel", 0.0),
-        "FrontRight": (-1.20, -8.20, "Wheel", 0.0),
-        "RearLeft": (1.20, -11.00, "Axle", -1.20),
-        "RearRight": (-1.20, -13.80, "Axle", 1.20),
+        "FrontLeft": (1.20, -5.60, "Wheel", 0.0),
+        "FrontRight": (-1.20, -5.60, "Wheel", 0.0),
+        "RearLeft": (1.20, -8.00, "Axle", -1.20),
+        "RearRight": (-1.20, -10.40, "Axle", 1.20),
     },
 }
 

@@ -36,7 +36,7 @@ Une case de Project Zomboid vaut 1 m ; les cotes se lisent donc directement en c
 - Positions proposées en z (repère du script, +z vers l'avant, origine au milieu du tracteur) :
   - tracteur : essieu 1 à +3,60, essieu 2 à +2,18, essieu 3 à −0,95, essieu 4 à −2,37 ;
   - sellette (cinquième roue) : z −2,80, dessus à y 1,55 (contre 1,02 aujourd'hui) — la M1000 est haute.
-  - remorque : col de cygne de z +1,60 à +4,20, tablier de +1,60 à −10,4, essieux à −8,2 / −9,6 / −11,0 / −12,4 / −13,8.
+  - remorque : col de cygne de z +1,60 à +4,20, tablier de +1,60 à −10,43, essieux à **−5,60 / −6,80 / −8,00 / −9,20 / −10,40** (1,20 m d'écart ; 14,63 m au total). Le prototype a montré que les positions d'abord écrites ici (−8,2 à −13,8) sortaient de 4 m derrière la remorque.
 
 ### Ce que la silhouette impose
 
