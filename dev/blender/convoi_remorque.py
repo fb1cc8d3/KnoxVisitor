@@ -176,6 +176,9 @@ GEAR_Y = 0.555                      # axe de la boîte de manivelle
 
 # ------------------------------------------------------------------ roues
 def build_wheel(g):
+    if HET:
+        import het_remorque
+        return het_remorque.build_wheel(g)
     """Une paire jumelée (1er essieu, une roue physique de chaque côté) : jantes sur les deux flancs extérieurs."""
     w, gap = CM.TRAILER_DUAL_W, CM.DUAL_GAP
     tire(g, (w + gap) / 2, w, R, outer=(1,), n_lo=12)
@@ -183,6 +186,9 @@ def build_wheel(g):
 
 
 def build_axle(g):
+    if HET:
+        import het_remorque
+        return het_remorque.build_axle(g)
     w, gap, tr = CM.TRAILER_DUAL_W, CM.DUAL_GAP, CM.TRAILER_TRACK
     for s in (1, -1):
         tire(g, s * (tr + (w + gap) / 2), w, R, outer=(s,), n_lo=12)
@@ -192,7 +198,13 @@ def build_axle(g):
 
 
 # ------------------------------------------------------------------ caisse
+HET = False            # 13/12/2026 : la remorque est la M1000 (het_remorque.py)
+
+
 def build_body(g, hb):
+    if HET:
+        import het_remorque
+        return het_remorque.build_body(g)
     hi = g.hi
     # ---- col de cygne (plateau haut) et col incliné
     g.box((0, 1.14, 2.80), (1.00, 0.12, 1.05), "camo", skip=("-y",), mats={"+y": "tole"})
