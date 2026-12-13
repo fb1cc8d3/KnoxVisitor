@@ -34,6 +34,7 @@ STYLES = {
     "B": dict(geo="fini", peinture="otan", nom="Peinture d'époque"),
     "C": dict(geo="silhouette", peinture="fini", nom="Silhouette"),
     "D": dict(geo="silhouette_detail", peinture="otan", nom="Silhouette détaillée"),
+    "HET": dict(geo="het", peinture="otan", nom="M1070 HET (refonte)"),
 }
 GEO, PEINT = "actuel", "actuel"
 
@@ -44,10 +45,23 @@ OTAN_TONES = ((74, 85, 64), (86, 69, 53), (45, 45, 41))
 OTAN_SEED = 23.0
 OTAN_CATS = {"od": (72, 82, 62), "od2": (58, 64, 50), "tole": (84, 85, 78)}   # vert 383 uni (jantes, châssis)
 FINI_CATS = {"od": (82, 88, 64), "tole": (86, 87, 80)}   # olive uni plus sombre (jantes claires « jouet »), tôle moins claire
+# 13/12/2026 : troisième livrée, sable uni (comme les véhicules de l'armée envoyés au désert) ; même maillage, mêmes
+# uv : seule la peinture change, donc une cuisson par livrée.
+SABLE_CATS = {"od": (160, 141, 108), "od2": (128, 112, 86), "tole": (148, 143, 130)}
 
 # Poids des îles d'uv (convoi_commun.unwrap(weights=...)) : pneus et graisse un peu moins de texels ; les pièces
 # cachées (longerons, réservoirs d'air, support) ont leur propre poids (pièce « uvk », en %).
-UV_WEIGHTS = {"pneu": 0.72, "graisse": 0.8, "tole": 0.8}
+UV_WEIGHTS = {"pneu": 0.90, "graisse": 0.8, "tole": 0.8}   # 12/12/2026 : les pneus prennent plus de texels
+
+
+def _uni_nodes(nt, P):
+    """Peinture unie (livrées 1 et 3) : la teinte de la matière, éclaircie ou assombrie par grandes plages, quelques
+    retouches à bord net ; aucun motif de camouflage (13/12/2026 : les trois livrées partageaient le même motif)."""
+    base = C.CATS["od"][1]
+    lo = C._c(tuple(max(0, v - 9) for v in base))
+    hi = C._c(tuple(min(255, v + 9) for v in base))
+    n = C._noise(nt, P, 0.9, 3.0, 0.55, w=41.0, distortion=0.3)
+    return C._mix(nt, C._smooth(nt, 0.35, 0.65, n), lo, hi)
 
 
 def configure(style, peinture=None):
@@ -57,10 +71,12 @@ def configure(style, peinture=None):
     GEO = s["geo"]
     PEINT = peinture or s["peinture"]
     # le style « actuel » (0.4.0) ne change rien : ni teintes, ni motif
-    for k, col in {"otan": OTAN_CATS, "fini": FINI_CATS}.get(PEINT, {}).items():
+    for k, col in {"otan": OTAN_CATS, "fini": FINI_CATS, "sable": SABLE_CATS}.get(PEINT, {}).items():
         C.CATS[k] = (C.CATS[k][0], col, C.CATS[k][2])
     if PEINT == "otan":
         C.CAMO_FN = otan_nodes
+    else:
+        C.CAMO_FN = _uni_nodes      # 13/12/2026 : olive et sable sont unis, sans motif
     return GEO, PEINT
 
 
@@ -268,13 +284,27 @@ def lerp(a, b, t):
 
 
 def glass_quad(g, pts, out, zone=None, frame=0.022, lift=0.004):
-    """Vitre (pts : 4 coins dans le plan, sens quelconque) et son joint de caoutchouc (4 bandes sombres)."""
+    """Vitre (pts : 4 coins dans le plan, sens quelconque) et son joint de caoutchouc, en vraie matière : quatre barres
+    en relief de 10 mm sur 5 mm (13/12/2026 : c'était de la peinture noire, un trait de feutre au gros plan)."""
     o = C.norm(out)
     L = [C.add(p, C.mul(o, lift)) for p in pts]
     g.quad(L, out, "vitre", zone=zone)
     for i in range(4):
-        a, b = L[i], L[(i + 1) % 4]
-        seam(g, C.add(a, C.mul(o, 0.002)), C.add(b, C.mul(o, 0.002)), o, w=frame)
+        _bar(g, L[i], L[(i + 1) % 4], o, 0.010, 0.005, "noir")
+
+
+def _bar(g, a, b, out, wide, proud, mat):
+    """Barre en relief de a à b : wide de large, proud de haut au-dessus de la face (normale out)."""
+    c = C.mul(C.add(a, b), 0.5)
+    d = C.sub(b, a)
+    o = C.norm(out)
+    h = [abs(d[0]) / 2 + 0.0015, abs(d[1]) / 2 + 0.0015, abs(d[2]) / 2 + 0.0015]
+    main = 0 if abs(d[0]) >= abs(d[1]) and abs(d[0]) >= abs(d[2]) else (1 if abs(d[1]) >= abs(d[2]) else 2)
+    for k in range(3):
+        if k != main:
+            h[k] = wide / 2 if abs(o[k]) > 0.5 else proud / 2
+    c = tuple(c[k] + o[k] * proud / 2 for k in range(3))
+    g.box(c, h, mat, bevel=0.0025)
 
 
 # ------------------------------------------------------------------ pièces communes à A et C
@@ -533,10 +563,12 @@ def door(g, sg, x, z0, z1, y0, y1, win, handle_z, hinge_z):
 
 
 def door_seams(g, sg, x, z0, z1, y0, y1):
-    xs = sg * (x + 0.0135)
+    """Contour de porte en vraie matière : quatre barres de 9 mm de large, 4 mm en relief, couleur de caisse (l'ombre
+    de la marche fait la ligne ; avant le 13/12/2026 c'était de la peinture noire de 26 mm, un trait de feutre)."""
+    xs = sg * (x + 0.002)
     for a, b in (((xs, y1, z0), (xs, y1, z1)), ((xs, y0, z0), (xs, y0, z1)),
                  ((xs, y0, z0), (xs, y1, z0)), ((xs, y0, z1), (xs, y1, z1))):
-        seam(g, a, b, (sg, 0, 0), w=0.026)
+        _bar(g, a, b, (sg, 0, 0), 0.009, 0.004, panel("camo"))
 
 
 # ------------------------------------------------------------------ A et B : même silhouette, mieux faite
@@ -646,7 +678,7 @@ def decals_fini(g):
     g.text("M-994", (0.9535, 1.50, 0.98), (0, 0, -1), (0, -1, 0), 0.09, (1, 0, 0), st)
     # joints : portes, panneau du capot, couvercles
     for sg in (1, -1):
-        door_seams(g, sg, 0.94, 0.10, 1.12, 1.05, 2.15)
+        # 13/12/2026 : plus de joint de porte peint — door() le modèle en relief, l'ombre suffit
         xh = sg * 0.7205
         seam(g, (xh, 1.60, 1.24), (xh, 1.60, 2.96), (sg, 0, 0), w=0.02)
         seam(g, (xh, 0.88, 1.24), (xh, 1.60, 1.24), (sg, 0, 0), w=0.02)
@@ -806,7 +838,7 @@ def decals_silhouette(g):
         g.text("4C 1187", on_hood(sg, 1.32, za), R, (0, -1, 0), 0.07, n, st)
     g.text("M-994", (CAB_C_X + 0.0135, 1.50, 0.78), (0, 0, -1), (0, -1, 0), 0.09, (1, 0, 0), st)
     for sg in (1, -1):
-        door_seams(g, sg, CAB_C_X, -0.30, 0.90, 1.05, 2.22)
+        # 13/12/2026 : plus de joint de porte peint — door() le modèle en relief, l'ombre suffit
         n = hood_n(sg)
         seam(g, on_hood(sg, 1.56, 1.04, 0.0005), on_hood(sg, 1.56, 3.00, 0.0005), n, w=0.02)
         seam(g, on_hood(sg, 1.21, 1.04, 0.0005), on_hood(sg, 1.56, 1.04, 0.0005), n, w=0.02)
@@ -825,6 +857,9 @@ def decals_silhouette(g):
 
 # ------------------------------------------------------------------ points d'entrée (convoi_tracteur.py)
 def build_body(g):
+    if GEO == "het":                      # 13/12/2026 : prototype de la refonte M1070 (het_tracteur.py)
+        import het_tracteur
+        return het_tracteur.build_body(g)
     if GEO == "fini":
         body_fini(g)
         return
@@ -835,4 +870,6 @@ def build_body(g):
 
 
 def build_decals(g):
+    if GEO == "het":
+        return
     (decals_fini if GEO == "fini" else decals_silhouette)(g)

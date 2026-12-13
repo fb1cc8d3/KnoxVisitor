@@ -59,9 +59,11 @@ MODELS = os.path.join(MEDIA, "models_X", "vehicles")
 TEXTURES = os.path.join(MEDIA, "textures", "Vehicles")
 INFOS = os.path.join(HERE, "infos.json")
 BLENDS = HERE        # dossier des .blend (--sortie : ailleurs)
-TEX = 512            # texture finale (le tracteur ; la moitié gauche de la remorque)
-BAKE = 1024          # cuisson à 2x, puis réduction (bords lissés)
+TEX = 1024           # texture finale (le tracteur ; la moitié gauche de la remorque) — 12/12/2026 : « HD »,
+                     # le jeu accepte 256/512/1024/2048 (option « Maximum Vehicle Texture Size »)
+BAKE = 2048          # cuisson à 2x, puis réduction (bords lissés)
 OFFSET = Vector((30.0, 0.0, 0.0))    # roues posées loin de la caisse pendant la cuisson
+_HET = False             # 13/12/2026 : le tracteur est le M1070 (style HET), cotes de convoi_mesures.HET
 
 
 def args():
@@ -158,8 +160,11 @@ def halfb_object(hb, col):
 def wheel_places(key):
     """(modèle, position Blender du centre) pour chaque roue physique : le modèle de la pièce, recentré."""
     r = CM.TRACTOR_R if key == "tracteur" else CM.TRAILER_R
+    phys = CM.PHYS[key]
+    if key == "tracteur" and _HET:                 # 13/12/2026 : cotes et roues du M1070 (docs/het.md)
+        r, phys = CM.HET["tracteur"]["r"], CM.PHYS_HET["tracteur"]
     out = []
-    for wname, (x, z, model, mx) in CM.PHYS[key].items():
+    for wname, (x, z, model, mx) in phys.items():
         out.append((model.lower(), Vector(C.to_blender((x + mx, r, z)))))
     return out
 
@@ -493,7 +498,9 @@ def main():
     global MODELS, TEXTURES, INFOS, BLENDS
     cmds, opts = args()
     cmds = cmds or ["tout"]
-    style = opt(opts, "--style", "B")   # 0.5.0 : version B « Peinture d'époque », choisie par le joueur le 03/12/2026
+    style = opt(opts, "--style", "B")
+    global _HET
+    _HET = (style == "HET")   # 0.5.0 : version B « Peinture d'époque », choisie par le joueur le 03/12/2026
     seule = cmds == ["remorque"]        # --peinture : celle de la remorque quand on ne fait qu'elle
     PEINT["tracteur"] = None if seule else opt(opts, "--peinture")
     # 0.5.0 : « Tout en OTAN », choisie par le joueur le 04/12/2026 ; « actuel » refait la remorque de la 0.4.0

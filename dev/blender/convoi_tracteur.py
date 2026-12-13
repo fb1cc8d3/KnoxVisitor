@@ -108,15 +108,21 @@ def ring(g, T, x, r0, r1, s, n=36):
 
 def build_wheel(g):
     """Roue avant simple, jante des deux côtés (même modèle à gauche et à droite)."""
-    tire(g, 0.0, CM.TRACTOR_FRONT_W, R, outer=(1, -1))
+    if STYLE == "HET":                    # 13/12/2026 : la roue du M1070 (rayon 0,62)
+        import het_tracteur
+        return het_tracteur.build_wheel(g)
+    tire(g, 0.0, CM.TRACTOR_FRONT_W, R, outer=(1, -1), n_lo=22)   # 12/12/2026 : silhouette plus ronde
 
 
 def build_axle(g):
     """Essieu arrière entier : une paire jumelée de chaque côté (x = +-0,80), tube et nez de pont (axe X)."""
+    if STYLE == "HET":
+        import het_tracteur
+        return het_tracteur.build_axle(g)
     w, gap, tr = CM.TRACTOR_DUAL_W, CM.DUAL_GAP, CM.TRACTOR_TRACK
     for s in (1, -1):
-        tire(g, s * (tr + (w + gap) / 2), w, R, outer=(s,))
-        tire(g, s * (tr - (w + gap) / 2), w, R, outer=(), rim=False)
+        tire(g, s * (tr + (w + gap) / 2), w, R, outer=(s,), n_lo=22)
+        tire(g, s * (tr - (w + gap) / 2), w, R, outer=(), rim=False, n_lo=22)
     inner = tr - w - gap / 2 - 0.01
     g.cyl((-inner, 0, 0), (inner, 0, 0), 0.07, "acier2", n=6 if not g.hi else 16, caps=(False, False))
     g.cyl((-0.16, 0, 0), (0.16, 0, 0), 0.17, "od2", n=8 if not g.hi else 24)
@@ -296,8 +302,9 @@ def seam(g, a, b, out, w=0.009):
     d = (d[0] / L, d[1] / L, d[2] / L)
     s = (out[1] * d[2] - out[2] * d[1], out[2] * d[0] - out[0] * d[2], out[0] * d[1] - out[1] * d[0])
     lift = (out[0] * 0.004, out[1] * 0.004, out[2] * 0.004)
+    w = w * 0.55                                    # 13/12/2026 : plus fin (le noir pur faisait un trait de feutre)
     q = [tuple(p[i] + lift[i] + k * s[i] * w / 2 for i in range(3)) for p, k in ((a, -1), (b, -1), (b, 1), (a, 1))]
-    g.quad(q, out, "noir")
+    g.quad(q, out, "od2")
 
 
 def build_decals(g):

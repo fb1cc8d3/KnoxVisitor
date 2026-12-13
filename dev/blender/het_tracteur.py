@@ -73,7 +73,7 @@ def build_body(g):
     for sg in (1, -1):
         x0, x1 = (0.05, 1.10) if sg > 0 else (-1.10, -0.05)
         g.quad([(x0, 1.55, CAB_Z[1] + 0.012), (x1, 1.55, CAB_Z[1] + 0.012),
-                (x1, 2.86, CAB_Z[1] - 0.13), (x0, 2.86, CAB_Z[1] - 0.13)], (0, 0.12, 1), "vitre", zone="win_F")
+                (x1, 2.86, CAB_Z[1] - 0.13), (x0, 2.86, CAB_Z[1] - 0.13)], (0, 0.12, 1), "vitre", zone="windshield")
     g.box((0, CAB_TOP + 0.06, CAB_Z[1] - 0.04), (HALF + 0.02, ROOF / 2, 0.06), "od2", bevel=0.012)
     # ---- toit : bandeau et galerie
     g.box((0, CAB_TOP + ROOF / 2, (CAB_Z[0] + CAB_Z[1]) / 2), (HALF, ROOF / 2, (CAB_Z[1] - CAB_Z[0]) / 2),
