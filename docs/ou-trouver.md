@@ -216,10 +216,19 @@ Quand un joueur arrive **à 3 cases de la caisse** (au même étage), le serveur
 On ne reçoit pas un deuxième Rayon ou une deuxième Lame, même après un arrêt brutal : ce qui est donné est noté deux
 fois, dans les données du site et dans la caisse elle-même.
 
-**Les autres caisses du site** : matériel ordinaire de l'armée (masque à gaz et filtres, pansements, corde,
-barbelés, ruban adhésif, piles, eau, conserves, lampe torche) ; **tente médicale** : 2 pansements, des lingettes
-alcoolisées, une aiguille de suture, des gants chirurgicaux ; **caisse J-07** du poste (L) : la **Note de l'armée du
-6 juillet 1993**, le **Cahier de l'opérateur radio** (0.5.0), 2 piles et une lampe torche ; **casiers du poste** (L) : 2 pansements et une bouteille d'eau.
+**Les autres caisses du site** (0.5.10, munitions corrigées en 0.5.11) : trois lots de l'armée, posés tour à tour.
+
+| Lot | Contenu |
+|---|---|
+| **Caisse 1** | fusil d'assaut, un chargeur M16 (vide), une boîte de cartouches 5,56, masque à gaz et 2 filtres, 3 pansements |
+| **Caisse 2** | pistolet et son chargeur (vide), une boîte de cartouches 9 mm, gilet pare-balles de l'armée, sac ALICE, corde, 2 barbelés, ruban adhésif, 2 piles |
+| **Caisse 3** | casque de l'armée, veste et pantalon de camouflage verts, rangers, 2 bouteilles d'eau, 2 conserves de maïs, lampe torche |
+| **Casiers du poste** (L) | 2 pansements, une bouteille d'eau, casque de l'armée, gilet pare-balles |
+
+Sur un site L, cela fait 7 caisses 1, 6 caisses 2 et 6 caisses 3 (essai au banc du 13/12/2026). **Tente médicale** :
+2 pansements, des lingettes alcoolisées, une aiguille de suture, des gants chirurgicaux ; **caisse J-07** du poste
+(L) : la **Note de l'armée du 6 juillet 1993**, le **Cahier de l'opérateur radio** (0.5.0), 2 piles et une lampe
+torche.
 
 ## Les papiers dans le butin
 

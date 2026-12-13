@@ -537,13 +537,16 @@ end
 -- position militaire tenue par 40 à 180 soldats : les caisses donnent maintenant ce qu'un camp laisse derrière lui —
 -- fusils et munitions, pistolet et chargeur, gilet pare-balles, casque, tenue de combat complète, sac ALICE. Noms
 -- d'objets vérifiés dans les scripts du jeu (42.22.2) ; rien d'inventé.
+-- 0.5.11 : 556Bullets et Bullets9mm sont des cartouches à l'unité (0,035 et 0,02 kg), pas des boîtes, et le fusil
+-- (MagazineType Base.556Clip) n'avait pas de chargeur : une boîte de 5,56 et un chargeur M16 avec le fusil, la boîte
+-- de 9 mm passe avec le pistolet ; veste de camouflage verte, comme le pantalon (la désert jurait avec lui).
 S.CRATE_LOOT = {
-    crate1 = { { "Base.AssaultRifle", 1 }, { "Base.556Bullets", 2 }, { "Base.Bullets9mm", 2 },
+    crate1 = { { "Base.AssaultRifle", 1 }, { "Base.556Clip", 1 }, { "Base.556Box", 1 },
                { "Base.Hat_GasMask", 1 }, { "Base.GasmaskFilter", 2 }, { "Base.Bandage", 3 } },
-    crate2 = { { "Base.Pistol", 1 }, { "Base.9mmClip", 1 }, { "Base.Vest_BulletArmy", 1 },
+    crate2 = { { "Base.Pistol", 1 }, { "Base.9mmClip", 1 }, { "Base.Bullets9mmBox", 1 }, { "Base.Vest_BulletArmy", 1 },
                { "Base.Bag_ALICEpack_Army", 1 }, { "Base.Rope", 1 }, { "Base.BarbedWire", 2 },
                { "Base.DuctTape", 1 }, { "Base.Battery", 2 } },
-    crate3 = { { "Base.Hat_Army", 1 }, { "Base.Jacket_ArmyCamoDesert", 1 }, { "Base.Trousers_CamoGreen", 1 },
+    crate3 = { { "Base.Hat_Army", 1 }, { "Base.Jacket_ArmyCamoGreen", 1 }, { "Base.Trousers_CamoGreen", 1 },
                { "Base.Shoes_ArmyBoots", 1 }, { "Base.WaterBottle", 2 }, { "Base.CannedCorn", 2 },
                { "Base.HandTorch", 1 } },
     -- casiers du poste : la tenue de rechange du soldat

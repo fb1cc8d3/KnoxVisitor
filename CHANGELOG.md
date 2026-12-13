@@ -2,6 +2,45 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.5.11 — 13/12/2026 (le fusil du camp a son chargeur et ses munitions)
+
+L'essai de la 0.5.10 au banc (13/12/2026, site L : 7 caisses 1, 6 caisses 2, 6 caisses 3) a montré que les caisses
+étaient posées exactement comme prévu, mais que le butin ne servait pas : `Base.556Bullets` et `Base.Bullets9mm` sont
+des **cartouches à l'unité**, pas des boîtes. La caisse 1 donnait donc un fusil d'assaut **sans chargeur** et deux
+cartouches, et le pistolet de la caisse 2 n'avait rien à mettre dans son chargeur. La veste de camouflage désert
+allait aussi avec un pantalon vert.
+
+Rien d'autre ne change : le site, le camp, la tente médicale, les caisses J-07 et K-7. Les caisses déjà posées dans
+un monde gardent ce qu'elles avaient ; le nouveau butin vaut pour les caisses posées après la mise à jour (site
+neuf, ou coin du site pas encore chargé).
+
+### Ce qui change pour les joueurs
+
+- **Caisse 1** : fusil d'assaut, **un chargeur M16** et **une boîte de cartouches 5,56**, masque à gaz et deux
+  filtres, trois pansements.
+- **Caisse 2** : pistolet et son chargeur, **une boîte de cartouches 9 mm** (avant : deux cartouches dans la caisse
+  1), gilet pare-balles, sac ALICE, corde, barbelés, ruban adhésif, piles.
+- **Caisse 3** : la veste de camouflage est **verte**, comme le pantalon.
+
+### Technique
+
+- `KV_SiteServer.lua` : `S.CRATE_LOOT` (crate1 : `556Clip`, `556Box` ; crate2 : `Bullets9mmBox` ; crate3 :
+  `Jacket_ArmyCamoGreen`). Noms vérifiés dans les scripts du jeu 42.22.2 (`find_item` de pz-modkit).
+- `docs/ou-trouver.md` : le contenu des trois lots et des casiers, qui n'avait pas suivi la 0.5.10.
+- `dev/test_site.lua` (51 cas) et `dev/test_core.lua` (16 cas) : verts. Lint de pz-modkit 0.5.89 : aucune erreur.
+
+### Tests en jeu
+
+Sur le banc de pz-modkit, le 13/12/2026, site L (sonde des caisses, et une sonde qui vérifie, pour chaque arme à feu
+d'une caisse, que son chargeur et une boîte de cartouches de son calibre sont dans la même caisse) :
+
+- ✅ **Serveur dédié** (endroit I, 38 conteneurs) : 7 caisses 1, 6 caisses 2, 6 caisses 3, 2 casiers, comme le code ;
+  13 armes sur 13 complètes (fusil + chargeur M16 + boîte de 5,56 ; pistolet + chargeur + boîte de 9 mm), les mêmes
+  au serveur, chez bob et chez alice ; aucune erreur Lua.
+- ✅ **Partie hébergée** (endroit I) : pareil chez l'hôte et chez alice ; aucune erreur Lua.
+- ✅ **Solo** (endroit H) : 12 armes sur 12 complètes, veste verte ; aucune erreur Lua.
+- Tente médicale, J-07 et K-7 inchangées dans les trois modes.
+
 ## 0.5.10 — 12/12/2026 (le camp de la zone Juliette donne du matériel militaire)
 
 Une position tenue par 40 à 180 soldats laissait des caisses presque vides : un masque à gaz, de la corde, des

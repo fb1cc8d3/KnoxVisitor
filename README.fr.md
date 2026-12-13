@@ -12,7 +12,7 @@ Trouvez le rapport qui mène au site du crash, traversez un camp de l'armée ten
 volant du convoi qui emportait l'autre moitié de la soucoupe, et rapportez chez vous les trois objets des visiteurs :
 le **Rayon**, la **Lame** et le **Cœur du Visiteur**. Sept papiers racontent ce qui s'est passé cette nuit-là.
 
-Version **0.5.10** · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.5.11** · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -36,8 +36,8 @@ Les cinq d'un coup : [la collection de la série Knox](https://steamcommunity.co
 - **Trouvez** le rapport de la Zone Juliette dans le butin de l'armée ou de la police : il marque le site sur la carte.
 - **Explorez** le site du crash, un seul par monde : un camp de l'armée abandonné, la soucoupe cassée en 3D, et 40 à
   180 zombies, tous militaires.
-- **Fouillez** les caisses et les casiers du camp : fusil d'assaut et munitions, pistolet et chargeur, gilet
-  pare-balles, casque, tenue de combat complète, sac ALICE.
+- **Fouillez** les caisses et les casiers du camp : fusil d'assaut avec chargeur, pistolet et chargeur, une boîte
+  de cartouches pour chacun, gilet pare-balles, casque, tenue de combat complète, sac ALICE.
 - **Récupérez** dans la caisse « pièces à conviction K-7 » les trois objets du Visiteur, qui ne s'usent pas.
 - **Emmenez** le convoi de l'armée, avec l'autre moitié de la soucoupe sanglée sur la remorque.
 - **Suivez** à la radio, sur 243,0 MHz, la balise de détresse d'un aviateur disparu.
