@@ -78,3 +78,25 @@ du convoi (`KV_SitePlan`, `KV_Convoy`) devient une place sur la route, à revoir
 | 2 | `convoi_mesures.py` réécrit + prototype de silhouette du tracteur (géométrie seule, 3 propositions) | à faire |
 | 3 | Détail et cuisson du tracteur, puis de la M1000 (col hydraulique, 5 essieux) | à faire |
 | 4 | Intégration : `KV_Convoy.txt`, plan du site, moitié B, livrées, version 0.6.0 | à faire |
+
+## Reprise : les quatre gestes qui restent (état du 13/12/2026)
+
+Les deux modèles se construisent, se cuisent et se rendent déjà (`convoi.py -- tracteur --style=HET` et
+`-- remorque --style=HET`). Ce qui reste, avec l'endroit exact à toucher :
+
+1. **La moitié B en travers sur le tablier.** `convoi.py`, `halfb_object()` : la moitié B est lue dans
+   `dev/soucoupe/sources/demi_b_v1.x` et posée dans le repère de la remorque. Il faut lui appliquer une rotation de
+   90° autour de y (l'axe du véhicule) et la remonter de 0,28 m : le tablier du HET est à 0,78 m contre 0,50 m avant.
+   Prévoir aussi les cales et les chaînes : elles sont lues sur le profil de la moitié, donc à refaire après la
+   rotation.
+2. **Le cadrage des rendus.** `convoi_mesures.py`, le bloc `BOX` (boîtes ★) : c'est lui qui cadre `rendus.py`,
+   `rendus_variantes.py` et `rendus_remorque.py`. À réécrire aux cotes du HET — tracteur 9,10 × 2,59 × 3,00, remorque
+   14,63 × 3,05. Tant que ce n'est pas fait, tous les rendus coupent l'avant du tracteur et l'arrière de la remorque.
+3. **`KV_Convoy.txt`.** Quatre roues physiques par véhicule (le jeu n'en accepte pas plus) : deux directeurs + un
+   bogie arrière pour le tracteur, deux bogies pour la remorque (positions dans `CM.PHYS_HET`) ; `extents` 9,10 × 2,59
+   × 3,00 et 14,63 × 3,05 ; l'attache `trailer` à la nouvelle hauteur de sellette (1,55 m). Puis relancer
+   `python3 dev/blender/convoi_mesures.py` : le contrôle doit repasser au vert.
+4. **La pose sur la route, cap au sud.** `KV_SitePlan.lua` et `KV_Convoy.lua` : la case réservée du convoi quitte le
+   camp pour une place sur la route, le convoi aligné cap au sud, sans manœuvre possible.
+
+Ensuite : CHANGELOG, README (le convoi, les livrées), `docs/technique.md`, et la version **0.6.0**.
