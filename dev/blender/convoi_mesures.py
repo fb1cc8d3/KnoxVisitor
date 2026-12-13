@@ -17,6 +17,48 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 SCRIPT = os.path.join(ROOT, "mod", "Contents", "mods", "KnoxVisitor", "42", "media", "scripts", "KnoxVisitor",
                       "KV_Convoy.txt")
 
+# ------------------------------------------------------------------ M1070 HET + M1000 (refonte, 13/12/2026)
+# Étape 2 de docs/het.md : les cotes du nouveau convoi, à côté des anciennes qui restent en service tant que les
+# constructeurs ne sont pas refaits. Rien ici ne remplace FIFTH_Z / PHYS : le convoi M-994 continue de se construire.
+# Cotes réelles (1 case = 1 m) ; les positions en z sont dans le repère du script, +z vers l'avant, origine au milieu
+# du tracteur, et seront à ajuster quand les modèles existeront.
+HET = {
+    "tracteur": {
+        "longueur": 9.10, "largeur": 2.59, "hauteur": 3.00,
+        "r": 0.62,                          # pneus 16.00 R20 (49 pouces), rayon
+        "z_essieux": (3.60, 2.18, -0.95, -2.37),   # 2 avant directeurs, 2 arrière
+    },
+    "remorque": {
+        "longueur": 14.63, "largeur": 3.05,
+        "r": 0.50,
+        "z_essieux": (-8.20, -9.60, -11.00, -12.40, -13.80),   # 5 essieux, en 2 + 3
+        "col_z": (1.60, 4.20),              # col de cygne hydraulique
+        "tablier_y": (0.62, 0.78),          # dessus du tablier : plus haut que l'ancien (0,50)
+    },
+    "sellette_y": 1.55,                     # dessus de la sellette du M1070 (contre 1,02 aujourd'hui)
+    "attelage_longueur": 23.73,
+}
+
+# Roues physiques du nouveau convoi : le script du jeu n'en accepte que QUATRE par véhicule (KV_Convoy.txt,
+# BaseVehicle : quatre roues). Huit positions de roues tiennent donc sur quatre roues physiques, comme aujourd'hui un
+# essieu entier tient sur une roue décalée en x.
+#   tracteur : avant gauche/droit = le premier essieu directeur, arrière gauche/droit = un bogie des deux essieux ;
+#   remorque : gauche/droite = un bogie de cinq essieux (le modèle d'essieu porte les cinq).
+PHYS_HET = {
+    "tracteur": {
+        "FrontLeft": (1.295, 3.60, "Wheel", 0.0),
+        "FrontRight": (-1.295, 3.60, "Wheel", 0.0),
+        "RearLeft": (1.10, -0.95, "Axle", -1.10),
+        "RearRight": (-1.10, -2.37, "Axle", 1.10),
+    },
+    "remorque": {
+        "FrontLeft": (1.20, -8.20, "Wheel", 0.0),
+        "FrontRight": (-1.20, -8.20, "Wheel", 0.0),
+        "RearLeft": (1.20, -11.00, "Axle", -1.20),
+        "RearRight": (-1.20, -13.80, "Axle", 1.20),
+    },
+}
+
 # ------------------------------------------------------------------ ★ attaches et roues
 FIFTH_Z, FIFTH_Y = -1.70, 1.02          # sellette du tracteur : dessus de la sellette dessinée
 KINGPIN_Z, KINGPIN_Y = 3.30, 1.02       # pivot de la remorque : dessous du col de cygne dessiné
