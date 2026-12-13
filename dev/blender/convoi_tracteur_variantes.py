@@ -35,6 +35,10 @@ STYLES = {
     "C": dict(geo="silhouette", peinture="fini", nom="Silhouette"),
     "D": dict(geo="silhouette_detail", peinture="otan", nom="Silhouette détaillée"),
     "HET": dict(geo="het", peinture="otan", nom="M1070 HET (refonte)"),
+    # 13/12/2026 : le M1070A0 refait d'après les photos du vrai camion (m1070.py), trois versions à faire choisir
+    "M1070A": dict(geo="m1070", peinture="otan", nom="M1070A0 — Fidèle 1992", m1070="A"),
+    "M1070B": dict(geo="m1070", peinture="otan", nom="M1070A0 — En mission", m1070="B"),
+    "M1070C": dict(geo="m1070", peinture="otan", nom="M1070A0 — Lisible en jeu", m1070="C"),
 }
 GEO, PEINT = "actuel", "actuel"
 
@@ -70,6 +74,9 @@ def configure(style, peinture=None):
     s = STYLES[style]
     GEO = s["geo"]
     PEINT = peinture or s["peinture"]
+    if s.get("m1070"):
+        import m1070
+        m1070.configure(s["m1070"])
     # le style « actuel » (0.4.0) ne change rien : ni teintes, ni motif
     for k, col in {"otan": OTAN_CATS, "fini": FINI_CATS, "sable": SABLE_CATS}.get(PEINT, {}).items():
         C.CATS[k] = (C.CATS[k][0], col, C.CATS[k][2])
@@ -857,6 +864,9 @@ def decals_silhouette(g):
 
 # ------------------------------------------------------------------ points d'entrée (convoi_tracteur.py)
 def build_body(g):
+    if GEO == "m1070":                    # 13/12/2026 : le M1070A0 d'après les photos (m1070.py)
+        import m1070
+        return m1070.build_body(g)
     if GEO == "het":                      # 13/12/2026 : prototype de la refonte M1070 (het_tracteur.py)
         import het_tracteur
         return het_tracteur.build_body(g)
@@ -870,6 +880,9 @@ def build_body(g):
 
 
 def build_decals(g):
+    if GEO == "m1070":
+        import m1070
+        return m1070.build_decals(g)
     if GEO == "het":
         return
     (decals_fini if GEO == "fini" else decals_silhouette)(g)

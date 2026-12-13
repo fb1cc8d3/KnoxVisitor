@@ -165,6 +165,9 @@ def wheel_places(key):
         r, phys = CM.HET["remorque"]["r"], CM.PHYS_HET["remorque"]
     if key == "tracteur" and _HET:                 # 13/12/2026 : cotes et roues du M1070 (docs/het.md)
         r, phys = CM.HET["tracteur"]["r"], CM.PHYS_HET["tracteur"]
+    if key == "tracteur" and TR.STYLE.startswith("M1070"):     # le M1070A0 d'après les photos (m1070.py)
+        import m1070
+        r, phys = m1070.R, m1070.PHYS
     out = []
     for wname, (x, z, model, mx) in phys.items():
         out.append((model.lower(), Vector(C.to_blender((x + mx, r, z)))))

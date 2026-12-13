@@ -108,6 +108,9 @@ def ring(g, T, x, r0, r1, s, n=36):
 
 def build_wheel(g):
     """Roue avant simple, jante des deux côtés (même modèle à gauche et à droite)."""
+    if STYLE.startswith("M1070"):         # 13/12/2026 : le M1070A0 d'après les photos (m1070.py)
+        import m1070
+        return m1070.build_wheel(g)
     if STYLE == "HET":                    # 13/12/2026 : la roue du M1070 (rayon 0,62)
         import het_tracteur
         return het_tracteur.build_wheel(g)
@@ -116,6 +119,9 @@ def build_wheel(g):
 
 def build_axle(g):
     """Essieu arrière entier : une paire jumelée de chaque côté (x = +-0,80), tube et nez de pont (axe X)."""
+    if STYLE.startswith("M1070"):
+        import m1070
+        return m1070.build_axle(g)
     if STYLE == "HET":
         import het_tracteur
         return het_tracteur.build_axle(g)
