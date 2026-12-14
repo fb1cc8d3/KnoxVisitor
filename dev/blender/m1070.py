@@ -52,7 +52,7 @@ Y_CAB0, Y_ROOF = 1.40, 3.34
 FENDER_Y = 1.50
 FIFTH_Z, FIFTH_Y = -2.05, 1.55          # sellette : dessus à 1,55 m
 # Roues physiques (4 au plus) pour convoi.wheel_places : essieu avant, premier et dernier essieu du groupe arrière.
-# L'essieu du milieu n'a pas de roue physique : à régler à l'intégration (KV_Convoy.txt).
+# L'essieu du milieu n'a pas de roue physique : il est dessiné, fixe, dans la caisse (build_body).
 PHYS = {
     "FrontLeft": (TRACK, Z_AXLES[0], "Wheel", 0.0),
     "FrontRight": (-TRACK, Z_AXLES[0], "Wheel", 0.0),
@@ -84,16 +84,20 @@ def build_wheel(g):
     tire(g, 0.0, TW, R, outer=(1, -1), n_lo=22)
 
 
-def build_axle(g):
-    """Un essieu entier : un pneu de chaque côté (x = +-TRACK), tube et nez de pont."""
+def build_axle(g, y=0.0, z=0.0):
+    """Un essieu entier : un pneu de chaque côté (x = +-TRACK), tube et nez de pont. Centré sur (0, y, z) : (0, 0, 0)
+    pour le modèle de la pièce, (0, R, z) pour l'essieu fixe dessiné dans la caisse."""
     from convoi_tracteur import tire
+
+    def M(p):
+        return (p[0], p[1] + y, p[2] + z)
     for s in (1, -1):
-        tire(g, s * TRACK, TW, R, outer=(s,), n_lo=22)
+        tire(g, s * TRACK, TW, R, outer=(s,), n_lo=22, M=M)
     inner = TRACK - TW / 2 - 0.02
-    g.cyl((-inner, 0, 0), (inner, 0, 0), 0.085, "acier2", n=16 if g.hi else 6, caps=(False, False))
-    g.cyl((-0.20, 0, 0), (0.20, 0, 0), 0.21, "od2", n=24 if g.hi else 8)
+    g.cyl((-inner, y, z), (inner, y, z), 0.085, "acier2", n=16 if g.hi else 6, caps=(False, False))
+    g.cyl((-0.20, y, z), (0.20, y, z), 0.21, "od2", n=24 if g.hi else 8)
     if g.hi:
-        g.cyl((-0.20, 0, 0.0), (-0.20, 0, 0.26), 0.07, "od2", n=12)      # entrée de pont
+        g.cyl((-0.20, y, z), (-0.20, y, z + 0.26), 0.07, "od2", n=12)    # entrée de pont
 
 
 # ------------------------------------------------------------------ caisse
@@ -322,6 +326,10 @@ def build_body(g):
     tanks(g)
     behind_cab(g)
     rear(g)
+    # 13/12/2026 : l'essieu du milieu du groupe arrière n'a pas de roue physique (le jeu n'en prend que quatre) ; il est
+    # dessiné dans la caisse, fixe, comme les essieux 2 et 4 de la M1000. Sans lui, le jeu montrait un trou entre les
+    # deux essieux qui tournent.
+    build_axle(g, R, Z_AXLES[2])
     if VARIANT == "B":
         mission_load(g)
 

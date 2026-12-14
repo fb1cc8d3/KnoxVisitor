@@ -31,13 +31,21 @@
 -- 0.4.0 (essai du joueur du 02/12/2026 : « une zone militaire très sécurisée ») : plus de dortoir brûlé (ses murs
 --   et ses deux tas de cendres), plus de pick-up brûlé dans le parc, le grillage nord est réparé (plus de morceaux
 --   brûlés là où la moitié B a glissé ; la trace de la glissade reste) ; la zone du dortoir devient « COUR ».
+-- 0.6.0 (convoi refait : M1070 + M1000, 22,2 cases attelé au lieu de 14,9) : la place du convoi passe de 18 à 23 cases,
+--   v = 27 à 49 au lieu de 27 à 44 : au nord, l'entrée du site L (grillage en v = 26) ne laisse rien de plus ; le
+--   pare-chocs avance donc de 45 à 50, au bout de la piste, l'avant vers la route (décision du joueur du 13/12/2026 :
+--   le convoi est posé cap vers la route, sans manœuvre). Elle s'écarte aussi de la piste (u = -7 à -4 au lieu de -5
+--   à -2) : à I, la piste tourne en diagonale vers l'ouest à v = 48 et passait sous l'avant du tracteur ; à A (en
+--   miroir), le barrage de police garde sa voiture. Le bas-côté ouest est nettoyé de u = -10 à 3 et jusqu'à v = 49
+--   (clear[2]). La moitié B est vers v = 33 à 40 : la zone « LA CHARGE » la suit, des deux côtés de la remorque
+--   (u = -10 à -1, v = 31 à 41) ; la zone « CONVOI » couvre la nouvelle place.
 
 KnoxVisitor = KnoxVisitor or {}
 KnoxVisitor.Site = KnoxVisitor.Site or {}
 
 KnoxVisitor.Site.POST = {
     name = "listening_post", zombies = 60,
-    clear = { { 4, 26, 29, 47 }, { -8, 26, 3, 47 } },
+    clear = { { 4, 26, 29, 47 }, { -10, 26, 3, 49 } },
     floors = {
         ruts = { 8,36,8,37,9,36,9,37,10,36,10,37,11,36,11,37,12,36,12,37,13,36,13,37,14,36,14,37,15,36,15,37,16,36,16,37,17,36,17,37 },
         road = { 2,38,2,39,2,40,2,41,2,42,2,43,2,44,3,38,3,39,3,40,3,41,3,42,3,43,3,44,4,38,4,39,4,40,4,41,4,42,4,43,4,44,5,38,5,39,5,40,5,41,5,42,5,43,5,44 },
@@ -106,11 +114,11 @@ KnoxVisitor.Site.POST = {
         {"fence_cl",7,41,"W"}, {"fence_cl",29,41,"W"}, {"fence_cl",7,42,"W"}, {"fence_cl",29,42,"W"}, {"fence_cl",7,43,"W"}, {"fence_cl",29,43,"W"}, {"fence_cl",7,44,"W"}, {"fence_cl",29,44,"W"},
         {"fence_cl",7,45,"W"}, {"fence_cl",29,45,"W"}, {"fence_cl",7,46,"W"}, {"fence_cl",29,46,"W"}
     },
-    truck = { prop = "truckV1", front = { -3.50, 45.00 }, heading = "S", length = 18, width = 4 },
+    truck = { prop = "truckV1", front = { -5.50, 50.00 }, heading = "S", length = 23, width = 4 },
     zones = {
-        { "ArmyCamoGreen", -6, 28, 6, 45, 10, "CONVOI" },
-        { "HazardSuit", -7, 30, 0, 38, 3, "LA CHARGE" },
-        { "ArmyServiceUniform", -7, 30, 0, 38, 1, "LA CHARGE" },
+        { "ArmyCamoGreen", -10, 27, 6, 47, 10, "CONVOI" },
+        { "HazardSuit", -10, 31, -1, 41, 3, "LA CHARGE" },
+        { "ArmyServiceUniform", -10, 31, -1, 41, 1, "LA CHARGE" },
         { "ArmyCamoGreen", -6, 45, 6, 47, 5, "BARRAGE" },
         { "ArmyCamoGreen", 5, 33, 9, 41, 6, "PORTAIL DU POSTE" },
         { "ArmyServiceUniform", 9, 28, 14, 34, 3, "SALLE RADIO" },

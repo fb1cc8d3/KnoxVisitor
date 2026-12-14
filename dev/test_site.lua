@@ -3205,10 +3205,11 @@ scenario("soucoupe : lot « soucoupe » case par case, groupes au choix ; repli 
         local KVp = sp.env.KnoxVisitor
         local pp = planOf(sp)
         check(pp.truck == "props" and pp.convoy, spot .. " : convoi = l'accessoire du camion (pas de véhicules du mod)")
-        -- pare-chocs : case (-4, 44) du poste (front -3,50 / 45,00, vers le sud, garé sur le bas-côté ouest de la piste :
-        -- revue M-6) ; en miroir à A : case (4, 44) ; tournée avec le site
+        -- pare-chocs : case (-6, 49) du poste (front -5,50 / 50,00, vers le sud, garé sur le bas-côté ouest de la piste :
+        -- revue M-6 ; 0.6.0 : deux colonnes de la piste et au bout du poste, le convoi fait 22 cases) ; en miroir à A :
+        -- case (6, 49) ; tournée avec le site
         local P = KVp.Site.Plan
-        local fx, fy = pp.world(spot == "A" and 4 or -4, 44)
+        local fx, fy = pp.world(spot == "A" and 6 or -6, 49)
         check(pp.convoy.front[1] == fx and pp.convoy.front[2] == fy, spot .. " : pare-chocs sur la case du poste")
         check(pp.convoy.heading == P.rotDir(pp.side, "S"), spot .. " : le camion regarde la route (sud du poste)")
         check(KVp.Props.heading("truckV1", pp.convoy.rot) == pp.convoy.heading, spot .. " : rotation = sens de marche (Props.rotFor)")
@@ -3265,8 +3266,8 @@ scenario("soucoupe : lot « soucoupe » case par case, groupes au choix ; repli 
     local tr, tl = convoyOf(sv)
     check(pv.truck == "vehicles" and #(pieces(sv, "KV_prop")) == 0, "véhicules du mod : pas d'accessoire")
     local hS = sv.env.KnoxVisitor.Site.server.HEADINGS[pv.convoy.heading]
-    check(#tr == 1 and #tl == 1 and (tr[1]._x - tl[1]._x) * hS[1] + (tr[1]._y - tl[1]._y) * hS[2] == 5,
-        "tracteur devant (vers la route), remorque 5 cases derrière")
+    check(#tr == 1 and #tl == 1 and (tr[1]._x - tl[1]._x) * hS[1] + (tr[1]._y - tl[1]._y) * hS[2] == 9,
+        "tracteur devant (vers la route), remorque 9 cases derrière (0.6.0 ; 5 jusqu'à la 0.5)")
     -- la moitié B ailleurs : seulement A et D au cratère (CRATER_GROUPS)
     resetWorld()
     SANDBOX.SiteSize = 1
@@ -4568,7 +4569,7 @@ scenario("convoi 0.2.0 : posé, tourné juste, attelé par le serveur, état de 
         check(T:getVehicleTowing() == R and R:getVehicleTowedBy() == T and T._towAtt[1] == "trailer" and T._towAtt[2] == "trailer",
             spot .. " : attelés par le serveur, sellette sur pivot")
         check(T._md.KV_site and R._md.KV_site and logged(solo, "hitched"), spot .. " : marqués KV_site ; « hitched » dans le journal")
-        local front = (T._x * h[1] + T._y * h[2]) + 3.34
+        local front = (T._x * h[1] + T._y * h[2]) + S.CONVOY.front
         local line = unit.fx * h[1] + unit.fy * h[2]
         check(front <= line + 1e-9 and front > line - 1, spot .. " : l'avant du tracteur au plus sur la ligne du pare-chocs")
         footprintInLane(spot, solo, unit, { T, R })
@@ -4691,8 +4692,8 @@ scenario("convoi 0.2.0 : posé, tourné juste, attelé par le serveur, état de 
     for _, q in ipairs(queued) do sd:fire("OnClientCommand", q[2], q[3], q[1], q[4]) end
     sd:advance(1)
     local trD, tlD = convoyOf(sd)
-    check(#trD == 1 and #tlD == 1 and trD[1]:getVehicleTowing() == tlD[1] and trD[1]._x == 100 and trD[1]._y == 96
-        and tlD[1]._y == 91, "debug (solo) : convoi attelé, l'avant du tracteur à la case visée, vers le sud")
+    check(#trD == 1 and #tlD == 1 and trD[1]:getVehicleTowing() == tlD[1] and trD[1]._x == 100 and trD[1]._y == 95
+        and tlD[1]._y == 86, "debug (solo) : convoi attelé, l'avant du tracteur à la case visée, vers le sud")
     check(#pd._said == 1 and pd._said[1]:find("hitched", 1, true), "debug (solo) : le personnage dit le résultat")
     -- 0.4.0 : le tracteur seul, puis la remorque seule (essai de conduite)
     local alone = {}
@@ -4753,7 +4754,7 @@ scenario("convoi 0.2.0 : posé, tourné juste, attelé par le serveur, état de 
     adm.env.sendClientCommand(adm.players[1], "KnoxVisitor", "convoyDebug", { x = 100, y = 100, heading = "E" })
     flush()
     local trA, tlA = convoyOf(srv)
-    check(#trA == 1 and #tlA == 1 and trA[1]:getVehicleTowing() == tlA[1] and trA[1]._x == 96 and tlA[1]._x == 91 and trA[1]._yaw == 90,
+    check(#trA == 1 and #tlA == 1 and trA[1]:getVehicleTowing() == tlA[1] and trA[1]._x == 95 and tlA[1]._x == 86 and trA[1]._yaw == 90,
         "debug (administrateur) : convoi attelé vers l'est, posé par le serveur")
     local seenA = clientSeesHitched(adm)
     check(seenA and #adm.players[1]._said == 1, "debug (administrateur) : son jeu voit le convoi attelé et dit la réponse")
@@ -5311,11 +5312,12 @@ scenario("finition du camp (0.1.2, B « Grillage de Louisville ») : entrée gra
         end
     end
     -- 0.1.3 (comme v0.2/convoi, règle C10) : la zone « LA CHARGE » du poste couvre u = -7 à 0 : ses zombies ne naissent
-    -- plus contre le camion et la moitié B (en 0.1.2 : 32 zombies sur les 27 plans, en dernier recours)
+    -- plus contre le camion et la moitié B (en 0.1.2 : 32 zombies sur les 27 plans, en dernier recours). 0.6.0 : la place
+    -- du convoi est de u = -7 à -4 : la zone va de u = -10 à -1, des deux côtés de la remorque
     check(near == 0, "aucun zombie contre un véhicule, le camion ou la soucoupe sur les 27 plans (" .. near .. ")")
     local zc = {}
     for _, z in ipairs(Site.POST.zones) do if z[7] == "LA CHARGE" then zc[#zc + 1] = z end end
-    check(#zc == 2 and zc[1][2] == -7 and zc[1][4] == 0 and zc[2][2] == -7 and zc[2][4] == 0, "zone « LA CHARGE » de u = -7 à 0")
+    check(#zc == 2 and zc[1][2] == -10 and zc[1][4] == -1 and zc[2][2] == -10 and zc[2][4] == -1, "zone « LA CHARGE » de u = -10 à -1")
     -- C10, dernier recours : une zone dont toutes les cases touchent un véhicule (ici, la colonne à l'ouest de la
     -- camionnette du plan S) a quand même ses zombies
     local zs = Site.LAYOUTS.S.zones
@@ -5334,7 +5336,8 @@ scenario("finition du camp (0.1.2, B « Grillage de Louisville ») : entrée gra
     table.remove(sgs)
     local x0, y0 = pS.world(0, 0)
     for _, o in ipairs(pS.squares[x0 .. "," .. y0].objs or {}) do check(not o.sign, "panneau posé sans clôture") end
-    -- C3, C11, C13, C14 (données) : plus de sacs posés en objet ; 2 colonnes de plus nettoyées à l'ouest du convoi ;
+    -- C3, C11, C13, C14 (données) : plus de sacs posés en objet ; 2 colonnes de plus nettoyées à l'ouest du convoi
+    -- (0.6.0 : place du convoi de u = -7 à -4 et jusqu'à v = 49, nettoyée de u = -10 à 3 et de v = 26 à 49) ;
     -- caisses grises et vertes, fûts surtout vert foncé ; tentes du nord de L en quinconce
     check(P.FACED.sandbag == nil, "sacs de sable en objet tourné")
     -- C1 : barbelé sur piquets de la carte (13985,4707) : poteau toutes les 3 cases, coin, poteau de bout ; montant du
@@ -5347,9 +5350,9 @@ scenario("finition du camp (0.1.2, B « Grillage de Louisville ») : entrée gra
     check(P.EDGES.fence_cl.post == "fencing_01_61" and P.EDGES.fence_cl_burnt.post == "fencing_burnt_01_53" and
         P.EDGES.potty.post == "fixtures_bathroom_02_23", "montants du grillage du poste, pilier des cabines")
     local cl = Site.POST.clear[2]
-    check(cl[1] == -8 and cl[2] == 26 and cl[3] == 3 and cl[4] == 47, "convoi : 2 colonnes de plus nettoyées")
+    check(cl[1] == -10 and cl[2] == 26 and cl[3] == 3 and cl[4] == 49, "convoi : 2 colonnes de plus nettoyées")
     local pI = P.build("I", "L", 0, opts("L"))
-    for v = 26, 47 do for u = -8, -7 do
+    for v = 26, 49 do for u = -10, -9 do
         local x, y = pI.world(u, v)
         check(pI.squares[x .. "," .. y] and pI.squares[x .. "," .. y].clear, "convoi dans les herbes en (" .. u .. "," .. v .. ")")
     end end
@@ -5615,7 +5618,10 @@ scenario("convoi et camp (0.2.0 + 0.1.2 + 0.1.3) : le convoi garé hors de la po
         end
     end
     check(st.width >= 5 and st.gate >= 7, "couloir " .. st.width .. " cases, porte " .. st.gate .. " cases")
-    check(st.convoyGap >= 2 and st.convoyRoad >= 1, "convoi à " .. st.convoyGap .. " rangées des battants, " .. st.convoyRoad .. " de la piste")
+    -- 0.6.0 : le convoi fait 22 cases ; entre l'entrée du site L (grillage en v = 26) et le bout du poste, il n'en reste
+    -- pas de plus : les rampes de la remorque (boîte extents, z -8,62) sont dans la rangée qui suit celle des battants,
+    -- sans les toucher (0,39 case) ; jusqu'à la 0.5, deux rangées au moins
+    check(st.convoyGap >= 1 and st.convoyRoad >= 1, "convoi à " .. st.convoyGap .. " rangées des battants, " .. st.convoyRoad .. " de la piste")
     ok("convoi et camp : " .. nPlans .. " plans L en véhicules (9 endroits x 4 rotations, poste en miroir ou non) : " ..
         "tracteur et remorque dans leur place, hors de la porte de " .. st.gate .. " cases, de ses battants, du couloir de " ..
         st.width .. " cases et de la piste (" .. (st.convoyGap - 1) .. " rangées libres au moins entre les battants et le convoi) ; " ..
@@ -5879,7 +5885,8 @@ scenario("fichiers : options, traductions FR/EN, chaînes ASCII, syntaxe Kahlua,
         and VEHICLE_GEOM["Base.KV_ArmyLowboyTrailerT1"] == nil,
         "deux camions camouflés, l'ambulance et la voiture de police (0.4.0), le convoi, sans clé ; plus de remorques d'essai (retirées avant la 0.4.0)")
     -- 0.2.0, le convoi (KV_Convoy.txt) : la remorque a « Trailer » dans son nom, le tracteur non ; les modèles, textures
-    -- et briques de pièces cités existent (mod ou jeu) ; une attache « trailer » de chaque côté, à 5 cases d'écart
+    -- et briques de pièces cités existent (mod ou jeu) ; une attache « trailer » de chaque côté, à 9 cases d'écart
+    -- (0.6.0, M1070 + M1000 ; 5 jusqu'à la 0.5)
     check(not ("Base.KV_ArmyTractor"):find("Trailer") and ("Base.KV_ArmyLowboyTrailer"):find("Trailer"), "« Trailer » dans le nom de la remorque seulement")
     local conv = readFile(MEDIA .. "/scripts/KnoxVisitor/KV_Convoy.txt"):gsub("/%*.-%*/", "")
     -- le jeu cherche un modèle par son nom, sans l'extension : un seul fichier (.fbx, .x ou .glb) par nom
@@ -5906,7 +5913,7 @@ scenario("fichiers : options, traductions FR/EN, chaînes ASCII, syntaxe Kahlua,
         check(next(templates) == nil or templates[tn], "brique de pièces inconnue du jeu : " .. tn)
     end
     local gT, gL = VEHICLE_GEOM["Base.KV_ArmyTractor"].att.trailer, VEHICLE_GEOM["Base.KV_ArmyLowboyTrailer"].att.trailer
-    check(gT and gL and gL.offset[3] - gT.offset[3] == 5 and gT.offset[2] == gL.offset[2], "sellette et pivot : même hauteur, 5 cases d'écart")
+    check(gT and gL and gL.offset[3] - gT.offset[3] == 9 and gT.offset[2] == gL.offset[2], "sellette et pivot : même hauteur, 9 cases d'écart")
     for _, sz in ipairs({ "S", "M", "L" }) do
         for _, o in ipairs(q.env.KnoxVisitor.Site.LAYOUTS[sz].objects) do
             if o.script then
@@ -7189,10 +7196,11 @@ do
         check(RACCORDS and RACCORDS.junctions, "carte des raccords (dev/cartes/raccords_carte.lua) lue")
         -- 1. les 27 plans, comme le serveur les fait (soucoupe, poste et convoi en L)
         local st, totals, seenSides = {}, { placed = 0, skipped = 0 }, {}
-        -- raccords à l'étroit (carte vanilla) : à A en L, le poste d'écoute et son convoi vont jusqu'à 3 cases de la route
-        -- (les deux véhicules et un policier sautés) ; à I en S, la piste tourne en diagonale à 7 cases de la route, sous la
-        -- place du pick-up de l'armée
-        local SKIPPED = { AL = { "vehicle police", "vehicle army", "zombie" }, IS = { "vehicle army" } }
+        -- raccords à l'étroit (carte vanilla) : à A en L, le poste d'écoute et son convoi vont jusqu'au bord de la route
+        -- (le pick-up de l'armée et un soldat sautés ; 0.6.0 : le convoi, plus long, est aussi à deux colonnes de la
+        -- piste, la voiture de police tient de nouveau) ; à I en S, la piste tourne en diagonale à 7 cases de la route,
+        -- sous la place du pick-up de l'armée
+        local SKIPPED = { AL = { "vehicle army", "zombie" }, IS = { "vehicle army" } }
         for _, spot in ipairs(Site.SPOTS) do
             for _, size in ipairs({ "S", "M", "L" }) do
                 local tag = spot.id .. size
@@ -7660,10 +7668,10 @@ local MUTATIONS = {
     { "tente médicale vide (revue M-4)", "server/KnoxVisitor/KV_SiteServer.lua", "    tent_medical = { ", "    tent_medicalX = { " },
     { "debug : le -debug du serveur suffit pour le Coeur (revue M-5)", "server/KnoxVisitor/KV_VisitorCoreServer.lua", "local function debugAllowed(player)\n    if isServer() then", "local function debugAllowed(player)\n    if getDebug() then return true end\n    if isServer() then" },
     { "debug : le -debug du serveur suffit pour la soucoupe", "server/KnoxVisitor/KV_Saucer.lua", "local function debugAllowed(player)\n    if isServer() then", "local function debugAllowed(player)\n    if getDebug() then return true end\n    if isServer() then" },
-    { "camion du poste sur la piste, comme avant la revue (M-6)", "shared/KnoxVisitor/KV_SitePost.lua", "front = { -3.50, 45.00 }", "front = { 0.50, 45.00 }" },
-    { "camion du poste à l'est, sur le grillage et le portail", "shared/KnoxVisitor/KV_SitePost.lua", "front = { -3.50, 45.00 }", "front = { 4.50, 45.00 }" },
+    { "camion du poste sur la piste, comme avant la revue (M-6)", "shared/KnoxVisitor/KV_SitePost.lua", "front = { -5.50, 50.00 }", "front = { -1.50, 50.00 }" },
+    { "camion du poste à l'est, sur le grillage et le portail", "shared/KnoxVisitor/KV_SitePost.lua", "front = { -5.50, 50.00 }", "front = { 2.50, 50.00 }" },
     { "contrôle de l'entrée pas en miroir avec le poste", "shared/KnoxVisitor/KV_SitePlan.lua", "if postMirror and o.v > half then", "if false then" },
-    { "moitié B au sol sur la piste (repli)", "shared/KnoxVisitor/KV_SitePlan.lua", "                tx, ty = world(t.u + (t.away or 0), t.v)\n", "" },
+    { "moitié B au sol sur la piste (repli ; 0.6.0 : la place du convoi est à 4 cases de la piste, la mutation la remet au milieu)", "shared/KnoxVisitor/KV_SitePlan.lua", "                tx, ty = world(t.u + (t.away or 0), t.v)\n", "                tx, ty = world(0, t.v)\n" },
     { "caisse K-7 jamais réessayée (revue M-7)", "server/KnoxVisitor/KV_SiteServer.lua", "                d.units[unit.id] = nil                   -- pas posée", "                -- pas posée" },
     { "caisse K-7 réessayée à chaque minute", "server/KnoxVisitor/KV_SiteServer.lua", "S.k7Wait = S.K7_RETRY_MINUTES - 1", "S.k7Wait = 0" },
     { "case de la K-7 bloquée à la construction jamais revue", "server/KnoxVisitor/KV_SiteServer.lua", "    if md.KV_sq == 2 then\n        if sq:getFloor()", "    if md.KV_sq == 2 then\n        if true or sq:getFloor()" },
@@ -7673,7 +7681,7 @@ local MUTATIONS = {
     { "convoi : attelé à l'envers (la remorque tire)", "server/KnoxVisitor/KV_SiteServer.lua", "tractor:addPointConstraint(nil, trailer, a, a)", "trailer:addPointConstraint(nil, tractor, a, a)" },
     { "convoi : attelé par un joueur", "server/KnoxVisitor/KV_SiteServer.lua", "tractor:addPointConstraint(nil, trailer, a, a)", "tractor:addPointConstraint(tractor, trailer, a, a)" },
     { "convoi : attelé malgré le refus du jeu", "server/KnoxVisitor/KV_SiteServer.lua", "    if not okCan or not can then\n", "    if false then\n" },
-    { "convoi : 6 cases entre les origines", "server/KnoxVisitor/KV_SiteServer.lua", "    gap = 5,", "    gap = 6," },
+    { "convoi : 8 cases entre les origines", "server/KnoxVisitor/KV_SiteServer.lua", "    gap = 9,", "    gap = 8," },
     { "convoi : réservoir plein", "server/KnoxVisitor/KV_SiteServer.lua", "    fuel = { 10, 25 },", "    fuel = { 100, 100 }," },
     { "convoi : batterie pas réglée", "server/KnoxVisitor/KV_SiteServer.lua", "            battery:getInventoryItem():setUsedDelta(between(C.battery) / 100)\n", "" },
     { "convoi : portes verrouillées", "server/KnoxVisitor/KV_SiteServer.lua", "                door:setLocked(false)", "                door:setLocked(true)" },
@@ -7762,7 +7770,7 @@ local MUTATIONS = {
     { "finition C10 : zombies contre les véhicules (0.1.1)", "shared/KnoxVisitor/KV_SitePlan.lua", "                            table.insert(B.nearBig(op.x, op.y) and near or cand, op)\n", "                            table.insert(cand, op)\n" },
     { "finition C10 : zombies du poste contre le convoi", "shared/KnoxVisitor/KV_SitePlan.lua", "                    if op and op.clear and not op.reserved and not op.objs then\n                        table.insert(B.nearBig(op.x, op.y) and near or cand, op)", "                    if op and op.clear and not op.reserved and not op.objs then\n                        table.insert(cand, op)" },
     { "finition C10 : zones contre un véhicule sans zombie (pas de dernier recours)", "shared/KnoxVisitor/KV_SitePlan.lua", "                if #cand == 0 then cand = near end\n", "" },
-    { "finition C11 : convoi dans les hautes herbes (0.1.1)", "shared/KnoxVisitor/KV_SitePost.lua", "clear = { { 4, 26, 29, 47 }, { -8, 26, 3, 47 } },", "clear = { { 4, 26, 29, 47 }, { -6, 26, 3, 47 } }," },
+    { "finition C11 : convoi dans les hautes herbes (0.1.1)", "shared/KnoxVisitor/KV_SitePost.lua", "clear = { { 4, 26, 29, 47 }, { -10, 26, 3, 49 } },", "clear = { { 4, 26, 29, 47 }, { -8, 26, 3, 49 } }," },
     { "finition C12 : barbelé sous la tente jaune (0.1.1)", "shared/KnoxVisitor/KV_SiteLayouts.lua", "{\"wire\",-8,12,\"N\"}", "{\"wire\",-8,12,\"N\"}, {\"wire\",-7,12,\"N\"}" },
     { "finition C12 : poteau seul sur une case occupée", "shared/KnoxVisitor/KV_SitePlan.lua", "if not o.edge and not o.sign and not o.decor then busy = true end", "" },
     { "finition C13 : caisses toutes vertes et neuves (0.1.1)", "shared/KnoxVisitor/KV_SitePlan.lua", "P.CRATES[hash(x0, y0, 5) % #P.CRATES + 1]", "P.CRATES[1]" },
@@ -7778,14 +7786,14 @@ local MUTATIONS = {
     { "balayage : nu malgré le nom de tenue pas vu (0.4.0)", "server/KnoxVisitor/KV_Dress.lua", "    return ok and v == true\n", "    return false\n" },
     { "balayage : zombie de la région laissé nu (0.4.0)", "server/KnoxVisitor/KV_Dress.lua", "zb:dressInPersistentOutfit(pick)", "local _ = 0" },
     { "balayage : hors du site aussi (0.4.0)", "server/KnoxVisitor/KV_Dress.lua", "if x >= x0 and x < x1 and y >= y0 and y < y1 and not zb:isDead() then", "if not zb:isDead() then" },
-    { "template entier après les boîtes du tracteur (0.4.0 : les efface)", "media/scripts/KnoxVisitor/KV_Convoy.txt", "        useChassisPhysicsCollision = false,\n        physics box\n        {\n            /* châssis arrière et sellette */", "        useChassisPhysicsCollision = false,\n        template = Radio,\n        physics box\n        {\n            /* châssis arrière et sellette */" },
+    { "template entier après les boîtes du tracteur (0.4.0 : les efface)", "media/scripts/KnoxVisitor/KV_Convoy.txt", "        useChassisPhysicsCollision = false,\n        physics box\n        {\n            /* châssis, réservoir", "        useChassisPhysicsCollision = false,\n        template = Radio,\n        physics box\n        {\n            /* châssis, réservoir" },
     { "habillage : pas de nouveau tirage pour une graine qui laisse nu (0.4.0)", "server/KnoxVisitor/KV_Dress.lua", "D.RESEED = 8\n", "D.RESEED = 0\n" },
     { "habillage : pièce obligatoire pas regardée (pilote en débardeur, 0.4.0)", "server/KnoxVisitor/KV_Dress.lua", "    return sig ~= nil and not D.hasItem(zb, sig)\n", "    return false\n" },
     { "debug : tracteur seul ignoré (0.4.0)", "server/KnoxVisitor/KV_SiteServer.lua", "local only = (args.only == \"tractor\" or args.only == \"trailer\") and args.only or nil", "local only = nil" },
-    { "convoi et camp : cône sur la place du convoi (retiré en silence)", "shared/KnoxVisitor/KV_SiteLayouts.lua", "{ kind = \"cone_line\", u = 3, v = 27,", "{ kind = \"cone_line\", u = -3, v = 30," },
+    { "convoi et camp : cône sur la place du convoi (retiré en silence)", "shared/KnoxVisitor/KV_SiteLayouts.lua", "{ kind = \"cone_line\", u = 3, v = 27,", "{ kind = \"cone_line\", u = -5, v = 30," },
     { "convoi et camp : grillage sur la place du convoi (retiré en silence)", "shared/KnoxVisitor/KV_SiteLayouts.lua", "{\"heras\",-5,26,\"N\"}", "{\"heras\",-5,26,\"N\"}, {\"heras\",-4,30,\"W\"}" },
     { "convoi et camp : gabion du barrage sur la place du convoi (retiré en silence)", "shared/KnoxVisitor/KV_SitePost.lua", "{ kind = \"hesco\", u = 2, v = 46,", "{ kind = \"hesco\", u = -3, v = 44," },
-    { "convoi et camp : zone LA CHARGE collée à la place du convoi (0.1.2 : zombies contre la remorque)", "shared/KnoxVisitor/KV_SitePost.lua", "{ \"HazardSuit\", -7, 30, 0, 38, 3, \"LA CHARGE\" },", "{ \"HazardSuit\", -6, 30, -1, 38, 3, \"LA CHARGE\" }," },
+    { "convoi et camp : zone LA CHARGE collée à la place du convoi (0.1.2 : zombies contre la remorque)", "shared/KnoxVisitor/KV_SitePost.lua", "{ \"HazardSuit\", -10, 31, -1, 41, 3, \"LA CHARGE\" },", "{ \"HazardSuit\", -8, 31, -3, 41, 3, \"LA CHARGE\" }," },
     { "convoi et camp : zombies du poste sur la place du convoi (comptée comme libre)", "shared/KnoxVisitor/KV_SitePlan.lua", "                    local op = squares[key(cx + dx + ix, cy + dy + iy)]\n                    if op and op.clear and not op.reserved and not op.objs then\n                        table.insert(B.nearBig(op.x, op.y) and near or cand, op)", "                    local op = squares[key(cx + dx + ix, cy + dy + iy)]\n                    if op and op.clear and (op.reserved == \"convoy\" or not op.reserved) and not op.objs then\n                        table.insert((op.reserved ~= \"convoy\" and B.nearBig(op.x, op.y)) and near or cand, op)" },
     -- 0.1.3 : la guérite et le mirador (version A « Barrage de Louisville »)
     { "bâtiments : escalier incomplet (marche du milieu de la 2e volée)", "shared/KnoxVisitor/KV_SiteBuildings.lua", "add(t, 2, 0, 1, \"S\", \"fixtures_stairs_01_4\"); ", "" },
@@ -7807,7 +7815,7 @@ local MUTATIONS = {
     { "bâtiments : mirador posé dans un monde d'avant la 0.1.3 (sans pieds)", "server/KnoxVisitor/KV_SiteServer.lua", " or md.KV_sq ~= 1 or not md.KV_bsq then", " or md.KV_sq ~= 1 then" },
     { "bâtiments : toit de la guérite posé sur l'ancien nid de sacs", "server/KnoxVisitor/KV_SiteServer.lua", "        if unit.bld and not S.builtWithBuildings(p, unit) then return false end   -- toit de la guérite\n", "" },
     { "bâtiments : marque KV_bsq jamais posée", "server/KnoxVisitor/KV_SiteServer.lua", "    if op.bld then md.KV_bsq = true end\n", "" },
-    { "C10 (0.1.3) : zone « LA CHARGE » de la 0.1.2 (ses zombies contre le camion)", "shared/KnoxVisitor/KV_SitePost.lua", "        { \"HazardSuit\", -7, 30, 0, 38, 3, \"LA CHARGE\" },\n        { \"ArmyServiceUniform\", -7, 30, 0, 38, 1, \"LA CHARGE\" },\n", "        { \"HazardSuit\", -6, 30, -1, 38, 3, \"LA CHARGE\" },\n        { \"ArmyServiceUniform\", -6, 30, -1, 38, 1, \"LA CHARGE\" },\n" },
+    { "C10 (0.1.3) : zone « LA CHARGE » de la 0.1.2 (ses zombies contre le camion)", "shared/KnoxVisitor/KV_SitePost.lua", "        { \"HazardSuit\", -10, 31, -1, 41, 3, \"LA CHARGE\" },\n        { \"ArmyServiceUniform\", -10, 31, -1, 41, 1, \"LA CHARGE\" },\n", "        { \"HazardSuit\", -8, 31, -3, 41, 3, \"LA CHARGE\" },\n        { \"ArmyServiceUniform\", -8, 31, -3, 41, 1, \"LA CHARGE\" },\n" },
     { "bâtiments : mirador jamais posé par le serveur", "server/KnoxVisitor/KV_SiteServer.lua", "    elseif unit.kind == \"building\" then\n        return S.placeBuilding(p, unit)\n", "\n" },
     -- 0.2.0 + 0.1.3 : le convoi qui roule avec la guérite et le mirador (cas « convoi et camp »)
     { "convoi et bâtiments : mirador contre la place du convoi (L)", "shared/KnoxVisitor/KV_SiteLayouts.lua", "tower = { u = 13, v = 5 }", "tower = { u = -11, v = 27 }" },

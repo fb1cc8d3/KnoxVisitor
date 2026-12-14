@@ -1164,8 +1164,8 @@ end
 -- Le convoi du poste : le camion à remorque qui emportait la moitié B de la soucoupe (docs/convoi.md). Mode, dans
 -- l'ordre :
 --   1. "vehicles" (0.2.0) : nos véhicules conduisibles, si leurs scripts existent (media/scripts/KnoxVisitor/
---      KV_Convoy.txt) : le tracteur M-994 (Base.KV_ArmyTractor) et la remorque surbaissée M-377
---      (Base.KV_ArmyLowboyTrailer, la moitié B est dans son maillage), posés par le serveur (addVehicleDebug), sans
+--      KV_Convoy.txt) : le tracteur (Base.KV_ArmyTractor) et la remorque (Base.KV_ArmyLowboyTrailer, la moitié B est
+--      dans son maillage) ; 0.6.0 : M1070A0 et M1000 refaits d'après photos (M-994 et M-377 jusqu'à la 0.5), posés par le serveur (addVehicleDebug), sans
 --      clé (neverSpawnKey dans leurs scripts : on démarre aux fils) et attelés par le serveur. Unité « convoy » du plan :
 --      S.placeConvoy(fx, fy, z, heading) ;
 --   2. "props" : l'accessoire 3D statique « truckV1 » du lot « soucoupe » (KnoxVisitor.Props, KV_Props.lua : rot 0 =
@@ -1179,8 +1179,9 @@ S.CONVOY = {
     tractor = "Base.KV_ArmyTractor",
     trailer = "Base.KV_ArmyLowboyTrailer",      -- « Trailer » dans le nom : vraie remorque (rotule, roule libre)
     prop = "truckV1",                           -- l'accessoire statique de la 0.1.0 (repli)
-    gap = 5,              -- cases entre l'origine du tracteur et celle de la remorque : sellette z -1,70 + pivot z +3,30
-    front = 3.34,         -- de l'origine du tracteur à son avant (treuil), en cases
+    gap = 9,              -- cases entre l'origine du tracteur et celle de la remorque : sellette z -2,05 + pivot z +6,95
+                          -- (0.6.0, M1070 + M1000 ; 5 jusqu'à la 0.5)
+    front = 4.545,        -- de l'origine du tracteur à son avant (pare-chocs), en cases (3,34 jusqu'à la 0.5)
     hitch = "trailer",    -- attache du tracteur (sellette) et de la remorque (pivot)
     fuel = { 10, 25 },    -- essence du tracteur, en % du réservoir
     battery = { 55, 80 }, -- charge de la batterie, en %

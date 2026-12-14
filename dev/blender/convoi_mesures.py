@@ -10,101 +10,113 @@ Repère du script du jeu (KV_Convoy.txt, scale = 1.0) : 1 unité = 1 case ; +X g
 +Z avant ; sol à y = 0 au repos. Dans Blender, le même véhicule est tenu comme les véhicules vanilla importés
 (calibrage.py) : avant vers +Y, haut vers +Z, gauche vers -X ; donc Blender (x, y, z) = (-X, Z, Y) du script.
 """
-import os, re, sys
+import ast, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SCRIPT = os.path.join(ROOT, "mod", "Contents", "mods", "KnoxVisitor", "42", "media", "scripts", "KnoxVisitor",
                       "KV_Convoy.txt")
 
-# ------------------------------------------------------------------ M1070 HET + M1000 (refonte, 13/12/2026)
-# Étape 2 de docs/het.md : les cotes du nouveau convoi, à côté des anciennes qui restent en service tant que les
-# constructeurs ne sont pas refaits. Rien ici ne remplace FIFTH_Z / PHYS : le convoi M-994 continue de se construire.
-# Cotes réelles (1 case = 1 m) ; les positions en z sont dans le repère du script, +z vers l'avant, origine au milieu
-# du tracteur, et seront à ajuster quand les modèles existeront.
-HET = {
-    "tracteur": {
-        "longueur": 9.10, "largeur": 2.59, "hauteur": 3.00,
-        "r": 0.62,                          # pneus 16.00 R20 (49 pouces), rayon
-        "z_essieux": (3.60, 2.18, -0.95, -2.37),   # 2 avant directeurs, 2 arrière
-    },
-    "remorque": {
-        "longueur": 14.63, "largeur": 3.05,
-        "r": 0.50,
-        "z_essieux": (-5.60, -6.80, -8.00, -9.20, -10.40),   # 5 essieux, espacés de 1,20 m, sous le tablier
-        "col_z": (1.60, 4.20),              # col de cygne hydraulique
-        "tablier_y": (0.62, 0.78),          # dessus du tablier : plus haut que l'ancien (0,50)
-    },
-    "sellette_y": 1.55,                     # dessus de la sellette du M1070 (contre 1,02 aujourd'hui)
-    "attelage_longueur": 23.73,
-}
-
-# Roues physiques du nouveau convoi : le script du jeu n'en accepte que QUATRE par véhicule (KV_Convoy.txt,
-# BaseVehicle : quatre roues). Huit positions de roues tiennent donc sur quatre roues physiques, comme aujourd'hui un
-# essieu entier tient sur une roue décalée en x.
-#   tracteur : avant gauche/droit = le premier essieu directeur, arrière gauche/droit = un bogie des deux essieux ;
-#   remorque : gauche/droite = un bogie de cinq essieux (le modèle d'essieu porte les cinq).
-PHYS_HET = {
-    "tracteur": {
-        "FrontLeft": (1.295, 3.60, "Wheel", 0.0),
-        "FrontRight": (-1.295, 3.60, "Wheel", 0.0),
-        "RearLeft": (1.10, -0.95, "Axle", -1.10),
-        "RearRight": (-1.10, -2.37, "Axle", 1.10),
-    },
-    "remorque": {
-        "FrontLeft": (1.20, -5.60, "Wheel", 0.0),
-        "FrontRight": (-1.20, -5.60, "Wheel", 0.0),
-        "RearLeft": (1.20, -8.00, "Axle", -1.20),
-        "RearRight": (-1.20, -10.40, "Axle", 1.20),
-    },
-}
-
-# ------------------------------------------------------------------ ★ attaches et roues
-FIFTH_Z, FIFTH_Y = -1.70, 1.02          # sellette du tracteur : dessus de la sellette dessinée
-KINGPIN_Z, KINGPIN_Y = 3.30, 1.02       # pivot de la remorque : dessous du col de cygne dessiné
+# ------------------------------------------------------------------ ★ attaches et roues (0.6.0)
+# Le convoi de la 0.6.0 : le tracteur M1070A0 (m1070.py, version B « En mission ») et la semi-remorque M1000
+# (m1000.py, version B « En mission », moitié B en long), refaits d'après des photos et choisis par le joueur le
+# 13/12/2026. Les cotes viennent de ces deux fichiers ; controle() vérifie qu'ils disent toujours la même chose.
+FIFTH_Z, FIFTH_Y = -2.05, 1.55          # sellette du M1070 : dessus à 1,55 m (m1070.FIFTH_Z, FIFTH_Y)
+KINGPIN_Z, KINGPIN_Y = 6.95, 1.55       # pivot de la M1000 : dessous du col (m1000.KINGPIN_Z, KINGPIN_Y) ; 9 cases
 # 0.5.0 : hauteur (repère du modèle) des attaches « trailer » du script, c.-à-d. du point où le moteur bloque
 # l'attelage (BaseVehicle.addPointConstraint -> Bullet.add6DofConstraint). Même hauteur des deux côtés, donc attelés,
-# le col reste posé sur la sellette (FIFTH_Y = KINGPIN_Y) ; 0,62 plus bas que le contact dessiné pour mettre
-# l'attelage à la hauteur de l'origine du tracteur, son centre de masse physique (virages serrés, docs : CHANGELOG
-# 0.5.0 « Les virages du convoi »).
+# le col reste posé sur la sellette (FIFTH_Y = KINGPIN_Y) ; plus bas que le contact dessiné pour mettre l'attelage à
+# la hauteur de l'origine du tracteur, son centre de masse physique (virages serrés, docs : CHANGELOG 0.5.0 « Les
+# virages du convoi »). 0.6.0 : inchangée (le tracteur garde son décalage de modèle de -0,40).
 PIVOT_Y = 0.40
-TRACTOR_R, TRAILER_R = 0.46, 0.27       # rayons des roues
+TRACTOR_R, TRAILER_R = 0.62, 0.40       # pneus 16.00 R20 du M1070 ; petites roues jumelées de la M1000
 # Roues physiques (4 au plus par véhicule) : nom -> (x, z, modèle, décalage x du modèle de la pièce). Le modèle est
 # posé au centre de la roue physique ; un essieu entier posé sur une roue décalée en x se recentre par ce décalage.
+# Les essieux sans roue physique sont dessinés, fixes, dans la caisse : l'essieu du milieu du groupe arrière du
+# tracteur, les lignes 2 et 4 de la remorque.
 PHYS = {
-    "tracteur": {
-        "FrontLeft": (0.80, 2.15, "Wheel", 0.0),
-        "FrontRight": (-0.80, 2.15, "Wheel", 0.0),
-        "RearLeft": (0.70, -1.35, "Axle", -0.70),       # 1er essieu arrière, roue physique à gauche
-        "RearRight": (-0.70, -2.42, "Axle", 0.70),      # 2e essieu arrière, roue physique à droite
+    "tracteur": {                                       # m1070.PHYS (TRACK 0,98 ; essieux z 3,12 / -0,80 / -2,20 / -3,60)
+        "FrontLeft": (0.98, 3.12, "Wheel", 0.0),
+        "FrontRight": (-0.98, 3.12, "Wheel", 0.0),
+        "RearLeft": (0.98, -0.80, "Axle", -0.98),       # 1er essieu du groupe arrière, roue physique à gauche
+        "RearRight": (-0.98, -3.60, "Axle", 0.98),      # 3e essieu du groupe arrière, roue physique à droite
     },
-    "remorque": {
-        "FrontLeft": (0.72, -5.10, "Wheel", 0.0),       # 1er essieu : une paire jumelée de chaque côté
-        "FrontRight": (-0.72, -5.10, "Wheel", 0.0),
-        "RearLeft": (0.72, -5.68, "Axle", -0.72),       # 2e essieu entier
-        "RearRight": (-0.72, -6.26, "Axle", 0.72),      # 3e essieu entier
+    "remorque": {                                       # m1000.PHYS (X_OUT 1,385 ; lignes z 1,00 / -0,80 / -2,60 / -4,40 / -6,20)
+        "FrontLeft": (1.385, 1.00, "Wheel", 0.0),       # 1re ligne : une paire jumelée de chaque côté
+        "FrontRight": (-1.385, 1.00, "Wheel", 0.0),
+        "RearLeft": (1.385, -2.60, "Axle", -1.385),     # 3e ligne entière
+        "RearRight": (-1.385, -6.20, "Axle", 1.385),    # 5e ligne entière
     },
 }
-# Roues dessinées (centre en x de chaque roue ou paire, largeurs)
+TRACTOR_AXLES_Z = (3.12, -0.80, -2.20, -3.60)
+TRAILER_AXLES_Z = (1.00, -0.80, -2.60, -4.40, -6.20)
+
+# ------------------------------------------------------------------ l'ancien convoi (M-994 + M-377, 0.2.0 à 0.5.x)
+# Gardé pour reconstruire les anciens modèles (convoi.py --style=actuel|A|B|C, --m1000=non) : use_m994() remet ces
+# cotes avant la construction. Le jeu ne s'en sert plus.
+M994 = {
+    "FIFTH_Z": -1.70, "FIFTH_Y": 1.02, "KINGPIN_Z": 3.30, "KINGPIN_Y": 1.02,
+    "TRACTOR_R": 0.46, "TRAILER_R": 0.27,
+    "PHYS": {
+        "tracteur": {
+            "FrontLeft": (0.80, 2.15, "Wheel", 0.0),
+            "FrontRight": (-0.80, 2.15, "Wheel", 0.0),
+            "RearLeft": (0.70, -1.35, "Axle", -0.70),
+            "RearRight": (-0.70, -2.42, "Axle", 0.70),
+        },
+        "remorque": {
+            "FrontLeft": (0.72, -5.10, "Wheel", 0.0),
+            "FrontRight": (-0.72, -5.10, "Wheel", 0.0),
+            "RearLeft": (0.72, -5.68, "Axle", -0.72),
+            "RearRight": (-0.72, -6.26, "Axle", 0.72),
+        },
+    },
+    "TRACTOR_AXLES_Z": (-1.35, -2.42), "TRAILER_AXLES_Z": (-5.10, -5.68, -6.26),
+    "BOX": {"tracteur": ((-1.08, 1.08), (0.0, 2.55), (-3.19, 3.34)),
+            "remorque": ((-1.655, 1.655), (-0.03, 2.64), (-6.535, 3.85))},
+}
+# Roues dessinées de l'ancien convoi (seulement lues par ses constructeurs)
 TRACTOR_FRONT_W = 0.36                  # roue avant simple
 TRACTOR_DUAL_W, DUAL_GAP = 0.26, 0.025  # pneus jumelés arrière (2 x 0,26, écart 0,025), paire centrée à x +-0,80
 TRACTOR_TRACK = 0.80
 TRAILER_DUAL_W, TRAILER_TRACK = 0.22, 0.72
-TRACTOR_AXLES_Z = (-1.35, -2.42)
-TRAILER_AXLES_Z = (-5.10, -5.68, -6.26)
+
+
+def use_m994():
+    """Remet les cotes de l'ancien convoi (constructeurs de la 0.5) ; le contrôle du script ne s'en sert pas."""
+    g = globals()
+    for k, v in M994.items():
+        g[k] = v
+
+
+# Brouillon de DeepSeek (13/12/2026, convoi.py --style=HET, het_tracteur.py, het_remorque.py), remplacé le même jour
+# par m1070.py et m1000.py : ses cotes ne sont pas celles du jeu. Gardé tant que le style HET existe.
+HET = {
+    "tracteur": {"longueur": 9.10, "largeur": 2.59, "hauteur": 3.00, "r": 0.62,
+                 "z_essieux": (3.60, 2.18, -0.95, -2.37)},
+    "remorque": {"longueur": 14.63, "largeur": 3.05, "r": 0.50,
+                 "z_essieux": (-5.60, -6.80, -8.00, -9.20, -10.40), "col_z": (1.60, 4.20), "tablier_y": (0.62, 0.78)},
+    "sellette_y": 1.55,
+    "attelage_longueur": 23.73,
+}
+PHYS_HET = {
+    "tracteur": {"FrontLeft": (1.295, 3.60, "Wheel", 0.0), "FrontRight": (-1.295, 3.60, "Wheel", 0.0),
+                 "RearLeft": (1.10, -0.95, "Axle", -1.10), "RearRight": (-1.10, -2.37, "Axle", 1.10)},
+    "remorque": {"FrontLeft": (1.20, -5.60, "Wheel", 0.0), "FrontRight": (-1.20, -5.60, "Wheel", 0.0),
+                 "RearLeft": (1.20, -8.00, "Axle", -1.20), "RearRight": (-1.20, -10.40, "Axle", 1.20)},
+}
 
 # ------------------------------------------------------------------ boîtes attendues (fiche, docs/convoi.md)
 BOX = {
-    # x : rétroviseurs ; y : haut de l'échappement ; z : feux arrière -> treuil
-    "tracteur": ((-1.08, 1.08), (0.0, 2.55), (-3.19, 3.34)),
-    # x : moitié B ; y : roues des béquilles (0.4.0) -> haut de la moitié B ; z : rampes -> avant du col
-    "remorque": ((-1.655, 1.655), (-0.03, 2.64), (-6.535, 3.85)),       # 0.2.0 : moitié B refaite dans Blender
+    # x : rétroviseurs ; y : sol -> haut de l'échappement ; z : feux arrière -> pare-chocs avant (infos.json du 13/12)
+    "tracteur": ((-1.59, 1.59), (0.0, 3.70), (-4.56, 4.545)),
+    # x : moitié B en long ; y : sol -> haut de la moitié B ; z : rampes relevées -> avant du col
+    "remorque": ((-1.655, 1.655), (0.0, 3.77), (-8.62, 7.73)),
 }
 BOX_TOL = 0.03
-# budgets de triangles (fiche) : caisse, total avec un modèle de roue par roue physique
-# 0.2.1 : la cage aux trois chapeaux (430 triangles) entre dans la caisse de la remorque ; décor ≤ 3 000 (style du jeu)
-BUDGET = {"tracteur": {"caisse": 800, "total": (1100, 1200)},
-          "remorque": {"caisse_sans_moitie_B": 800, "cage_et_chapeaux": 450, "total": (0, 3000)}}
+# budgets de triangles du modèle du jeu (style du jeu : quelques milliers au plus pour un gros véhicule)
+BUDGET = {"tracteur": {"caisse": 2400, "total": (0, 3000)},
+          "remorque": {"caisse_sans_moitie_B": 1500, "cage_et_chapeaux": 450, "total": (0, 3800)}}
 
 # Noms des modèles (KV_Convoy.txt) -> fichiers media/models_X/vehicles/<nom>.fbx
 MODELES = ("KV_ArmyTractor", "KV_ArmyTractorWheel", "KV_ArmyTractorAxle",
@@ -135,6 +147,45 @@ def _block(text, kind, name):
 
 def _nums(s):
     return [float(v) for v in s.replace(",", " ").split()]
+
+
+def _consts(name):
+    """Constantes du haut d'un constructeur (m1070.py, m1000.py) sans Blender : affectations simples, évaluées dans
+    l'ordre avec les noms déjà lus (les autres lignes sont sautées)."""
+    tree = ast.parse(open(os.path.join(HERE, name), encoding="utf-8").read())
+    ns = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            try:
+                val = eval(compile(ast.Expression(node.value), name, "eval"), {"__builtins__": {}}, dict(ns))
+            except Exception:
+                continue
+            for t in node.targets:
+                if isinstance(t, ast.Name):
+                    ns[t.id] = val
+                elif isinstance(t, ast.Tuple) and isinstance(val, tuple) and len(t.elts) == len(val):
+                    for e, v in zip(t.elts, val):
+                        if isinstance(e, ast.Name):
+                            ns[e.id] = v
+    return ns
+
+
+def controle_sources(quiet=False):
+    """Ces mesures disent-elles la même chose que les constructeurs du M1070 et de la M1000 ?"""
+    say = (lambda *a: None) if quiet else print
+    ok = True
+    t, r = _consts("m1070.py"), _consts("m1000.py")
+    pairs = (("m1070.FIFTH_Z", t.get("FIFTH_Z"), FIFTH_Z), ("m1070.FIFTH_Y", t.get("FIFTH_Y"), FIFTH_Y),
+             ("m1070.R", t.get("R"), TRACTOR_R), ("m1070.Z_AXLES", t.get("Z_AXLES"), TRACTOR_AXLES_Z),
+             ("m1070.PHYS", t.get("PHYS"), PHYS["tracteur"]),
+             ("m1000.KINGPIN_Z", r.get("KINGPIN_Z"), KINGPIN_Z), ("m1000.KINGPIN_Y", r.get("KINGPIN_Y"), KINGPIN_Y),
+             ("m1000.R", r.get("R"), TRAILER_R), ("m1000.Z_AXLES", r.get("Z_AXLES"), TRAILER_AXLES_Z),
+             ("m1000.PHYS", r.get("PHYS"), PHYS["remorque"]))
+    for what, got, want in pairs:
+        if got != want:
+            say("  ❌ %s = %r, convoi_mesures dit %r" % (what, got, want)); ok = False
+    say("  contrôle des constructeurs (m1070.py, m1000.py) :", "OK" if ok else "ÉCARTS")
+    return ok
 
 
 def controle(script=SCRIPT, quiet=False):
@@ -193,4 +244,5 @@ def controle(script=SCRIPT, quiet=False):
 
 
 if __name__ == "__main__":
-    sys.exit(0 if controle() else 1)
+    a, b = controle_sources(), controle()
+    sys.exit(0 if a and b else 1)

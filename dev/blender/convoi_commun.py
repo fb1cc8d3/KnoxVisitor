@@ -608,7 +608,7 @@ def select_only(objs, active=None):
     bpy.context.view_layer.objects.active = active or objs[0]
 
 
-def unwrap(objs, margin=0.006, angle=60.0, block=None, weights=None):
+def unwrap(objs, margin=0.006, angle=60.0, block=None, weights=None, reserve=None):
     """Smart UV Project sur chaque objet, densité égale, puis rangement de toutes les îles dans [0,1]².
     block (0.4.0) : dict(scale=, pad=, at=) : les faces « kv_appui » (béquilles de la remorque) ont leurs îles agrandies
     (scale) et rangées ensemble dans un bloc, avec pad (uv finales) entre elles et autour ; le bloc est rangé comme
@@ -616,7 +616,11 @@ def unwrap(objs, margin=0.006, angle=60.0, block=None, weights=None):
     uv du bloc, nombre d'îles, échelle, écart} (pour peindre le fond du bloc : dark_block).
     weights (0.5, variantes du tracteur) : {catégorie : facteur} ; chaque île est mise à l'échelle par le plus grand
     poids de ses faces (« kv_uvk » de la pièce en %, sinon celui de sa matière, sinon 1) avant le rangement : les
-    pièces cachées ou sombres prennent moins de texels, les autres plus."""
+    pièces cachées ou sombres prennent moins de texels, les autres plus. 0.6.0 : la clé « _dessous » met aussi à
+    l'échelle les îles tournées vers le bas (normale moyenne, pondérée par l'aire, sous -0,6) : la caméra du jeu ne
+    les montre jamais.
+    reserve (0.6.0, remorque) : rectangle uv (u0, v0, u1, v1) laissé vide, les îles rangées autour (la moitié B y
+    prend son carré de la texture de la soucoupe) ; sans block."""
     select_only(objs)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
@@ -632,12 +636,58 @@ def unwrap(objs, margin=0.006, angle=60.0, block=None, weights=None):
     if weights is not None:
         _weight_islands(objs, weights)
     out = None
-    if block:
+    if reserve:
+        _reserve_pack(objs, reserve, margin)
+    elif block:
         out = _block_pack(objs, block["scale"], block["pad"], margin, block.get("at"))
     else:
         bpy.ops.uv.pack_islands(rotate=True, margin=margin)
     bpy.ops.object.mode_set(mode="OBJECT")
     return out
+
+
+def _reserve_pack(objs, rect, margin):
+    """En mode édition : une face provisoire épinglée sur rect (uv), toutes les îles rangées autour, puis la face
+    enlevée (voir unwrap(reserve=...))."""
+    ob = objs[0]
+    bm = bmesh.from_edit_mesh(ob.data); uvl = bm.loops.layers.uv.active
+    lay = bm.faces.layers.int.get("kv_res") or bm.faces.layers.int.new("kv_res")
+    vs = [bm.verts.new((900.0 + a, 900.0 + b, 900.0)) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
+    dummy = bm.faces.new(vs)
+    dummy[lay] = 1
+    u0, v0, u1, v1 = rect
+    for lp, uv in zip(dummy.loops, ((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
+        lp[uvl].uv = uv
+        lp[uvl].pin_uv = True
+    for f in bm.faces:
+        f.select_set(True)
+    bmesh.update_edit_mesh(ob.data)
+    ts = bpy.context.scene.tool_settings
+    sync = ts.use_uv_select_sync
+    ts.use_uv_select_sync = True
+    bpy.ops.uv.pack_islands(rotate=True, margin=margin, pin=True, pin_method="LOCKED")
+    ts.use_uv_select_sync = sync
+    bm = bmesh.from_edit_mesh(ob.data); uvl = bm.loops.layers.uv.active
+    lay = bm.faces.layers.int.get("kv_res")
+    dummy = next(f for f in bm.faces if f[lay] == 1)
+    got = [tuple(round(c, 4) for c in lp[uvl].uv) for lp in dummy.loops]
+    want = [tuple(round(c, 4) for c in uv) for uv in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
+    if got != want:
+        raise SystemExit("unwrap(reserve) : le rectangle réservé a bougé au rangement : %s au lieu de %s" % (got, want))
+    bmesh.ops.delete(bm, geom=list(dummy.verts), context="VERTS")
+    bm.faces.layers.int.remove(lay)
+    for lp in (lp for f in bm.faces for lp in f.loops):
+        lp[uvl].pin_uv = False
+    bmesh.update_edit_mesh(ob.data)
+    # contrôle : aucune île dans le rectangle (marge comprise)
+    for o in objs:
+        bm = bmesh.from_edit_mesh(o.data); uvl = bm.loops.layers.uv.active
+        for f in bm.faces:
+            for lp in f.loops:
+                u, v = lp[uvl].uv
+                if u0 + 1e-4 < u < u1 - 1e-4 and v0 + 1e-4 < v < v1 - 1e-4:
+                    raise SystemExit("unwrap(reserve) : une île de %s dans le rectangle réservé (%.4f, %.4f)"
+                                     % (o.name, u, v))
 
 
 def _weight_islands(objs, weights):
@@ -655,6 +705,11 @@ def _weight_islands(objs, weights):
                     m = mats[f.material_index] if f.material_index < len(mats) else None
                     ws.append(weights.get(m.get("cat") if m else None, 1.0))
             k = max(ws)
+            if "_dessous" in weights:
+                a = sum(f.calc_area() for f in grp)
+                nzm = sum(f.normal.z * f.calc_area() for f in grp) / a if a > 0 else 0.0
+                if nzm < -0.6:
+                    k *= weights["_dessous"]
             if abs(k - 1.0) < 1e-6:
                 continue
             loops = [lp for f in grp for lp in f.loops]

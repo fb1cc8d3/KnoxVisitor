@@ -1,78 +1,78 @@
 {
  "tracteur": {
   "triangles": {
-   "body": 626,
-   "wheel": 60,
-   "axle": 196,
-   "total": 1138
+   "body": 2234,
+   "wheel": 84,
+   "axle": 168,
+   "total": 2738
   },
   "triangles_detail": {
-   "body": 23366,
+   "body": 37322,
    "wheel": 6136,
-   "axle": 17244
+   "axle": 10192
   },
   "boite": [
    [
-    -1.08,
-    1.08
+    -1.59,
+    1.59
    ],
    [
-    0.32,
-    2.55
+    0.0,
+    3.7
    ],
    [
-    -3.19,
-    3.328
+    -4.559,
+    4.545
    ]
   ],
   "col_de_cygne": {
-   "points_dans_le_passage": 0,
-   "points_testes": 1833,
+   "lacet_max": 70,
+   "points_dans_le_col": 0,
    "enfoncement_max": 0.0,
-   "matieres": []
+   "au_lacet": 0.0
   },
   "style": {
-   "style": "B",
+   "style": "M1070B",
    "peinture": "otan",
-   "nom": "Peinture d'époque"
+   "nom": "M1070A0 — En mission"
   },
-  "densite_px_par_case": 55.5,
-  "feux_px": 291,
+  "densite_px_par_case": 51.7,
+  "feux_px": 2357,
   "zones_px": {
-   "head_L": 52,
-   "head_R": 120,
-   "tail_L": 39,
-   "tail_R": 30,
-   "stop_L": 30,
-   "stop_R": 20,
-   "door_L": 2522,
-   "door_R": 2461,
-   "win_L": 1394,
-   "win_R": 1382,
-   "windshield": 2544,
-   "hood": 9035
+   "head_L": 132,
+   "head_R": 706,
+   "tail_L": 1328,
+   "tail_R": 56,
+   "stop_L": 82,
+   "stop_R": 53,
+   "door_L": 8536,
+   "door_R": 8625,
+   "win_L": 6144,
+   "win_R": 6372,
+   "windshield": 11331,
+   "hood": 7567
   },
   "triangles_exportes": {
-   "KV_ArmyTractor": 626,
-   "KV_ArmyTractorWheel": 60,
-   "KV_ArmyTractorAxle": 196
+   "KV_ArmyTractor": 2234,
+   "KV_ArmyTractorWheel": 84,
+   "KV_ArmyTractorAxle": 168
   },
-  "duree_s": 20
+  "duree_s": 43
  },
  "remorque": {
   "triangles": {
-   "body": 872,
+   "body": 1450,
    "wheel": 68,
-   "axle": 128,
+   "axle": 158,
    "moitie_B": 1730,
-   "total": 2994,
+   "total": 3632,
    "dont_cage": 302,
    "dont_chapeaux": 128
   },
   "triangles_detail": {
-   "body": 29770,
+   "body": 109742,
    "wheel": 9544,
-   "axle": 16392
+   "axle": 38314
   },
   "boite": [
    [
@@ -80,100 +80,72 @@
     1.655
    ],
    [
-    -0.03,
-    2.637
+    0.014,
+    3.763
    ],
    [
-    -6.535,
-    3.85
+    -8.611,
+    7.722
    ]
   ],
   "peinture": {
    "peinture": "otan",
    "nom": "Tout en OTAN"
   },
-  "densite_px_par_case": 58.4,
-  "bloc_bequilles": {
-   "iles": 21,
-   "coins_uv": [
-    [
-     0.005,
-     0.005
-    ],
-    [
-     0.3055,
-     0.005
-    ],
-    [
-     0.3055,
-     0.3266
-    ],
-    [
-     0.005,
-     0.3266
-    ]
-   ],
-   "ecart_px": 4.7,
-   "densite_px_par_case": 105.3,
-   "autres_iles_dans_le_bloc_px": 0,
-   "fond_sombre_px": [
-    8541,
-    26698
-   ]
-  },
+  "densite_px_par_case": 61.8,
   "tole_luminance": {
    "avant": {
-    "p5": 80.4,
-    "p50": 110.9,
-    "p95": 135.9,
-    "p99": 146.0,
-    "texels": 27073
+    "p5": 80.5,
+    "p50": 108.3,
+    "p95": 134.4,
+    "p99": 145.6,
+    "texels": 165606
    },
    "apres": {
-    "p5": 67.5,
-    "p50": 93.1,
-    "p95": 114.1,
-    "p99": 122.6,
-    "texels": 27073
+    "p5": 67.6,
+    "p50": 91.0,
+    "p95": 112.8,
+    "p99": 122.2,
+    "texels": 165606
    }
   },
   "moitie_B_luminance": {
    "avant": {
-    "p5": 47.3,
-    "p50": 82.9,
-    "p95": 142.9,
-    "p99": 152.1,
-    "texels": 241968
+    "p5": 27.1,
+    "p50": 84.2,
+    "p95": 131.9,
+    "p99": 149.0,
+    "texels": 889416
    },
    "apres": {
-    "p5": 37.5,
-    "p50": 67.0,
-    "p95": 97.4,
-    "p99": 102.6,
-    "texels": 241968
+    "p5": 34.5,
+    "p50": 63.9,
+    "p95": 86.6,
+    "p99": 95.0,
+    "texels": 889416
    }
   },
-  "feux_px": 155,
+  "feux_px": 492,
   "zones_px": {
    "head_L": 0,
-   "head_R": 0,
-   "tail_L": 0,
-   "tail_R": 0,
-   "stop_L": 84,
-   "stop_R": 71,
+   "head_R": 20,
+   "tail_L": 116,
+   "tail_R": 176,
+   "stop_L": 70,
+   "stop_R": 110,
    "door_L": 0,
    "door_R": 0,
    "win_L": 0,
    "win_R": 0,
-   "windshield": 0,
+   "windshield": 32,
    "hood": 0
   },
   "triangles_exportes": {
-   "KV_ArmyLowboyTrailer": 2602,
+   "KV_ArmyLowboyTrailer": 3180,
    "KV_ArmyLowboyTrailerWheel": 68,
-   "KV_ArmyLowboyTrailerAxle": 128
+   "KV_ArmyLowboyTrailerAxle": 158
   },
-  "duree_s": 50
+  "duree_s": 41
  },
  "rendus": {
   "pickup_vanilla_triangles": 1102,

@@ -1,4 +1,7 @@
 """Les modèles du convoi de Knox Visitor 0.2.0, faits dans Blender (design B « Le lourd », choisi par le joueur).
+0.6.0 : par défaut, le convoi refait d'après photos et choisi par le joueur le 13/12/2026 : tracteur M1070A0 version B
+(--style=M1070B, m1070.py) et semi-remorque M1000 version B, moitié B en long (--m1000=B, m1000.py). L'ancien convoi
+(M-994 + M-377) se refait avec --style=actuel|A|B|C --m1000=non.
 
     blender -b --factory-startup -P dev/blender/convoi.py -- tout          tout refaire (environ 1 min)
     blender -b --factory-startup -P dev/blender/convoi.py -- tracteur      le tracteur seul (modèles, textures)
@@ -46,6 +49,7 @@ import convoi_tracteur as TR  # noqa: E402
 import convoi_remorque as RE  # noqa: E402
 import convoi_cage as CG  # noqa: E402
 import convoi_moitie_b as MB  # noqa: E402
+import convoi_livrees as LV  # noqa: E402
 
 # 0.5 : matières d'origine (avant tout réglage d'une variante) ; chaque véhicule part de là et règle sa propre peinture
 # (avant, le réglage du tracteur B, global, passait aussi à la remorque : son camouflage devenait celui du tracteur B)
@@ -64,6 +68,11 @@ TEX = 1024           # texture finale (le tracteur ; la moitié gauche de la rem
 BAKE = 2048          # cuisson à 2x, puis réduction (bords lissés)
 OFFSET = Vector((30.0, 0.0, 0.0))    # roues posées loin de la caisse pendant la cuisson
 _HET = False             # 13/12/2026 : le tracteur est le M1070 (style HET), cotes de convoi_mesures.HET
+# 0.6.0 (13/12/2026, « les textures ne sont pas belles ») : --livree=vert|otan|sable (convoi_livrees.py) : peinture
+# refaite pour 512 px, dessous des véhicules moins dense en texels, remorque en atlas carré (CARRE). None : comme avant.
+LIVREE = None
+DESSOUS = 0.35           # échelle des îles d'uv tournées vers le bas (convoi_commun.unwrap, weights « _dessous »)
+CARRE = (0.5, 0.5, 1.0, 1.0)   # remorque 0.6.0 : carré uv de la moitié B (haut à droite, comme dans soucoupe.png)
 
 
 def args():
@@ -88,6 +97,13 @@ def peinture(key):
         TR.set_style(TR.STYLE, PEINT["tracteur"])
     else:
         CARC["remorque"] = RE.configure(PEINT["remorque"])
+    if LIVREE:
+        LV.configure(LIVREE, ("camo",) if key == "tracteur" else RE.PEINTES)
+
+
+def carre(key):
+    """0.6.0 : la remorque en atlas carré, la moitié B dans le coin CARRE (avec une livrée et la M1000)."""
+    return key == "remorque" and bool(LIVREE) and bool(RE.M1000)
 
 
 def reset():
@@ -131,8 +147,9 @@ def build(key, hi, col, hb=None):
     return out
 
 
-def halfb_object(hb, col):
-    """La moitié B : un objet à part (uv de la texture de la soucoupe, moitié droite de l'atlas de la remorque)."""
+def halfb_object(hb, col, square=False):
+    """La moitié B : un objet à part (uv de la texture de la soucoupe, moitié droite de l'atlas de la remorque).
+    square (0.6.0) : atlas carré, la moitié B dans son carré du haut à droite, comme dans soucoupe.png (v vers le haut)."""
     me = bpy.data.meshes.new("moitie_B")
     verts, faces, uvs = [], [], []
     for P3, U3 in hb:
@@ -141,7 +158,10 @@ def halfb_object(hb, col):
         b = len(verts)
         verts += [C.to_mesh(p) for p in P3]
         faces.append((b, b + 1, b + 2))
-        uvs += [(u, 1.0 - 2.0 * v) for u, v in U3]       # carré de B (haut à droite de soucoupe.png) -> moitié droite
+        if square:
+            uvs += [(u, 1.0 - v) for u, v in U3]          # le carré de B à sa place de soucoupe.png
+        else:
+            uvs += [(u, 1.0 - 2.0 * v) for u, v in U3]    # carré de B (haut à droite de soucoupe.png) -> moitié droite
     me.from_pydata(verts, [], faces)
     me.update()
     uvl = me.uv_layers.new(name="UVMap")
@@ -284,7 +304,7 @@ def bake_vehicle(key, low, high, extra_occluders, opts):
     t0 = time.time()
     todo = [("albedo", "EMIT", 8, True), ("ao", "AO", 32 if "--vite" in opts else 160, False),
             ("edge", "EMIT", S, False), ("geo", "EMIT", 1, False), ("noise", "EMIT", 1, False), ("mask", "EMIT", 1, False)]
-    if variante(key):
+    if variante(key) or LIVREE:
         # 0.5 : creux fins (occlusion à 6 cm : joints, fentes, pieds des pièces), pour la peinture des variantes
         todo.append(("cav", "AO", 24 if "--vite" in opts else 96, False))
     world = bpy.context.scene.world.light_settings
@@ -311,12 +331,18 @@ def finish_textures(key, passes, info=None):
     0.4.0 : sur la remorque, la tôle larmée est un peu assombrie (convoi_moitie_b.assombrir_tole) : une fois la moitié B
     moins blanche, c'était la partie la plus claire du convoi."""
     V = VEH[key]
-    if variante(key):
+    if LIVREE:
+        c = LV.paint(passes, LIVREE)
+        if info is not None:
+            info["livree"] = {"livree": LIVREE, "nom": LV.LIVREES[LIVREE]}
+            if LIVREE == "otan":
+                info["livree"]["couverture"] = LV.couverture(passes)
+    elif variante(key):
         import convoi_tracteur_variantes as VA
         c = VA.paint_fini(passes, seed=V["seed"], peinture=VA.PEINT)
     else:
         c = C.paint(passes, seed=V["seed"], carc_ids=CARC[key])
-    if key == "remorque":
+    if key == "remorque" and not LIVREE:
         tole = np.round(passes["edge"][..., 1] * 32).astype(int) == C.CATS["tole"][0]
         sel = C.down2(tole[..., None].astype(np.float32))[..., 0] > 0.5
         before = MB.stats(C.down2(c), sel)
@@ -324,10 +350,37 @@ def finish_textures(key, passes, info=None):
         if info is not None:
             info["tole_luminance"] = {"avant": before, "apres": MB.stats(C.down2(c), sel)}
     c = C.down2(c)
-    c = C.grain(c, seed=V["seed"] * 101)
+    c = C.grain(c, seed=V["seed"] * 101, amp=1.5 if LIVREE else 5.0)
     m = C.snap_mask(passes["mask"][::2, ::2])          # le masque : sans mélange (valeurs exactes)
     lights = C.lights_from_mask(m)
     return c, m, lights
+
+
+def assemble_square(c, m, lights, hbp=None, info=None):
+    """Remorque 0.6.0 : atlas carré (TEX x TEX), la caisse rangée autour du coin CARRE ; dans ce coin, le carré de la
+    moitié B de soucoupe.png à sa taille (512 px pour une soucoupe de 1 024 : ni agrandi ni réduit), sali comme en
+    0.4.0 (convoi_moitie_b.salir_moitie_b). Avant (atlas 2 048 x 1 024 de la 0.6 en cours, TEX = 1 024), la soucoupe
+    entière était collée à droite au lieu de son carré B : la moitié B prenait des morceaux de toute la soucoupe."""
+    sauc = bpy.data.images.load(RE.SAUCER_PNG)
+    sa = C.img_to_np(sauc)[..., :3] * 255.0
+    bpy.data.images.remove(sauc)
+    h, w = sa.shape[:2]
+    T = c.shape[0]
+    q = sa[h // 2:, w // 2:]                           # ligne 0 = bas : le carré du haut à droite
+    if q.shape[:2] != (T // 2, T // 2):
+        raise SystemExit("soucoupe.png %s : son carré B ne fait pas %d px" % ((h, w), T // 2))
+    if hbp is not None:
+        P = {k: v[T // 2:, T // 2:] for k, v in hbp.items()}
+        sel = P["cov"] > 0.5
+        before = MB.stats(q, sel)
+        q = MB.salir_moitie_b(q, P)
+        if info is not None:
+            info["moitie_B_luminance"] = {"avant": before, "apres": MB.stats(q, sel)}
+    full, fm, fl = c.copy(), m.copy(), lights.copy()
+    full[T // 2:, T // 2:] = q
+    fm[T // 2:, T // 2:] = np.asarray(C.MASK_BG, np.float32)
+    fl[T // 2:, T // 2:] = 0.0
+    return full, fm, fl
 
 
 def assemble_trailer(c, m, lights, hbp=None, info=None):
@@ -380,7 +433,7 @@ def make_vehicle(key, opts, info):
     hb = RE.half_b() if key == "remorque" else None
     low = build(key, False, jeu, hb)
     high = build(key, True, det, hb)
-    hbo = halfb_object(hb, jeu) if hb else None
+    hbo = halfb_object(hb, jeu, carre(key)) if hb else None
     lows = [low["body"], low["wheel"], low["axle"]]
     tris = {p: tri_count(low[p]) for p in ("body", "wheel", "axle")}
     if hbo:
@@ -396,7 +449,15 @@ def make_vehicle(key, opts, info):
     # boîte (caisse + moitié B) dans le repère du script, contre la fiche
     I["boite"] = bbox_script([low["body"]] + ([hbo] if hbo else []))
     print("  %s : triangles %s ; boîte %s" % (key, I["triangles"], I["boite"]))
-    if key == "tracteur":
+    if key == "tracteur" and TR.STYLE.startswith("M1070"):
+        # 0.6.0 : le col de la M1000 en virage (lacet -70° à +70° ; message au conducteur dès 65°, KV_ConvoyWarn.lua)
+        # ne doit rien traverser du M1070 au-dessus de la sellette (m1000.neck_clearance)
+        import m1000
+        n_in, depth, at = m1000.neck_clearance(step=2.0, yaw=70.0)
+        I["col_de_cygne"] = {"lacet_max": 70, "points_dans_le_col": n_in, "enfoncement_max": depth, "au_lacet": at}
+        print("  %s : col de la M1000 de -70° à +70° : %d points dedans (enfoncement %.3f à %g°)"
+              % (key, n_in, depth, at))
+    elif key == "tracteur":
         # 0.5 : passage du col de cygne de la remorque en virage (lacet -90° à +90°) : rien au-dessus de y 1,00 dedans
         import convoi_tracteur_variantes as VA
         g = C.Geo(False); TR.build_body(g)
@@ -413,8 +474,11 @@ def make_vehicle(key, opts, info):
     # uv (0.4.0 : sur la remorque, les îles des béquilles sont agrandies et rangées dans un bloc à fond sombre)
     if variante(key):
         import convoi_tracteur_variantes as VA
-        blk = C.unwrap(lows, weights=VA.UV_WEIGHTS)
+        blk = C.unwrap(lows, weights=dict(VA.UV_WEIGHTS, _dessous=DESSOUS) if LIVREE else VA.UV_WEIGHTS)
         I["style"] = {"style": TR.STYLE, "peinture": VA.PEINT, "nom": VA.STYLES[TR.STYLE]["nom"]}
+    elif carre(key):
+        blk = C.unwrap(lows, weights={"_dessous": DESSOUS}, reserve=CARRE)
+        I["atlas"] = {"taille": [TEX, TEX], "carre_moitie_B": list(CARRE)}
     else:
         blk = C.unwrap(lows, block=BLOCK if key == "remorque" else None)
     I["densite_px_par_case"] = round(texel_density(lows, BAKE // 2), 1)
@@ -443,7 +507,10 @@ def make_vehicle(key, opts, info):
         baked = True
     if hbo and hbp is None:
         # 0.4.0 : passes de la moitié B (normale, hauteur, position, occlusion avec la caisse), pour la salir
-        hbp = MB.bake_passes(hbo, [low["body"]], 2 * TEX, TEX, 32 if "--vite" in opts else 96)
+        if carre(key):
+            hbp = MB.bake_passes(hbo, [low["body"]], TEX, TEX, 32 if "--vite" in opts else 96)
+        else:
+            hbp = MB.bake_passes(hbo, [low["body"]], 2 * TEX, TEX, 32 if "--vite" in opts else 96)
         baked = True
     if cfile and baked:
         os.makedirs(cache, exist_ok=True)
@@ -452,7 +519,9 @@ def make_vehicle(key, opts, info):
     if blk:
         c, nf, nr = C.dark_block(c, blk[low["body"].name]["coins"], sup)
         I["bloc_bequilles"]["fond_sombre_px"] = [nf, nr]
-    if key == "remorque":
+    if carre(key):
+        c, m, lights = assemble_square(c, m, lights, hbp, I)
+    elif key == "remorque":
         c, m, lights = assemble_trailer(c, m, lights, hbp, I)
         for ob in lows:           # uv de la remorque : moitié gauche
             for d in ob.data.uv_layers.active.data:
@@ -506,12 +575,22 @@ def main():
     global MODELS, TEXTURES, INFOS, BLENDS
     cmds, opts = args()
     cmds = cmds or ["tout"]
-    style = opt(opts, "--style", "B")
+    # 0.6.0 : par défaut le convoi du jeu, M1070 « En mission » et M1000 « En mission » (choix du 13/12/2026) ;
+    # --style=actuel|A|B|C (M-994) et --m1000=non (M-377) refont l'ancien convoi, avec ses cotes (CM.use_m994)
+    style = opt(opts, "--style", "M1070B")
     global _HET
     _HET = (style == "HET")
     import convoi_remorque as _R
     _R.HET = _HET        # la remorque suit le même style
-    m10 = opt(opts, "--m1000")        # 13/12/2026 : --m1000=A|B|C [--travers] : la M1000 refaite d'après photos
+    m10 = opt(opts, "--m1000", "B")   # 13/12/2026 : --m1000=A|B|C [--travers] : la M1000 refaite d'après photos
+    if m10 == "non":
+        m10 = None
+    if style == "HET":
+        pass                            # brouillon du 13/12/2026 (het_*.py), remplacé par m1070.py et m1000.py
+    elif not style.startswith("M1070") and not m10:
+        CM.use_m994()
+    elif not (style.startswith("M1070") and m10):
+        sys.exit("convoi.py : le M1070 va avec la M1000, la M-994 avec la M-377 (--m1000=non) : sellettes à 1,55 et 1,02")
     if m10:
         import m1000
         m1000.configure(m10, "--travers" in opts)
@@ -522,6 +601,12 @@ def main():
     PEINT["remorque"] = opt(opts, "--peinture-remorque") or (opt(opts, "--peinture") if seule else None) or "otan"
     TR.set_style(style, PEINT["tracteur"])
     RE.configure(PEINT["remorque"])     # vérifie le nom ; réglée pour de bon dans make_vehicle
+    global LIVREE
+    LIVREE = opt(opts, "--livree")
+    if LIVREE and LIVREE not in LV.LIVREES:
+        sys.exit("convoi.py : livrée inconnue %s (livrées : %s)" % (LIVREE, ", ".join(LV.LIVREES)))
+    if LIVREE and not (style.startswith("M1070") and m10):
+        sys.exit("convoi.py : --livree va avec le convoi 0.6.0 (M1070 + M1000)")
     sortie = opt(opts, "--sortie")
     if sortie:
         sortie = os.path.abspath(sortie)
