@@ -20,6 +20,15 @@
               dernière ligne de la remorque sont des pièces du véhicule qui tournent en boucle (ANIMES) :
               KV_ArmyTractorMidAxle.fbx et KV_ArmyLowboyTrailerLastAxle.fbx, contrôlés à l'écriture
               (controle_essieu_anime) ; --essieux-fixes (plan B) : ils reviennent, fixes, dans la caisse.
+    --portes=A|B|C (14/12/2026, chantier P1, à faire choisir) : les portes avant du M1070 s'ouvrent. Chacune sort de
+              la caisse après la cuisson (mêmes uv, mêmes zones du masque) en un FBX à squelette, comme les essieux
+              animés : KV_ArmyTractorDoorFrontLeft.fbx et ...DoorFrontRight.fbx, un os à la charnière avant (axe
+              vertical), une action « fermeture » de la porte ouverte (m1070.OUVERTURE) à fermée (PORTES_ANIM),
+              contrôlées à l'écriture et relues (controle_porte). La cabine a un trou de porte, un encadrement et un
+              intérieur dans la version A « Sobre », B « Équipé » ou C « En mission » (m1070.py). Sans --portes, le
+              tracteur et ses fichiers sont ceux d'avant. Images pour le choix : rendus_portes.py.
+    blender -b --factory-startup -P dev/blender/convoi.py -- tracteur --livrees=otan,vert,sable --portes=A \
+              --sortie=<dossier>
 
     blender -b --factory-startup -P dev/blender/convoi.py -- tout          tout refaire (environ 1 min)
     blender -b --factory-startup -P dev/blender/convoi.py -- tracteur      le tracteur seul (modèles, textures)
@@ -111,6 +120,18 @@ ANIMES = {"tracteur": ("KV_ArmyTractorMidAxle", "Axle", "KV_MidAxle_Roll"),
 IMAGES, IPS = 30, 30
 FBX_SECONDE = 46186158000          # unités de temps FBX par seconde (KTime)
 
+# 14/12/2026, chantier P1 (--portes=A|B|C, m1070.PORTES) : les deux portes avant du M1070 sont des pièces animées,
+# comme les portières des voitures du jeu (vehicle_car_modern_martin.txt : un modèle par porte, static = false,
+# shader vehicle ; anims Close, Open (reverse), Closed (reverse, animate = false), Opened (animate = false) qui
+# jouent la même action « ..._closing », de la porte ouverte à la porte fermée). Le modèle : les faces « kv_porte »
+# de la caisse cuite (mêmes uv, mêmes zones), recentrées sur la charnière (m1070.charniere), liées à un seul os à
+# l'origine, debout (axe de rotation : la verticale) ; l'action : IMAGES_PORTE images à IPS i/s, de l'angle
+# d'ouverture à 0 (porte fermée = pose de repos = la porte telle qu'elle est dans la caisse), adoucie aux deux bouts.
+# kv_porte -> (fichier et modèle, os, action).
+PORTES_ANIM = {1: ("KV_ArmyTractorDoorFrontLeft", "DoorFrontLeft", "KV_DoorFrontLeft_closing"),
+               2: ("KV_ArmyTractorDoorFrontRight", "DoorFrontRight", "KV_DoorFrontRight_closing")}
+IMAGES_PORTE = 15                  # 0,5 s à 30 i/s, comme les portières du jeu
+
 
 def essieu_anime(key):
     """(z, rayon) de l'essieu animé du véhicule, ou None (plan B --essieux-fixes, ancien convoi)."""
@@ -121,6 +142,82 @@ def essieu_anime(key):
         import m1000
         return (m1000.Z_ANIME, m1000.R) if m1000.ANIME else None
     return None
+
+
+def portes_actives(key):
+    """P1 : le véhicule a-t-il des portes qui s'ouvrent (le M1070 avec --portes) ?"""
+    if key != "tracteur" or not TR.STYLE.startswith("M1070"):
+        return False
+    import m1070
+    return bool(m1070.PORTES)
+
+
+def charniere_blender(k):
+    """Point de l'axe des charnières de la porte k (1 gauche, 2 droite), repère de Blender."""
+    import m1070
+    return Vector(C.to_mesh(m1070.charniere(1 if k == 1 else -1)))
+
+
+def angle_porte(k):
+    """Angle d'ouverture (degrés) de la porte k autour de la verticale de Blender (+z) : la porte gauche (x de Blender
+    négatif) s'ouvre vers -x, donc dans le sens des aiguilles d'une montre vue de dessus."""
+    import m1070
+    return -m1070.OUVERTURE if k == 1 else m1070.OUVERTURE
+
+
+def ecarter_portes(objs):
+    """P1 : ouvre les portes (faces « kv_porte ») des objets autour de leur charnière, à leur angle d'ouverture ; rend
+    les sommets d'avant (refermer_portes). Sert à la cuisson de l'occlusion : portes fermées, l'encadrement, à 5 mm
+    du caisson, sortait noir."""
+    sauve = []
+    for ob in objs:
+        me = ob.data
+        att = me.attributes.get("kv_porte")
+        if att is None:
+            continue
+        co = np.empty(len(me.vertices) * 3)
+        me.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3)
+        sauve.append((ob, co.copy()))
+        vals = np.empty(len(me.polygons), np.int32)
+        att.data.foreach_get("value", vals)
+        new = co.copy()
+        for k in (1, 2):
+            idx = sorted({v for p in me.polygons if vals[p.index] == k for v in p.vertices})
+            if not idx:
+                continue
+            h = np.array(charniere_blender(k))
+            a = math.radians(angle_porte(k))
+            R = np.array([[math.cos(a), -math.sin(a), 0.0], [math.sin(a), math.cos(a), 0.0], [0.0, 0.0, 1.0]])
+            new[idx] = (co[idx] - h) @ R.T + h
+        me.vertices.foreach_set("co", new.ravel())
+        me.update()
+    return sauve
+
+
+def refermer_portes(sauve):
+    for ob, co in sauve:
+        ob.data.vertices.foreach_set("co", co.ravel())
+        ob.data.update()
+
+
+def albedo_portes(m):
+    """P1 : passe de couleur (convoi_commun.albedo_nodes) ; les matières de l'intérieur (m1070.CATS_INTERIEUR) y sont
+    assombries loin des trous de porte (m1070.penombre_nodes) : le shader du jeu éclaire l'intérieur comme le dehors."""
+    C.albedo_nodes(m)
+    import m1070
+    if m.get("cat") not in m1070.CATS_INTERIEUR:
+        return
+    nt = m.node_tree
+    em = next(n for n in nt.nodes if n.type == "EMISSION")
+    sc = nt.nodes.new("ShaderNodeVectorMath")
+    sc.operation = "SCALE"
+    if em.inputs["Color"].links:
+        nt.links.new(em.inputs["Color"].links[0].from_socket, sc.inputs[0])
+    else:
+        sc.inputs[0].default_value = em.inputs["Color"].default_value[:3]
+    nt.links.new(m1070.penombre_nodes(nt), sc.inputs["Scale"])
+    nt.links.new(sc.outputs[0], em.inputs["Color"])
 
 
 def nom_texture(base, livree):
@@ -396,7 +493,12 @@ def bake_vehicle(key, low, high, extra_occluders, opts, livrees=()):
         world.distance = 0.06 if pname == "cav" else 0.6
         img = C.new_float_image("passe_" + pname, BAKE, BAKE)
         sel = srcs + ([high["decals"]] if use_decals else [])
+        # P1 : l'occlusion avec les portes ouvertes (le reste, couleur comprise, porte fermée : le camouflage continue
+        # de la porte à la cabine)
+        ouvertes = ecarter_portes([target, high["body"]]) if ptype == "AO" and portes_actives(key) else None
         passes[pname] = C.bake(target, sel, ptype, img, samples)
+        if ouvertes:
+            refermer_portes(ouvertes)
         print("  %s : passe %-6s cuite (%.0f s)" % (key, pname, time.time() - t0))
     for lv in livrees:
         peinture(key, lv)                      # teintes de la livrée : les matières relisent C.CATS
@@ -527,7 +629,7 @@ def _fbx_lire(path):
     """Éléments utiles d'un FBX binaire (lecteur de Blender) : réglages globaux, objets par type, géométries."""
     from io_scene_fbx import parse_fbx
     root, version = parse_fbx.parse(path)
-    out = {"version": version, "glob": {}, "objets": {}, "geo": [], "courbes": [], "modeles": {}}
+    out = {"version": version, "glob": {}, "objets": {}, "geo": [], "courbes": [], "modeles": {}, "piles": {}}
     for e in root.elems:
         if e.id == b"GlobalSettings":
             for p in e.elems:
@@ -548,13 +650,13 @@ def _fbx_lire(path):
             elif o.id == b"AnimationCurve":
                 out["courbes"].append((np.array(sous[b"KeyTime"].props[0], np.int64),
                                        np.array(sous[b"KeyValueFloat"].props[0], np.float64)))
-            elif o.id == b"Model":
+            elif o.id in (b"Model", b"AnimationStack"):
                 props = {}
                 for x in o.elems:
                     if x.id == b"Properties70":
                         for q in x.elems:
                             props[q.props[0].decode()] = q.props[4:]
-                out["modeles"][nom] = props
+                out["modeles" if o.id == b"Model" else "piles"][nom] = props
     return out
 
 
@@ -613,6 +715,266 @@ def controle_essieu_anime(path, path_essieu, bone, act):
                                                             round(float(bouge[0][1][-1]), 3)] if bouge else None,
             "cles": len(bouge[0][1]) if bouge else 0, "triangles": ta, "couches_uv": ua,
             "version_fbx": F["version"], "ecarts": ecarts}
+
+
+# ------------------------------------------------------------------ P1 : portes qui s'ouvrent
+def separer_portes(body, col):
+    """P1 : sépare les portes de la caisse cuite (faces « kv_porte » : 1 gauche, 2 droite) ; rend {k: objet}, leurs
+    faces retirées de la caisse. Mêmes sommets, mêmes uv, mêmes matières (donc mêmes zones du masque)."""
+    import bmesh
+    out = {}
+    for k in (1, 2):
+        me = body.data.copy()
+        bm = bmesh.new(); bm.from_mesh(me)
+        lay = bm.faces.layers.int.get("kv_porte")
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[lay] != k], context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        bm.to_mesh(me); bm.free()
+        ob = bpy.data.objects.new(PORTES_ANIM[k][0], me)
+        col.objects.link(ob)
+        out[k] = ob
+    bm = bmesh.new(); bm.from_mesh(body.data)
+    lay = bm.faces.layers.int.get("kv_porte")
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[lay] != 0], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(body.data); bm.free()
+    return out
+
+
+def export_porte(k, ob, path, base):
+    """P1 : FBX de la porte k (PORTES_ANIM) : son maillage (déjà cuit, séparé de la caisse), triangulé, une matière,
+    une couche d'uv (shader vehicle, comme la caisse), recentré sur la charnière ; tout pondéré sur un os à l'origine,
+    debout (vers +z de Blender, roulis 0 : son axe y est la verticale) ; l'action fait tourner l'os autour de son axe
+    y, de l'angle d'ouverture à 0, adoucie aux deux bouts (cosinus). Exporté comme les essieux animés (EXPORT_ANIM,
+    pile au nom de l'action), la scène à la dernière image (porte fermée) ; puis contrôlé (controle_porte) et relu par
+    le lecteur FBX de Blender (relire_porte) : arrête la cuisson s'il manque quelque chose. Après l'export, l'objet
+    reste dans le .blend, posé à sa charnière."""
+    import bmesh
+    name, bone, act = PORTES_ANIM[k]
+    sc = bpy.context.scene
+    h = np.array(charniere_blender(k))
+    me = ob.data
+    bm = bmesh.new(); bm.from_mesh(me)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.to_mesh(me); bm.free()
+    m = bpy.data.materials.get(base) or bpy.data.materials.new(base)
+    me.materials.clear(); me.materials.append(m)
+    for p in me.polygons:
+        p.material_index = 0
+    while len(me.uv_layers) > 1:
+        me.uv_layers.remove(me.uv_layers[-1])
+    me.uv_layers.active_index = 0
+    ferme = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", ferme)
+    ferme = ferme.reshape(-1, 3)
+    me.vertices.foreach_set("co", (ferme - h).ravel())
+    me.update()
+    ob.name = me.name = name
+    ob.location = (0.0, 0.0, 0.0)
+    vg = ob.vertex_groups.new(name=bone)
+    vg.add(list(range(len(me.vertices))), 1.0, "REPLACE")
+    ad = bpy.data.armatures.new("VehicleSkeleton")
+    arm = bpy.data.objects.new("VehicleSkeleton", ad)
+    sc.collection.objects.link(arm)
+    C.select_only([arm])
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = ad.edit_bones.new(bone)
+    eb.head, eb.tail, eb.roll = (0.0, 0.0, 0.0), (0.0, 0.0, 0.25), 0.0
+    bpy.ops.object.mode_set(mode="OBJECT")
+    ob.parent = arm
+    mod = ob.modifiers.new("Armature", "ARMATURE"); mod.object = arm
+    pref = bpy.context.preferences.edit
+    interp = pref.keyframe_new_interpolation_type
+    pref.keyframe_new_interpolation_type = "LINEAR"
+    arm.animation_data_create()
+    arm.animation_data.action = bpy.data.actions.new(act)
+    pb = arm.pose.bones[bone]
+    pb.rotation_mode = "XYZ"
+    a0 = math.radians(angle_porte(k))
+    for f in range(IMAGES_PORTE + 1):
+        pb.rotation_euler = (0.0, a0 * 0.5 * (1.0 + math.cos(math.pi * f / IMAGES_PORTE)), 0.0)
+        pb.keyframe_insert("rotation_euler", frame=f)
+    pref.keyframe_new_interpolation_type = interp
+    keep = (sc.name, sc.frame_start, sc.frame_end, sc.render.fps, sc.render.fps_base)
+    sc.name, sc.frame_start, sc.frame_end = act, 0, IMAGES_PORTE
+    sc.render.fps, sc.render.fps_base = IPS, 1.0
+    sc.frame_set(IMAGES_PORTE)
+    C.select_only([ob, arm], active=ob)
+    bpy.ops.export_scene.fbx(filepath=path, **C.EXPORT_ANIM)
+    sc.name, sc.frame_start, sc.frame_end, sc.render.fps, sc.render.fps_base = keep
+    sc.frame_set(1)
+    ob.modifiers.remove(mod)
+    ob.parent = None
+    ob.vertex_groups.clear()
+    acts = arm.animation_data.action
+    bpy.data.objects.remove(arm)
+    bpy.data.armatures.remove(ad)
+    bpy.data.actions.remove(acts)
+    ob.location = Vector(h)                 # dans le .blend : l'objet à sa charnière, la porte à sa place
+    out = controle_porte(path, k, ferme - h)
+    relu = relire_porte(path, k, ferme)
+    out["ecarts"] += relu.pop("ecarts")
+    out.update(relu)
+    print("  tracteur : %s.fbx : os %s, action %s, %d images, %d triangles ; relu : fermée à %.4f près, ouverte à "
+          "%.1f°, %d sommets dans la cabine en s'ouvrant"
+          % (name, bone, out["piles"], out["images"], out["triangles"], out["ecart_ferme"], out["angle_ouvert"],
+             out["sommets_dans_la_cabine"]))
+    if out["ecarts"]:
+        sys.exit("convoi.py : %s.fbx ne va pas : %s" % (name, "; ".join(out["ecarts"])))
+    return out
+
+
+def _fbx_courbes(path):
+    """Courbes d'un FBX relié à leur cible : [(propriété du nœud, nom du nœud, axe, valeurs)] (AnimationCurve ->
+    AnimationCurveNode -> Model, par les liens « OP » de la section Connections)."""
+    from io_scene_fbx import parse_fbx
+    root, _ = parse_fbx.parse(path)
+    objs, liens = {}, []
+    for e in root.elems:
+        if e.id == b"Objects":
+            for o in e.elems:
+                objs[o.props[0]] = o
+        elif e.id == b"Connections":
+            liens = [c.props for c in e.elems]
+    nom = lambda o: o.props[1].decode("utf-8", "replace").split("\x00")[0]  # noqa: E731
+    out = []
+    for c in liens:
+        if c[0] != b"OP" or len(c) < 4:
+            continue
+        cur, cn = objs.get(c[1]), objs.get(c[2])
+        if cur is None or cur.id != b"AnimationCurve" or cn is None or cn.id != b"AnimationCurveNode":
+            continue
+        vals = np.array(next(x for x in cur.elems if x.id == b"KeyValueFloat").props[0], np.float64)
+        for d in liens:
+            if d[0] == b"OP" and len(d) > 3 and d[1] == c[2] and objs.get(d[2]) is not None and \
+                    objs[d[2]].id == b"Model":
+                out.append((d[3].decode(), nom(objs[d[2]]), c[3].decode(), vals))
+    return out
+
+
+def controle_porte(path, k, attendu):
+    """P1 : contrôle du FBX d'une porte, relu tel qu'écrit : une pile nommée comme l'action, un os (et rien d'autre
+    comme os), une peau, une pose de liaison, IMAGES_PORTE images à IPS i/s ; racine et os sans translation ; une seule
+    courbe qui bouge, la rotation de l'os, de l'angle d'ouverture (± m1070.OUVERTURE) à sa valeur de repos, sans
+    revenir en arrière ; le maillage : les sommets attendus (attendu, repère de Blender, recentrés sur la charnière,
+    passés dans le repère du fichier), une couche d'uv. Rend {ecarts: [...], ...}."""
+    import m1070
+    name, bone, act = PORTES_ANIM[k]
+    F = _fbx_lire(path)
+    ob = F["objets"]
+    ecarts = []
+    piles = [n.split("\x00")[0] for n in ob.get(("AnimationStack", ""), [])]
+    os_ = ob.get(("Model", "LimbNode"), [])
+    if piles != [act]:
+        ecarts.append("piles d'animation %s (attendu [%s])" % (piles, act))
+    if os_ != [bone]:
+        ecarts.append("os %s (attendu [%s])" % (os_, bone))
+    if len(ob.get(("Deformer", "Skin"), [])) != 1 or len(ob.get(("Deformer", "Cluster"), [])) != 1:
+        ecarts.append("peau : %s" % {kk: v for kk, v in ob.items() if kk[0] == "Deformer"})
+    if not ob.get(("Pose", "BindPose")):
+        ecarts.append("pas de pose de liaison")
+    # la durée : celle de la pile (LocalStop) et la dernière clé des courbes ; pas TimeSpanStop des réglages globaux,
+    # que l'exporteur de Blender écrit toujours à 1 s (30 images, ce qui tombe juste pour l'essieu, pas ici)
+    pile = F["piles"].get(act, {})
+    fin = pile.get("LocalStop", [0])[0]
+    cles = max((int(t[-1]) for t, _ in F["courbes"] if len(t)), default=0)
+    images = round(fin / FBX_SECONDE * IPS)
+    if images != IMAGES_PORTE or abs(fin - IMAGES_PORTE * FBX_SECONDE / IPS) > FBX_SECONDE / IPS / 100 or \
+            abs(cles - fin) > FBX_SECONDE / IPS / 100:
+        ecarts.append("durée : pile %s, dernière clé %s (attendu %d images)" % (fin, cles, IMAGES_PORTE))
+    lcl = F["modeles"].get(bone, {})
+    rac = F["modeles"].get(next(iter(ob.get(("Model", "Null"), [""]))), {})
+    for nom, mm in (("os", lcl), ("racine", rac)):
+        t_ = mm.get("Lcl Translation", [0, 0, 0])
+        if max(abs(x) for x in t_) > 1e-4 or "PreRotation" in mm:
+            ecarts.append("%s au repos : translation %s" % (nom, t_))
+    courbes = _fbx_courbes(path)
+    bouge = [c for c in courbes if np.ptp(c[3]) > 1e-3]
+    axe = None
+    if len(bouge) != 1 or bouge[0][0] != "Lcl Rotation" or bouge[0][1] != bone:
+        ecarts.append("courbes qui bougent : %s (attendu 1 : rotation de l'os)" % [c[:3] for c in bouge])
+    else:
+        prop, _, axe, v = bouge[0]
+        i = {"d|X": 0, "d|Y": 1, "d|Z": 2}.get(axe, 0)
+        repos = lcl.get("Lcl Rotation", [0.0, 0.0, 0.0])[i]
+        pas = np.diff(v)
+        if len(v) != IMAGES_PORTE + 1 or abs(v[-1] - repos) > 1e-3 or \
+                abs(abs(v[0] - v[-1]) - m1070.OUVERTURE) > 1e-2 or (np.any(pas > 1e-6) and np.any(pas < -1e-6)):
+            ecarts.append("courbe %s : %d clés, de %.3f à %.3f (repos %.3f)" % (axe, len(v), v[0], v[-1], repos))
+    va, ta, ua = F["geo"][0]
+    att = np.stack([attendu[:, 0], attendu[:, 2], -attendu[:, 1]], axis=1)     # Blender -> fichier (-Z avant, Y haut)
+    if ua != 1 or len(va) != len(att):
+        ecarts.append("maillage : %d sommets (attendu %d), %d couches d'uv" % (len(va), len(att), ua))
+    else:
+        d = np.abs(np.sort(va, axis=0) - np.sort(att, axis=0)).max()
+        if d > 1e-4:
+            ecarts.append("sommets décalés de %.4f par rapport à la porte dans la caisse" % d)
+    return {"fichier": os.path.basename(path), "os": bone, "piles": piles, "images": images, "ips": IPS,
+            "courbe": axe, "rotation": [round(float(bouge[0][3][0]), 3), round(float(bouge[0][3][-1]), 3)]
+            if len(bouge) == 1 else None, "triangles": ta, "couches_uv": ua, "version_fbx": F["version"],
+            "ecarts": ecarts}
+
+
+def relire_porte(path, k, ferme):
+    """P1 : relit le FBX de la porte avec le lecteur FBX de Blender (un autre code que l'écriture) et rejoue l'action :
+    à la dernière image, la porte retombe à sa place dans la caisse (ferme : ses sommets, repère de Blender) ; à la
+    première, elle est ouverte de l'angle voulu ; à aucune image un sommet n'entre dans la cabine hors du trou de
+    porte (ni dans les montants, ni dans l'intérieur). Les objets lus sont ensuite enlevés. Rend {ecarts: [...], ...}."""
+    import m1070
+    sc = bpy.context.scene
+    avant = {c: set(getattr(bpy.data, c)) for c in ("objects", "meshes", "armatures", "actions", "materials")}
+    bpy.ops.import_scene.fbx(filepath=path)
+    neufs = [o for o in bpy.data.objects if o not in avant["objects"]]
+    mo = next(o for o in neufs if o.type == "MESH")
+    arm = next(o for o in neufs if o.type == "ARMATURE")
+    act = arm.animation_data.action if arm.animation_data else None
+    ecarts = []
+    h = np.array(charniere_blender(k))
+    poses = []
+    f0, f1 = (int(round(v)) for v in act.frame_range) if act else (0, 0)
+    for f in range(f0, f1 + 1):
+        sc.frame_set(f)
+        ev = mo.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        m = ev.to_mesh()
+        poses.append(np.array([tuple(ev.matrix_world @ v.co) for v in m.vertices]) + h)
+        ev.to_mesh_clear()
+    sc.frame_set(1)
+    for c in ("objects", "meshes", "armatures", "actions", "materials"):
+        coll = getattr(bpy.data, c)
+        for x in [x for x in coll if x not in avant[c]]:
+            coll.remove(x)
+    if act is None or len(poses) != IMAGES_PORTE + 1:
+        ecarts.append("relu : %s images d'animation (attendu %d)" % (len(poses), IMAGES_PORTE + 1))
+        return {"ecarts": ecarts, "ecart_ferme": -1.0, "angle_ouvert": 0.0, "sommets_dans_la_cabine": -1}
+    fer, ouv = poses[-1], poses[0]
+    if len(fer) == len(ferme):
+        e = np.abs(fer - ferme).max()
+        if e > 1e-3:
+            e = np.abs(np.sort(fer, axis=0) - np.sort(ferme, axis=0)).max()
+    else:
+        e = 9.0
+    if e > 1e-3:
+        ecarts.append("relu, porte fermée à %.4f de sa place dans la caisse" % e)
+    i = int(np.argmax(np.hypot(*(ferme[:, :2] - h[:2]).T)))           # le sommet le plus loin de l'axe
+    a = math.degrees(math.atan2(*(ouv[i, 1::-1] - h[1::-1])) - math.atan2(*(ferme[i, 1::-1] - h[1::-1])))
+    a = (a + 180.0) % 360.0 - 180.0
+    if abs(a - angle_porte(k)) > 0.5:
+        ecarts.append("relu, porte ouverte de %.2f° (attendu %.1f°)" % (a, angle_porte(k)))
+    # dans la cabine : en x, plus près du milieu que la peau (CAB_X) ; dans la boîte de la cabine ; hors du trou
+    t0, t1, u0, u1 = m1070.TROU
+    dedans = 0
+    for P in poses:
+        x, z, y = np.abs(P[:, 0]), P[:, 1], P[:, 2]          # Blender : x = -X, y = Z (avant), z = Y (haut)
+        boite = (x < m1070.CAB_X - 1e-3) & (z > m1070.Z_CAB0) & (z < m1070.Z_COWL + 0.02) & \
+                (y > m1070.Y_CAB0) & (y < m1070.Y_ROOF)
+        trou = (z > t0 + 1e-3) & (z < t1 - 1e-3) & (y > u0 + 1e-3) & (y < u1 - 1e-3) & (x > m1070.CAB_X - 0.2)
+        dedans = max(dedans, int((boite & ~trou).sum()))
+    if dedans:
+        ecarts.append("relu : %d sommets de la porte entrent dans la cabine en s'ouvrant" % dedans)
+    ouverte_dans = int((np.abs(ouv[:, 0]) < m1070.CAB_X - 1e-3).sum())
+    return {"ecarts": ecarts, "ecart_ferme": round(float(e), 5), "angle_ouvert": round(a, 2),
+            "sommets_dans_la_cabine": dedans, "ouverte_sommets_en_dedans_de_la_peau": ouverte_dans,
+            "images_relues": len(poses)}
 
 
 def assemble_square(c, m, lights, hbp=None, info=None):
@@ -732,6 +1094,23 @@ def make_vehicle(key, opts, info):
               % (key, n_in, n_all, depth, bad))
     if key == "remorque" and RE.PEINT != "actuel":
         I["peinture"] = {"peinture": RE.PEINT, "nom": RE.PEINTURES[RE.PEINT]}
+    if portes_actives(key):
+        # P1 : triangles (modèle du jeu) : la caisse d'avant, celle d'aujourd'hui sans ses portes, chaque bloc
+        import m1070
+        v = m1070.PORTES
+        m1070.configure_portes(None)
+        g0 = C.Geo(False)
+        m1070.build_body(g0)
+        m1070.configure_portes(v)
+        att = low["body"].data.attributes["kv_porte"]
+        vals = np.empty(len(low["body"].data.polygons), np.int32)
+        att.data.foreach_get("value", vals)
+        sans = sum(len(p.vertices) - 2 for p in low["body"].data.polygons if vals[p.index] == 0)
+        I["portes"] = {"interieur": v, "nom": m1070.INTERIEURS[v], "ouverture_degres": m1070.OUVERTURE,
+                       "charniere_gauche_script": list(m1070.charniere(1)),
+                       "triangles": dict(m1070.BILAN, caisse_d_avant=g0.tris(), caisse_sans_portes=sans,
+                                         caisse_ajoutes=sans - g0.tris())}
+        print("  %s : portes et intérieur %s (%s) : %s" % (key, v, m1070.INTERIEURS[v], I["portes"]["triangles"]))
     info[key] = I
     if "--apercu" in opts:
         return low, high, hbo
@@ -830,6 +1209,8 @@ def make_vehicle(key, opts, info):
         C.select_only([body, hbo], active=body)
         bpy.ops.object.join()
         body = bpy.context.view_layer.objects.active
+    # P1 : les portes quittent la caisse cuite (mêmes uv, mêmes zones) ; exportées à part, plus bas
+    portes = separer_portes(body, coll("jeu")) if portes_actives(key) else {}
     exp = {}
     for ob, suffix in ((body, ""), (low["wheel"], "Wheel"), (low["axle"], "Axle")):
         path = os.path.join(MODELS, base + suffix + ".fbx")
@@ -842,10 +1223,18 @@ def make_vehicle(key, opts, info):
         exp[name] = I["essieu_anime"]["triangles"]
     elif key in ANIMES and os.path.exists(os.path.join(MODELS, name + ".fbx")):
         os.remove(os.path.join(MODELS, name + ".fbx"))      # plan B : l'essieu est dans la caisse, pas de pièce
+    if portes:
+        # P1 : les deux portes, FBX à squelette contrôlés et relus (export_porte)
+        I["portes"]["fbx"] = {}
+        for k, ob in portes.items():
+            pname = PORTES_ANIM[k][0]
+            out = export_porte(k, ob, os.path.join(MODELS, pname + ".fbx"), base)
+            exp[pname] = out["triangles"]
+            I["portes"]["fbx"][pname] = out
     I["triangles_exportes"] = exp
     # .blend : modèles du jeu avec leur texture, modèles détaillés
     vm = viewer_material(base, os.path.join(TEXTURES, base + ".png"))
-    for ob in (body, low["wheel"], low["axle"]):
+    for ob in (body, low["wheel"], low["axle"]) + tuple(portes.values()):
         ob.data.materials.clear(); ob.data.materials.append(vm)
     C.set_pass([high["body"], high["wheel"], high["axle"], high["decals"]], "albedo")
     # aperçu : une copie liée de la roue ou de l'essieu à chaque roue physique (le jeu fait pareil)
@@ -896,6 +1285,20 @@ def main():
         import m1070
         import m1000
         m1070.ANIME = m1000.ANIME = False
+    if opt(opts, "--portes"):
+        # 14/12/2026, P1 : portes qui s'ouvrent et intérieur de la cabine du M1070 (m1070.PORTES) ; les matières de
+        # l'intérieur rejoignent celles d'origine (peinture() les remet à chaque véhicule), la passe de couleur les
+        # assombrit loin des portes (albedo_portes)
+        if not style.startswith("M1070"):
+            sys.exit("convoi.py : --portes va avec le M1070 (m1070.py)")
+        import m1070
+        m1070.configure_portes(opt(opts, "--portes"))
+        CATS0.update(m1070.CATS_INTERIEUR)
+        C.CATS.update(m1070.CATS_INTERIEUR)
+        C.EDGE_R.update(m1070.EDGE_INTERIEUR)
+        C.PASSES["albedo"] = albedo_portes
+        if not opt(opts, "--sortie") and "--apercu" not in opts:
+            print("  portes %s sans --sortie : les fichiers du tracteur du mod sont remplacés" % m1070.PORTES)
     if m10:
         import m1000
         ch = opt(opts, "--chargement", "A")

@@ -33,9 +33,20 @@ Trois versions à faire choisir (configure) :
   C « Lisible en jeu »    mêmes proportions, traits accentués pour la vue lointaine du jeu : calandre plus creuse à
                           fentes moins nombreuses et plus grandes, phares, visière, treuils et pare-chocs plus forts.
 
+14/12/2026 au soir, chantier P1 (le joueur veut des portes qui s'ouvrent et un intérieur, comme les grands mods de
+véhicules) : convoi.py --portes=A|B|C (PORTES). Chaque porte avant sort de la caisse en objet à part (porte : peau
+d'aujourd'hui, caisson qui entre dans l'encadrement, vitres, poignées, charnières ; ses pièces marquées « porte »,
+séparées par convoi.py après la cuisson : mêmes uv, mêmes zones du masque) ; la cabine est percée d'un trou de porte
+avec son encadrement et a un intérieur (parois tournées vers le dedans) en trois versions à faire choisir :
+  A « Sobre »       cavité sombre, deux sièges simples, planche de bord, volant ;
+  B « Équipé »      A + deux radios sur la planche, levier de vitesses sur sa console, banquette de l'équipage, tapis ;
+  C « En mission »  B + casques, carte pliée (sans texte), gourde, sac, posés et rangés.
+Sans --portes (PORTES = None), la caisse est celle d'avant, au point près.
+
 Repère du script : mètres, +X à gauche (côté conducteur), +Y en haut, +Z vers l'avant, origine au sol au milieu.
 
     blender -b --factory-startup -P dev/blender/m1070.py      construit A, B et C, imprime triangles et boîtes
+    blender -b --factory-startup -P dev/blender/m1070.py -- --portes      et les triangles des portes et des intérieurs
 """
 import math
 import os
@@ -92,12 +103,69 @@ PHYS = {
     "RearRight": (-TRACK, Z_AXLES[3], "Axle", TRACK),
 }
 
+# ------------------------------------------------------------------ portes qui s'ouvrent, intérieur (P1, 14/12/2026)
+# None : la caisse d'avant (portes dessinées dedans, pas d'intérieur) ; "A" | "B" | "C" : portes à part + intérieur.
+# Une porte = un modèle à squelette (convoi.py, export_porte) : un os à la charnière avant (CHARNIERE, axe vertical),
+# une action « fermeture » de la porte ouverte à OUVERTURE jusqu'à fermée, comme les portières des voitures du jeu
+# (vehicle_car_modern_martin.txt : DoorFrontLeft_closing ; leur porte s'ouvre à 90°, en 15 images).
+PORTES = None
+INTERIEURS = {"A": "Sobre", "B": "Équipé", "C": "En mission"}
+PORTE = (1.66, 2.66, 1.62, 3.06)        # peau de la porte (la même qu'avant) : z0, z1 (côté charnière), y0, y1
+PORTE_VITRE = (1.74, 2.58, 2.52, 3.00)  # sa vitre : z0, z1, y0, y1
+PORTE_BASSE = (2.40, 2.58, 1.84, 2.30)  # sa vitre basse : z0, z1, y0, y1
+POIGNEE_Z, CHARNIERES_Z = 1.80, 2.62
+RECOUVRE = 0.02         # la peau déborde de 2 cm sur l'encadrement tout autour : porte fermée, ni trou ni jour
+JEU = 0.005             # jeu entre le caisson de la porte et l'encadrement
+EP_PORTE = 0.07         # épaisseur de la porte : peau à CAB_X + 0,012, panneau intérieur à CAB_X - 0,058
+MUR = 0.08              # épaisseur des parois de la cabine (encadrement, intérieur)
+TROU = (1.68, 2.64, 1.64, 3.04)         # trou de porte (z0, z1, y0, y1) : la peau moins RECOUVRE de chaque côté
+CHARNIERE = (1.23, 1.62, 2.67)          # axe des charnières, porte gauche (droite : x opposé) : 2 cm hors de la
+                                        # cabine, 1 cm devant la porte, au bas de la porte
+OUVERTURE = 70.0        # porte ouverte (degrés)
+Y_SOL, Y_PLAFOND = 1.64, 3.12           # plancher au seuil du trou ; plafond (toit 3,20 moins MUR)
+# poids des îles d'uv de l'intérieur (%, convoi_commun.unwrap) : on ne le voit que porte ouverte, dans la pénombre
+UVK = {"cavite": 45, "meuble": 60, "objet": 70}
+# matières de l'intérieur (convoi.py les ajoute à convoi_commun.CATS avec --portes) : l'id d'une matière existante
+# (traitement de la peinture, convoi_livrees.paint : 2 = tôle peinte, 6 = caoutchouc, 24, 25, 29, 30, 31 = objets
+# sans rouille ni éclats ni boue), une teinte fixe dans les trois livrées ; olive sombre, toile, acier, rien de noir
+CATS_INTERIEUR = {
+    "int_cab": (2, (66, 70, 56), True),       # parois, plafond, panneaux de porte : olive sombre peint
+    "int_sol": (6, (54, 53, 47), False),      # plancher : tôle couverte de caoutchouc gris sombre
+    "planche": (2, (60, 62, 54), True),       # planche de bord, console : gris olive
+    "siege":   (24, (98, 94, 70), True),      # sièges et banquette : toile olive claire
+    "volant":  (6, (48, 47, 43), False),      # volant : caoutchouc
+    "tapis":   (6, (74, 68, 52), False),      # tapis de sol : caoutchouc brun
+    "radio":   (25, (78, 84, 62), True),      # radios : olive
+    "casque":  (29, (86, 90, 62), True),      # casques : olive
+    "carte":   (31, (160, 152, 120), True),   # carte pliée : papier passé
+    "carte_v": (31, (106, 118, 80), True),    # ses bois (vert), sans texte
+    "gourde":  (25, (68, 74, 54), True),      # gourde : olive
+    "sac":     (30, (90, 86, 62), False),     # sac : toile
+}
+# rayon des arêtes de la passe « edge » (convoi_commun.EDGE_R) : petites pièces, arêtes fines
+EDGE_INTERIEUR = {"siege": 0.012, "volant": 0.004, "tapis": 0.004, "radio": 0.008, "casque": 0.008,
+                  "carte": 0.003, "carte_v": 0.003, "gourde": 0.006, "sac": 0.01}
+BILAN = {}              # triangles du modèle du jeu, par bloc (rempli par build_body)
+
 
 def configure(v):
     global VARIANT
     if v not in VARIANTS:
         raise SystemExit("version M1070 inconnue : %s (A, B, C)" % v)
     VARIANT = v
+
+
+def configure_portes(v):
+    """P1 : portes qui s'ouvrent et intérieur de la version v (A, B, C), ou None (la caisse d'avant)."""
+    global PORTES
+    if v is not None and v not in INTERIEURS:
+        raise SystemExit("intérieur inconnu : %s (A, B, C)" % v)
+    PORTES = v
+
+
+def charniere(sg):
+    """Point de l'axe des charnières de la porte du côté sg (1 : gauche, -1 : droite), repère du script."""
+    return (sg * CHARNIERE[0], CHARNIERE[1], CHARNIERE[2])
 
 
 def E(k=1.0):
@@ -229,11 +297,21 @@ def cab(g):
     import convoi_tracteur_variantes as VA
     prof = [(-CAB_X, Y_CAB0), (CAB_X, Y_CAB0), (CAB_X, Y_ROOF - 0.06), (CAB_X - 0.05, Y_ROOF),
             (-CAB_X + 0.05, Y_ROOF), (-CAB_X, Y_ROOF - 0.06)]
-    g.prism_z(prof, Z_CAB0, Z_CAB1, "camo", caps=(True, False))
+    if PORTES:
+        # P1 : les deux flancs (arêtes 1 et 5 du profil) sont refaits autour du trou de porte (flanc_troue)
+        P = g.prism_z(prof, Z_CAB0, Z_CAB1, "camo", caps=(True, False), skip_edges=(1, 5))
+        for sg in (1, -1):
+            flanc_troue(g, P, sg)
+    else:
+        g.prism_z(prof, Z_CAB0, Z_CAB1, "camo", caps=(True, False))
     # coin avant : du capot au haut du pare-brise (pare-brise penché de 14°)
     ws0, ws1 = (Z_COWL + 0.02, Y_HOOD1), (Z_CAB1, Y_ROOF)
     wedge = [(Z_CAB1, Y_CAB0), (ws0[0], Y_CAB0), ws0, ws1]
-    g.prism_x(wedge, -CAB_X, CAB_X, "camo")
+    if PORTES:
+        # P1 : sans sa face arrière (z 2,74), qui couperait l'intérieur en deux
+        g.prism_x(wedge, -CAB_X, CAB_X, "camo", skip_edges=(3,))
+    else:
+        g.prism_x(wedge, -CAB_X, CAB_X, "camo")
 
     def ws_z(y):
         return ws0[0] + (ws1[0] - ws0[0]) * (y - ws0[1]) / (ws1[1] - ws0[1])
@@ -261,12 +339,17 @@ def cab(g):
     # (côté trottoir sur le vrai camion ; des deux côtés ici, un seul modèle), vitre d'équipage, poignées
     for sg in (1, -1):
         side = "L" if sg > 0 else "R"
-        VA.door(g, sg, CAB_X, 1.66, 2.66, 1.62, 3.06, (1.74, 2.58, 2.52, 3.00), 1.80, 2.62)
+        if PORTES:
+            porte(g, sg)                    # P1 : la porte (et sa vitre basse), marquée pour être séparée
+            gouttiere(g, sg)
+        else:
+            VA.door(g, sg, CAB_X, 1.66, 2.66, 1.62, 3.06, (1.74, 2.58, 2.52, 3.00), 1.80, 2.62)
         if g.hi:
             VA.door_seams(g, sg, CAB_X, 1.66, 2.66, 1.62, 3.06)
-        xw = sg * (CAB_X + 0.0125)
-        VA.glass_quad(g, [(xw, 1.84, 2.40), (xw, 1.84, 2.58), (xw, 2.30, 2.58), (xw, 2.30, 2.40)], (sg, 0, 0),
-                      zone="win_" + side)
+        if not PORTES:
+            xw = sg * (CAB_X + 0.0125)
+            VA.glass_quad(g, [(xw, 1.84, 2.40), (xw, 1.84, 2.58), (xw, 2.30, 2.58), (xw, 2.30, 2.40)], (sg, 0, 0),
+                          zone="win_" + side)
         xw = sg * (CAB_X + 0.004)
         VA.glass_quad(g, [(xw, 2.52, 1.14), (xw, 2.52, 1.33), (xw, 3.00, 1.33), (xw, 3.00, 1.14)], (sg, 0, 0))
         g.box((sg * (CAB_X + 0.03), 2.30, 1.56), (0.015, 0.36, 0.015), "acier2", bevel=0.004)   # poignée de montée
@@ -277,6 +360,315 @@ def cab(g):
         g.box((sg * 1.56, 2.87, 2.66), (0.03, 0.24, 0.12), "od2", bevel=0.01)
         if g.hi:
             g.box((sg * 1.56, 2.87, 2.535), (0.024, 0.22, 0.006), "vitre", bevel=0.002)
+
+
+# ------------------------------------------------------------------ P1 : portes qui s'ouvrent, intérieur
+def _ws_z(y):
+    """z de la face extérieure du pare-brise à la hauteur y (du capot, 2,54, au toit, 3,20)."""
+    z0, y0, z1, y1 = Z_COWL + 0.02, Y_HOOD1, Z_CAB1, Y_ROOF
+    return z0 + (z1 - z0) * (y - y0) / (y1 - y0)
+
+
+def _uvk(g, n0, k):
+    """Poids d'uv k (%) des pièces créées depuis la pièce n0 (sauf celles qui en ont déjà un)."""
+    for P in g.parts[n0:]:
+        P.setdefault("uvk", k)
+
+
+def flanc_troue(g, P, sg):
+    """Flanc de la cabine (x = sg CAB_X) autour du trou de porte : quatre faces de la pièce P de la cabine, à la place
+    du flanc plein (devant, derrière, dessous et dessus du trou)."""
+    t0, t1, u0, u1 = TROU
+    x, y0, y1 = sg * CAB_X, Y_CAB0, Y_ROOF - 0.06
+    for q in ([(x, y0, Z_CAB0), (x, y1, Z_CAB0), (x, y1, t0), (x, y0, t0)],
+              [(x, y0, t1), (x, y1, t1), (x, y1, Z_CAB1), (x, y0, Z_CAB1)],
+              [(x, y0, t0), (x, u0, t0), (x, u0, t1), (x, y0, t1)],
+              [(x, u1, t0), (x, y1, t0), (x, y1, t1), (x, u1, t1)]):
+        g.face(P, q, (sg, 0, 0), "camo")
+
+
+def gouttiere(g, sg):
+    """Gouttière au-dessus de la porte : sur la cabine (la même que dans VA.door), elle ne bouge pas avec la porte."""
+    z0, z1, y0, y1 = PORTE
+    g.box((sg * (CAB_X + 0.01), y1 + 0.03, (z0 + z1) / 2), (0.01, 0.008, (z1 - z0) / 2 + 0.04), "od2", bevel=0.003)
+
+
+def porte(g, sg):
+    """Porte avant qui s'ouvre (côté sg : 1 gauche, -1 droite). Dehors, la porte d'avant (VA.door et la vitre basse) :
+    peau de 12 mm en relief sur la cabine, zone du masque door_L / door_R, vitre et vitre basse (win_L / win_R) avec
+    leurs joints, poignée, deux charnières. En plus : le dessous de la peau en rebord de RECOUVRE autour du caisson
+    (porte fermée, il couvre l'encadrement : ni trou ni jour), le caisson (EP_PORTE d'épaisseur en tout) qui entre
+    dans le trou avec JEU de jeu, le panneau intérieur peint comme la cabine, les vitres vues du dedans, une poignée
+    intérieure et un accoudoir. Toutes ses pièces sont marquées « porte » (1, 2) : convoi.py les sépare de la caisse
+    après la cuisson."""
+    import convoi_tracteur_variantes as VA
+    n0, t0 = len(g.parts), g.tris()
+    side = "L" if sg > 0 else "R"
+    zd, zw = "door_" + side, "win_" + side
+    z0, z1, y0, y1 = PORTE
+    xo, xm, xi = CAB_X + 0.012, CAB_X, CAB_X + 0.012 - EP_PORTE
+    c0, c1, d0, d1 = TROU[0] + JEU, TROU[1] - JEU, TROU[2] + JEU, TROU[3] - JEU     # caisson : z0, z1, y0, y1
+    P = g.part(0.005)
+
+    def F(pts, out, mat="camo"):
+        g.face(P, [(sg * x, y, z) for x, y, z in pts], (sg * out[0], out[1], out[2]), mat, zd)
+    # peau : dehors et ses quatre chants de 12 mm (la boîte de VA.door)
+    F([(xo, y0, z0), (xo, y1, z0), (xo, y1, z1), (xo, y0, z1)], (1, 0, 0))
+    F([(xm, y0, z0), (xo, y0, z0), (xo, y0, z1), (xm, y0, z1)], (0, -1, 0))
+    F([(xm, y1, z0), (xo, y1, z0), (xo, y1, z1), (xm, y1, z1)], (0, 1, 0))
+    F([(xm, y0, z0), (xo, y0, z0), (xo, y1, z0), (xm, y1, z0)], (0, 0, -1))
+    F([(xm, y0, z1), (xo, y0, z1), (xo, y1, z1), (xm, y1, z1)], (0, 0, 1))
+    # dessous de la peau : le rebord autour du caisson
+    for q in ([(xm, y0, z0), (xm, y0, z1), (xm, d0, c1), (xm, d0, c0)],
+              [(xm, y1, z0), (xm, y1, z1), (xm, d1, c1), (xm, d1, c0)],
+              [(xm, y0, z0), (xm, y1, z0), (xm, d1, c0), (xm, d0, c0)],
+              [(xm, y0, z1), (xm, y1, z1), (xm, d1, c1), (xm, d0, c1)]):
+        F(q, (-1, 0, 0))
+    # caisson : quatre chants dans l'encadrement, panneau intérieur
+    F([(xi, d0, c0), (xm, d0, c0), (xm, d0, c1), (xi, d0, c1)], (0, -1, 0))
+    F([(xi, d1, c0), (xm, d1, c0), (xm, d1, c1), (xi, d1, c1)], (0, 1, 0))
+    F([(xi, d0, c0), (xm, d0, c0), (xm, d1, c0), (xi, d1, c0)], (0, 0, -1))
+    F([(xi, d0, c1), (xm, d0, c1), (xm, d1, c1), (xi, d1, c1)], (0, 0, 1))
+    F([(xi, d0, c0), (xi, d1, c0), (xi, d1, c1), (xi, d0, c1)], (-1, 0, 0), "int_cab")
+    # dehors : vitre et vitre basse avec leurs joints, poignée, charnières (comme avant)
+    wz0, wz1, wy0, wy1 = PORTE_VITRE
+    bz0, bz1, by0, by1 = PORTE_BASSE
+    xw = sg * (CAB_X + 0.0125)
+    VA.glass_quad(g, [(xw, wy0, wz0), (xw, wy0, wz1), (xw, wy1, wz1), (xw, wy1, wz0)], (sg, 0, 0), zone=zw,
+                  frame=0.026)
+    VA.glass_quad(g, [(xw, by0, bz0), (xw, by0, bz1), (xw, by1, bz1), (xw, by1, bz0)], (sg, 0, 0), zone=zw)
+    g.box((sg * (CAB_X + 0.017), y0 + (y1 - y0) * 0.42, POIGNEE_Z), (0.006, 0.014, 0.05), "acier2", bevel=0.003,
+          zones={k: zd for k in ("+x", "+y", "+z", "-z")})
+    for yy in (y0 + 0.18, y1 - 0.20):
+        g.box((sg * (CAB_X + 0.016), yy, CHARNIERES_Z), (0.008, 0.035, 0.025), "od2", bevel=0.003)
+    # dedans : les vitres vues de la cabine, poignée, accoudoir
+    xg = sg * (xi - 0.003)
+    for a0, a1, b0, b1 in (PORTE_VITRE, PORTE_BASSE):
+        g.quad([(xg, b0, a0), (xg, b0, a1), (xg, b1, a1), (xg, b1, a0)], (-sg, 0, 0), "vitre", zone=zw)
+    dedans = ("+x",) if sg > 0 else ("-x",)            # la face collée au panneau
+    g.box((sg * (xi - 0.012), 2.30, 1.86), (0.012, 0.016, 0.06), "acier2", bevel=0.003, skip=dedans)
+    g.box((sg * (xi - 0.03), 2.22, 2.10), (0.03, 0.025, 0.22), "int_cab", bevel=0.008, skip=dedans)
+    for Q in g.parts[n0:]:
+        Q["porte"] = 1 if sg > 0 else 2
+    if not g.hi:
+        BILAN["porte_" + side] = g.tris() - t0
+
+
+def cavite(g):
+    """Intérieur de la cabine : parois de MUR d'épaisseur, faces tournées vers le dedans (porte ouverte, on ne voit pas
+    à travers la cabine), plancher au seuil, plafond, l'avant qui suit le pare-brise (vitre vue de l'intérieur, zone
+    windshield) ; flancs percés des trous de porte. Puis l'encadrement des trous (montants et haut couleur de caisse,
+    seuil en tôle larmée) et les vitres d'équipage vues du dedans."""
+    xi, zr, zf, ya = CAB_X - MUR, Z_CAB0 + MUR, Z_COWL + 0.02 - MUR, Y_HOOD1
+    ys, yp = Y_SOL, Y_PLAFOND
+    zt = _ws_z(yp) - MUR
+    t0, t1, u0, u1 = TROU
+    P = g.part(0.02)
+    P["uvk"] = UVK["cavite"]
+
+    def F(pts, out, mat="int_cab", zone=None):
+        g.face(P, pts, out, mat, zone)
+    F([(-xi, ys, zr), (xi, ys, zr), (xi, ys, zf), (-xi, ys, zf)], (0, 1, 0), "int_sol")
+    F([(-xi, yp, zr), (xi, yp, zr), (xi, yp, zt), (-xi, yp, zt)], (0, -1, 0))
+    F([(-xi, ys, zr), (xi, ys, zr), (xi, yp, zr), (-xi, yp, zr)], (0, 0, 1))
+    F([(-xi, ys, zf), (xi, ys, zf), (xi, ya, zf), (-xi, ya, zf)], (0, 0, -1))
+    F([(-xi, ya, zf), (xi, ya, zf), (xi, yp, zt), (-xi, yp, zt)], (0, -(zf - zt), -(yp - ya)), "vitre", "windshield")
+    for sg in (1, -1):
+        x, o = sg * xi, (-sg, 0, 0)
+        F([(x, ys, zr), (x, yp, zr), (x, yp, t0), (x, ys, t0)], o)
+        F([(x, u1, t0), (x, yp, t0), (x, yp, t1), (x, u1, t1)], o)
+        F([(x, ys, t1), (x, ys, zf), (x, ya, zf), (x, yp, zt), (x, yp, t1)], o)
+    for sg in (1, -1):
+        a, b = sg * xi, sg * CAB_X
+        Q = g.part(0.01)
+        g.face(Q, [(a, u0, t0), (b, u0, t0), (b, u1, t0), (a, u1, t0)], (0, 0, 1), "camo")     # montant arrière
+        g.face(Q, [(a, u0, t1), (b, u0, t1), (b, u1, t1), (a, u1, t1)], (0, 0, -1), "camo")    # montant avant
+        g.face(Q, [(a, u1, t0), (b, u1, t0), (b, u1, t1), (a, u1, t1)], (0, -1, 0), "camo")    # haut
+        g.face(Q, [(a, u0, t0), (b, u0, t0), (b, u0, t1), (a, u0, t1)], (0, 1, 0), "tole")     # seuil
+        xg = sg * (xi - 0.003)
+        g.quad([(xg, 2.52, 1.14), (xg, 2.52, 1.33), (xg, 3.00, 1.33), (xg, 3.00, 1.14)], (-sg, 0, 0), "vitre")
+
+
+def tore(g, c, ax, R, r, mat, n=8, m=3):
+    """Tore (jante du volant) : centre c, axe ax, rayon R ; section de rayon r à m côtés ; n segments."""
+    ax = C.norm(ax)
+    tmp = (1, 0, 0) if abs(ax[0]) < 0.9 else (0, 1, 0)
+    u = C.norm(C.cross(ax, tmp))
+    v = C.cross(ax, u)
+    P = g.part(0.0)
+
+    def d(i):
+        t = 2 * math.pi * i / n
+        return C.add(C.mul(u, math.cos(t)), C.mul(v, math.sin(t)))
+
+    def pt(i, j):
+        s = 2 * math.pi * (j + 0.5) / m
+        return C.add(c, C.add(C.mul(d(i), R + r * math.cos(s)), C.mul(ax, r * math.sin(s))))
+    for i in range(n):
+        ring = C.add(c, C.mul(d(i + 0.5), R))
+        for j in range(m):
+            q = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)]
+            mid = C.mul(C.add(C.add(q[0], q[1]), C.add(q[2], q[3])), 0.25)
+            g.face(P, q, C.sub(mid, ring), mat)
+    return P
+
+
+def casque(g, c, r=0.13, h=0.15, k=1.12):
+    """Casque posé à plat en c : coque en demi-ellipsoïde (rayon r, hauteur h, allongée de k vers l'avant), bord un
+    peu évasé, dessous ouvert. Forme simple, sans modèle copié."""
+    n = 20 if g.hi else 8
+    phis = (0, 15, 30, 45, 60, 75) if g.hi else (0, 45)
+    P = g.part(0.0)
+
+    def ring(rr, yy):
+        return [(c[0] + rr * math.sin(2 * math.pi * i / n), c[1] + yy, c[2] + k * rr * math.cos(2 * math.pi * i / n))
+                for i in range(n)]
+    rings = [ring(r * 1.07, 0.0)] + [ring(r * math.cos(math.radians(p)), 0.012 + (h - 0.012) * math.sin(math.radians(p)))
+                                     for p in phis]
+    top = (c[0], c[1] + h, c[2])
+    ctr = (c[0], c[1] + 0.2 * h, c[2])
+    for a, b in zip(rings, rings[1:]):
+        for i in range(n):
+            q = [a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]]
+            mid = C.mul(C.add(C.add(q[0], q[1]), C.add(q[2], q[3])), 0.25)
+            g.face(P, q, C.sub(mid, ctr), "casque")
+    for i in range(n):
+        q = [rings[-1][i], rings[-1][(i + 1) % n], top]
+        g.face(P, q, C.sub(C.mul(C.add(C.add(q[0], q[1]), q[2]), 1 / 3), ctr), "casque")
+    return P
+
+
+def planche(g):
+    """Planche de bord sur toute la largeur (dessus à 2,50, face des compteurs à z 2,47), bloc des compteurs sombre
+    côté conducteur."""
+    xi, zf = CAB_X - MUR, Z_COWL + 0.02 - MUR
+    g.prism_x([(zf, 2.18), (zf, 2.50), (2.58, 2.50), (2.47, 2.42), (2.47, 2.26), (2.56, 2.18)],
+              -xi + 0.005, xi - 0.005, "planche", skip_edges=(0,), bevel=0.015)
+    g.quad([(0.28, 2.29, 2.466), (0.78, 2.29, 2.466), (0.78, 2.40, 2.466), (0.28, 2.40, 2.466)], (0, 0, -1), "noir")
+
+
+def siege(g, x):
+    """Siège simple : pied, assise (dessus à 2,12, sous la place du passager du script, z 2,05), dossier penché de
+    12° vers l'arrière."""
+    zc = 1.98
+    g.box((x, (Y_SOL + 2.00) / 2, zc), (0.17, (2.00 - Y_SOL) / 2, 0.17), "int_cab", skip=("-y",))
+    g.box((x, 2.06, zc), (0.25, 0.06, 0.25), "siege", bevel=0.02)
+    piv = (x, 2.10, zc - 0.22)
+    g.box((x, 2.41, zc - 0.28), (0.25, 0.31, 0.06), "siege", bevel=0.02, M=lambda p: C.rot_x(p, -12.0, piv))
+
+
+def volant(g):
+    """Volant du conducteur (gauche) : grande jante penchée vers la planche, trois branches, moyeu, colonne qui entre
+    dans la planche."""
+    hub, ax = (0.52, 2.50, 2.26), C.norm((0.0, 1.0, -1.0))
+    tore(g, hub, ax, 0.22, 0.016, "volant", n=24 if g.hi else 8, m=8 if g.hi else 3)
+    g.cyl(C.add(hub, C.mul(ax, -0.025)), C.add(hub, C.mul(ax, 0.015)), 0.05, "volant", n=12 if g.hi else 6)
+    u = (1.0, 0.0, 0.0)
+    for d in (u, C.mul(u, -1.0), C.cross(ax, u)):
+        g.cyl(hub, C.add(hub, C.mul(d, 0.21)), 0.011, "acier2", n=6 if g.hi else 4, caps=(False, False))
+    g.cyl(C.add(hub, C.mul(ax, -0.34)), C.add(hub, C.mul(ax, -0.025)), 0.03, "acier2", n=12 if g.hi else 6,
+          caps=(False, False))
+
+
+def console(g):
+    """Console entre les sièges (B, C) : le pied des radios et du levier de vitesses."""
+    g.box((0.0, (Y_SOL + 1.92) / 2, 2.27), (0.14, (1.92 - Y_SOL) / 2, 0.33), "planche", skip=("-y",), bevel=0.012)
+
+
+def radios(g):
+    """Deux postes radio militaires empilés au milieu de la planche, sur la console : caisson olive, face avant sombre,
+    deux boutons chacun ; combiné accroché à côté. Formes simples, sans marque ni texte."""
+    for y0, y1 in ((1.92, 2.08), (2.09, 2.25)):
+        yc, hy = (y0 + y1) / 2, (y1 - y0) / 2
+        g.box((0.0, yc, 2.415), (0.16, hy, 0.055), "radio", bevel=0.006, skip=("+z",))
+        g.quad([(-0.14, y0 + 0.02, 2.358), (0.05, y0 + 0.02, 2.358), (0.05, y1 - 0.02, 2.358),
+                (-0.14, y1 - 0.02, 2.358)], (0, 0, -1), "noir")
+        for xk in (0.09, 0.13):
+            g.cyl((xk, yc, 2.36), (xk, yc, 2.337), 0.017, "acier2", n=10 if g.hi else 4, caps=(False, True))
+    g.box((0.21, 2.10, 2.40), (0.025, 0.08, 0.02), "noir", bevel=0.008)
+
+
+def levier(g):
+    """Levier de vitesses sur la console, son soufflet et sa boule."""
+    base, top = (0.0, 1.92, 2.26), (0.0, 2.24, 2.17)
+    g.cyl(base, C.add(base, (0.0, 0.05, -0.01)), 0.05, "noir", n=10 if g.hi else 6, r1=0.022, caps=(False, False))
+    g.cyl(base, top, 0.011, "acier2", n=6 if g.hi else 4, caps=(False, False))
+    g.cyl(C.add(top, (0.0, -0.02, 0.006)), C.add(top, (0.0, 0.03, -0.009)), 0.024, "noir", n=10 if g.hi else 6)
+
+
+def banquette(g):
+    """Banquette de l'équipage contre la paroi arrière (B, C) : coffre, assise, dossier."""
+    xi, zr = CAB_X - MUR, Z_CAB0 + MUR
+    hx = xi - 0.04
+    g.box((0.0, (Y_SOL + 1.96) / 2, zr + 0.24), (hx, (1.96 - Y_SOL) / 2, 0.22), "int_cab", skip=("-y", "-z"))
+    g.box((0.0, 2.02, zr + 0.25), (hx, 0.06, 0.23), "siege", bevel=0.02)
+    g.box((0.0, 2.42, zr + 0.06), (hx, 0.30, 0.05), "siege", bevel=0.02, skip=("-z",))
+
+
+def tapis(g):
+    """Tapis de sol en caoutchouc devant les deux sièges (B, C)."""
+    for x in (0.52, -0.52):
+        g.box((x, Y_SOL + 0.006, 2.42), (0.26, 0.006, 0.17), "tapis", skip=("-y",), bevel=0.004)
+
+
+def mission(g):
+    """Objets de mission (C), posés et rangés, sans texte : carte pliée sur la planche (papier et deux plages de bois),
+    un casque sur la console derrière le levier, un sur la banquette, une gourde au pied du siège du conducteur, un sac
+    à dos contre la console, devant le siège du passager."""
+    y = 2.503
+    g.quad([(0.24, y, 2.62), (0.66, y, 2.62), (0.66, y, 2.80), (0.24, y, 2.80)], (0, 1, 0), "carte")
+    for x0, x1, z0, z1 in ((0.30, 0.44, 2.65, 2.73), (0.50, 0.62, 2.70, 2.77)):
+        g.quad([(x0, y + 0.002, z0), (x1, y + 0.002, z0), (x1, y + 0.002, z1), (x0, y + 0.002, z1)], (0, 1, 0),
+               "carte_v")
+    casque(g, (0.0, 1.92, 2.04))
+    casque(g, (0.55, 2.08, 0.88))
+    g.cyl((0.92, Y_SOL, 2.44), (0.92, Y_SOL + 0.21, 2.44), 0.06, "gourde", n=16 if g.hi else 8, caps=(False, True))
+    g.cyl((0.92, Y_SOL + 0.21, 2.44), (0.92, Y_SOL + 0.25, 2.44), 0.02, "noir", n=10 if g.hi else 5,
+          caps=(False, True))
+    g.box((-0.32, Y_SOL + 0.19, 2.32), (0.15, 0.19, 0.10), "sac", bevel=0.03, skip=("-y",))
+    g.box((-0.32, Y_SOL + 0.17, 2.205), (0.12, 0.09, 0.025), "sac", bevel=0.015, skip=("+z",))
+
+
+def interieur(g):
+    """L'intérieur de la version PORTES (A, B, C : voir l'en-tête) ; BILAN : ses triangles (modèle du jeu)."""
+    n0, t = len(g.parts), g.tris()
+    cavite(g)
+    bilan = {"trou_encadrement_cavite": g.tris() - t}
+    n0, t = len(g.parts), g.tris()
+    planche(g)
+    siege(g, 0.52)
+    siege(g, -0.52)
+    volant(g)
+    _uvk(g, n0, UVK["meuble"])
+    bilan["interieur_A"] = g.tris() - t
+    if PORTES in ("B", "C"):
+        n0, t = len(g.parts), g.tris()
+        console(g)
+        radios(g)
+        levier(g)
+        banquette(g)
+        tapis(g)
+        _uvk(g, n0, UVK["meuble"])
+        bilan["en_plus_B"] = g.tris() - t
+    if PORTES == "C":
+        n0, t = len(g.parts), g.tris()
+        mission(g)
+        _uvk(g, n0, UVK["objet"])
+        bilan["en_plus_C"] = g.tris() - t
+    if not g.hi:
+        BILAN.update(bilan)
+
+
+def penombre_nodes(nt):
+    """Facteur de pénombre de l'intérieur (nœuds de la passe de couleur, convoi.py --portes) : le shader du jeu éclaire
+    l'intérieur comme le dehors ; la cuisson l'assombrit donc loin des trous de porte : 1 au bord, jusqu'à 0,70 au
+    milieu de la largeur et 0,45 au fond de l'équipage. Coordonnées d'objet de Blender = (-X, Z, Y) du script."""
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    xb, yb, zb = C._sep(nt, tc.outputs["Object"])
+    d = C._math(nt, "SUBTRACT", CAB_X - MUR, C._math(nt, "ABSOLUTE", xb))
+    dz = C._math(nt, "MAXIMUM", C._math(nt, "SUBTRACT", TROU[0], yb), C._math(nt, "SUBTRACT", yb, TROU[1]))
+    k = C._math(nt, "SUBTRACT", 1.0, C._math(nt, "MULTIPLY", C._smooth(nt, 0.0, 1.0, d), 0.30))
+    return C._math(nt, "SUBTRACT", k, C._math(nt, "MULTIPLY", C._smooth(nt, 0.0, 0.8, dz), 0.25))
 
 
 def tanks(g):
@@ -354,6 +746,8 @@ def rear(g):
 
 
 def build_body(g):
+    if PORTES and not g.hi:
+        BILAN.clear()
     chassis(g)
     bumper(g)
     nose(g)
@@ -366,6 +760,8 @@ def build_body(g):
     # était dessiné dans la caisse, fixe. 14/12/2026 : c'est une pièce animée (ANIME) ; fixe seulement en plan B.
     if not ANIME:
         build_axle(g, R, Z_ANIME)
+    if PORTES:
+        interieur(g)          # P1 : l'intérieur de la cabine (les portes et le trou sont faits par cab)
 
 
 def build_decals(g):
@@ -394,6 +790,18 @@ def main():
                 bb = [(min(p[i] for p in pts), max(p[i] for p in pts)) for i in range(3)]
                 print("M1070 %s %-7s %-8s triangles %6d  x %.2f..%.2f  y %.2f..%.2f  z %.2f..%.2f"
                       % (v, name, "détail" if hi else "jeu", g.tris(), *bb[0], *bb[1], *bb[2]))
+    if "--portes" in sys.argv:
+        # P1 : la caisse B avec les portes à part et chaque intérieur (modèle du jeu)
+        configure("B")
+        for p in "ABC":
+            configure_portes(p)
+            BILAN.clear()
+            g = C.Geo(False)
+            build_body(g)
+            portes = sum(len(f[0]) - 2 for P in g.parts if P.get("porte") for f in P["faces"])
+            print("M1070 B, intérieur %s : caisse %d triangles sans les portes, portes %d, %s"
+                  % (p, g.tris() - portes, portes, BILAN))
+        configure_portes(None)
 
 
 if __name__ == "__main__":

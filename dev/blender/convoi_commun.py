@@ -320,6 +320,9 @@ def make_object(geo, name, coll, hi=False, smooth_angle=35.0):
     # 0.5 : « kv_uvk » (poids des îles d'uv en %, 0 = selon la matière : unwrap(weights=...)), si une pièce en a un
     if any(p.get("uvk") for p in geo.parts):
         flags.append(("uvk", "kv_uvk"))
+    # 14/12/2026 (P1, m1070.porte) : « kv_porte » (1 porte gauche, 2 porte droite, 0 le reste), si une pièce en a
+    if any(p.get("porte") for p in geo.parts):
+        flags.append(("porte", "kv_porte"))
     for _, a in flags:
         bm.faces.layers.int.new(a)
     for part in geo.parts:
@@ -344,7 +347,7 @@ def make_object(geo, name, coll, hi=False, smooth_angle=35.0):
                 keys.append(k)
             f.material_index = keys.index(k)
             for k, lay in lays:
-                f[lay] = int(part.get("uvk", 0)) if k == "uvk" else (1 if part.get(k) else 0)
+                f[lay] = int(part.get(k, 0)) if k in ("uvk", "porte") else (1 if part.get(k) else 0)
         bmesh.ops.remove_doubles(pb, verts=pb.verts, dist=1e-6)
         if hi and part["bevel"] > 0:
             edges = [e for e in pb.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(25)]
