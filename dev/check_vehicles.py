@@ -56,6 +56,10 @@ Règles (Knox Visitor 0.4.0, essais du 02/12/2026 ; recherche GitHub scratchpad 
      n'est pas dessiné, même avec l'objet : « shader = vehicle », comme les portières du jeu ; « specificItem =
      false » sur la pièce, sinon le jeu ajoute le mechanicType du véhicule au nom de l'objet (« X2 », comme
      NormalBrake2) et Vehicles.Create.Default plante sur l'objet introuvable.
+     Portes (P1, 14/12/2026) : l'itemType peut venir d'un gabarit du jeu (« template = Door/part/DoorFrontLeft » donne
+     Base.FrontCarDoor, lu dans template_door.txt) ; sans « specificItem = false », l'objet suffixé doit exister dans
+     le jeu ou le mod (Base.FrontCarDoor2 existe). Dossier des scripts du jeu : PZ_GAME_SCRIPTS ou l'emplacement de
+     Steam ; jeu introuvable : ATTENTION.
 Les véhicules « template! = X » (copies complètes d'un véhicule du jeu) ne sont contrôlés que s'ils ont leurs roues.
 """
 import math
@@ -136,6 +140,75 @@ def kv(items, key):
 
 def blocks(items, prefix):
     return [it for it in items if it[0] == "blk" and (it[1] == prefix or it[1].startswith(prefix + " "))]
+
+
+GAME_SCRIPTS = [
+    os.environ.get("PZ_GAME_SCRIPTS", ""),
+    os.path.expanduser("~/Library/Application Support/Steam/steamapps/common/ProjectZomboid/"
+                       "Project Zomboid.app/Contents/Java/media/scripts"),
+    os.path.expanduser("~/.steam/steam/steamapps/common/ProjectZomboid/projectzomboid/media/scripts"),
+    os.path.expanduser("~/.local/share/Steam/steamapps/common/ProjectZomboid/projectzomboid/media/scripts"),
+    r"C:\Program Files (x86)\Steam\steamapps\common\ProjectZomboid\media\scripts",
+]
+
+
+def item_names(root):
+    """Objets des scripts d'un dossier, avec leur module (« Base.FrontCarDoor2 »)."""
+    out = set()
+    for d, _, fs in os.walk(root):
+        for f in fs:
+            if not f.endswith(".txt"):
+                continue
+            module = "Base"
+            for line in open(os.path.join(d, f), encoding="utf-8", errors="replace"):
+                m = re.match(r"\s*(module|item)\s+([A-Za-z0-9_.]+)\s*$", line)
+                if m and m.group(1) == "module":
+                    module = m.group(2)
+                elif m:
+                    out.add(module + "." + m.group(2))
+    return out
+
+
+def game_index():
+    """P1 (portes du M1070, 14/12/2026) : les gabarits « template vehicle X » du jeu (objet de chaque pièce) et ses
+    objets, pour la règle 11 : une pièce « template = Door/part/DoorFrontLeft » reçoit son itemType du gabarit
+    (Base.FrontCarDoor), et avec le mechanicType 2 le jeu prend Base.FrontCarDoor2, qui existe. None sans le jeu."""
+    root = next((r for r in GAME_SCRIPTS if r and os.path.isdir(r)), None)
+    if not root:
+        return None
+    templates = {}
+    for d, _, fs in os.walk(root):
+        for f in fs:
+            if not f.endswith(".txt"):
+                continue
+            text = open(os.path.join(d, f), encoding="utf-8", errors="replace").read()
+            if "template vehicle" not in text:
+                continue
+            for mod in parse(strip_comments(text)):
+                if mod[0] != "blk" or not mod[1].startswith("module "):
+                    continue
+                for it in mod[2]:
+                    if it[0] == "blk" and it[1].startswith("template vehicle "):
+                        parts = templates.setdefault(it[1].split()[2], {})
+                        for p in blocks(it[2], "part"):
+                            if kv(p[2], "itemType"):
+                                parts[p[1].split()[1]] = kv(p[2], "itemType")
+    return {"templates": templates, "items": item_names(root)}
+
+
+def template_item(body, pname, game):
+    """L'itemType qu'une pièce reçoit d'un « template = X/part/<pièce> » ou « template = X » du véhicule :
+    (objet, gabarit), (None, gabarit) si le jeu est introuvable, (None, None) sans gabarit qui la couvre."""
+    tpls = [it[2].partition("/part/") for it in body if it[0] == "kv" and it[1] == "template"]
+    exact = [t for t, _, rest in tpls if rest == pname]
+    whole = [t for t, sep, _ in tpls if not sep]
+    for t in exact + whole:
+        found = game["templates"].get(t, {}).get(pname) if game else None
+        if found:
+            return found, t
+    if game is None and (exact or whole):
+        return None, exact[0] if exact else "entier (" + ", ".join(whole) + ")"
+    return None, None
 
 
 def vehicles_in(path):
@@ -640,6 +713,7 @@ def main():
                 rep.line("OK", mname, f"{mesh}.fbx : {len(geoms[0])} couches d'uv, la 2e = la 1re (lue par vehiclewheel)")
     # 11. pièces animées : modèle à squelette, prises du FBX
     print("- pièces animées")
+    game, mod_items = game_index(), item_names(root)
     for name, (body, _) in sorted(vehicles.items()):
         for part in blocks(body, "part"):
             anims = [a for a in blocks(part[2], "anim") if kv(a[2], "anim")]
@@ -662,14 +736,24 @@ def main():
                     rep.line("ERREUR", name, f"pièce {pname} : modèle {mf} au shader « {kv(items, 'shader')} » : un modèle "
                              "à squelette n'est dessiné qu'avec « shader = vehicle » (portières du jeu)")
                     continue
-                if not kv(part[2], "itemType"):
-                    rep.line("ERREUR", name, f"pièce {pname} : pas d'itemType : le modèle d'une pièce sans objet installé "
-                             "n'est pas dessiné")
+                item, tpl = kv(part[2], "itemType"), None
+                if not item:
+                    item, tpl = template_item(body, pname, game)
+                if not item:
+                    if tpl and game is None:
+                        rep.line("ATTENTION", name, f"pièce {pname} : itemType du gabarit {tpl}, jeu introuvable "
+                                 "(PZ_GAME_SCRIPTS) : objet non contrôlé")
+                    else:
+                        rep.line("ERREUR", name, f"pièce {pname} : pas d'itemType : le modèle d'une pièce sans objet "
+                                 "installé n'est pas dessiné")
                     continue
-                if kv(body, "mechanicType") and (kv(part[2], "specificItem") or "true").lower() != "false":
-                    rep.line("ERREUR", name, f"pièce {pname} : pas de « specificItem = false » : le jeu cherchera "
-                             f"{kv(part[2], 'itemType')}{kv(body, 'mechanicType')} (mechanicType ajouté au nom)")
-                    continue
+                mech = kv(body, "mechanicType")
+                if mech and (kv(part[2], "specificItem") or "true").lower() != "false":
+                    known = mod_items | (game["items"] if game else set())
+                    if item + mech not in known:
+                        rep.line("ERREUR", name, f"pièce {pname} : pas de « specificItem = false » : le jeu cherchera "
+                                 f"{item}{mech} (mechanicType ajouté au nom), introuvable")
+                        continue
                 mesh = (kv(items, "mesh") or "").split("|")[0]
                 path = os.path.join(models_x, *mesh.split("/")) + ".fbx"
                 wanted = sorted(set(kv(a[2], "anim") for a in anims))
