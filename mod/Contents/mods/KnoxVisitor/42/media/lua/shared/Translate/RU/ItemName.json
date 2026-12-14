@@ -11,5 +11,6 @@
     "KnoxVisitor.VisitorCore": "Ядро пришельца",
     "KnoxVisitor.HazmatSuitArmy": "Армейский костюм химзащиты",
     "KnoxVisitor.RadioLog": "Журнал радиста",
-    "KnoxVisitor.DistressBeacon": "Аварийный радиомаяк"
+    "KnoxVisitor.DistressBeacon": "Аварийный радиомаяк",
+    "KnoxVisitor.ConvoyAxle": "Армейский мост (колонна)"
 }

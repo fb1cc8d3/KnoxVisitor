@@ -49,7 +49,7 @@ Les cinq d'un coup : [la collection de la série Knox](https://steamcommunity.co
 | <img src="docs/images/icone_lame.png" width="32" alt="Lame du Visiteur"> | **Lame du Visiteur** | Une poignée qui s'allume en lame. Allumée, un coup tue un zombie (option). La charge revient seule. |
 | <img src="docs/images/icone_coeur.png" width="32" alt="Cœur du Visiteur"> | **Cœur du Visiteur** | Un générateur sans fin : ni essence, ni fumée, presque pas de bruit. Un seul par monde. |
 
-<img src="docs/images/rendu_convoi.png" width="640" alt="Le convoi de l'armée : tracteur 6x6 et remorque surbaissée avec la moitié de la soucoupe, à côté du pick-up camouflé du jeu">
+<img src="docs/images/rendu_convoi.png" width="640" alt="Le convoi de l'armée : tracteur 8x8 M1070 et remorque surbaissée M1000 avec la moitié de la soucoupe et des caisses de l'armée, à côté du pick-up camouflé du jeu">
 
 *Le convoi de l'armée, à côté du pick-up camouflé du jeu pour l'échelle (rendu des modèles du mod, pas une capture).*
 
@@ -286,29 +286,35 @@ qui entend une balise sur 243,0 MHz. Textes complets : [docs/histoire.md](docs/h
 
 ### Le convoi de l'armée
 
-Au poste d'écoute (taille L), garé au bord de la piste : le **Tracteur de l'armée M-994**, un 6x6 en camouflage de
-l'armée de 1993, attelé à la **Remorque surbaissée M-377**, qui porte l'autre moitié de la soucoupe (elle ne se
-décharge pas).
+Au poste d'écoute (taille L), garé au bord de la piste : le **Tracteur de l'armée M1070**, le porte-char 8x8 de
+l'armée américaine de 1993, attelé à la **Remorque surbaissée M1000**, qui porte l'autre moitié de la soucoupe (elle ne
+se décharge pas) et un chargement de caisses de l'armée. Chaque convoi reçoit l'une des trois peintures, la même sur
+les deux véhicules : camouflage OTAN, vert armée ou sable.
 
 - **À l'arrivée** : pas de clé (faites les fils), 10 à 25 % d'essence (prévoyez un bidon), batterie et pièces à 55 à
-  80 %.
-- **Conduire** : un camion lourd, plus lent qu'un pick-up, au braquage large. Le convoi fait 15 cases de long et 3,5
-  de large : attention aux arbres et aux rues étroites.
-- **Virages serrés, marche arrière** : comme toute remorque du jeu, la M-377 se décroche après un choc dans
-  l'attelage : virage trop serré (le jeu ne laisse pas l'angle dépasser 90°) ou marche arrière rapide qui la met en
-  travers. Un message vous prévient au-dessus du tracteur (0.5.3) : « La remorque va se décrocher : redressez ! » vers
-  65° (à petite vitesse, environ 1,5 s avant), ou « Reculez doucement : la remorque se met en travers ! ». Décrochée,
-  elle s'attelle de nouveau par le menu radial.
-- **Dételer et atteler** : par le menu radial du véhicule, comme une remorque du jeu ; reculez la sellette sous le col
-  de cygne. Dételée, la remorque repose sur deux béquilles. Garez le convoi sur un sol plat et dégagé : une remorque
-  posée de travers sur un sol encombré peut se décrocher dès que le conducteur démarre.
+  80 %, un peu de rouille. Le coffre de la remorque contient un générateur (presque sans essence), deux boîtes de
+  munitions .308 et une mallette à outils.
+- **Conduire** : un camion lourd, plus lent qu'un pick-up (50 km/h environ au plus), au braquage large. Le convoi fait
+  environ 20 cases de long et 3,3 de large : attention aux arbres et aux rues étroites. Le site lui laisse une sortie :
+  les arbres et les épaves brûlées du jeu sont enlevés de son passage (une voiture en état reste où elle est).
+- **Roues** : tous les essieux tournent, ceux du milieu aussi, en avant comme en arrière, et chaque joueur les voit
+  tourner.
+- **Virages serrés, marche arrière** : comme toute remorque du jeu, la M1000 se décroche après un choc dans
+  l'attelage. Un message vous prévient au-dessus du tracteur : « La remorque va se décrocher : redressez ! » dès 50°,
+  ou « Reculez doucement : la remorque se met en travers ! ». Au-delà de 75° en avançant (60° en marche arrière), les
+  freins se serrent tout seuls ; attelé, la marche arrière est tenue à 10 km/h environ. Si elle se décroche quand
+  même, elle s'attelle de nouveau par le menu radial.
+- **Dételer et atteler** : par le menu radial de l'un ou l'autre véhicule, comme une remorque du jeu : votre
+  personnage va jusqu'à la sellette. Pour atteler, reculez la sellette sous le col de cygne. Dételée, la remorque reste
+  à plat sur ses roues. Garez le convoi sur un sol plat et dégagé : une remorque posée de travers sur un sol encombré
+  peut se décrocher dès que le conducteur démarre.
 
 <details><summary>Le tracteur de près</summary>
 
-<img src="docs/images/rendu_tracteur.png" width="575" alt="Le tracteur M-994 vu de près : nez plat, calandre en creux, pare-buffle, camouflage vert, brun et noir, pochoir U.S. ARMY sur le capot">
+<img src="docs/images/rendu_tracteur.png" width="575" alt="Le tracteur M1070 vu de près : nez étroit, calandre haute, camouflage OTAN, feux orange au-dessus du pare-brise, plaque OVERSIZE LOAD sur le pare-chocs, quatre essieux">
 
-*Le tracteur M-994 au zoom 1 du jeu : treuil, pare-buffle, échappement, gyrophare, pochoirs « U.S. ARMY » et « M-994 »
-(rendu Blender, pas une capture).*
+*Le tracteur M1070 en camouflage OTAN : calandre haute, feux orange au-dessus du pare-brise, gyrophare, sellette et
+plateau derrière la cabine, quatre essieux (rendu Blender, pas une capture).*
 </details>
 
 Le convoi en détail : [docs/convoi.md](docs/convoi.md#le-convoi-en-jeu).
@@ -439,8 +445,8 @@ Le détail, avec le code du jeu vérifié pour chaque point : [docs/technique.md
 - Un site déjà construit ne reçoit pas les nouveautés des versions suivantes : un nouveau monde a tout.
 - Le grillage du camp ne s'escalade pas : on passe par la porte.
 - Un joueur qui a plusieurs comptes reçoit un Rayon et une Lame par compte.
-- Dans un virage trop serré ou en marche arrière rapide, la remorque du convoi se décroche, comme toute remorque du
-  jeu : un message prévient avant (0.5.3).
+- Dans un virage trop serré ou en marche arrière rapide, la remorque du convoi peut encore se décrocher, comme toute
+  remorque du jeu : un message prévient avant, et les freins se serrent au-delà de 75° (60° en marche arrière).
 
 Liste complète : [docs/technique.md](docs/technique.md#limites-connues) ; essais : [docs/essais.md](docs/essais.md).
 

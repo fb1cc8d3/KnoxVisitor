@@ -372,6 +372,26 @@ moitié B sanglée sur le plateau) reste dans les mondes commencés en 0.1.0 et 
 
 Détails et preuves dans [convoi.md](convoi.md) (et, pour le joueur, [le convoi en jeu](convoi.md#le-convoi-en-jeu)).
 
+**0.6.0 (en préparation, pas encore publiée) : le convoi est refait** en M1070 + M1000, avec les mêmes noms de script
+(un monde déjà commencé prend les nouveaux modèles). Ce qui change ici, détaillé dans
+[La refonte de la 0.6.0](convoi.md#la-refonte-de-la-060) :
+- trois peintures (`skin` 0 à 2 : camouflage OTAN, vert armée, sable), tirées par le serveur pour tout le convoi
+  (`S.pickLivery`, `S.applyLivery` : `setSkinIndex` puis `transmitSkinIndex`) ;
+- 9 caisses de l'armée dans le maillage de la remorque, à la place de la cage ; un coffre `TrailerTrunk` rempli à la
+  pose (`S.fillConvoyCargo`), envoyé avec la remorque neuve ;
+- deux pièces animées pour les essieux en plus des 4 roues physiques (`KV_MidAxle`, `KV_LastAxle`) : modèle à
+  squelette au shader `vehicle`, objet `KnoxVisitor.ConvoyAxle` sur la pièce, `specificItem = false` ; le palier
+  d'animation est choisi dans chaque jeu (`KV_ConvoyAxle.lua`) ;
+- atteler et dételer depuis les deux véhicules (`KV_ConvoyHitch.lua`), avec la distance telle que le jeu la mesure
+  (`DistTo` en cases entières, écarts en x et en y additionnés) ;
+- freins serrés au-delà de 75° (60° en reculant) et marche arrière tenue à 10 km/h (`KV_ConvoyWarn.lua`) ;
+- sortie du site dégagée à la construction (arbres, épaves brûlées ou écrasées ; un véhicule intact reste), barrage du
+  côté extérieur du virage ;
+- rouille de départ 5 à 15 %, pointe 50 km/h, moteur 3 600, masse 1 200, remorque 500.
+
+Les points qui suivent décrivent le convoi de la 0.2.0 à la 0.5.11 ; leurs mesures (masses, cotes, triangles, cage)
+sont celles du M-994 et de la M-377.
+
 - Deux véhicules à nous, dans `media/scripts/KnoxVisitor/KV_Convoy.txt` : `Base.KV_ArmyTractor` et
   `Base.KV_ArmyLowboyTrailer`. « Trailer » doit être dans le nom de la remorque, sinon le jeu la tire à la corde,
   freinée (`BaseVehicle.addPointConstraint`, `CarController.updateTrailer`). Pièces : les briques vanilla (pneus,
@@ -679,7 +699,7 @@ anglais).
 - **Saucer** : poser la soucoupe entière, le cratère (moitié A + débris), une moitié, le camion statique avec la
   moitié B (4 rotations), ou tout enlever dans un rayon de 16 cases.
 - **Convoy** : poser le convoi attelé (tracteur + remorque avec la moitié B), l'avant du tracteur sur la case visée,
-  vers le nord, l'est, le sud ou l'ouest ; il s'étend sur environ 15 cases derrière. Aussi (0.4.0) : le tracteur seul
+  vers le nord, l'est, le sud ou l'ouest ; il s'étend sur environ 20 cases derrière (15 jusqu'à la 0.5.11). Aussi (0.4.0) : le tracteur seul
   ou la remorque seule (tracteur démarré aux fils), et « s'asseoir au volant du tracteur proche » sans passer par la
   porte. En `-debug`, chaque étape pour monter dans un véhicule du convoi écrit une ligne `convoy enter:` dans
   `console.txt`.

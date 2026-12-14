@@ -11,5 +11,6 @@
     "KnoxVisitor.VisitorCore": "Visitor's Core",
     "KnoxVisitor.HazmatSuitArmy": "Army NBC Suit",
     "KnoxVisitor.RadioLog": "Radio Operator's Log",
-    "KnoxVisitor.DistressBeacon": "Distress Beacon"
+    "KnoxVisitor.DistressBeacon": "Distress Beacon",
+    "KnoxVisitor.ConvoyAxle": "Army Axle (convoy)"
 }

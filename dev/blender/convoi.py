@@ -1,7 +1,25 @@
 """Les modèles du convoi de Knox Visitor 0.2.0, faits dans Blender (design B « Le lourd », choisi par le joueur).
 0.6.0 : par défaut, le convoi refait d'après photos et choisi par le joueur le 13/12/2026 : tracteur M1070A0 version B
 (--style=M1070B, m1070.py) et semi-remorque M1000 version B, moitié B en long (--m1000=B, m1000.py). L'ancien convoi
-(M-994 + M-377) se refait avec --style=actuel|A|B|C --m1000=non.
+(M-994 + M-377, cage aux trois chapeaux) ne se refait plus d'ici (14/12/2026) : le reprendre au commit 28b8ea7.
+14/12/2026, convoi refait d'après photos et mesures (m1070.py, m1000.py, convoi_chargement.py) :
+    --chargement=A|B|C|non (défaut A) : ce que porte la semi-remorque (convoi_chargement.ARRANGEMENTS), à la place de
+              la cage aux chapeaux et de la roue de secours du col ;
+    --livrees=otan,vert,sable : les trois peintures du même véhicule (skins du jeu, index 0, 1, 2 de KV_Convoy.txt).
+              Un seul modèle, un seul dépliage, une seule cuisson des passes (occlusion, arêtes, hauteur, bruits,
+              masque, creux) ; seule la passe de couleur (albedo) est recuite pour chaque livrée en plus, puis chaque
+              livrée est peinte (convoi_livrees.paint). Écrit KV_ArmyTractor.png (la 1re livrée, index 0 : son nom est
+              gardé pour les sauvegardes), KV_ArmyTractor_Vert.png, KV_ArmyTractor_Sable.png, de même pour
+              KV_ArmyLowboyTrailer ; masque et feux communs. Les modèles de roue et d'essieu lisent toujours la
+              texture 0 : leurs îles (élargies de 3 px) sont recopiées de la livrée 0 dans les autres (wheel_islands).
+              Avec --cache, les couleurs des autres livrées sont gardées dans passes_<véhicule>.npz (albedo_<livrée>) :
+              --repeindre refait les trois peintures sans rien cuire.
+    blender -b --factory-startup -P dev/blender/convoi.py -- tout --livrees=otan,vert,sable --chargement=A \
+              --sortie=<dossier> --cache=<dossier>
+    Essieux animés (14/12/2026, « La roue du milieu ne fonctionne pas ») : l'essieu du milieu du tracteur et la
+              dernière ligne de la remorque sont des pièces du véhicule qui tournent en boucle (ANIMES) :
+              KV_ArmyTractorMidAxle.fbx et KV_ArmyLowboyTrailerLastAxle.fbx, contrôlés à l'écriture
+              (controle_essieu_anime) ; --essieux-fixes (plan B) : ils reviennent, fixes, dans la caisse.
 
     blender -b --factory-startup -P dev/blender/convoi.py -- tout          tout refaire (environ 1 min)
     blender -b --factory-startup -P dev/blender/convoi.py -- tracteur      le tracteur seul (modèles, textures)
@@ -25,8 +43,9 @@ ambiante, arêtes, hauteur et normales, bruits, masque des zones), peinture « e
 export FBX (réglages du calibrage : calibrage.py, docs/convoi.md), fichier .blend dans dev/blender/.
 Écrit (media = mod/Contents/mods/KnoxVisitor/42/media) :
   media/models_X/vehicles/KV_ArmyTractor.fbx, KV_ArmyTractorWheel.fbx, KV_ArmyTractorAxle.fbx,
-                          KV_ArmyLowboyTrailer.fbx (avec la moitié B et, 0.2.1, la cage aux trois chapeaux :
-                          convoi_cage.py), KV_ArmyLowboyTrailerWheel.fbx, ...Axle.fbx
+                          KV_ArmyTractorMidAxle.fbx et KV_ArmyLowboyTrailerLastAxle.fbx (animés, 14/12/2026),
+                          KV_ArmyLowboyTrailer.fbx (avec la moitié B et, 14/12/2026, le chargement :
+                          convoi_chargement.py), KV_ArmyLowboyTrailerWheel.fbx, ...Axle.fbx
   media/textures/Vehicles/KV_ArmyTractor.png (512 x 512), _mask.png, _lights.png,
                           KV_ArmyLowboyTrailer.png (1 024 x 512 : la remorque à gauche, la moitié B de la soucoupe
                           à droite), _mask, _lights
@@ -47,7 +66,6 @@ import convoi_mesures as CM  # noqa: E402
 import convoi_commun as C  # noqa: E402
 import convoi_tracteur as TR  # noqa: E402
 import convoi_remorque as RE  # noqa: E402
-import convoi_cage as CG  # noqa: E402
 import convoi_moitie_b as MB  # noqa: E402
 import convoi_livrees as LV  # noqa: E402
 
@@ -73,6 +91,42 @@ _HET = False             # 13/12/2026 : le tracteur est le M1070 (style HET), co
 LIVREE = None
 DESSOUS = 0.35           # échelle des îles d'uv tournées vers le bas (convoi_commun.unwrap, weights « _dessous »)
 CARRE = (0.5, 0.5, 1.0, 1.0)   # remorque 0.6.0 : carré uv de la moitié B (haut à droite, comme dans soucoupe.png)
+# 14/12/2026 : --livrees=otan,vert,sable : LIVREE est la première (texture 0), EN_PLUS les autres (textures 1, 2)
+EN_PLUS = ()
+# 14/12/2026 : îles d'uv du chargement (convoi_chargement.MATIERES) à 0,36 de la densité de la caisse : environ 40 %
+# de celle de la moitié B (mesuré à la cuisson, infos.json : moitié B 46 px par case à 1 024 ; chargement 15,4 avec
+# 0,30, d'où 0,36 pour environ 18) ; des faces unies, aux couleurs franches, n'ont pas besoin de plus
+UV_CHARGEMENT = 0.36
+
+
+# 14/12/2026, essieux animés (« La roue du milieu ne fonctionne pas ») : le jeu ne prend que 4 roues physiques ;
+# l'essieu qui n'en a pas est une pièce du véhicule dont le modèle tourne en boucle (KV_ConvoyAxle.lua joue l'action
+# plus ou moins vite selon la vitesse : rate 1 = un tour par seconde). Le modèle : celui de l'essieu (même maillage,
+# mêmes uv dans la texture du véhicule : rien de plus dans l'atlas), lié à un seul os au centre de l'essieu, l'action :
+# un tour en IMAGES images à IPS images par seconde, de 0 à -360° autour de l'axe x du fichier (la droite du véhicule :
+# -X du script), linéaire ; le haut du pneu va vers l'avant. Noms communs avec KV_Convoy.txt et le Lua (chef de
+# projet, essieu_milieu.md) : véhicule -> (fichier, os, action).
+ANIMES = {"tracteur": ("KV_ArmyTractorMidAxle", "Axle", "KV_MidAxle_Roll"),
+          "remorque": ("KV_ArmyLowboyTrailerLastAxle", "Axle", "KV_LastAxle_Roll")}
+IMAGES, IPS = 30, 30
+FBX_SECONDE = 46186158000          # unités de temps FBX par seconde (KTime)
+
+
+def essieu_anime(key):
+    """(z, rayon) de l'essieu animé du véhicule, ou None (plan B --essieux-fixes, ancien convoi)."""
+    if key == "tracteur" and TR.STYLE.startswith("M1070"):
+        import m1070
+        return (m1070.Z_ANIME, m1070.R) if m1070.ANIME else None
+    if key == "remorque" and RE.M1000:
+        import m1000
+        return (m1000.Z_ANIME, m1000.R) if m1000.ANIME else None
+    return None
+
+
+def nom_texture(base, livree):
+    """Nom de la texture d'une livrée : la 1re garde le nom d'avant (texture 0 des skins), les autres prennent un
+    suffixe (KV_ArmyTractor_Vert.png, _Sable)."""
+    return base if livree == LIVREE else "%s_%s" % (base, livree.capitalize())
 
 
 def args():
@@ -89,16 +143,17 @@ def variante(key):
     return key == "tracteur" and TR.STYLE != "actuel"
 
 
-def peinture(key):
-    """Remet les matières d'origine, puis règle la peinture du véhicule (avant sa construction)."""
+def peinture(key, livree=None):
+    """Remet les matières d'origine, puis règle la peinture du véhicule (avant sa construction) ; livree : une autre
+    que LIVREE (couleurs des livrées en plus, à la cuisson de leur albedo et à leur peinture)."""
     C.CATS.clear(); C.CATS.update(CATS0)
     C.CAMO_FN, C.CAMO_CATS = CAMO_FN0, set(CAMO_CATS0)
     if key == "tracteur":
         TR.set_style(TR.STYLE, PEINT["tracteur"])
     else:
         CARC["remorque"] = RE.configure(PEINT["remorque"])
-    if LIVREE:
-        LV.configure(LIVREE, ("camo",) if key == "tracteur" else RE.PEINTES)
+    if livree or LIVREE:
+        LV.configure(livree or LIVREE, ("camo",) if key == "tracteur" else RE.PEINTES)
 
 
 def carre(key):
@@ -177,8 +232,9 @@ def halfb_object(hb, col, square=False):
     return ob
 
 
-def wheel_places(key):
-    """(modèle, position Blender du centre) pour chaque roue physique : le modèle de la pièce, recentré."""
+def wheel_places(key, anime=False):
+    """(modèle, position Blender du centre) pour chaque roue physique : le modèle de la pièce, recentré. anime
+    (14/12/2026) : plus l'essieu animé (le modèle de l'essieu à sa place), pour l'occlusion et l'aperçu."""
     r = CM.TRACTOR_R if key == "tracteur" else CM.TRAILER_R
     phys = CM.PHYS[key]
     if key == "remorque" and RE.M1000:             # la M1000 d'après les photos (m1000.py)
@@ -194,6 +250,9 @@ def wheel_places(key):
     out = []
     for wname, (x, z, model, mx) in phys.items():
         out.append((model.lower(), Vector(C.to_blender((x + mx, r, z)))))
+    ea = essieu_anime(key) if anime else None
+    if ea:
+        out.append(("axle", Vector(C.to_blender((0.0, ea[1], ea[0])))))
     return out
 
 
@@ -261,13 +320,36 @@ def texel_density_faces(ob, size, value=1):
     return math.sqrt(auv * size * size / a3)
 
 
+def texel_density_mats(objs, size, cats=None, exclure=False):
+    """14/12/2026 : densité des texels (px par case) des faces de certaines matières (défaut : le chargement) ;
+    exclure : de toutes les autres faces."""
+    if cats is None:
+        import convoi_chargement as CH
+        cats = CH.MATIERES
+    a3 = auv = 0.0
+    for ob in (objs if isinstance(objs, (list, tuple)) else [objs]):
+        me = ob.data
+        uv = me.uv_layers.active.data
+        for p in me.polygons:
+            m = me.materials[p.material_index] if p.material_index < len(me.materials) else None
+            if ((m.get("cat") if m else None) in cats) == exclure:
+                continue
+            a3 += p.area
+            pts = [uv[i].uv for i in p.loop_indices]
+            auv += abs(sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1]
+                           for i in range(len(pts)))) / 2
+    return math.sqrt(auv * size * size / a3) if a3 else 0.0
+
+
 def tri_count(ob):
     return sum(len(p.vertices) - 2 for p in ob.data.polygons)
 
 
 # ------------------------------------------------------------------ cuisson et peinture
-def bake_vehicle(key, low, high, extra_occluders, opts):
-    """Cuisson de toutes les passes vers un objet de cuisson (caisse + roue + essieu joints, roues au loin)."""
+def bake_vehicle(key, low, high, extra_occluders, opts, livrees=()):
+    """Cuisson de toutes les passes vers un objet de cuisson (caisse + roue + essieu joints, roues au loin).
+    livrees (14/12/2026) : livrées en plus ; pour chacune, la seule passe de couleur, recuite avec ses teintes
+    (passes « albedo_<livrée> »)."""
     C.setup_cycles()
     # objet de cuisson : copies des légers, roues décalées
     tmp = []
@@ -286,7 +368,7 @@ def bake_vehicle(key, low, high, extra_occluders, opts):
     high["wheel"].location = OFFSET
     high["axle"].location = OFFSET + Vector((0, 4.0, 0))
     occ = []
-    for model, pos in wheel_places(key):
+    for model, pos in wheel_places(key, anime=True):
         src = high[model]
         o = src.copy(); o.location = pos
         bpy.context.scene.collection.objects.link(o); occ.append(o)
@@ -316,6 +398,14 @@ def bake_vehicle(key, low, high, extra_occluders, opts):
         sel = srcs + ([high["decals"]] if use_decals else [])
         passes[pname] = C.bake(target, sel, ptype, img, samples)
         print("  %s : passe %-6s cuite (%.0f s)" % (key, pname, time.time() - t0))
+    for lv in livrees:
+        peinture(key, lv)                      # teintes de la livrée : les matières relisent C.CATS
+        C.set_pass(srcs + [high["decals"]], "albedo")
+        img = C.new_float_image("passe_albedo_" + lv, BAKE, BAKE)
+        passes["albedo_" + lv] = C.bake(target, srcs + [high["decals"]], "EMIT", img, 8)
+        print("  %s : couleur de la livrée %s cuite (%.0f s)" % (key, lv, time.time() - t0))
+    if livrees:
+        peinture(key)
     world.distance = 0.6
     for o in occ:
         bpy.data.objects.remove(o)
@@ -326,12 +416,17 @@ def bake_vehicle(key, low, high, extra_occluders, opts):
     return passes
 
 
-def finish_textures(key, passes, info=None):
-    """Peinture, masque, feux : tableaux finaux (ligne 0 = bas de l'image, comme Blender).
+def finish_textures(key, passes, info=None, livree=None):
+    """Peinture, masque, feux : tableaux finaux (ligne 0 = bas de l'image, comme Blender). livree : une livrée en plus
+    (sa passe de couleur « albedo_<livrée> »), sinon LIVREE.
     0.4.0 : sur la remorque, la tôle larmée est un peu assombrie (convoi_moitie_b.assombrir_tole) : une fois la moitié B
     moins blanche, c'était la partie la plus claire du convoi."""
     V = VEH[key]
-    if LIVREE:
+    if livree:
+        peinture(key, livree)
+        c = LV.paint(dict(passes, albedo=passes["albedo_" + livree]), livree)
+        peinture(key)
+    elif LIVREE:
         c = LV.paint(passes, LIVREE)
         if info is not None:
             info["livree"] = {"livree": LIVREE, "nom": LV.LIVREES[LIVREE]}
@@ -354,6 +449,170 @@ def finish_textures(key, passes, info=None):
     m = C.snap_mask(passes["mask"][::2, ::2])          # le masque : sans mélange (valeurs exactes)
     lights = C.lights_from_mask(m)
     return c, m, lights
+
+
+def wheel_islands(low, T, pad=3):
+    """14/12/2026 : masque (T x T, ligne 0 = bas) des îles d'uv de la roue et de l'essieu, élargies de pad px (la marge
+    cuite autour) : les modèles de roue lisent toujours la texture 0 (le jeu ne change de skin que la caisse) ; ces
+    pixels sont recopiés de la livrée 0 dans les autres."""
+    tris = []
+    for part in ("wheel", "axle"):
+        me = low[part].data
+        uv = me.uv_layers.active.data
+        for p in me.polygons:
+            L = [tuple(uv[i].uv) for i in p.loop_indices]
+            tris += [(L[0], L[k], L[k + 1]) for k in range(1, len(L) - 1)]
+    return C.dilate(C.raster_uv(tris, T, T), pad)
+
+
+def export_essieu_anime(key, src, path):
+    """14/12/2026 : FBX de l'essieu animé (ANIMES) : une copie du maillage de l'essieu src (déjà triangulé et exporté,
+    mêmes uv), toute pondérée sur un os au centre (0, 0, 0), une action d'un tour ; puis contrôle du fichier écrit
+    (controle_essieu_anime : arrête la cuisson s'il manque quelque chose).
+    L'os est debout (vers +Z Blender, roulis 0). Dans le fichier, le nœud racine du squelette porte le changement
+    d'axes (-90° autour de x) et l'os sa pose de repos (+90° autour de x) : au repos, l'os est dans le repère du
+    fichier, sans rotation ; l'action n'a qu'une courbe qui bouge, la rotation autour de x (de 90 à -270°, un tour
+    vers l'avant). Tout tourne autour de x : même un lecteur qui oublierait le nœud racine verrait l'essieu tourner
+    sur son axe (au pire décalé d'un quart de tour, sans effet visible). La pile d'animation du FBX prend le
+    nom de la scène (exportateur de Blender : une seule pile, globale, sans NLA) : la scène est renommée comme
+    l'action le temps de l'export, sans « Armature| » devant (les FBX animés du jeu qui marchent ont des piles au
+    nom nu : DoorFrontLeft_closing)."""
+    name, bone, act = ANIMES[key]
+    sc = bpy.context.scene
+    me = src.data.copy(); me.name = name
+    ob = bpy.data.objects.new(name, me)
+    sc.collection.objects.link(ob)
+    vg = ob.vertex_groups.new(name=bone)
+    vg.add(list(range(len(me.vertices))), 1.0, "REPLACE")
+    ad = bpy.data.armatures.new("VehicleSkeleton")
+    arm = bpy.data.objects.new("VehicleSkeleton", ad)
+    sc.collection.objects.link(arm)
+    C.select_only([arm])
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = ad.edit_bones.new(bone)
+    eb.head, eb.tail, eb.roll = (0.0, 0.0, 0.0), (0.0, 0.0, 0.25), 0.0
+    bpy.ops.object.mode_set(mode="OBJECT")
+    ob.parent = arm
+    mod = ob.modifiers.new("Armature", "ARMATURE"); mod.object = arm
+    pref = bpy.context.preferences.edit
+    interp = pref.keyframe_new_interpolation_type
+    pref.keyframe_new_interpolation_type = "LINEAR"
+    arm.animation_data_create()
+    arm.animation_data.action = bpy.data.actions.new(act)
+    pb = arm.pose.bones[bone]
+    pb.rotation_mode = "XYZ"
+    for f in range(IMAGES + 1):
+        pb.rotation_euler = (-2.0 * math.pi * f / IMAGES, 0.0, 0.0)
+        pb.keyframe_insert("rotation_euler", frame=f)
+    pref.keyframe_new_interpolation_type = interp
+    keep = (sc.name, sc.frame_start, sc.frame_end, sc.render.fps, sc.render.fps_base)
+    sc.name, sc.frame_start, sc.frame_end = act, 0, IMAGES
+    sc.render.fps, sc.render.fps_base = IPS, 1.0
+    sc.frame_set(0)
+    C.select_only([ob, arm], active=ob)
+    bpy.ops.export_scene.fbx(filepath=path, **C.EXPORT_ANIM)
+    sc.name, sc.frame_start, sc.frame_end, sc.render.fps, sc.render.fps_base = keep
+    sc.frame_set(1)
+    for o in (ob, arm):
+        bpy.data.objects.remove(o)
+    out = controle_essieu_anime(path, os.path.join(os.path.dirname(path), VEH[key]["name"] + "Axle.fbx"), bone, act)
+    print("  %s : %s.fbx : os %s, action %s, %d images, %d triangles"
+          % (key, name, out["os"], out["piles"], out["images"], out["triangles"]))
+    if out["ecarts"]:
+        sys.exit("convoi.py : %s.fbx ne va pas : %s" % (name, "; ".join(out["ecarts"])))
+    return out
+
+
+def _fbx_lire(path):
+    """Éléments utiles d'un FBX binaire (lecteur de Blender) : réglages globaux, objets par type, géométries."""
+    from io_scene_fbx import parse_fbx
+    root, version = parse_fbx.parse(path)
+    out = {"version": version, "glob": {}, "objets": {}, "geo": [], "courbes": [], "modeles": {}}
+    for e in root.elems:
+        if e.id == b"GlobalSettings":
+            for p in e.elems:
+                if p.id == b"Properties70":
+                    for q in p.elems:
+                        out["glob"][q.props[0].decode()] = q.props[4:]
+        if e.id != b"Objects":
+            continue
+        for o in e.elems:
+            nom = o.props[1].decode("utf-8", "replace").split("\x00")[0]
+            sub = o.props[2].decode() if isinstance(o.props[2], bytes) else ""
+            out["objets"].setdefault((o.id.decode(), sub), []).append(nom)
+            sous = {x.id: x for x in o.elems}
+            if o.id == b"Geometry":
+                uvs = sum(1 for x in o.elems if x.id == b"LayerElementUV")
+                out["geo"].append((np.array(sous[b"Vertices"].props[0]).reshape(-1, 3),
+                                   len(sous[b"PolygonVertexIndex"].props[0]) // 3, uvs))
+            elif o.id == b"AnimationCurve":
+                out["courbes"].append((np.array(sous[b"KeyTime"].props[0], np.int64),
+                                       np.array(sous[b"KeyValueFloat"].props[0], np.float64)))
+            elif o.id == b"Model":
+                props = {}
+                for x in o.elems:
+                    if x.id == b"Properties70":
+                        for q in x.elems:
+                            props[q.props[0].decode()] = q.props[4:]
+                out["modeles"][nom] = props
+    return out
+
+
+def controle_essieu_anime(path, path_essieu, bone, act):
+    """Contrôle du FBX animé, relu tel qu'écrit : une pile nommée act, un os bone (et rien d'autre comme os), une peau
+    et une pose de liaison, IMAGES images à IPS i/s ; une seule courbe qui bouge, linéaire (pas constant), -360° en
+    tout (l'angle baisse : autour de +x du fichier, le haut du pneu part vers -z du fichier, l'avant du véhicule),
+    partant de la pose de repos de l'os ; racine et os sans translation et ne tournant qu'autour de x, la racine et
+    l'os se compensant au repos ; le maillage aux mêmes coordonnées que celui de l'essieu statique (mêmes sommets,
+    mêmes triangles, deux couches d'uv). Rend {ecarts: [...], ...}."""
+    F, E = _fbx_lire(path), _fbx_lire(path_essieu)
+    ob = F["objets"]
+    ecarts = []
+    piles = [n.split("\x00")[0] for n in ob.get(("AnimationStack", ""), [])]
+    os_ = ob.get(("Model", "LimbNode"), [])
+    if piles != [act]:
+        ecarts.append("piles d'animation %s (attendu [%s])" % (piles, act))
+    if os_ != [bone]:
+        ecarts.append("os %s (attendu [%s])" % (os_, bone))
+    if len(ob.get(("Deformer", "Skin"), [])) != 1 or len(ob.get(("Deformer", "Cluster"), [])) != 1:
+        ecarts.append("peau : %s" % {k: v for k, v in ob.items() if k[0] == "Deformer"})
+    if not ob.get(("Pose", "BindPose")):
+        ecarts.append("pas de pose de liaison")
+    fin = F["glob"].get("TimeSpanStop", [0])[0]
+    images = round(fin / FBX_SECONDE * IPS)
+    if images != IMAGES or abs(fin - IMAGES * FBX_SECONDE / IPS) > FBX_SECONDE / IPS / 100:
+        ecarts.append("durée %s (attendu %d images)" % (fin, IMAGES))
+    lcl = F["modeles"].get(bone, {})
+    rac = F["modeles"].get(next(iter(ob.get(("Model", "Null"), [""]))), {})
+    rx = 0.0
+    for nom, m in (("os", lcl), ("racine", rac)):
+        t_, r_ = m.get("Lcl Translation", [0, 0, 0]), m.get("Lcl Rotation", [0, 0, 0])
+        if max(abs(x) for x in t_) > 1e-4 or max(abs(x) for x in r_[1:]) > 1e-4 or "PreRotation" in m:
+            ecarts.append("%s au repos : translation %s, rotation %s" % (nom, t_, r_))
+        rx += r_[0]
+    if abs((rx + 180.0) % 360.0 - 180.0) > 1e-3:
+        ecarts.append("racine et os au repos : %.3f° autour de x au lieu de 0" % rx)
+    bouge = [(t, v) for t, v in F["courbes"] if np.ptp(v) > 1e-3]
+    if len(bouge) != 1:
+        ecarts.append("%d courbes qui bougent (attendu 1 : rotation x)" % len(bouge))
+    else:
+        t, v = bouge[0]
+        pas = np.diff(v)
+        r0 = lcl.get("Lcl Rotation", [0.0])[0]
+        if len(v) != IMAGES + 1 or abs(v[0] - r0) > 1e-3 or abs(v[-1] - v[0] + 360.0) > 1e-3 or np.ptp(pas) > 1e-3:
+            ecarts.append("courbe de rotation : %d clés, de %.3f à %.3f (repos %.3f)" % (len(v), v[0], v[-1], r0))
+    (va, ta, ua), (vb, tb, ub) = F["geo"][0], E["geo"][0]
+    if ta != tb or len(va) != len(vb) or ua != 2:
+        ecarts.append("maillage : %d triangles, %d couches d'uv (essieu : %d)" % (ta, ua, tb))
+    else:
+        d = np.abs(np.sort(va, axis=0) - np.sort(vb, axis=0)).max()
+        if d > 1e-4:
+            ecarts.append("sommets décalés de %.4f par rapport à l'essieu statique" % d)
+    return {"fichier": os.path.basename(path), "os": bone, "piles": piles, "images": images, "ips": IPS,
+            "courbes_qui_bougent": len(bouge), "rotation": [round(float(bouge[0][1][0]), 3),
+                                                            round(float(bouge[0][1][-1]), 3)] if bouge else None,
+            "cles": len(bouge[0][1]) if bouge else 0, "triangles": ta, "couches_uv": ua,
+            "version_fbx": F["version"], "ecarts": ecarts}
 
 
 def assemble_square(c, m, lights, hbp=None, info=None):
@@ -438,25 +697,30 @@ def make_vehicle(key, opts, info):
     tris = {p: tri_count(low[p]) for p in ("body", "wheel", "axle")}
     if hbo:
         tris["moitie_B"] = tri_count(hbo)
-    total_wheels = sum(tris["wheel" if m == "wheel" else "axle"] for m, _ in wheel_places(key))
+    total_wheels = sum(tris["wheel" if m == "wheel" else "axle"] for m, _ in wheel_places(key, anime=True))
     body_total = tris["body"] + tris.get("moitie_B", 0)
     I = {"triangles": dict(tris, total=body_total + total_wheels),
          "triangles_detail": {p: tri_count(high[p]) for p in ("body", "wheel", "axle")}}
-    if key == "remorque":                      # 0.2.1 : la part de la cage et des chapeaux dans la caisse
-        gc = C.Geo(False); CG.build_cage(gc); gh = C.Geo(False); CG.build_cage(gh, with_hats=False)
-        I["triangles"]["dont_cage"] = gh.tris()
-        I["triangles"]["dont_chapeaux"] = gc.tris() - gh.tris()
+    if key == "remorque" and RE.M1000:         # 14/12/2026 : la part du chargement dans la caisse
+        import m1000
+        import convoi_chargement as CH
+        I["triangles"]["dont_chargement"] = CH.tris(m1000.CHARGEMENT, col=m1000.col_T())
+        I["chargement"] = {"chargement": m1000.CHARGEMENT,
+                           "nom": CH.ARRANGEMENTS.get(m1000.CHARGEMENT, "rien")}
     # boîte (caisse + moitié B) dans le repère du script, contre la fiche
     I["boite"] = bbox_script([low["body"]] + ([hbo] if hbo else []))
+    if hbo and carre(key):
+        I["densite_moitie_B_px_par_case"] = round(texel_density([hbo], TEX), 1)
     print("  %s : triangles %s ; boîte %s" % (key, I["triangles"], I["boite"]))
     if key == "tracteur" and TR.STYLE.startswith("M1070"):
-        # 0.6.0 : le col de la M1000 en virage (lacet -70° à +70° ; message au conducteur dès 65°, KV_ConvoyWarn.lua)
-        # ne doit rien traverser du M1070 au-dessus de la sellette (m1000.neck_clearance)
+        # 0.6.0 : le col de la M1000 en virage ne doit rien traverser du M1070 ; 14/12/2026 : balayage du mécanicien
+        # (lacet -80° à +80°, tangage 0 et ±3°, chargement du col compris ; m1000.neck_clearance) : 0 point
         import m1000
-        n_in, depth, at = m1000.neck_clearance(step=2.0, yaw=70.0)
-        I["col_de_cygne"] = {"lacet_max": 70, "points_dans_le_col": n_in, "enfoncement_max": depth, "au_lacet": at}
-        print("  %s : col de la M1000 de -70° à +70° : %d points dedans (enfoncement %.3f à %g°)"
-              % (key, n_in, depth, at))
+        r = m1000.neck_clearance()
+        I["col_de_cygne"] = dict(r, lacet_max=80, tangages=[0, 3, -3], chargement=m1000.CHARGEMENT)
+        print("  %s : col de la M1000 de -80° à +80° (tangage 0, ±3°) : %d points dedans (enfoncement %.3f) ; "
+              "rien sous y 1,42 à moins de %.2f m du pivot" % (key, r["points"], r["enfoncement"],
+                                                               r["rayon_min_sous_1_42"]))
     elif key == "tracteur":
         # 0.5 : passage du col de cygne de la remorque en virage (lacet -90° à +90°) : rien au-dessus de y 1,00 dedans
         import convoi_tracteur_variantes as VA
@@ -477,11 +741,20 @@ def make_vehicle(key, opts, info):
         blk = C.unwrap(lows, weights=dict(VA.UV_WEIGHTS, _dessous=DESSOUS) if LIVREE else VA.UV_WEIGHTS)
         I["style"] = {"style": TR.STYLE, "peinture": VA.PEINT, "nom": VA.STYLES[TR.STYLE]["nom"]}
     elif carre(key):
-        blk = C.unwrap(lows, weights={"_dessous": DESSOUS}, reserve=CARRE)
+        import convoi_chargement as CH
+        # 14/12/2026 : pneus et jantes (jumelées : les jantes du dedans ne se voient pas) un peu moins de texels
+        w = dict({m: UV_CHARGEMENT for m in CH.MATIERES}, pneu=0.9, jante=0.8, _dessous=DESSOUS)
+        blk = C.unwrap(lows, weights=w, reserve=CARRE)
         I["atlas"] = {"taille": [TEX, TEX], "carre_moitie_B": list(CARRE)}
     else:
         blk = C.unwrap(lows, block=BLOCK if key == "remorque" else None)
     I["densite_px_par_case"] = round(texel_density(lows, BAKE // 2), 1)
+    # 14/12/2026 : la caisse peinte seule (camouflage et tôle), ce que la caméra du jeu montre le plus
+    I["densite_peinte_px_par_case"] = round(texel_density_mats(lows, BAKE // 2, cats=("camo", "tole")), 1)
+    if key == "remorque" and RE.M1000:
+        # le chargement à part ; « sans chargement » : la remorque elle-même (à comparer à la 0.6 d'avant, 51,3)
+        I["densite_chargement_px_par_case"] = round(texel_density_mats(low["body"], BAKE // 2), 1)
+        I["densite_sans_chargement_px_par_case"] = round(texel_density_mats(lows, BAKE // 2, exclure=True), 1)
     sup = support_uv(low["body"]) if blk else None
     if blk:
         b = blk[low["body"].name]
@@ -502,8 +775,11 @@ def make_vehicle(key, opts, info):
         z = np.load(cfile)
         passes = {k: z[k] for k in z.files if not k.startswith("hb_")}
         hbp = {k[3:]: z[k] for k in z.files if k.startswith("hb_")} or None
+        manque = [lv for lv in EN_PLUS if "albedo_" + lv not in passes]
+        if manque:
+            sys.exit("convoi.py : %s n'a pas la couleur des livrées %s : cuire sans --repeindre" % (cfile, manque))
     else:
-        passes = bake_vehicle(key, low, high, occ, opts)
+        passes = bake_vehicle(key, low, high, occ, opts, EN_PLUS)
         baked = True
     if hbo and hbp is None:
         # 0.4.0 : passes de la moitié B (normale, hauteur, position, occlusion avec la caisse), pour la salir
@@ -516,10 +792,23 @@ def make_vehicle(key, opts, info):
         os.makedirs(cache, exist_ok=True)
         np.savez_compressed(cfile, **passes, **{"hb_" + k: v for k, v in (hbp or {}).items()})
     c, m, lights = finish_textures(key, passes, I)
+    # 14/12/2026 : les livrées en plus (skins 1, 2) : peintes des mêmes passes, roues et essieux de la livrée 0
+    autres = {}
+    if EN_PLUS:
+        roues = wheel_islands(low, c.shape[0])
+        I["iles_roues_px"] = int(roues.sum())
+        for lv in EN_PLUS:
+            cl, _, _ = finish_textures(key, passes, None, lv)
+            cl[roues] = c[roues]
+            autres[lv] = cl
+        I["livrees"] = {lv: {"nom": LV.LIVREES[lv], "texture": nom_texture(V["name"], lv) + ".png"}
+                        for lv in (LIVREE,) + tuple(EN_PLUS)}
     if blk:
         c, nf, nr = C.dark_block(c, blk[low["body"].name]["coins"], sup)
         I["bloc_bequilles"]["fond_sombre_px"] = [nf, nr]
     if carre(key):
+        for lv in autres:
+            autres[lv] = assemble_square(autres[lv], m, lights, hbp)[0]
         c, m, lights = assemble_square(c, m, lights, hbp, I)
     elif key == "remorque":
         c, m, lights = assemble_trailer(c, m, lights, hbp, I)
@@ -529,6 +818,8 @@ def make_vehicle(key, opts, info):
     os.makedirs(TEXTURES, exist_ok=True); os.makedirs(MODELS, exist_ok=True)
     base = V["name"]
     C.save_png(c, os.path.join(TEXTURES, base + ".png"))
+    for lv, cl in autres.items():
+        C.save_png(cl, os.path.join(TEXTURES, nom_texture(base, lv) + ".png"))
     C.save_png(m, os.path.join(TEXTURES, base + "_mask.png"))
     C.save_png(lights, os.path.join(TEXTURES, base + "_lights.png"), alpha=True)
     I["feux_px"] = int((lights[..., 3] > 0).sum())
@@ -544,6 +835,13 @@ def make_vehicle(key, opts, info):
         path = os.path.join(MODELS, base + suffix + ".fbx")
         # roue et essieu (shader vehiclewheel) : deux couches d'uv identiques (convoi_commun.export_fbx)
         exp[base + suffix] = C.export_fbx(ob, path, base, uv_sets=2 if suffix else 1)
+    name = ANIMES[key][0]
+    if essieu_anime(key):
+        # 14/12/2026 : l'essieu animé, depuis l'essieu qui vient d'être exporté (triangulé, ses deux couches d'uv)
+        I["essieu_anime"] = export_essieu_anime(key, low["axle"], os.path.join(MODELS, name + ".fbx"))
+        exp[name] = I["essieu_anime"]["triangles"]
+    elif key in ANIMES and os.path.exists(os.path.join(MODELS, name + ".fbx")):
+        os.remove(os.path.join(MODELS, name + ".fbx"))      # plan B : l'essieu est dans la caisse, pas de pièce
     I["triangles_exportes"] = exp
     # .blend : modèles du jeu avec leur texture, modèles détaillés
     vm = viewer_material(base, os.path.join(TEXTURES, base + ".png"))
@@ -552,7 +850,7 @@ def make_vehicle(key, opts, info):
     C.set_pass([high["body"], high["wheel"], high["axle"], high["decals"]], "albedo")
     # aperçu : une copie liée de la roue ou de l'essieu à chaque roue physique (le jeu fait pareil)
     ap = coll("apercu_roues")
-    for i, (model, pos) in enumerate(wheel_places(key)):
+    for i, (model, pos) in enumerate(wheel_places(key, anime=True)):
         src = low[model]
         o = bpy.data.objects.new("%s_roue_%d" % (key, i), src.data)
         o.location = pos
@@ -587,13 +885,21 @@ def main():
         m10 = None
     if style == "HET":
         pass                            # brouillon du 13/12/2026 (het_*.py), remplacé par m1070.py et m1000.py
-    elif not style.startswith("M1070") and not m10:
-        CM.use_m994()
     elif not (style.startswith("M1070") and m10):
-        sys.exit("convoi.py : le M1070 va avec la M1000, la M-994 avec la M-377 (--m1000=non) : sellettes à 1,55 et 1,02")
+        # 14/12/2026 : la cage aux chapeaux de la M-377 n'existe plus (leurs matières non plus) : l'ancien convoi
+        # (M-994 + M-377) se refait depuis le commit 28b8ea7 de la branche v0.6/m1070
+        sys.exit("convoi.py : le convoi est le M1070 avec la M1000 ; l'ancien convoi (M-994 + M-377) se refait "
+                 "depuis le commit 28b8ea7")
+    if "--essieux-fixes" in opts:
+        # 14/12/2026, plan B : si le jeu ne joue pas l'animation, l'essieu du milieu du tracteur et la dernière ligne
+        # de la remorque reviennent, fixes, dans la caisse (ni FBX animé ni pièce)
+        import m1070
+        import m1000
+        m1070.ANIME = m1000.ANIME = False
     if m10:
         import m1000
-        m1000.configure(m10, "--travers" in opts)
+        ch = opt(opts, "--chargement", "A")
+        m1000.configure(m10, "--travers" in opts, None if ch == "non" else ch)
         _R.M1000 = m10   # 0.5.0 : version B « Peinture d'époque », choisie par le joueur le 03/12/2026
     seule = cmds == ["remorque"]        # --peinture : celle de la remorque quand on ne fait qu'elle
     PEINT["tracteur"] = None if seule else opt(opts, "--peinture")
@@ -601,8 +907,18 @@ def main():
     PEINT["remorque"] = opt(opts, "--peinture-remorque") or (opt(opts, "--peinture") if seule else None) or "otan"
     TR.set_style(style, PEINT["tracteur"])
     RE.configure(PEINT["remorque"])     # vérifie le nom ; réglée pour de bon dans make_vehicle
-    global LIVREE
+    global LIVREE, EN_PLUS
     LIVREE = opt(opts, "--livree")
+    if opt(opts, "--livrees"):
+        if LIVREE:
+            sys.exit("convoi.py : --livree ou --livrees, pas les deux")
+        lvs = opt(opts, "--livrees").split(",")
+        for lv in lvs:
+            if lv not in LV.LIVREES:
+                sys.exit("convoi.py : livrée inconnue %s (livrées : %s)" % (lv, ", ".join(LV.LIVREES)))
+        if len(set(lvs)) != len(lvs):
+            sys.exit("convoi.py : livrée en double dans --livrees")
+        LIVREE, EN_PLUS = lvs[0], tuple(lvs[1:])
     if LIVREE and LIVREE not in LV.LIVREES:
         sys.exit("convoi.py : livrée inconnue %s (livrées : %s)" % (LIVREE, ", ".join(LV.LIVREES)))
     if LIVREE and not (style.startswith("M1070") and m10):

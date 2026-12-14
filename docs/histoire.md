@@ -26,10 +26,10 @@ Ce que les sept papiers racontent, dans l'ordre des dates (le détail est dans l
   d'un enfant de dix ans, habillés comme dans les années 50, apportaient une tarte. Le soir même, les morts se
   relèvent.
 - **5 juillet** : l'armée saisit la caisse de « jouets » (pistolets, lames qui s'allument, une boule qui ronronne),
-  marquée PIÈCES À CONVICTION K-7 ; un occupant mort, trois sous garde dans la cage du camion, « Junior » introuvable.
+  marquée PIÈCES À CONVICTION K-7 ; un occupant mort, trois sous garde sur le camion, « Junior » introuvable.
   Version publique : une pluie de météores. Sur 243,0 MHz, une balise bipe dans les bois.
-- **6 juillet** : Fort Knox fait ressortir les XM-58 ; les « jouets » de la Zone Juliette « suivent le même plan ». La
-  cage est ouverte, le sergent Dabney n'est pas revenu, et le camp tombe.
+- **6 juillet** : Fort Knox fait ressortir les XM-58 ; les « jouets » de la Zone Juliette « suivent le même plan ». Les
+  passagers ont disparu, le sergent Dabney n'est pas revenu, et le camp tombe.
 
 Règles de l'histoire, vérifiées dans chaque langue par `dev/test_lore.lua` : les papiers ne disent jamais pourquoi
 l'armée était là, et l'avion est « perdu », jamais « abattu ».
@@ -168,7 +168,7 @@ restent en anglais. Chances dans le butin : [ou-trouver.md](ou-trouver.md#les-pa
 > RAPPORT - 5 juillet 1993, 6 h 10 - POSTE JULIETTE - DIFFUSION RESTREINTE  
 > Hier à 22 h 52, pendant les feux d'artifice, un appareil non identifié est tombé sur le poste et s'est cassé en deux. Version publique : « pluie de météores ».  
 > Le poste était déjà en place avant la chute. Ce rapport n'a pas à dire pourquoi.  
-> Occupants : 5, de la taille d'un enfant de dix ans, en costume, chapeau et robe à jupons. 1 mort, 3 sous garde, 1 introuvable.  
+> Occupants : 5, de la taille d'un enfant de dix ans, en costume et robe à jupons. 1 mort, 3 sous garde, 1 introuvable.  
 > Saisi : 1 caisse de « jouets » (pistolets, lames qui s'allument, une boule qui ronronne), marquée PIÈCES À CONVICTION K-7. Et 1 tarte, intacte.  
 > Les gars disent que les pistolets marchent. Sur les morts.  
 > Occupant manquant : « Junior » (badge trouvé dans l'herbe). Ne pas tirer.  
@@ -184,7 +184,7 @@ restent en anglais. Chances dans le butin : [ou-trouver.md](ou-trouver.md#les-pa
 > 0 h 00. Nous avons offert la tarte. Ils ont mangé Cousin à la place.  
 > 0 h 10. Le rayon de politesse ne fait pas ce que disait l'Oncle Fusée. Il ne « paralyse » pas. Il ne reste que la charpente. Nous sommes désolés. Nous recommençons.  
 > 1 h 40. Junior est parti chercher des voisins polis. Maman a mis la tarte au frais.  
-> 2 h 50. Les voisins en vert nous emmènent. Nous mettons nos chapeaux.
+> 2 h 50. Les voisins en vert nous emmènent.
 
 ### Badge « Bonjour, je m'appelle »
 
@@ -203,10 +203,10 @@ Où : seulement dans la caisse J-07 de la salle radio du poste d'écoute (taille
 > 4 juillet, 19 h 00. Veille. Rien à signaler. Les gars attendent les feux d'artifice.  
 > 22 h 40. WHIPPOORWILL 2 : « Contact bas et lent, je le garde. » 22 h 51. Plus rien. Le sergent a vu un parachute. Un seul.  
 > 22 h 52. Quelque chose est tombé sur le poste. 23 h 30. Des gens sortent des bois. Ils marchent mal.  
-> 5 juillet, 2 h 50. Trois petits passagers sous garde, dans la cage du camion. Ils ont mis leurs chapeaux.  
+> 5 juillet, 2 h 50. Trois petits passagers sous garde, sur le camion.  
 > 14 h 00. Sur 243,0 MHz, une balise bipe, faible, quelque part dans les bois. Pas de voix.  
 > 22 h 00. L'hélicoptère ne vient pas. Le sergent Dabney dit qu'il va leur porter de l'eau.  
-> 6 juillet, 7 h 00. Message de Fort Knox. Pas recopié ici. 9 h 15. La cage est ouverte. Dabney n'est pas revenu.  
+> 6 juillet, 7 h 00. Message de Fort Knox. Pas recopié ici. 9 h 15. Les passagers ont disparu. Dabney n'est pas revenu.  
 > 11 h 40. Le 243,0 bipe toujours. Plus faible.  
 > 13 h 05. Ils sont dans le camp. Je ferme le cahier et je prends un fusil.
 

@@ -1,13 +1,17 @@
 -- Banc hors jeu de l'avertissement du convoi (Knox Visitor 0.5.3, client/KnoxVisitor/KV_ConvoyWarn.lua) : le message
 -- « la remorque va se décrocher » en virage serré et « reculez doucement » en marche arrière rapide, au seul
--- conducteur, une fois par épisode, au plus toutes les 4 s.
+-- conducteur, une fois par épisode, au plus toutes les 4 s. 0.6.0 : message dès 50° (au lieu de 65°), et la butée
+-- douce : freins serrés (setForceBrake) à chaque mise à jour quand l'angle dépasse 75° en avançant (60° en marche
+-- arrière) et grandit encore, jamais à l'arrêt. Limiteur de marche arrière (essai du 14/12/2026, 20 km/h en arrière) :
+-- attelé, freins serrés au-delà de 10 km/h en arrière, relâchés sous 8 km/h ; marche avant et tracteur seul libres.
 --
 -- Le jeu est remplacé par de faux objets STRICTS (une méthode absente plante avec son nom), d'après ce qui a été
 -- vérifié dans le jeu 42.22.2 et en jeu le 05/12/2026 :
 --   - le Lua du jeu (Kahlua) : ni next ni goto ; math.acos et math.deg existent (journal d'articulation du banc
 --     multijoueur, en jeu) ;
 --   - BaseVehicle : getVehicleTowing, getScriptName, getDriver, getCurrentSpeedKmHour (négative en marche arrière),
---     getForwardVector(Vector3f) qui remplit le vecteur donné (x, z = le plan du sol) ;
+--     getForwardVector(Vector3f) qui remplit le vecteur donné (x, z = le plan du sol), setForceBrake() (sans
+--     argument ; appelée à chaque mise à jour par l'action ISStopVehicle du jeu) ;
 --   - IsoPlayer : getVehicle, isLocalPlayer, getPlayerNum ; Vector3f.new, x(), z() (org.joml) ;
 --   - HaloTextHelper.addBadText(joueur, texte), getText(clé), getTimestampMs, Events.OnPlayerUpdate.
 --   - Courbe d'articulation : celle mesurée en jeu (8 km/h, plein braquage) : 0° à 1,2 s, 50° à 3,6 s, 60° à 4,3 s,
@@ -69,8 +73,8 @@ local function newGame(src)
 end
 
 -- un véhicule : script, cap (degrés), vitesse ; tow = véhicule tiré ; driver = joueur au volant
-local function newVehicle(script, heading)
-    local veh = { script = script, heading = heading or 0, kmh = 0, tow = nil, driver = nil }
+local function newVehicle(script, heading, G)
+    local veh = { script = script, heading = heading or 0, kmh = 0, tow = nil, driver = nil, brakeAt = {} }
     return strict("BaseVehicle(" .. script .. ")", {
         _s = veh,
         getScriptName = function(self) return self._s.script end,
@@ -81,6 +85,10 @@ local function newVehicle(script, heading)
             local r = math.rad(self._s.heading)
             out._v.vx, out._v.vy, out._v.vz = math.sin(r), 0.01, math.cos(r)
             return out
+        end,
+        setForceBrake = function(self, extra)
+            if extra ~= nil then error("setForceBrake : le jeu ne prend aucun argument", 2) end
+            table.insert(self._s.brakeAt, G and G.now or 0)
         end,
     })
 end
@@ -97,8 +105,8 @@ end
 
 -- mise en place : tracteur + remorque (scripts au choix), joueur au volant
 local function rig(G, tractorScript, trailerScript)
-    local tr = newVehicle(tractorScript or "Base.KV_ArmyTractor", 0)
-    local tl = newVehicle(trailerScript or "Base.KV_ArmyLowboyTrailer", 0)
+    local tr = newVehicle(tractorScript or "Base.KV_ArmyTractor", 0, G)
+    local tl = newVehicle(trailerScript or "Base.KV_ArmyLowboyTrailer", 0, G)
     tr._s.tow = tl
     local p = newPlayer(0, true)
     p._s.vehicle = tr
@@ -144,7 +152,7 @@ case("angle calculé : 0, 30, 65, 90, 120, 180° entre les deux caps", function(
     expect(math.abs(G.W.articulation(a, b) - 70) < 0.5, "angle de l'autre côté (-70°) : doit valoir 70°")
 end)
 
-case("virage serré à 8 km/h (courbe mesurée en jeu) : un seul message, entre 65° et la butée, au moins 1,2 s avant", function(src)
+case("virage serré à 8 km/h (courbe mesurée en jeu) : un seul message, dès 50°, au moins 2,5 s avant la butée", function(src)
     local G = newGame(src)
     local p, tr, tl = rig(G)
     tr._s.kmh = 8
@@ -155,38 +163,149 @@ case("virage serré à 8 km/h (courbe mesurée en jeu) : un seul message, entre 
     expect(h.p == p, "message à un autre que le conducteur")
     expect(h.text == "<IGUI_KV_ConvoyTooTight>", "texte : " .. tostring(h.text))
     local art = curveAt(h.t - t0)
-    expect(art >= 65 and art < 67, string.format("message à %.1f° (attendu dès 65°)", art))
-    expect(6400 - (h.t - t0) >= 1200, string.format("message %d ms avant le dételage (attendu 1 200 au moins)", 6400 - (h.t - t0)))
-    expect(#G.prints == 1 and G.prints[1]:find("convoy: warning IGUI_KV_ConvoyTooTight", 1, true), "ligne du journal absente")
+    expect(art >= 50 and art < 52, string.format("message à %.1f° (attendu dès 50°)", art))
+    expect(6400 - (h.t - t0) >= 2500, string.format("message %d ms avant le dételage (attendu 2 500 au moins)", 6400 - (h.t - t0)))
+    local warn, brake = 0, 0
+    for _, line in ipairs(G.prints) do
+        if line:find("convoy: warning IGUI_KV_ConvoyTooTight", 1, true) then warn = warn + 1 end
+        if line:find("convoy: brake at", 1, true) then brake = brake + 1 end
+    end
+    expect(warn == 1, "ligne du journal du message : " .. warn .. " (attendu 1)")
+    -- butée douce : freins serrés dès 75°, puis à chaque mise à jour jusqu'à la fin de la courbe
+    local b = tr._s.brakeAt
+    expect(#b > 0, "aucun coup de frein pendant que l'angle monte vers la butée")
+    local first = curveAt(b[1] - t0)
+    expect(first >= 75 and first < 77, string.format("freins serrés à %.1f° (attendu dès 75°)", first))
+    expect(#b >= 40, "coups de frein : " .. #b .. " (attendu un par mise à jour, 40 au moins)")
+    expect(brake == 1, "ligne du journal du freinage : " .. brake .. " (attendue une fois, au début)")
+    expect(#tl._s.brakeAt == 0, "freins demandés à la remorque (le jeu n'en donne pas aux remorques)")
 end)
 
-case("pas de message sous 65°, ni à l'arrêt, ni en roulant tout doucement", function(src)
+case("pas de message sous 50°, ni à l'arrêt, ni en roulant tout doucement ; pas de freinage", function(src)
     local G = newGame(src)
     local p, tr, tl = rig(G)
-    tr._s.kmh = 8; tl._s.heading = 64
+    tr._s.kmh = 8; tl._s.heading = 49
     run(G, p, 5000)
     tr._s.kmh = 0; tl._s.heading = 85
     run(G, p, 5000)
     tr._s.kmh = 0.5
     run(G, p, 5000)
     expect(#G.halos == 0, "messages : " .. #G.halos)
+    expect(#tr._s.brakeAt == 0, "coups de frein : " .. #tr._s.brakeAt)
 end)
 
-case("un message par épisode : rien de plus tant que l'angle ne redescend pas sous 50°, puis de nouveau", function(src)
+case("un message par épisode : rien de plus tant que l'angle ne redescend pas sous 35°, puis de nouveau", function(src)
     local G = newGame(src)
     local p, tr, tl = rig(G)
     tr._s.kmh = 8; tl._s.heading = 70
     run(G, p, 1000)
-    tl._s.heading = 55          -- redescend, mais pas sous 50°
+    tl._s.heading = 55          -- redescend, mais pas sous 35°
     run(G, p, 5000)
     tl._s.heading = 72
     run(G, p, 5000)
-    expect(#G.halos == 1, "sans redescendre sous 50° : " .. #G.halos .. " messages (attendu 1)")
+    expect(#G.halos == 1, "sans redescendre sous 35° : " .. #G.halos .. " messages (attendu 1)")
     tl._s.heading = 30
     run(G, p, 1000)
     tl._s.heading = 70
     run(G, p, 1000)
-    expect(#G.halos == 2, "après être redescendu sous 50° : " .. #G.halos .. " messages (attendu 2)")
+    expect(#G.halos == 2, "après être redescendu sous 35° : " .. #G.halos .. " messages (attendu 2)")
+end)
+
+-- l'angle varie de a à b (degrés) en `ms` millisecondes, depuis maintenant
+local function ramp(G, tl, a, b, ms)
+    local t0 = G.now
+    return function(now)
+        local f = (now - t0) / ms
+        if f > 1 then f = 1 end
+        tl._s.heading = a + (b - a) * f
+    end
+end
+
+case("butée douce : pas de freins si l'angle redescend ou ne bouge plus, ni convoi arrêté", function(src)
+    local G = newGame(src)
+    local p, tr, tl = rig(G)
+    tr._s.kmh = 8
+    run(G, p, 3000, ramp(G, tl, 88, 76, 3000))          -- en avançant, l'angle redescend (volant redressé)
+    expect(#tr._s.brakeAt == 0, "angle qui redescend : " .. #tr._s.brakeAt .. " coups de frein")
+    run(G, p, 2000)                                     -- angle qui ne bouge plus (76°)
+    expect(#tr._s.brakeAt == 0, "angle stable : " .. #tr._s.brakeAt .. " coups de frein")
+    tr._s.kmh = 0.3
+    run(G, p, 2000, ramp(G, tl, 76, 89, 2000))          -- presque arrêté, l'angle monte
+    tr._s.kmh = -0.3
+    run(G, p, 2000, ramp(G, tl, 61, 89, 2000))
+    expect(#tr._s.brakeAt == 0, "convoi arrêté : " .. #tr._s.brakeAt .. " coups de frein")
+end)
+
+case("butée douce en marche arrière : dès 60° si l'angle grandit ; fin quand il ne grandit plus", function(src)
+    local G = newGame(src)
+    local p, tr, tl = rig(G)
+    tr._s.kmh = -3
+    local t0 = G.now
+    run(G, p, 3000, ramp(G, tl, 40, 70, 3000))          -- 10° par seconde
+    local b = tr._s.brakeAt
+    expect(#b > 0, "aucun coup de frein en marche arrière")
+    local first = 40 + 30 * (b[1] - t0) / 3000
+    expect(first >= 60 and first < 62, string.format("freins serrés à %.1f° (attendu dès 60°)", first))
+    run(G, p, 500)                                      -- l'angle ne bouge plus : fin du freinage
+    local n = #b
+    run(G, p, 1500)
+    expect(#b == n, "freinage qui dure alors que l'angle ne grandit plus : " .. (#b - n) .. " coups de plus")
+end)
+
+case("butée douce : un coup de frein par mise à jour ; plus rien une fois descendu ou passé passager", function(src)
+    local G = newGame(src)
+    local p, tr, tl = rig(G)
+    tr._s.kmh = 8
+    run(G, p, 1000, ramp(G, tl, 76, 86, 1000))
+    expect(#tr._s.brakeAt >= 50, "coups de frein en 1 s : " .. #tr._s.brakeAt .. " (attendu 50 au moins, 60 images/s)")
+    -- le conducteur passe sur le siège passager (un autre prend le volant) pendant le freinage
+    local other = newPlayer(1, true)
+    tr._s.driver = other
+    local n = #tr._s.brakeAt
+    run(G, p, 1000, ramp(G, tl, 86, 89, 1000))
+    expect(#tr._s.brakeAt == n, "passager : " .. (#tr._s.brakeAt - n) .. " coups de frein de plus")
+    -- de nouveau au volant, puis descendu du véhicule pendant le freinage
+    tr._s.driver = p
+    run(G, p, 500, ramp(G, tl, 76, 81, 500))
+    expect(#tr._s.brakeAt > n, "de retour au volant : pas de freinage")
+    p._s.vehicle = nil
+    n = #tr._s.brakeAt
+    run(G, p, 500, ramp(G, tl, 81, 86, 500))
+    expect(#tr._s.brakeAt == n, "descendu : " .. (#tr._s.brakeAt - n) .. " coups de frein de plus")
+    expect(G.W.state[0] == nil, "état gardé après être descendu")
+end)
+
+case("limiteur de marche arrière : attelé, freins au-delà de 10 km/h, relâchés sous 8 ; marche avant et tracteur seul libres", function(src)
+    local G = newGame(src)
+    local p, tr, tl = rig(G)
+    tr._s.kmh = -9
+    run(G, p, 1000)
+    expect(#tr._s.brakeAt == 0, "à -9 km/h sans avoir freiné : " .. #tr._s.brakeAt .. " coups de frein")
+    tr._s.kmh = -12
+    run(G, p, 1000)
+    expect(#tr._s.brakeAt >= 50, "à -12 km/h : " .. #tr._s.brakeAt .. " coups de frein en 1 s (attendu 50 au moins)")
+    local logs = 0
+    for _, l in ipairs(G.prints) do if l:find("reverse limit at -12.0 km/h", 1, true) then logs = logs + 1 end end
+    expect(logs == 1, "ligne de journal du limiteur : " .. logs .. " (attendu 1)")
+    local n = #tr._s.brakeAt
+    tr._s.kmh = -9                                      -- ralenti, mais pas encore sous 8 km/h : on freine encore
+    run(G, p, 1000)
+    expect(#tr._s.brakeAt - n >= 50, "à -9 km/h après avoir freiné : " .. (#tr._s.brakeAt - n) .. " coups de frein")
+    tr._s.kmh = -7                                      -- sous 8 km/h : relâché (au plus un contrôle de retard)
+    run(G, p, 200)
+    n = #tr._s.brakeAt
+    run(G, p, 1000)
+    expect(#tr._s.brakeAt == n, "à -7 km/h : " .. (#tr._s.brakeAt - n) .. " coups de frein de plus")
+    tr._s.kmh = -9                                      -- de nouveau -9 : relâché, il faut repasser 10 km/h
+    run(G, p, 1000)
+    expect(#tr._s.brakeAt == n, "retour à -9 km/h : " .. (#tr._s.brakeAt - n) .. " coups de frein de plus")
+    tr._s.kmh = 25                                      -- la marche avant ne change pas
+    run(G, p, 1000)
+    expect(#tr._s.brakeAt == n, "marche avant à 25 km/h : " .. (#tr._s.brakeAt - n) .. " coups de frein")
+    tr._s.tow = nil                                     -- tracteur seul : pas de limiteur
+    tr._s.kmh = -18
+    run(G, p, 1000)
+    expect(#tr._s.brakeAt == n, "tracteur seul à -18 km/h : " .. (#tr._s.brakeAt - n) .. " coups de frein")
 end)
 
 case("au plus un message toutes les 4 s, et le message retardé arrive quand même", function(src)
@@ -235,8 +354,9 @@ case("seulement le conducteur, seulement un joueur de ce jeu, seulement le convo
     local p, tr, tl = rig(G)
     tr._s.driver = newPlayer(1, true)
     tr._s.kmh = 8; tl._s.heading = 80
-    run(G, p, 2000)
+    run(G, p, 2000, ramp(G, tl, 76, 88, 2000))
     expect(#G.halos == 0, "passager prévenu")
+    expect(#tr._s.brakeAt == 0, "freins serrés par un passager")
     -- joueur d'un autre jeu (copie distante)
     local G2 = newGame(src)
     local p2, tr2, tl2 = rig(G2)
@@ -256,12 +376,12 @@ case("seulement le conducteur, seulement un joueur de ce jeu, seulement le convo
     tr4._s.kmh = 8; tl4._s.heading = 80
     run(G4, p4, 2000)
     expect(#G4.halos == 0, "véhicules du jeu : message")
-    -- pick-up du jeu qui tire la remorque M-377 : prévenu
+    -- pick-up du jeu qui tire la remorque M1000 : prévenu
     local G5 = newGame(src)
     local p5, tr5, tl5 = rig(G5, "Base.PickUpTruck", "Base.KV_ArmyLowboyTrailer")
     tr5._s.kmh = 8; tl5._s.heading = 80
     run(G5, p5, 2000)
-    expect(#G5.halos == 1, "pick-up + remorque M-377 : " .. #G5.halos .. " messages (attendu 1)")
+    expect(#G5.halos == 1, "pick-up + remorque M1000 : " .. #G5.halos .. " messages (attendu 1)")
     -- à pied : rien, et l'état est oublié
     p5._s.vehicle = nil
     run(G5, p5, 500)
@@ -291,7 +411,22 @@ local function runAll(src, quiet)
 end
 
 local MUTATIONS = {
-    { "seuil du virage à 85°", "W.FORWARD_DEG = 65", "W.FORWARD_DEG = 85" },
+    { "seuil du virage à 85°", "W.FORWARD_DEG = 50", "W.FORWARD_DEG = 85" },
+    { "seuil du virage revenu à 65°", "W.FORWARD_DEG = 50", "W.FORWARD_DEG = 65" },
+    { "pas de butée douce", "    local stop = W.mustBrake(st, art, kmh)\n", "    local stop = false\n" },
+    { "pas de limiteur de marche arrière", "    local slow = W.reverseTooFast(st, kmh)\n", "    local slow = false\n" },
+    { "limiteur à 20 km/h", "W.REVERSE_MAX_KMH = 10", "W.REVERSE_MAX_KMH = 20" },
+    { "limiteur sans écart (relâché dès 10 km/h)", "if kmh > -W.REVERSE_FREE_KMH then", "if kmh > -W.REVERSE_MAX_KMH then" },
+    { "limiteur jamais relâché", "        if kmh > -W.REVERSE_FREE_KMH then st.slowing = false end\n", "" },
+    { "marche avant limitée aussi", "    elseif kmh <= -W.REVERSE_MAX_KMH then", "    elseif math.abs(kmh) >= W.REVERSE_MAX_KMH then" },
+    { "limiteur sans ligne de journal", "            print(string.format(\"[KnoxVisitor] convoy: reverse limit at %.1f km/h\", kmh))\n", "" },
+    { "butée douce à 85°", "W.BRAKE_DEG = 75", "W.BRAKE_DEG = 85" },
+    { "freins même si l'angle ne grandit pas", "local growing = art - last > W.BRAKE_GROW", "local growing = true" },
+    { "freins à l'arrêt", "    if math.abs(kmh) < W.BRAKE_KMH then return false end\n", "" },
+    { "un seul coup de frein par contrôle", "            cur:setForceBrake()\n", "" },
+    { "marche arrière : seuil de la marche avant", "    return art >= W.BRAKE_REVERSE_DEG\n", "    return art >= W.BRAKE_DEG\n" },
+    { "freins gardés par un passager", "if cur == braking and cur:getDriver() == player then", "if cur == braking then" },
+    { "freins jamais relâchés", "    else\n        st.braking = nil\n    end\n", "    end\n" },
     { "message jamais affiché", "    HaloTextHelper.addBadText(player, getText(key))\n", "" },
     { "passager prévenu aussi", "if v == nil or v:getDriver() ~= player then", "if v == nil then" },
     { "toute remorque", "if v:getScriptName() ~= W.TRACTOR and t:getScriptName() ~= W.TRAILER then return nil, nil end", "" },

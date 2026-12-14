@@ -1,7 +1,7 @@
 /*
     Knox Visitor 0.2.0 : le convoi de l'armée qui roule (docs/convoi.md).
     0.6.0 : refait d'après des photos (choix du joueur du 13/12/2026, dev/blender/m1070.py et m1000.py) :
-    Base.KV_ArmyTractor est un tracteur porte-char M1070A0 (8x8, 9,09 m, version B « En mission ») et
+    Base.KV_ArmyTractor est un tracteur porte-char M1070A0 (8x8, 9,19 m, version B « En mission ») et
     Base.KV_ArmyLowboyTrailer une semi-remorque porte-char M1000 (cinq lignes d'essieux, 16,3 m, version B), avec la
     moitié B de la soucoupe en long sur son tablier, dans son maillage. Les noms de script ne changent pas (mondes
     commencés avant la 0.6.0 : leurs véhicules prennent les nouveaux modèles). Jusqu'à la 0.5 : tracteur M-994 et
@@ -28,6 +28,9 @@
       - roues et essieux au shader vehiclewheel : leurs FBX ont deux couches d'uv identiques, car vehiclewheel lit la
         2e (attribut 3, vehiclewheel_static.vert) ; avec une seule, les pneus prenaient des rayures de l'atlas en jeu
         (0.4.0 ; dev/blender/convoi_commun.py, export_fbx ; contrôle : dev/check_vehicles.py) ;
+      - essieux animés (0.6.0, pièces KV_MidAxle et KV_LastAxle) : modèle à squelette au shader vehicle, objet
+        KnoxVisitor.ConvoyAxle installé sur la pièce, specificItem = false (sans l'un des trois : essieu invisible ou
+        objet introuvable ; banc du 14/12/2026, règle 11 de dev/check_vehicles.py) ;
       - briques de pièces et objets vanilla ; mechanicType 2 (« robuste » : NormalTire2, NormalBrake2...) ;
       - neverSpawnKey : aucune clé, on démarre aux fils (comme les camions de la 0.1.0) ;
       - attaches : « trailer » du tracteur sur la sellette (z -2,05), « trailer » de la remorque sur le pivot
@@ -49,6 +52,19 @@
         collisions entre véhicules, ombre, apparition).
     Tous les chiffres de conduite sont des PREMIÈRES VALEURS à régler en jeu. Repère de taille : le pick-up
     vanilla fait 1,58 x 1,20 x 3,98 cases ; le convoi attelé en fait 22,2 de long.
+    0.6.0, trois peintures (choix du joueur du 14/12/2026) : skin 0 = camouflage OTAN (nom de texture d'avant : les
+    convois déjà posés gardent leur index 0), 1 = vert armée (_Vert), 2 = sable (_Sable), dans le même ordre pour les
+    deux véhicules ; le serveur tire une seule peinture pour le convoi (KV_SiteServer.lua, S.applyLivery). Masque,
+    feux, dégâts et rouille sont communs (niveau du véhicule, VehicleScript$Skin.copyMissingFrom). Les modèles de roue
+    et d'essieu lisent toujours la texture 0 : leurs îles sont peintes de la même façon dans les trois peintures.
+    0.6.0, essieux qui tournent (vidéo du joueur du 14/12/2026 : « la roue du milieu ne fonctionne pas ») : le moteur
+    n'a que 4 roues physiques par véhicule. Tracteur : l'avant braque (2 roues), les essieux 2 et 4 sont dessinés par
+    RearLeft et RearRight ; l'essieu 3 est une pièce animée (KV_MidAxle). Remorque : une roue physique par ligne
+    d'essieux, lignes 1 à 4, en alternance gauche / droite, chaque modèle dessinant sa ligne entière ; la ligne 5
+    est une pièce animée (KV_LastAxle). Une pièce animée = un modèle à squelette
+    (static = false) et des blocs « anim » qui jouent un tour de roue en boucle, comme les portières des voitures du
+    jeu (vehicle_car_modern_martin.txt) ; le jeu de chaque joueur choisit le palier selon la vitesse
+    (client/KnoxVisitor/KV_ConvoyAxle.lua, BaseVehicle.playPartAnim). Rapport du mécanicien du 14/12/2026.
     Les nombres de roues, d'attaches et de décalages viennent des mesures des modèles (dev/blender/convoi_mesures.py) ;
     python3 -I -B dev/blender/convoi_mesures.py vérifie qu'ils disent la même chose.
     Modèles et textures faits dans Blender 5.3 : blender -b --factory-startup -P dev/blender/convoi.py -- tout.
@@ -72,12 +88,27 @@ module Base
         scale = 1.0,
     }
 
-    /* un essieu arrière entier : une roue de chaque côté (l'essieu du milieu, sans roue physique, est dans la caisse) */
+    /* un essieu arrière entier : une roue de chaque côté (essieux 2 et 4, sur les roues physiques RearLeft et
+       RearRight) */
     model KV_ArmyTractorAxle
     {
         mesh = vehicles/KV_ArmyTractorAxle,
         texture = Vehicles/KV_ArmyTractor,
         shader = vehiclewheel,
+        scale = 1.0,
+    }
+
+    /* 0.6.0 : l'essieu 3 du tracteur (sans roue physique), pièce animée KV_MidAxle : un os « Axle » au centre de
+       l'essieu (axe de rotation = x du script), une action « KV_MidAxle_Roll » (un tour, 30 images à 30 i/s). Modèle
+       à squelette comme les portières du jeu (static = false, shader = vehicle : vehicle_car_modern_martin_model.txt).
+       Banc du 14/12/2026 : au shader des roues (vehiclewheel), ce modèle à squelette n'est pas dessiné, même avec
+       l'objet installé sur la pièce ; au shader vehicle il se voit et tourne (vehicle.vert lit la 1re couche d'uv). */
+    model KV_ArmyTractorMidAxle
+    {
+        mesh = vehicles/KV_ArmyTractorMidAxle,
+        texture = Vehicles/KV_ArmyTractor,
+        shader = vehicle,
+        static = false,
         scale = 1.0,
     }
 
@@ -89,8 +120,8 @@ module Base
         scale = 1.0,
     }
 
-    /* une paire de roues jumelées (1re ligne de la remorque, une roue physique de chaque côté) ; l'essieu entier
-       (lignes 3 et 5) a ses quatre paires ; les lignes 2 et 4, sans roue physique, sont dans la caisse */
+    /* une paire de roues jumelées : plus utilisée par le script depuis le 14/12/2026 (une roue physique par ligne,
+       chacune dessine sa ligne entière avec KV_ArmyLowboyTrailerAxle) */
     model KV_ArmyLowboyTrailerWheel
     {
         mesh = vehicles/KV_ArmyLowboyTrailerWheel,
@@ -99,11 +130,23 @@ module Base
         scale = 1.0,
     }
 
+    /* une ligne d'essieux entière (lignes 1 à 4, chacune sur sa roue physique) */
     model KV_ArmyLowboyTrailerAxle
     {
         mesh = vehicles/KV_ArmyLowboyTrailerAxle,
         texture = Vehicles/KV_ArmyLowboyTrailer,
         shader = vehiclewheel,
+        scale = 1.0,
+    }
+
+    /* 0.6.0 : la ligne 5 de la remorque (sans roue physique), pièce animée KV_LastAxle : os « Axle », action
+       « KV_LastAxle_Roll » ; même choix que l'essieu 3 du tracteur (voir KV_ArmyTractorMidAxle) */
+    model KV_ArmyLowboyTrailerLastAxle
+    {
+        mesh = vehicles/KV_ArmyLowboyTrailerLastAxle,
+        texture = Vehicles/KV_ArmyLowboyTrailer,
+        shader = vehicle,
+        static = false,
         scale = 1.0,
     }
 
@@ -137,7 +180,15 @@ module Base
         }
         skin
         {
-            texture = Vehicles/KV_ArmyTractor,
+            texture = Vehicles/KV_ArmyTractor,          /* 0 : camouflage OTAN */
+        }
+        skin
+        {
+            texture = Vehicles/KV_ArmyTractor_Vert,     /* 1 : vert armée */
+        }
+        skin
+        {
+            texture = Vehicles/KV_ArmyTractor_Sable,    /* 2 : sable */
         }
         textureMask = Vehicles/KV_ArmyTractor_mask,
         textureLights = Vehicles/KV_ArmyTractor_lights,
@@ -156,15 +207,19 @@ module Base
             ignitionFail = VehicleIgnitionFailStepVan,
         }
 
-        /* 0.6.0 : 2,60 x 9,10 cases (pick-up : 1,58 x 3,98) ; la boîte de extents est centrée sur centerOfMassOffset
-           (BaseVehicle.testCollisionWithVehicle) : de z -4,56 (feux arrière) à +4,545 (pare-chocs), du sol (y 0 du
-           modèle) à 2,60 */
-        extents = 2.60 2.60 9.10,
-        physicsChassisShape = 2.60 2.60 9.10,
-        centerOfMassOffset = 0.0 0.90 -0.01,   /* 1,30 - 0,40 (origine remontée, voir model) ; pour le jeu seulement :
+        /* 0.6.0 : 2,60 x 9,19 cases (pick-up : 1,58 x 3,98), cotes du M1070A0 (TM 9-2320-360-10 et planche Oshkosh :
+           essieux arrière à 1,524 m, sellette 0,305 devant l'essieu du milieu, voie 2,08 ; rapport du mécanicien du
+           14/12/2026) : de z -4,844 (arrière du châssis) à +4,341 (pare-chocs). La boîte de extents est centrée sur
+           centerOfMassOffset (BaseVehicle.testCollisionWithVehicle) : de z -4,56 à +4,355, du sol (y 0 du modèle) à
+           2,60. Elle ne va pas jusqu'au bout du châssis : attelée en ligne, la boîte de la remorque commence à z -4,80
+           du tracteur (2,75 derrière la sellette) ; les deux boîtes l'une dans l'autre, le jeu refuserait la pose
+           (IsoChunk.doSpawnedVehiclesInInvalidPosition). */
+        extents = 2.60 2.60 8.91,
+        physicsChassisShape = 2.60 2.60 8.91,
+        centerOfMassOffset = 0.0 0.90 -0.105,  /* 1,30 - 0,40 (origine remontée, voir model) ; pour le jeu seulement :
                                                   le centre de masse physique est l'origine (en-tête) */
-        shadowExtents = 2.65 9.15,
-        shadowOffset = 0.0 -0.01,
+        shadowExtents = 2.65 9.20,
+        shadowOffset = 0.0 -0.25,
         /* 0.4.0, essai du 02/12/2026 (nuit) : attelé, le tracteur penchait de 5° avec la remorque (1 400) comme avec la
            remorque d'essai T1 (500) : une pente qui ne dépend pas de la charge, donc l'arrière posé sur sa boîte de
            collision. Chaque roue du moteur physique porte au plus environ 6 000 N (maxSuspensionForce par défaut de
@@ -173,13 +228,26 @@ module Base
            masse en jeu = masse du script + poids des pièces (BaseVehicle.updateTotalMass, environ +280 kg sur un van) :
            1 800 ici, donc environ 2,1 t, à la limite seul ; la charge du pivot de la remorque sur les roues arrière la
            dépasse. Comme le semi-remorque Tesla B42 qui roule attelé (MIT : 1 250 et une remorque de 400) : 1 200, et
-           une force moteur réduite d'autant (même rapport force / masse qu'avant, seul ou attelé). */
+           une force moteur réduite d'autant (même rapport force / masse qu'avant, seul ou attelé).
+           0.6.0 (mesures du routier du 14/12/2026, banc multijoueur, même méthode pour les trois) : avec 7 000 et 160,
+           le convoi attelé (1 447 + 268 kg en jeu) allait de 0 à 50 km/h en 4,3 s et s'arrêtait de 53 km/h en 7,1
+           cases, quand le pick-up du jeu (1 290 kg en jeu, force 4 000, freins 80) met 9,4 s et environ 9,6 cases :
+           une voiture de sport. La masse du tracteur reste 1 200 (roues au plafond de Bullet, plus haut) ; c'est la
+           remorque qui pèse (500, voir la remorque) et le moteur et les freins qui baissent. Force / masse en jeu :
+           tracteur seul 3 600 / 1 447 = 2,5 (pick-up 3,1, avant 4,8), attelé 3 600 / 2 007 = 1,8 (avant 4,1) ;
+           freins / masse : seul 0,055, attelé 0,040 (pick-up 0,062, avant 0,093). Temps de 0 à 50 km/h en
+           proportion (même boîte, même moteur ; le tracteur seul : 4,9 s à 4,8) : seul environ 9,5 s, attelé environ
+           13 s (pick-up 9,4) ; 9,8 s attelé si l'on part du convoi mesuré (4,3 s à 4,1), toujours plus lent que le
+           pick-up. Arrêt depuis 53 km/h : environ 16 cases attelé (pick-up 9,6). Le jeu ne donne aucune force à une
+           remorque (CarController.updateTrailer : moteur 1e-4, frein 0, braquage 0 ; CHANGELOG 0.5.0) : c'est le
+           tracteur qui tire et freine tout le poids. Vitesse de pointe 50 (pick-up 70 ; HET chargé, lent et
+           prudent). */
         mass = 1200,
-        engineForce = 7000,
+        engineForce = 3600,
         engineQuality = 70,
         engineLoudness = 120,
-        maxSpeed = 55.0,
-        brakingForce = 160,
+        maxSpeed = 50.0,
+        brakingForce = 80,
         rollInfluence = 0.4,
         steeringIncrement = 0.03,
         steeringClamp = 0.25,
@@ -194,34 +262,38 @@ module Base
         seats = 2,
         /* 4 roues physiques : l'avant braque ; à l'arrière, une roue au 1er et une au 3e essieu du groupe, en
            quinconce (gauche, puis droite) ; chacune dessine son essieu entier recentré (part TireRear*). L'essieu du
-           milieu (z -2,20) est dessiné dans la caisse. Pneus 16.00 R20 : rayon 0,62, offset.y = 0,62 - 0,10 */
+           milieu (z -2,355) est la pièce animée KV_MidAxle (plus bas). Pneus 16.00 R20 : rayon 0,62 (chargé ; libre 0,673), largeur
+           0,44, offset.y = 0,62 - 0,10. 0.6.0 : voie 2,08 (x +-1,04), essieux arrière à 1,524 m l'un de l'autre.
+           Le braquage à petite vitesse ne vient pas de steeringClamp : VehicleScript.getSteeringClamp(vitesse) va de
+           steeringClampMax (0,9 radian, constante du jeu, sans clé de script) à l'arrêt jusqu'à steeringClamp à la
+           vitesse maximale ; rayon mesuré à 8 km/h : 6,5 cases (routier, 14/12/2026). Voir KV_ConvoyWarn.lua. */
         wheel FrontLeft
         {
             front = true,
-            offset = 0.98 0.52 3.12,
+            offset = 1.04 0.52 3.11,
             radius = 0.62,
-            width = 0.42,
+            width = 0.44,
         }
         wheel FrontRight
         {
             front = true,
-            offset = -0.98 0.52 3.12,
+            offset = -1.04 0.52 3.11,
             radius = 0.62,
-            width = 0.42,
+            width = 0.44,
         }
         wheel RearLeft
         {
             front = false,
-            offset = 0.98 0.52 -0.80,
+            offset = 1.04 0.52 -0.83,
             radius = 0.62,
-            width = 0.42,
+            width = 0.44,
         }
         wheel RearRight
         {
             front = false,
-            offset = -0.98 0.52 -3.60,
+            offset = -1.04 0.52 -3.88,
             radius = 0.62,
-            width = 0.42,
+            width = 0.44,
         }
 
         /* zones où se tenir : xywh = x, z du centre, largeur, longueur */
@@ -229,7 +301,7 @@ module Base
            derrière le tracteur, il y a le col de cygne de la remorque */
         area Engine
         {
-            xywh = 0.0 5.00 1.80 0.80,
+            xywh = 0.0 4.80 1.80 0.80,
         }
         area TruckBed
         {
@@ -249,19 +321,19 @@ module Base
         }
         area TireFrontLeft
         {
-            xywh = 1.65 3.12 0.70 0.90,
+            xywh = 1.65 3.11 0.70 0.90,
         }
         area TireFrontRight
         {
-            xywh = -1.65 3.12 0.70 0.90,
+            xywh = -1.65 3.11 0.70 0.90,
         }
         area TireRearLeft
         {
-            xywh = 1.65 -0.80 0.70 0.90,
+            xywh = 1.65 -0.83 0.70 0.90,
         }
         area TireRearRight
         {
-            xywh = -1.65 -3.60 0.70 0.90,
+            xywh = -1.65 -3.88 0.70 0.90,
         }
 
         template = PassengerSeat2,
@@ -363,7 +435,7 @@ module Base
             model InflatedTirePlusWheel
             {
                 file = KV_ArmyTractorAxle,
-                offset = -0.98 0.0 0.0,
+                offset = -1.04 0.0 0.0,
             }
         }
         part TireRearRight
@@ -371,7 +443,180 @@ module Base
             model InflatedTirePlusWheel
             {
                 file = KV_ArmyTractorAxle,
-                offset = 0.98 0.0 0.0,
+                offset = 1.04 0.0 0.0,
+            }
+        }
+        /* 0.6.0 : l'essieu 3 (z -2,355), sans roue physique : une pièce cachée de la fenêtre de mécanique (comme
+           PassengerCompartment), sans table uninstall, avec l'objet KnoxVisitor.ConvoyAxle installé : le jeu ne dessine
+           le modèle d'une pièce que si un objet y est installé (banc du 14/12/2026 : sans objet, l'essieu était
+           invisible), dont le modèle joue un tour de roue en boucle. specificItem = false : sinon le jeu ajoute le
+           mechanicType du véhicule au nom de l'objet (« KnoxVisitor.ConvoyAxle2 », introuvable, comme NormalBrake2).
+           Placement dans le repère du modèle du véhicule, comme les portières du jeu (leur modèle suit l'échelle et
+           le décalage du modèle du véhicule) : centre de la roue à y 0,62 (rayon, roue posée au sol du modèle comme
+           les essieux 2 et 4). Paliers : rate = vitesse (m/s) / 3,896 (un tour de roue de rayon 0,62) ; Roll1 à
+           Roll14 = 2, 4, 6, 8, 10, 15, 20 ... 55 km/h en marche avant, Back1 à Back8 = 2 ... 25 km/h en marche
+           arrière (même action jouée à l'envers), Stop à l'arrêt. Le jeu de chaque joueur choisit le palier
+           (client/KnoxVisitor/KV_ConvoyAxle.lua, mêmes paliers ; dev/test_axle.lua vérifie les deux). */
+        part KV_MidAxle
+        {
+            category = nodisplay,
+            itemType = KnoxVisitor.ConvoyAxle,
+            specificItem = false,
+            lua
+            {
+                create = Vehicles.Create.Default,
+                init = KnoxVisitor.ConvoyAxlePart.init,
+            }
+            model Default
+            {
+                file = KV_ArmyTractorMidAxle,
+                offset = 0.0 0.62 -2.355,
+                rotate = 0.0 0.0 0.0,
+            }
+            anim Stop
+            {
+                anim = KV_MidAxle_Roll,
+                animate = false,
+            }
+            anim Roll1
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 0.143,
+                loop = true,
+            }
+            anim Roll2
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 0.285,
+                loop = true,
+            }
+            anim Roll3
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 0.428,
+                loop = true,
+            }
+            anim Roll4
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 0.570,
+                loop = true,
+            }
+            anim Roll5
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 0.713,
+                loop = true,
+            }
+            anim Roll6
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 1.070,
+                loop = true,
+            }
+            anim Roll7
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 1.426,
+                loop = true,
+            }
+            anim Roll8
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 1.783,
+                loop = true,
+            }
+            anim Roll9
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 2.139,
+                loop = true,
+            }
+            anim Roll10
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 2.496,
+                loop = true,
+            }
+            anim Roll11
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 2.852,
+                loop = true,
+            }
+            anim Roll12
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 3.209,
+                loop = true,
+            }
+            anim Roll13
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 3.565,
+                loop = true,
+            }
+            anim Roll14
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 3.922,
+                loop = true,
+            }
+            anim Back1
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 0.143,
+                loop = true,
+                reverse = true,
+            }
+            anim Back2
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 0.285,
+                loop = true,
+                reverse = true,
+            }
+            anim Back3
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 0.428,
+                loop = true,
+                reverse = true,
+            }
+            anim Back4
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 0.570,
+                loop = true,
+                reverse = true,
+            }
+            anim Back5
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 0.713,
+                loop = true,
+                reverse = true,
+            }
+            anim Back6
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 1.070,
+                loop = true,
+                reverse = true,
+            }
+            anim Back7
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 1.426,
+                loop = true,
+                reverse = true,
+            }
+            anim Back8
+            {
+                anim = KV_MidAxle_Roll,
+                rate = 1.783,
+                loop = true,
+                reverse = true,
             }
         }
 
@@ -402,7 +647,7 @@ module Base
         /* crochets avant (pour être remorqué par l'avant) ; zoffset comme les véhicules du jeu (0.4.0) */
         attachment trailerfront
         {
-            offset = 0.0 0.72 4.55,
+            offset = 0.0 0.72 4.35,
             rotate = 0.0 0.0 0.0,
             zoffset = 1.0,
         }
@@ -416,21 +661,22 @@ module Base
            vérifié dans le jar. */
 
         /* boîtes de collision (0.6.0, M1070), dans le repère de l'origine : y du modèle - 0,40. La remorque n'a pas de
-           boîte pour son col (comme les remorques du jeu, voir la remorque) : ses boîtes commencent 1,84 case
-           derrière le tracteur */
+           boîte pour son col (comme les remorques du jeu, voir la remorque) : ses boîtes commencent 1,56 case
+           derrière le tracteur (1,84 avant que l'arrière du châssis passe de -4,545 à -4,844) */
         useChassisPhysicsCollision = false,
         physics box
         {
-            /* châssis, réservoir, coffre à batteries, sellette et ailes arrière : y 0,70 à 1,45 du modèle */
-            offset = 0.0 0.675 -0.01,
-            extents = 2.60 0.75 9.10,
+            /* châssis, réservoir, coffre à batteries, sellette et ailes arrière : y 0,70 à 1,45 du modèle, z -4,56 à
+               4,355 (comme extents) */
+            offset = 0.0 0.675 -0.105,
+            extents = 2.60 0.75 8.91,
             rotate = 0.0 0.0 0.0,
         }
         physics box
         {
-            /* capot et ailes avant : y 1,45 à 2,30, z 2,88 à 4,545 */
-            offset = 0.0 1.475 3.71,
-            extents = 2.59 0.85 1.67,
+            /* capot et ailes avant : y 1,45 à 2,55 (capot à 2,31 devant, 2,54 au pare-brise), z 2,88 à 4,34 */
+            offset = 0.0 1.60 3.61,
+            extents = 2.59 1.10 1.46,
             rotate = 0.0 0.0 0.0,
         }
         physics box
@@ -467,7 +713,15 @@ module Base
         }
         skin
         {
-            texture = Vehicles/KV_ArmyLowboyTrailer,
+            texture = Vehicles/KV_ArmyLowboyTrailer,          /* 0 : camouflage OTAN */
+        }
+        skin
+        {
+            texture = Vehicles/KV_ArmyLowboyTrailer_Vert,     /* 1 : vert armée */
+        }
+        skin
+        {
+            texture = Vehicles/KV_ArmyLowboyTrailer_Sable,    /* 2 : sable */
         }
         textureMask = Vehicles/KV_ArmyLowboyTrailer_mask,
         textureLights = Vehicles/KV_ArmyLowboyTrailer_lights,
@@ -496,8 +750,16 @@ module Base
            remorque, attelée ou dételée, ne dépend pas de sa masse (enfoncement = part du poids x g / raideur).
            0.6.0 (M1000) : l'origine, donc le centre de masse physique, est entre la 1re et la 2e ligne d'essieux
            (z 1,00 et -0,80) : dételée, la remorque tient sur ses roues sans béquille ; attelée, le pivot ne porte
-           qu'une petite part de son poids (calcul : dev/check_vehicles.py, règle 5). */
-        mass = 200,
+           qu'une petite part de son poids (calcul : dev/check_vehicles.py, règle 5).
+           0.6.0 (14/12/2026) : 500 (environ 560 kg en jeu avec ses pièces), pour que le convoi pèse : avec 268 kg, la
+           remorque ne comptait pas (convoi aussi vif que le tracteur seul, mesure du routier). Limites gardées :
+           roues de la remorque et du tracteur sous le plafond de Bullet (règle 5) ; au plus 500 (dev/test_site.lua,
+           charge du pivot) ; liaison : le jeu dételle au-dessus d'une impulsion de 1 500 (docs/convoi.md,
+           Bullet.onVehicleConstraintImpulse). Freinage du convoi (environ 7 m/s², remorque sans frein) : 560 x 7 =
+           3,9 kN dans la liaison, environ 65 par pas de 1/60 s (4 % du seuil) ; choc du tracteur contre un mur à
+           50 km/h arrêté en 0,15 s : environ 870 par pas (avant : 410). Plus lourde, la remorque se décrocherait dès
+           les chocs moyens. */
+        mass = 500,
         engineForce = 3600,
         engineQuality = 60,
         engineLoudness = 55,
@@ -517,10 +779,16 @@ module Base
         rearEndHealth = 300,
         seats = 2,
 
-        /* 4 roues physiques sur 5 lignes d'essieux (0.6.0) : une de chaque côté à la 1re ligne (paire jumelée),
-           puis une à la 3e et une à la 5e, en quinconce, qui dessinent la ligne entière ; les lignes 2 et 4 sont
-           dans la caisse. Aucune ne braque (une remorque n'est jamais braquée : CarController.updateTrailer). Rayon
-           0,40, offset.y = 0,40 - 0,10 */
+        /* 4 roues physiques sur 5 lignes d'essieux. 0.6.0 (14/12/2026) : une roue par ligne, lignes 1 à 4 (z 1,00,
+           -0,80, -2,60, -4,40), en alternance gauche / droite ; chacune dessine sa ligne entière (part Tire*) et
+           tourne. La ligne 5 (z -6,20) est la pièce animée KV_LastAxle. Avant : une roue de chaque côté de la ligne
+           1, une à la 3e et une à la 5e ; les lignes 2 et 4 étaient fixes. Le centre des appuis ne bouge pas
+           (z -1,70) : même charge du pivot. Calcul (ressorts égaux, centre de masse à l'origine ; il redonne les
+           0,7° et 0,4° mesurés dételée avec l'ancienne disposition) : dételée, tangage 1,6° et roulis 1,1°, sur ses
+           4 roues ; attelée, 23 % sur le pivot ; essieu effectif à 9,02 du pivot au lieu de 9,59 : demi-tour plié
+           à 83° au lieu de 88° (rayon de 6,5). Lignes 2 à 5 écartées : aucune roue devant le centre de masse, la
+           remorque dételée tomberait sur le nez ; 35 % sur le pivot ; demi-tour à 97°. Aucune ne braque (une
+           remorque n'est jamais braquée : CarController.updateTrailer). Rayon 0,40, offset.y = 0,40 - 0,10 */
         wheel FrontLeft
         {
             front = false,
@@ -531,7 +799,7 @@ module Base
         wheel FrontRight
         {
             front = false,
-            offset = -1.385 0.30 1.00,
+            offset = -1.385 0.30 -0.80,
             radius = 0.40,
             width = 0.43,
         }
@@ -545,7 +813,7 @@ module Base
         wheel RearRight
         {
             front = false,
-            offset = -1.385 0.30 -6.20,
+            offset = -1.385 0.30 -4.40,
             radius = 0.40,
             width = 0.43,
         }
@@ -556,7 +824,7 @@ module Base
         }
         area TireFrontRight
         {
-            xywh = -1.95 1.00 0.70 0.80,
+            xywh = -1.95 -0.80 0.70 0.80,
         }
         area TireRearLeft
         {
@@ -564,11 +832,23 @@ module Base
         }
         area TireRearRight
         {
-            xywh = -1.95 -6.20 0.70 0.80,
+            xywh = -1.95 -4.40 0.70 0.80,
+        }
+        /* 0.6.0 (14/12/2026) : le chargement (générateur, caisses) sur le tablier, côté gauche, juste derrière la
+           moitié B (z -3,70) : on l'ouvre debout le long du flanc gauche, de z -5,30 à -3,90 */
+        area TruckBed
+        {
+            xywh = 1.95 -4.60 0.70 1.40,
         }
 
         template = Tire,
         template = Suspension,
+        /* 0.6.0 (14/12/2026) : le coffre des remorques du jeu (template_trunk.txt, part TrailerTrunk : zone TruckBed,
+           capacité 100 que l'état ne réduit pas, ouvert dès qu'on est dans la zone, Vehicles.ContainerAccess
+           .TruckBedOpen ; nommé « Remorque » par le jeu, IGUI_VehiclePartTrailerTrunk). Le serveur y met à la pose de
+           vrais objets du jeu (KV_SiteServer.lua, S.fillConvoyCargo) : un générateur (40), des boîtes de munitions et
+           une mallette. Un gabarit « X/part/Y » ne recopie pas la physique (règle 1 de dev/check_vehicles.py). */
+        template = Trunk/part/TrailerTrunk,
         part TireFrontLeft
         {
             table install
@@ -577,7 +857,8 @@ module Base
             }
             model InflatedTirePlusWheel
             {
-                file = KV_ArmyLowboyTrailerWheel,
+                file = KV_ArmyLowboyTrailerAxle,
+                offset = -1.385 0.0 0.0,
             }
         }
         part TireFrontRight
@@ -588,7 +869,8 @@ module Base
             }
             model InflatedTirePlusWheel
             {
-                file = KV_ArmyLowboyTrailerWheel,
+                file = KV_ArmyLowboyTrailerAxle,
+                offset = 1.385 0.0 0.0,
             }
         }
         part TireRearLeft
@@ -613,6 +895,171 @@ module Base
             {
                 file = KV_ArmyLowboyTrailerAxle,
                 offset = 1.385 0.0 0.0,
+            }
+        }
+        /* 0.6.0 : la ligne 5 (z -6,20), sans roue physique : pièce animée comme l'essieu 3 du tracteur (voir sa
+           pièce KV_MidAxle) ; modèle de la remorque sans décalage : centre des roues à y 0,40 (rayon). Paliers :
+           rate = vitesse (m/s) / 2,513 (un tour de roue de rayon 0,40), mêmes vitesses que le tracteur. */
+        part KV_LastAxle
+        {
+            category = nodisplay,
+            itemType = KnoxVisitor.ConvoyAxle,
+            specificItem = false,
+            lua
+            {
+                create = Vehicles.Create.Default,
+                init = KnoxVisitor.ConvoyAxlePart.init,
+            }
+            model Default
+            {
+                file = KV_ArmyLowboyTrailerLastAxle,
+                offset = 0.0 0.40 -6.20,
+                rotate = 0.0 0.0 0.0,
+            }
+            anim Stop
+            {
+                anim = KV_LastAxle_Roll,
+                animate = false,
+            }
+            anim Roll1
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 0.221,
+                loop = true,
+            }
+            anim Roll2
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 0.442,
+                loop = true,
+            }
+            anim Roll3
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 0.663,
+                loop = true,
+            }
+            anim Roll4
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 0.884,
+                loop = true,
+            }
+            anim Roll5
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 1.105,
+                loop = true,
+            }
+            anim Roll6
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 1.658,
+                loop = true,
+            }
+            anim Roll7
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 2.210,
+                loop = true,
+            }
+            anim Roll8
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 2.763,
+                loop = true,
+            }
+            anim Roll9
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 3.316,
+                loop = true,
+            }
+            anim Roll10
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 3.868,
+                loop = true,
+            }
+            anim Roll11
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 4.421,
+                loop = true,
+            }
+            anim Roll12
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 4.974,
+                loop = true,
+            }
+            anim Roll13
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 5.526,
+                loop = true,
+            }
+            anim Roll14
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 6.079,
+                loop = true,
+            }
+            anim Back1
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 0.221,
+                loop = true,
+                reverse = true,
+            }
+            anim Back2
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 0.442,
+                loop = true,
+                reverse = true,
+            }
+            anim Back3
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 0.663,
+                loop = true,
+                reverse = true,
+            }
+            anim Back4
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 0.884,
+                loop = true,
+                reverse = true,
+            }
+            anim Back5
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 1.105,
+                loop = true,
+                reverse = true,
+            }
+            anim Back6
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 1.658,
+                loop = true,
+                reverse = true,
+            }
+            anim Back7
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 2.210,
+                loop = true,
+                reverse = true,
+            }
+            anim Back8
+            {
+                anim = KV_LastAxle_Roll,
+                rate = 2.763,
+                loop = true,
+                reverse = true,
             }
         }
 

@@ -46,6 +46,16 @@ Règles (Knox Visitor 0.4.0, essais du 02/12/2026 ; recherche GitHub scratchpad 
      une boîte de l'autre : pivots confondus, lacet de -90° à +90° (pas de 2°), roulis relatif ±3° (limite de
      l'attache, autour de l'axe avant du tracteur) et tangage relatif ±5° (autour de l'axe latéral de la remorque).
      La ligne donne l'écart le plus petit (borne basse, axes séparateurs des boîtes orientées).
+ 11. Pièces animées (0.6.0, essieux qui tournent) : un bloc « anim » d'une pièce ne se joue que sur un modèle à
+     squelette (« static = false », comme les portières du jeu : vehicle_car_modern_martin_model.txt). Chaque
+     « anim = X » doit être une prise (AnimationStack) du FBX du modèle, au nom exact (le FBX du jeu
+     ModernCarWithDoors_Martin nomme les siennes « DoorFrontLeft_closing », sans préfixe), et le FBX doit avoir au
+     moins un os (LimbNode). FBX absent : ATTENTION. Banc du 14/12/2026 (42.23.0), essieu animé invisible jusqu'à
+     ces trois points réunis : le modèle d'une pièce n'est dessiné qu'avec un objet installé sur la pièce (itemType +
+     lua create = Vehicles.Create.Default ou un init qui le pose) ; un modèle à squelette au shader « vehiclewheel »
+     n'est pas dessiné, même avec l'objet : « shader = vehicle », comme les portières du jeu ; « specificItem =
+     false » sur la pièce, sinon le jeu ajoute le mechanicType du véhicule au nom de l'objet (« X2 », comme
+     NormalBrake2) et Vehicles.Create.Default plante sur l'objet introuvable.
 Les véhicules « template! = X » (copies complètes d'un véhicule du jeu) ne sont contrôlés que s'ils ont leurs roues.
 """
 import math
@@ -219,6 +229,28 @@ def fbx_uv_sets(path):
                 sets.append((e[1][0], [(uv[2 * i], uv[2 * i + 1]) for i in ids]))
             geoms.append([s for _, s in sorted(sets)])
     return geoms
+
+
+def fbx_anim_info(path):
+    """Prises (AnimationStack) et os (Model LimbNode) d'un FBX binaire : (ensemble des prises, ensemble des os),
+    None si ce n'est pas un FBX binaire. Les noms FBX sont « nom\\x00\\x01Classe »."""
+    tree = fbx_tree(path)
+    if tree is None:
+        return None
+    stacks, bones = set(), set()
+
+    def name(prop):
+        return prop.split(b"\x00\x01")[0].decode("utf-8", "replace") if isinstance(prop, bytes) else str(prop)
+
+    for top in tree:
+        if top[0] != "Objects":
+            continue
+        for o in top[2]:
+            if o[0] == "AnimationStack" and len(o[1]) >= 2:
+                stacks.add(name(o[1][1]))
+            elif o[0] == "Model" and len(o[1]) >= 3 and o[1][2] == b"LimbNode":
+                bones.add(name(o[1][1]))
+    return stacks, bones
 
 
 def wheel_loads(wheels, loads):
@@ -576,9 +608,16 @@ def main():
     # 8. modèles au shader vehiclewheel faits d'un FBX : deux couches d'uv identiques
     print("- modèles au shader vehiclewheel")
     models_x = os.path.join(os.path.dirname(os.path.abspath(root)), "models_X")
+    all_models = {}
+    for f in sorted(files):
+        all_models.update(models_in(f))
     for f in sorted(files):
         for mname, items in sorted(models_in(f).items()):
             if (kv(items, "shader") or "").lower() != "vehiclewheel":
+                continue
+            if (kv(items, "static") or "true").lower() == "false":
+                rep.line("ERREUR", mname, "modèle à squelette au shader vehiclewheel : pas dessiné en jeu ; shader = vehicle "
+                         "(règle 11)")
                 continue
             mesh = kv(items, "mesh") or ""
             path = os.path.join(models_x, *mesh.split("/")) + ".fbx"
@@ -599,6 +638,57 @@ def main():
                 rep.line("ATTENTION", mname, f"{mesh}.fbx : 2e couche d'uv différente de la 1re (le jeu peint la roue avec la 2e)")
             else:
                 rep.line("OK", mname, f"{mesh}.fbx : {len(geoms[0])} couches d'uv, la 2e = la 1re (lue par vehiclewheel)")
+    # 11. pièces animées : modèle à squelette, prises du FBX
+    print("- pièces animées")
+    for name, (body, _) in sorted(vehicles.items()):
+        for part in blocks(body, "part"):
+            anims = [a for a in blocks(part[2], "anim") if kv(a[2], "anim")]
+            if not anims:
+                continue
+            pname = part[1].split()[1]
+            files_m = [kv(m[2], "file") for m in blocks(part[2], "model") if kv(m[2], "file")]
+            if not files_m:
+                rep.line("ERREUR", name, f"pièce {pname} : {len(anims)} anim(s) sans modèle")
+                continue
+            for mf in files_m:
+                items = all_models.get(mf)
+                if items is None:
+                    rep.line("ATTENTION", name, f"pièce {pname} : modèle {mf} absent des scripts du mod (modèle du jeu ?)")
+                    continue
+                if (kv(items, "static") or "true").lower() != "false":
+                    rep.line("ERREUR", name, f"pièce {pname} : modèle {mf} sans « static = false » : ses anims ne se jouent pas")
+                    continue
+                if (kv(items, "shader") or "").lower() != "vehicle":
+                    rep.line("ERREUR", name, f"pièce {pname} : modèle {mf} au shader « {kv(items, 'shader')} » : un modèle "
+                             "à squelette n'est dessiné qu'avec « shader = vehicle » (portières du jeu)")
+                    continue
+                if not kv(part[2], "itemType"):
+                    rep.line("ERREUR", name, f"pièce {pname} : pas d'itemType : le modèle d'une pièce sans objet installé "
+                             "n'est pas dessiné")
+                    continue
+                if kv(body, "mechanicType") and (kv(part[2], "specificItem") or "true").lower() != "false":
+                    rep.line("ERREUR", name, f"pièce {pname} : pas de « specificItem = false » : le jeu cherchera "
+                             f"{kv(part[2], 'itemType')}{kv(body, 'mechanicType')} (mechanicType ajouté au nom)")
+                    continue
+                mesh = (kv(items, "mesh") or "").split("|")[0]
+                path = os.path.join(models_x, *mesh.split("/")) + ".fbx"
+                wanted = sorted(set(kv(a[2], "anim") for a in anims))
+                if not os.path.exists(path):
+                    rep.line("ATTENTION", name, f"pièce {pname} : {mesh}.fbx absent, prises {', '.join(wanted)} non contrôlées")
+                    continue
+                info = fbx_anim_info(path)
+                if info is None:
+                    rep.line("ATTENTION", name, f"pièce {pname} : {mesh}.fbx pas un FBX binaire lisible, non contrôlé")
+                    continue
+                stacks, bones = info
+                missing = [w for w in wanted if w not in stacks]
+                if missing or not bones:
+                    rep.line("ERREUR", name, f"pièce {pname} : {mesh}.fbx : " +
+                             (f"prise(s) absente(s) {', '.join(missing)} (prises : {', '.join(sorted(stacks)) or 'aucune'})"
+                              if missing else "aucun os (LimbNode)"))
+                else:
+                    rep.line("OK", name, f"pièce {pname} : {len(anims)} anim(s) sur {mesh}.fbx (prises "
+                             f"{', '.join(wanted)} ; os {', '.join(sorted(bones))})")
     # 6. attaches réciproques
     print("- attaches")
     for (va, aa), can in sorted(attach.items()):

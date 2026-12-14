@@ -1,13 +1,13 @@
 {
  "tracteur": {
   "triangles": {
-   "body": 2234,
+   "body": 2048,
    "wheel": 84,
    "axle": 168,
-   "total": 2738
+   "total": 2720
   },
   "triangles_detail": {
-   "body": 37322,
+   "body": 26256,
    "wheel": 6136,
    "axle": 10192
   },
@@ -17,62 +17,120 @@
     1.59
    ],
    [
-    0.0,
-    3.7
+    0.26,
+    3.58
    ],
    [
-    -4.559,
-    4.545
+    -4.858,
+    4.353
    ]
   ],
   "col_de_cygne": {
-   "lacet_max": 70,
-   "points_dans_le_col": 0,
-   "enfoncement_max": 0.0,
-   "au_lacet": 0.0
+   "points": 0,
+   "enfoncement": 0.0,
+   "lacet": 0.0,
+   "tangage": 0.0,
+   "poses": [],
+   "points_testes": 344602,
+   "rayon_min_sous_1_42": 3.753,
+   "lacet_max": 80,
+   "tangages": [
+    0,
+    3,
+    -3
+   ],
+   "chargement": "A"
   },
   "style": {
    "style": "M1070B",
    "peinture": "otan",
    "nom": "M1070A0 — En mission"
   },
-  "densite_px_par_case": 51.7,
-  "feux_px": 2357,
+  "densite_px_par_case": 55.0,
+  "densite_peinte_px_par_case": 55.3,
+  "livree": {
+   "livree": "otan",
+   "nom": "Camouflage OTAN",
+   "couverture": {
+    "vert": 0.456,
+    "brun": 0.413,
+    "noir": 0.131
+   }
+  },
+  "iles_roues_px": 43374,
+  "livrees": {
+   "otan": {
+    "nom": "Camouflage OTAN",
+    "texture": "KV_ArmyTractor.png"
+   },
+   "vert": {
+    "nom": "Vert armée 383",
+    "texture": "KV_ArmyTractor_Vert.png"
+   },
+   "sable": {
+    "nom": "Sable CARC 686",
+    "texture": "KV_ArmyTractor_Sable.png"
+   }
+  },
+  "feux_px": 2249,
   "zones_px": {
-   "head_L": 132,
-   "head_R": 706,
-   "tail_L": 1328,
-   "tail_R": 56,
-   "stop_L": 82,
-   "stop_R": 53,
-   "door_L": 8536,
-   "door_R": 8625,
-   "win_L": 6144,
-   "win_R": 6372,
-   "windshield": 11331,
-   "hood": 7567
+   "head_L": 193,
+   "head_R": 730,
+   "tail_L": 1056,
+   "tail_R": 104,
+   "stop_L": 55,
+   "stop_R": 111,
+   "door_L": 17206,
+   "door_R": 17609,
+   "win_L": 7479,
+   "win_R": 6884,
+   "windshield": 10427,
+   "hood": 6660
+  },
+  "essieu_anime": {
+   "fichier": "KV_ArmyTractorMidAxle.fbx",
+   "os": "Axle",
+   "piles": [
+    "KV_MidAxle_Roll"
+   ],
+   "images": 30,
+   "ips": 30,
+   "courbes_qui_bougent": 1,
+   "rotation": [
+    90.0,
+    -270.0
+   ],
+   "cles": 31,
+   "triangles": 168,
+   "couches_uv": 2,
+   "version_fbx": 7400,
+   "ecarts": []
   },
   "triangles_exportes": {
-   "KV_ArmyTractor": 2234,
+   "KV_ArmyTractor": 2048,
    "KV_ArmyTractorWheel": 84,
-   "KV_ArmyTractorAxle": 168
+   "KV_ArmyTractorAxle": 168,
+   "KV_ArmyTractorMidAxle": 168
   },
-  "duree_s": 43
+  "duree_s": 51
  },
  "remorque": {
   "triangles": {
-   "body": 1450,
+   "body": 986,
    "wheel": 68,
    "axle": 158,
    "moitie_B": 1730,
-   "total": 3632,
-   "dont_cage": 302,
-   "dont_chapeaux": 128
+   "total": 3506,
+   "dont_chargement": 142
   },
   "triangles_detail": {
-   "body": 109742,
+   "body": 22416,
    "wheel": 9544,
    "axle": 38314
+  },
+  "chargement": {
+   "chargement": "A",
+   "nom": "Caisses de l'armée"
   },
   "boite": [
    [
@@ -80,72 +138,116 @@
     1.655
    ],
    [
-    0.014,
-    3.763
+    0.48,
+    3.39
    ],
    [
-    -8.611,
-    7.722
+    -8.32,
+    7.532
    ]
   ],
+  "densite_moitie_B_px_par_case": 46.0,
   "peinture": {
    "peinture": "otan",
    "nom": "Tout en OTAN"
   },
-  "densite_px_par_case": 61.8,
-  "tole_luminance": {
-   "avant": {
-    "p5": 80.5,
-    "p50": 108.3,
-    "p95": 134.4,
-    "p99": 145.6,
-    "texels": 165606
+  "atlas": {
+   "taille": [
+    1024,
+    1024
+   ],
+   "carre_moitie_B": [
+    0.5,
+    0.5,
+    1.0,
+    1.0
+   ]
+  },
+  "densite_px_par_case": 48.9,
+  "densite_peinte_px_par_case": 59.2,
+  "densite_chargement_px_par_case": 22.4,
+  "densite_sans_chargement_px_par_case": 54.2,
+  "livree": {
+   "livree": "otan",
+   "nom": "Camouflage OTAN",
+   "couverture": {
+    "vert": 0.48,
+    "brun": 0.392,
+    "noir": 0.128
+   }
+  },
+  "iles_roues_px": 32440,
+  "livrees": {
+   "otan": {
+    "nom": "Camouflage OTAN",
+    "texture": "KV_ArmyLowboyTrailer.png"
    },
-   "apres": {
-    "p5": 67.6,
-    "p50": 91.0,
-    "p95": 112.8,
-    "p99": 122.2,
-    "texels": 165606
+   "vert": {
+    "nom": "Vert armée 383",
+    "texture": "KV_ArmyLowboyTrailer_Vert.png"
+   },
+   "sable": {
+    "nom": "Sable CARC 686",
+    "texture": "KV_ArmyLowboyTrailer_Sable.png"
    }
   },
   "moitie_B_luminance": {
    "avant": {
-    "p5": 27.1,
-    "p50": 84.2,
-    "p95": 131.9,
-    "p99": 149.0,
-    "texels": 889416
+    "p5": 47.3,
+    "p50": 82.9,
+    "p95": 142.9,
+    "p99": 152.1,
+    "texels": 241968
    },
    "apres": {
-    "p5": 34.5,
-    "p50": 63.9,
-    "p95": 86.6,
-    "p99": 95.0,
-    "texels": 889416
+    "p5": 33.6,
+    "p50": 62.6,
+    "p95": 127.9,
+    "p99": 139.6,
+    "texels": 241968
    }
   },
-  "feux_px": 492,
+  "feux_px": 380,
   "zones_px": {
    "head_L": 0,
-   "head_R": 20,
-   "tail_L": 116,
-   "tail_R": 176,
+   "head_R": 0,
+   "tail_L": 150,
+   "tail_R": 90,
    "stop_L": 70,
-   "stop_R": 110,
+   "stop_R": 70,
    "door_L": 0,
    "door_R": 0,
    "win_L": 0,
    "win_R": 0,
-   "windshield": 32,
+   "windshield": 0,
    "hood": 0
   },
-  "triangles_exportes": {
-   "KV_ArmyLowboyTrailer": 3180,
-   "KV_ArmyLowboyTrailerWheel": 68,
-   "KV_ArmyLowboyTrailerAxle": 158
+  "essieu_anime": {
+   "fichier": "KV_ArmyLowboyTrailerLastAxle.fbx",
+   "os": "Axle",
+   "piles": [
+    "KV_LastAxle_Roll"
+   ],
+   "images": 30,
+   "ips": 30,
+   "courbes_qui_bougent": 1,
+   "rotation": [
+    90.0,
+    -270.0
+   ],
+   "cles": 31,
+   "triangles": 158,
+   "couches_uv": 2,
+   "version_fbx": 7400,
+   "ecarts": []
   },
-  "duree_s": 41
+  "triangles_exportes": {
+   "KV_ArmyLowboyTrailer": 2716,
+   "KV_ArmyLowboyTrailerWheel": 68,
+   "KV_ArmyLowboyTrailerAxle": 158,
+   "KV_ArmyLowboyTrailerLastAxle": 158
+  },
+  "duree_s": 51
  },
  "rendus": {
   "pickup_vanilla_triangles": 1102,

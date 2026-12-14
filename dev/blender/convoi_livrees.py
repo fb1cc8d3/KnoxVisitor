@@ -19,8 +19,12 @@ style-pz.md : luminance de la couleur de base de 60 à 150) :
   otan   camouflage trois tons, vert 383, brun 383, noir : grandes taches à bord net, le noir en taches qui chevauchent
          une partie des limites vert-brun ; même motif continu sur le tracteur et la remorque (coordonnées d'objet) ;
   sable  sable 686 (FS 33446) uni, comme les véhicules envoyés au désert.
-Jantes, châssis, pare-chocs : la teinte de la livrée (le châssis plus sombre). Pochoirs, verre, acier, caoutchouc,
-bois, chaînes, moitié B : inchangés.
+Châssis, pare-chocs : la teinte de la livrée (le châssis plus sombre). Pochoirs, verre, acier, caoutchouc, bois,
+chaînes, moitié B : inchangés.
+14/12/2026 : les trois livrées deviennent trois skins du même véhicule (un maillage, un dépliage ; convoi.py
+--livrees=otan,vert,sable). Les roues et les essieux lisent toujours la texture 0 : leurs jantes ont une teinte neutre
+(« jante », convoi_commun.CATS), jamais recolorée ici, et convoi.py recopie leurs îles de la livrée 0 dans les autres.
+Le chargement de la remorque (convoi_chargement.py) garde ses couleurs, celles des objets du jeu.
 """
 import numpy as np
 import convoi_commun as C
@@ -109,7 +113,7 @@ def paint(P, livree, dirt=0.55, rust=0.12):
     glass = np.isin(cid, [CA["vitre"][0], CA["phare"][0], CA["ambre"][0], CA["feu"][0]])
     metal = np.isin(cid, [CA["acier"][0], CA["acier2"][0], CA["chaine"][0], C.HUB_ID])
     rubber = np.isin(cid, [CA["pneu"][0], CA["noir"][0], C.SOLID_ID])
-    soft = np.isin(cid, [C.FELT_ID, C.FABRIC_ID])
+    soft = np.isin(cid, C.CARGO_IDS)              # 14/12/2026 : le chargement (objets du jeu, récents) : ni rouille ni éclats
     hole = cid == C.HOLE_ID
     vertical = np.abs(nz) < 0.6
     up = nz >= 0.6
@@ -128,7 +132,7 @@ def paint(P, livree, dirt=0.55, rust=0.12):
     c = np.where(painted[..., None], C.mixc(c, lit, k), c)
     c = np.where((metal | rubber)[..., None], C.mixc(c, (124, 120, 112), np.clip(convex, 0, 1) * 0.22), c)
     # éclats rares (apprêt sombre), seulement sur les arêtes marquées
-    chip = (chn > 0.80) & (convex > 0.25) & painted
+    chip = (chn > 0.80) & (convex > 0.25) & painted & ~soft
     c = np.where(chip[..., None], C.mixc(c, (70, 68, 60), np.full(cid.shape, 0.5, np.float32)), c)
     # rouille : faible, en bas et sur l'acier nu (le jeu ajoute la sienne, Veh_Rust)
     lowk = 1.0 - sm(0.3, 1.4, h)

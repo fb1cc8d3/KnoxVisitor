@@ -5,30 +5,43 @@ Photos regardées (Wikimedia Commons, domaine public sauf mention) : profil à v
 conducts Heavy Equipment Transport training », 2015), trois-quarts arrière à vide (« APS-2 Convoy preparation »,
 2020), col de cygne de trois-quarts arrière (« Watch out here comes a HET », 2015), profils chargés (char, véhicule
 NBC). Ce qu'elles montrent :
-  - un **col de cygne** haut et court posé sur la sellette, avec, dessus, une roue de secours debout à l'avant et un
-    **cadre tubulaire** ; il plonge à pic vers le tablier, porté par deux gros vérins sur ses flancs ;
+  - un **col de cygne** posé sur la sellette : un bras étroit qui monte vers l'arrière, une épaule arrondie, puis une
+    descente raide vers le tablier, avec un escalier sur sa face arrière et une arche ouverte dessous ; deux vérins
+    sur les flancs de la descente ; un garde-corps en haut de l'escalier ;
   - un **tablier plat** de 3,05 m de large, dessus à 43 pouces (1,10 m), long d'environ 10,5 m ;
   - **cinq lignes d'essieux** également espacées sous le tablier, à petites roues jumelées (40 pneus en tout) ;
   - à l'arrière, **deux rampes relevées** presque debout, aux bords du tablier, et une barre de feux.
 Cotes publiques : 15,8 m hors tout, tablier 3,05 m, dessus du tablier 1,10 m. Rien n'est copié d'un modèle existant :
 les formes sont reconstruites ici, sans marque ni logo.
 
-Chargement : la moitié B de la soucoupe sur ses cales, sous quatre chaînes, et la cage aux trois chapeaux (0.2.1)
-derrière elle. docs/het.md dit la moitié B « sanglée en travers » ; en travers, ses 6,09 m dépassent le tablier de
-1,5 m de chaque côté : les deux sens sont proposés (configure(..., travers=True)).
+14/12/2026 (le joueur : « mieux, mais pas encore ça » ; « la cage ne sert à rien », « la roue est inutile », « on
+pourrait mettre un générateur ou de vraies caisses du jeu ») :
+  - col aux cotes du manuel technique (TM 9-2330-381-14, rapport du mécanicien) : bras de 1,22 de large (48 in), nez
+    0,56 devant le pivot, charnière 3,28 derrière (129 in), dessus qui monte de 2,05 à 2,60, dessous de 1,55 à 1,80 ;
+    avec les détails du designer : épaule arrondie, arche ouverte, escalier de 5 marches et ses rampes, vérins,
+    garde-corps (hauteur hors tout 3,17, 124,8 in). Règle de virage : rien sous y 1,42 à moins de 3,15 m du pivot ;
+    balayage du col en virage (neck_clearance) refait : lacet de -80 à +80°, tangage 0 et ±3° ;
+  - plus de cage aux trois chapeaux, plus de roue de secours ni de portique sur le col, plus de chargement « en
+    mission » : à leur place, un chargement d'objets du jeu (convoi_chargement.py, CHARGEMENT A, B ou C) ;
+  - rampes en échelle (0,62 de large, deux longerons, 9 barreaux : on voit à travers), penchées de 7° ; tablier à
+    flanc haut et dessous sombre en retrait ; planches rayées rouge et blanc aux coins arrière et fanions rouges en
+    haut des rampes (le routier voit où finit la remorque), dans la boîte physique des rampes.
+
+Chargement : la moitié B de la soucoupe sur ses cales, sous quatre chaînes, puis (14/12/2026) les objets du jeu de
+convoi_chargement.py derrière elle. docs/het.md dit la moitié B « sanglée en travers » ; en travers, ses 6,09 m
+dépassent le tablier de 1,5 m de chaque côté : les deux sens sont proposés (configure(..., travers=True)).
 
 Trois versions à faire choisir (configure) :
   A « Fidèle »            la remorque des photos, avec son chargement ;
-  B « En mission »        A et ce que porte un convoi en route, comme le tracteur B : caisse à outils, jerricans et
-                          filet roulé sur le col, caisses de munitions et sacs de sable sur le tablier ;
-  C « Lisible en jeu »    mêmes proportions, traits accentués pour la vue lointaine du jeu (rampes, cadre, chaînes,
-                          feux, plaque).
+  B « En mission »        14/12/2026 : comme A (son chargement de mission est retiré) ; nom gardé (fichiers, atlas) ;
+  C « Lisible en jeu »    mêmes proportions, traits accentués pour la vue lointaine du jeu (rampes, chaînes, feux,
+                          plaque).
 
 Repère du script : mètres, +X à gauche, +Y en haut, +Z vers l'avant, origine au sol au milieu de la remorque. Le
 pivot d'attelage (dessous du col) est en z KINGPIN_Z, y KINGPIN_Y ; écart avec la sellette du M1070 : 9 cases.
 
     blender -b --factory-startup -P dev/blender/m1000.py      construit A, B et C, imprime triangles, boîtes et
-                                                              le contrôle du col en virage
+                                                              le balayage du col en virage
 """
 import math
 import os
@@ -42,41 +55,68 @@ import convoi_commun as C  # noqa: E402
 VARIANT = "A"
 VARIANTS = {"A": "Fidèle", "B": "En mission", "C": "Lisible en jeu"}
 TRAVERS = False                         # moitié B en travers (6,09 m de large) au lieu d'en long
+CHARGEMENT = "A"                        # 14/12/2026 : convoi_chargement.ARRANGEMENTS (None : rien derrière la moitié B)
 
 # ------------------------------------------------------------------ cotes
-Z_FRONT, Z_REAR = 7.70, -8.10           # 15,8 m hors tout
+Z_FRONT, Z_REAR = 7.51, -8.10           # nez du col (0,56 devant le pivot : 151 - 129 in) ; arrière du tablier
 KINGPIN_Z, KINGPIN_Y = 6.95, 1.55       # pivot : 9,00 cases devant la sellette du M1070 (z -2,05), dessus à 1,55
 HALF = 1.525                            # tablier : 3,05 m
 DECK_Y, DECK_B = 1.10, 0.80             # dessus et dessous du tablier
 Z_DECK0 = 2.60                          # avant du tablier (pied du col)
-NECK_Y = 2.10                           # dessus du col
-Z_NECK1 = 4.40                          # arrière du haut du col (puis la pente)
-Z_NARROW = 6.30                         # devant ce z, le col se rétrécit (passage des treuils du M1070 en virage)
-NECK_X, NECK_XN = 1.20, 0.95            # demi-largeurs du col et de son avant
+# col de cygne (TM 9-2330-381-14 : col de 151 in, charnière 129 in derrière le pivot, 48 in de large)
+NECK_XA = 0.61                          # demi-largeur du bras (1,22)
+NECK_XD = 0.95                          # demi-largeur de la descente, posée sur l'avant du tablier
+Z_HINGE = 3.67                          # charnière : 3,28 derrière le pivot
+NECK_Y0, NECK_Y1 = 2.05, 2.60           # dessus du bras : au nez, à la charnière (il monte vers l'arrière, m14.jpg)
+NECK_B0, NECK_B1 = 1.55, 1.80           # dessous du bras : plat sur la sellette (devant Z_FLAT), à la charnière
+Z_FLAT = 6.35                           # le dessous du bras est plat (1,55) devant ce z, puis monte jusqu'à 1,80
+SHOULDER = (3.67, 2.10, 0.50)           # épaule arrondie : centre (z, y) et rayon (le dessus du bras y arrive à 2,60)
+SHOULDER_A = 153.0                      # fin de l'arrondi (°) : la face arrière part de là, penchée de 63° (m14.jpg)
+DROP_T = 0.55                           # épaisseur de la descente, perpendiculaire à sa face arrière
+Y_RAIL = 3.17                           # haut du garde-corps : hauteur hors tout du manuel (124,8 in)
+RAIL_X = 0.55                           # garde-corps et rampes de l'escalier, sur le bras étroit
 R, TW, GAP = 0.40, 0.20, 0.03           # pneus de la remorque : rayon, largeur, écart des jumelés
 X_OUT = 1.385                           # milieu d'une paire jumelée : flanc extérieur à 1,60
 Z_AXLES = (1.00, -0.80, -2.60, -4.40, -6.20)   # cinq lignes, 1,80 m d'écart
-# Roues physiques (4 au plus) : la 1re ligne (une paire jumelée par côté), la 3e et la 5e (lignes entières) ;
-# les lignes 2 et 4 sont dans la caisse (elles ne tournent pas).
+# Roues physiques (4 au plus). Jusqu'au 14/12/2026 : la 1re ligne (une paire jumelée par côté), la 3e et la 5e
+# (lignes entières) ; les lignes 2 et 4, fixes dans la caisse, ne tournaient pas. 14/12/2026 : une roue physique
+# par ligne, en alternance gauche / droite, et le modèle « Axle » de chacune dessine sa ligne entière, recentré
+# par le décalage de la pièce ; LIGNES_PHYS : les lignes portées (indices de Z_AXLES ; 1 à 4 ou 2 à 5, choix du
+# mécanicien : la tenue en virage). La ligne qui reste (Z_ANIME) est une pièce animée en boucle (KV_LastAxle,
+# KV_ArmyLowboyTrailerLastAxle.fbx, os « Axle », action « KV_LastAxle_Roll » ; convoi.ANIMES). ANIME = False
+# (convoi.py --essieux-fixes) : elle revient, fixe, dans la caisse.
+LIGNES_PHYS = (0, 1, 2, 3)
 PHYS = {
-    "FrontLeft": (X_OUT, Z_AXLES[0], "Wheel", 0.0),
-    "FrontRight": (-X_OUT, Z_AXLES[0], "Wheel", 0.0),
-    "RearLeft": (X_OUT, Z_AXLES[2], "Axle", -X_OUT),
-    "RearRight": (-X_OUT, Z_AXLES[4], "Axle", X_OUT),
+    "FrontLeft": (X_OUT, Z_AXLES[LIGNES_PHYS[0]], "Axle", -X_OUT),
+    "FrontRight": (-X_OUT, Z_AXLES[LIGNES_PHYS[1]], "Axle", X_OUT),
+    "RearLeft": (X_OUT, Z_AXLES[LIGNES_PHYS[2]], "Axle", -X_OUT),
+    "RearRight": (-X_OUT, Z_AXLES[LIGNES_PHYS[3]], "Axle", X_OUT),
 }
-STATIC_AXLES = (Z_AXLES[1], Z_AXLES[3])
+ANIME = True
+Z_ANIME = Z_AXLES[4] if LIGNES_PHYS[0] == 0 else Z_AXLES[0]
+STATIC_AXLES = ()                       # lignes fixes dans la caisse (deck) : aucune ; plan B : (Z_ANIME,)
 HB_Y0 = DECK_Y + 0.14                   # dessus des cales
 HB_Z = -0.65                            # milieu de la moitié B en long (de z 2,40 à -3,70)
 HB_ZT = -1.05                           # milieu de la moitié B en travers
-CAGE_Z = -5.70
 RAMP_Z = Z_REAR + 0.12                  # charnière des rampes
+RAMP_X, RAMP_W, RAMP_H = 1.22, 0.62, 2.30   # rampes : centre en x, largeur (24 in), hauteur (dans leur boîte physique)
+RAMP_TILT = 7.0                         # inclinaison vers l'arrière (°)
+# boîte physique des rampes (KV_Convoy.txt : offset 0 2,25 -8,30, extents 3,05 2,30 0,60) : planches et fanions dedans
+RAMP_BOX = ((-HALF, HALF), (1.10, 3.40), (-8.60, -8.00))
+RULE_Y, RULE_R = 1.42, 3.15             # règle de virage : rien sous y 1,42 à moins de 3,15 m du pivot (en rayon)
 
 
-def configure(v, travers=False):
-    global VARIANT, TRAVERS
+def configure(v, travers=False, chargement=False):
+    """chargement : « A », « B », « C », None (rien) ; False : inchangé."""
+    global VARIANT, TRAVERS, CHARGEMENT
     if v not in VARIANTS:
         raise SystemExit("version M1000 inconnue : %s (A, B, C)" % v)
     VARIANT, TRAVERS = v, bool(travers)
+    if chargement is not False:
+        import convoi_chargement as CH
+        if chargement is not None and chargement not in CH.ARRANGEMENTS:
+            raise SystemExit("chargement inconnu : %s (%s)" % (chargement, ", ".join(CH.ARRANGEMENTS)))
+        CHARGEMENT = chargement
 
 
 def E(k=1.0):
@@ -91,11 +131,11 @@ def mv(dx=0.0, dy=0.0, dz=0.0):
 # ------------------------------------------------------------------ roues
 def dual(g, xc, M=None, n_lo=12):
     """Paire jumelée centrée en x = xc (flanc extérieur visible des deux côtés : le même modèle sert à gauche et à
-    droite)."""
+    droite). Jantes à la teinte neutre des trois livrées (les modèles de roue lisent la texture 0)."""
     from convoi_tracteur import tire
     d = (TW + GAP) / 2
-    tire(g, xc + d, TW, R, outer=(1,), n_lo=n_lo, M=M)
-    tire(g, xc - d, TW, R, outer=(-1,), n_lo=n_lo, M=M)
+    tire(g, xc + d, TW, R, outer=(1,), n_lo=n_lo, M=M, rim_mat="jante", hub_mat="jante")
+    tire(g, xc - d, TW, R, outer=(-1,), n_lo=n_lo, M=M, rim_mat="jante", hub_mat="jante")
 
 
 def build_wheel(g):
@@ -103,13 +143,14 @@ def build_wheel(g):
 
 
 def axle_line(g, M=None):
-    """Une ligne d'essieux : paires jumelées extérieures, deux demi-essieux oscillants, leur pivot."""
+    """Une ligne d'essieux : paires jumelées extérieures, deux demi-essieux oscillants, leur pivot (matière neutre,
+    comme les jantes)."""
     T = M or (lambda p: p)
     for s in (1, -1):
         dual(g, s * X_OUT, M=M)
     inner = X_OUT - TW - GAP / 2 - 0.01
     g.cyl(T((-inner, 0, 0)), T((inner, 0, 0)), 0.075, "acier2", n=12 if g.hi else 6, caps=(False, False))
-    g.box(T((0, 0.22, 0)), (0.30, 0.16, 0.16), "od2", skip=("-y",))                  # pivot d'oscillation
+    g.box(T((0, 0.22, 0)), (0.30, 0.16, 0.16), "jante", skip=("-y",))                # pivot d'oscillation
     if g.hi:
         for s in (1, -1):                                                              # paires intérieures (cachées)
             dual(g, s * 0.62, M=M)
@@ -119,56 +160,121 @@ def build_axle(g):
     axle_line(g)
 
 
-# ------------------------------------------------------------------ caisse
+# ------------------------------------------------------------------ col de cygne
+def arm_top(z):
+    """Dessus du bras en z : NECK_Y0 au nez, NECK_Y1 à la charnière (droit entre les deux)."""
+    return NECK_Y0 + (NECK_Y1 - NECK_Y0) * (Z_FRONT - z) / (Z_FRONT - Z_HINGE)
+
+
+def arm_bottom(z):
+    """Dessous du bras en z : NECK_B0 sur la sellette (devant Z_FLAT), puis jusqu'à NECK_B1 à la charnière."""
+    if z >= Z_FLAT:
+        return NECK_B0
+    return NECK_B0 + (NECK_B1 - NECK_B0) * (Z_FLAT - z) / (Z_FLAT - Z_HINGE)
+
+
+def drop_profile():
+    """Profil (z, y) de la descente, de l'arrière de la charnière au pied sur le tablier : dessus arrondi (épaule de
+    centre SHOULDER, de 90° à SHOULDER_A), face arrière penchée de 63° jusqu'à l'avant du tablier (Z_DECK0, DECK_Y),
+    face intérieure parallèle à DROP_T (0,55) devant : l'arche reste ouverte sous le bras (m14.jpg, m17.jpg).
+    Rend (profil, A, B, n) : A haut et B bas de la face arrière, n sa normale vers l'arrière et le haut."""
+    zc, yc, r = SHOULDER
+    arc = [(zc + r * math.cos(math.radians(a)), yc + r * math.sin(math.radians(a)))
+           for a in (90.0, 105.0, 120.0, 135.0, SHOULDER_A)]
+    A, B = arc[-1], (Z_DECK0, DECK_Y)
+    L = math.hypot(A[0] - B[0], A[1] - B[1])
+    d = ((A[0] - B[0]) / L, (A[1] - B[1]) / L)              # de B vers A (vers l'avant et le haut)
+    inward = (d[1], -d[0])                                  # vers l'avant et le bas : dans l'épaisseur
+    B2 = (B[0] + DROP_T * inward[0], B[1] + DROP_T * inward[1])
+
+    def inner_z(y):
+        return B2[0] + (y - B2[1]) * d[0] / d[1]
+    prof = [(Z_DECK0, DECK_B), (inner_z(DECK_B), DECK_B), (inner_z(NECK_B1), NECK_B1), (Z_HINGE, NECK_B1)] + arc + [B]
+    return prof, A, B, (-inward[0], -inward[1])
+
+
 def neck(g):
-    """Col de cygne : haut du col (avant rétréci), pente à pic vers le tablier, vérins, pivot."""
-    top = {"+y": "tole"}
-    g.box((0, (KINGPIN_Y + NECK_Y) / 2, (Z_NARROW + Z_FRONT) / 2), (NECK_XN, (NECK_Y - KINGPIN_Y) / 2,
-          (Z_FRONT - Z_NARROW) / 2), "camo", skip=("-y", "-z"), mats=top, bevel=0.04)
-    g.box((0, (KINGPIN_Y + NECK_Y) / 2, (Z_NECK1 + Z_NARROW) / 2), (NECK_X, (NECK_Y - KINGPIN_Y) / 2,
-          (Z_NARROW - Z_NECK1) / 2), "camo", skip=("-y",), mats=top, bevel=0.03)
-    prof = [(Z_NECK1, NECK_Y), (Z_DECK0, DECK_Y), (Z_DECK0, DECK_B), (3.20, DECK_B), (Z_NECK1, KINGPIN_Y)]
-    g.prism_x(prof, -NECK_XN, NECK_XN, "camo", skip_edges=(1, 4), mats={0: "tole"})
-    # vérins sur les flancs de la pente (tige brillante en haut)
+    """Col de cygne : bras étroit qui monte vers l'arrière, descente à épaule arrondie (arche ouverte dessous), vérins,
+    escalier de 5 marches sur la face arrière, feux de gabarit, pivot. Les prismes gardent leur profil (« prisme ») pour
+    le balayage en virage (neck_clearance)."""
+    arm = [(Z_FRONT, NECK_B0), (Z_FRONT, NECK_Y0), (Z_HINGE, NECK_Y1), (Z_HINGE, NECK_B1), (Z_FLAT, NECK_B0)]
+    P = g.prism_x(arm, -NECK_XA, NECK_XA, "camo", skip_edges=(2,), mats={1: "tole"}, bevel=0.03)
+    P["prisme"] = (-NECK_XA, NECK_XA, arm)
+    prof, A, B, n = drop_profile()
+    P = g.prism_x(prof, -NECK_XD, NECK_XD, "camo", skip_edges=(len(prof) - 1,), bevel=0.03)
+    P["prisme"] = (-NECK_XD, NECK_XD, prof)
+    # escalier : 5 marches en tôle larmée sur la face arrière (de y 1,30 à 2,18), 1,12 de large (rampes à x ±0,55)
+    for y in steps_y():
+        z = face_z(y)
+        g.box((0, y, z - 0.10), (0.56, 0.025, 0.12), "tole", bevel=0.008)
+    # vérins sur les flancs de la descente (tige brillante en haut) : plus de 3,7 m du pivot, au-dessus du tablier
     for s in (1, -1):
-        x = s * (NECK_XN + 0.11)
-        g.cyl((x, DECK_Y + 0.05, Z_DECK0 + 0.35), (x, 1.62, 3.85), 0.10 * E(0.5), "od2", n=12 if g.hi else 6)
-        g.cyl((x, 1.62, 3.85), (x, 1.92, 4.32), 0.05, "acier", n=10 if g.hi else 5, caps=(False, True))
+        x = s * (NECK_XD + 0.10)
+        g.cyl((x, DECK_Y + 0.02, Z_DECK0 + 0.18), (x, 1.95, Z_DECK0 + 0.62), 0.10 * E(0.5), "od2",
+              n=12 if g.hi else 6)
+        g.cyl((x, 1.95, Z_DECK0 + 0.62), (x, 2.27, Z_DECK0 + 0.78), 0.05, "acier", n=10 if g.hi else 5,
+              caps=(False, True))
     if g.hi:
         g.cyl((0, KINGPIN_Y - 0.05, KINGPIN_Z), (0, KINGPIN_Y, KINGPIN_Z), 0.06, "acier", n=12)      # pivot
-        g.box((0, KINGPIN_Y + 0.01, KINGPIN_Z), (0.60, 0.012, 0.60), "graisse")                     # plaque
-        for s in (1, -1):                                                                            # flexibles
-            g.cyl((s * 0.55, 1.62, Z_NECK1 - 0.05), (s * 0.55, DECK_Y + 0.02, Z_DECK0 + 0.10), 0.018, "noir", n=6)
-    # feux de gabarit à l'avant du col
+        g.box((0, KINGPIN_Y + 0.01, KINGPIN_Z), (0.58, 0.012, 0.52), "graisse")                     # plaque
+    # feux de gabarit à l'avant du bras
     e = E(1.0)
     for s in (1, -1):
-        g.box((s * (NECK_XN - 0.08), NECK_Y - 0.08, Z_FRONT + 0.01), (0.055 * e, 0.03 * e, 0.012), "ambre",
+        g.box((s * (NECK_XA - 0.08), NECK_Y0 - 0.08, Z_FRONT + 0.01), (0.055 * e, 0.03 * e, 0.012), "ambre",
               bevel=0.004)
 
 
-def neck_top(g):
-    """Sur le col : roue de secours debout à l'avant, sur son support ; cadre tubulaire."""
-    from convoi_tracteur import tire
-    tire(g, 0.45, TW + 0.02, R, outer=(1, -1), n_lo=12, M=mv(0, NECK_Y + R + 0.02, 7.10))
-    g.box((0.45, NECK_Y + 0.10, 7.10), (0.16, 0.10, 0.22), "od2", skip=("-y",), bevel=0.01)
-    t = 0.045 * E(0.8)                                                    # demi-côté des tubes
-    zf, zb, yt = 5.40, 4.75, NECK_Y + 1.05 * E(0.3)
+def steps_y():
+    return [1.30 + k * 0.22 for k in range(5)]
+
+
+def face_z(y):
+    """z de la face arrière de la descente à la hauteur y."""
+    _, A, B, _ = drop_profile()
+    return B[0] + (y - B[1]) * (A[0] - B[0]) / (A[1] - B[1])
+
+
+def garde_corps(g):
+    """Garde-corps en haut de l'escalier (m14.jpg, m01.jpg) : un arceau de chaque côté du bras (x ±0,55), poteaux à
+    z 3,75 et 4,55, lisse haute à Y_RAIL (3,17) et lisse intermédiaire ; la rampe de l'escalier descend de là le long
+    de la face arrière, 0,85 au-dessus des marches."""
+    t = 0.025 * E(0.6)
+    n = 8 if g.hi else 4
+    _, A, B, _ = drop_profile()
+    y0 = steps_y()[0]
     for s in (1, -1):
-        x = s * 0.88
-        g.box((x, (NECK_Y + yt) / 2, zf), (t, (yt - NECK_Y) / 2, t), "od2", skip=("-y",), bevel=0.01)
-        a, b = (x, yt, zf), (x, NECK_Y, zb)                               # jambe de force en arrière
-        g.cyl(a, b, t * 1.05, "od2", n=8 if g.hi else 4, caps=(False, False))
-    for y in (yt, NECK_Y + 0.55):
-        g.box((0, y, zf), (0.88 + t, t, t), "od2", bevel=0.01)
+        x = s * RAIL_X
+        for z in (3.75, 4.55):
+            g.cyl((x, arm_top(z) - 0.02, z), (x, Y_RAIL, z), t, "od2", n=n, caps=(False, False))
+        g.cyl((x, Y_RAIL, 4.55 + t), (x, Y_RAIL, 3.75 - t), t, "od2", n=n)
+        g.cyl((x, Y_RAIL - 0.32, 4.55), (x, Y_RAIL - 0.32, 3.75), t, "od2", n=n, caps=(False, False))
+        # rampe de l'escalier : du haut du poteau arrière, au-dessus de l'épaule, puis le long de la face arrière
+        path = [(x, Y_RAIL, 3.75), (x, Y_RAIL, A[0]), (x, y0 + 0.85, face_z(y0) - 0.10), (x, y0, face_z(y0) - 0.10)]
+        for a, b in zip(path, path[1:]):
+            g.cyl(a, b, t, "od2", n=n, caps=(False, False))
 
 
+def col_T():
+    """Repère posé sur le dessus du bras, au-dessus du pivot, penché comme lui (8°) : local (x, y, z) -> remorque ;
+    y = 0 sur le dessus du bras (chargement C : le générateur à la place de la roue de secours)."""
+    a = math.atan2(NECK_Y1 - NECK_Y0, Z_FRONT - Z_HINGE)
+    ca, sa = math.cos(a), math.sin(a)
+    oy, oz = arm_top(KINGPIN_Z), KINGPIN_Z
+    return lambda p: (p[0], oy + p[1] * ca - p[2] * sa, oz + p[1] * sa + p[2] * ca)
+
+
+# ------------------------------------------------------------------ tablier, arrière
 def deck(g):
-    """Tablier, poutres dessous, bords à poches de ridelles et anneaux d'arrimage."""
+    """Tablier (R5, m14.jpg) : flanc haut de 0,20 (0,90 à 1,10), dessus en tôle larmée ; dessous sombre en retrait
+    (x ±1,33, 0,80 à 0,90) ; deux longerons ; poches de ridelles, anneaux d'arrimage, feux latéraux ; lignes d'essieux
+    2 et 4 (fixes)."""
     zc, hz = (Z_DECK0 + Z_REAR) / 2, (Z_DECK0 - Z_REAR) / 2
-    g.box((0, (DECK_Y + DECK_B) / 2, zc), (HALF, (DECK_Y - DECK_B) / 2, hz), "camo", skip=("-y",),
+    g.box((0, (DECK_Y + 0.90) / 2, zc), (HALF, (DECK_Y - 0.90) / 2, hz), "camo", skip=("-y",),
           mats={"+y": "tole"}, bevel=0.03)
+    # sous le tablier, peu vus par la caméra du jeu : moins de texels (poids des îles d'uv en %, convoi_commun.unwrap)
+    g.box((0, (0.90 + DECK_B) / 2, zc), (1.33, (0.90 - DECK_B) / 2, hz - 0.04), "od2", skip=("-y", "+y"))["uvk"] = 60
     for s in (1, -1):
-        g.box((s * 0.52, 0.64, zc - 0.10), (0.12, 0.16, hz - 0.40), "od2", skip=("-y",))
+        g.box((s * 0.52, 0.64, zc - 0.10), (0.12, 0.16, hz - 0.40), "od2", skip=("-y",))["uvk"] = 35
     if g.hi:
         n = 11
         for k in range(n):
@@ -180,12 +286,21 @@ def deck(g):
         for s in (1, -1):                                                 # feux de gabarit latéraux
             for z in (Z_DECK0 - 0.2, -2.7, Z_REAR + 0.4):
                 g.box((s * (HALF + 0.004), DECK_Y - 0.06, z), (0.003, 0.02, 0.04), "ambre")
-    for z in STATIC_AXLES:                                                # lignes 2 et 4 (fixes)
+    for z in STATIC_AXLES + (() if ANIME else (Z_ANIME,)):              # lignes fixes (plan B seulement)
         axle_line(g, M=mv(0, R, z))
 
 
+def ramp_M(p):
+    """Penche une rampe vers l'arrière de RAMP_TILT autour de sa charnière (y DECK_Y, z RAMP_Z)."""
+    t = math.radians(RAMP_TILT)
+    dy, dz = p[1] - DECK_Y, p[2] - RAMP_Z
+    return (p[0], DECK_Y + dy * math.cos(t) - dz * math.sin(t), RAMP_Z + dz * math.cos(t) - dy * math.sin(t))
+
+
 def rear(g):
-    """Barre de feux, plaque OVERSIZE LOAD, rampes relevées et leurs ressorts, fanions."""
+    """Barre de feux, plaque OVERSIZE LOAD, rampes relevées en échelle (R2 : 0,62 de large, deux longerons, 9 barreaux,
+    centres à x ±1,22, penchées de 7°), ressorts ; planches rayées rouge et blanc aux coins arrière et fanions rouges en
+    haut des rampes (D1 : le routier voit où finit la remorque), dans la boîte physique des rampes (RAMP_BOX)."""
     e = E(1.0)
     g.box((0, 0.70, Z_REAR + 0.05), (1.60, 0.10, 0.05), "od2", bevel=0.015)
     for s in (1, -1):
@@ -193,31 +308,28 @@ def rear(g):
         g.box((s * 1.36, 0.70, Z_REAR - 0.004), (0.08 * e, 0.045 * e, 0.01), "feu", zones={"-z": "tail_" + side})
         g.box((s * 1.18, 0.70, Z_REAR - 0.004), (0.06 * e, 0.045 * e, 0.01), "feu", zones={"-z": "stop_" + side})
     g.box((0, 0.96, Z_REAR - 0.02), (0.62 * e, 0.09 * e, 0.012), "jaune", bevel=0.004)
-    h = 2.30 * E(0.4)
-    tilt = math.radians(12)
-
-    def M(p):                                                             # penche vers l'arrière autour de la charnière
-        dy = p[1] - DECK_Y
-        return (p[0], DECK_Y + dy * math.cos(tilt), p[2] - dy * math.sin(tilt))
+    h, hw, sw = RAMP_H, RAMP_W / 2, 0.04            # hauteur, demi-largeur, demi-épaisseur d'un longeron
     for s in (1, -1):
-        x = s * 1.05
-        g.box((x, DECK_Y + h / 2, RAMP_Z), (0.40, h / 2, 0.05), "camo", skip=("-y",), M=M, bevel=0.02)
+        x = s * RAMP_X
+        for dx in (-(hw - sw), hw - sw):                                  # deux longerons
+            g.box((x + dx, DECK_Y + h / 2, RAMP_Z), (sw, h / 2, 0.06), "camo", skip=("-y",), M=ramp_M, bevel=0.012)
+        for k in range(9):                                                # barreaux : rampe ajourée, en échelle
+            y = DECK_Y + 0.14 + k * (h - 0.25) / 8
+            g.box((x, y, RAMP_Z), (hw - sw + 0.005, 0.035, 0.045), "camo", skip=("+x", "-x"), M=ramp_M, bevel=0.008)
         if g.hi:
-            for k in range(9):                                            # barreaux antidérapants (face intérieure)
-                y = DECK_Y + 0.18 + k * (h - 0.3) / 8
-                g.box((x, y, RAMP_Z + 0.06), (0.36, 0.012, 0.012), "acier2", M=M, bevel=0.003)
             g.cyl((x, DECK_Y + 0.02, RAMP_Z + 0.25), (x, DECK_Y + 0.95, RAMP_Z + 0.02), 0.035, "acier2", n=10)
-        g.cyl((x - s * 0.36, DECK_Y, RAMP_Z), (x + s * 0.36, DECK_Y, RAMP_Z), 0.05, "od2", n=10 if g.hi else 5)
-        # fanion rouge sur un mât court au coin extérieur du haut de la rampe, tourné vers l'intérieur
-        fx, fy = x + s * 0.38, DECK_Y + h
-        g.cyl(M((fx, fy, RAMP_Z - 0.06)), M((fx, fy + 0.42 * e, RAMP_Z - 0.06)), 0.012, "acier2",
-              n=6 if g.hi else 3, caps=(False, False))
-        g.quad([M((fx, fy + 0.42 * e, RAMP_Z - 0.065)), M((fx - s * 0.36 * e, fy + 0.42 * e, RAMP_Z - 0.065)),
-                M((fx - s * 0.36 * e, fy + 0.12 * e, RAMP_Z - 0.065)), M((fx, fy + 0.12 * e, RAMP_Z - 0.065))],
-               (0, 0, -1), "rouge")
-        g.quad([M((fx, fy + 0.42 * e, RAMP_Z - 0.055)), M((fx - s * 0.36 * e, fy + 0.42 * e, RAMP_Z - 0.055)),
-                M((fx - s * 0.36 * e, fy + 0.12 * e, RAMP_Z - 0.055)), M((fx, fy + 0.12 * e, RAMP_Z - 0.055))],
-               (0, 0, 1), "rouge")
+        g.cyl((x - s * (hw + 0.03), DECK_Y, RAMP_Z), (x + s * (hw - 0.05), DECK_Y, RAMP_Z), 0.05, "od2",
+              n=10 if g.hi else 5)
+        # fanion rouge : triangle pendu sous le barreau du haut, entre les longerons, des deux faces (sous 3,40)
+        yt = DECK_Y + 0.14 + (h - 0.25) - 0.04
+        tri = [(x - s * 0.24 * e, yt, RAMP_Z), (x + s * 0.24 * e, yt, RAMP_Z), (x, yt - 0.42 * e, RAMP_Z)]
+        for dz, o in ((-0.05, (0, 0, -1)), (0.05, (0, 0, 1))):
+            q = [ramp_M((p[0], p[1], p[2] + dz)) for p in tri]
+            g.quad(q, C.sub(ramp_M((x, yt, RAMP_Z + 2 * dz)), ramp_M((x, yt, RAMP_Z))), "rouge")
+        # planche rayée de 0,30 x 0,60 au coin arrière : au dos du pied de la rampe, côté extérieur (r01.jpg), penchée
+        # avec elle, face vers l'arrière
+        g.box((s * (HALF - 0.16), DECK_Y + 0.33, RAMP_Z - 0.077), (0.15, 0.30, 0.012), "bandes",
+              mats={"+x": "od2", "-x": "od2", "+y": "od2", "-y": "od2"}, M=ramp_M, bevel=0.004)
 
 
 # ------------------------------------------------------------------ chargement
@@ -272,111 +384,174 @@ def chains(g, hb):
             g.box((x, ya + 0.06, z), (0.035, 0.08, 0.035), "acier2", skip=("-y",))
 
 
-def cage(g):
-    """La cage aux trois chapeaux (0.2.1, indice muet) derrière la moitié B."""
-    import convoi_cage as CG
-    keep = (CG.Y0, CG.XC, CG.ZC)
-    CG.Y0, CG.XC, CG.ZC = DECK_Y, -0.35, CAGE_Z
-    try:
-        CG.build_cage(g)
-    finally:
-        CG.Y0, CG.XC, CG.ZC = keep
-
-
-def mission_load(g):
-    """Version B : le chargement d'un convoi en route, comme sur le tracteur B."""
-    # sur le col, derrière la roue de secours : caisse à outils et deux jerricans ; filet roulé derrière le cadre
-    g.box((-0.45, NECK_Y + 0.12, 6.75), (0.30, 0.12, 0.42), "od", skip=("-y",), bevel=0.012)
-    g.box((-0.45, NECK_Y + 0.245, 6.75), (0.31, 0.008, 0.43), "od2", bevel=0.006)
-    for k, z in enumerate((6.05, 5.80)):
-        g.box((0.55, NECK_Y + 0.24, z), (0.085, 0.24, 0.08), "od", skip=("-y",), bevel=0.012)
-    g.cyl((-0.95, NECK_Y + 0.16, 4.58), (0.95, NECK_Y + 0.16, 4.58), 0.16, "od2", n=16 if g.hi else 8)
-    if g.hi:
-        for x in (-0.6, 0.0, 0.6):
-            g.cyl((x - 0.03, NECK_Y + 0.16, 4.58), (x + 0.03, NECK_Y + 0.16, 4.58), 0.165, "noir", n=16,
-                  caps=(False, False))
-    # sur le tablier, devant la cage : caisses de munitions ; sacs de sable aux coins arrière
-    for y, z in ((DECK_Y + 0.13, -4.55), (DECK_Y + 0.13, -4.95), (DECK_Y + 0.39, -4.75)):
-        g.box((0.85, y, z), (0.16, 0.13, 0.11), "od2", skip=("-y",), bevel=0.01)
-    for s in (1, -1):
-        for dz in (0.0, -0.42):
-            g.box((s * 1.20, DECK_Y + 0.09, Z_REAR + 1.15 + dz), (0.20, 0.09, 0.15), "cale",
-                  skip=("-y", "+z", "-z"), bevel=0.03)
+def cargo(g):
+    """14/12/2026 : le chargement d'objets du jeu (convoi_chargement.py) à la place de la cage et de la roue du col."""
+    if CHARGEMENT:
+        import convoi_chargement as CH
+        CH.build(g, CHARGEMENT, deck_y=DECK_Y, half=HALF, col=col_T())
 
 
 def build_body(g, hb=None):
     neck(g)
-    neck_top(g)
+    garde_corps(g)
     deck(g)
     rear(g)
     if hb is None:
         hb = half_b()
     chains(g, hb)
-    cage(g)
-    if VARIANT == "B":
-        mission_load(g)
+    cargo(g)
 
 
 def build_decals(g):
-    """Pochoirs : OVERSIZE LOAD sur la plaque (lue de l'arrière), U.S. ARMY sur les flancs du col, numéros d'unité
-    sur la barre arrière. Ni marque ni logo."""
+    """Pochoirs : OVERSIZE LOAD sur la plaque (lue de l'arrière), U.S. ARMY sur les flancs du bras du col, numéros
+    d'unité sur la barre arrière. Ni marque ni logo."""
     e = E(1.0)
     g.text("OVERSIZE LOAD", (0.55 * e, 1.005 + 0.04 * (e - 1), Z_REAR - 0.033), (-1, 0, 0), (0, -1, 0), 0.095 * e,
            (0, 0, -1), "pochoir")
     for s in (1, -1):
-        A = (s * (NECK_X + 0.001), NECK_Y - 0.14, 6.05 if s > 0 else 4.60)
+        z0 = 6.05 if s > 0 else 4.60                                     # lu de gauche à droite des deux côtés
+        A = (s * (NECK_XA + 0.001), arm_top(z0 if s > 0 else z0 + 0.85) - 0.06, z0)
         g.text("U.S. ARMY", A, (0, 0, -s), (0, -1, 0), 0.11, (s, 0, 0), "pochoir_clair")
     g.text("3-69", (0.95, 0.76, Z_REAR - 0.001), (-1, 0, 0), (0, -1, 0), 0.07, (0, 0, -1), "pochoir_clair")
     g.text("HQ 12", (-0.70, 0.76, Z_REAR - 0.001), (-1, 0, 0), (0, -1, 0), 0.07, (0, 0, -1), "pochoir_clair")
 
 
 # ------------------------------------------------------------------ contrôle du col en virage
-def neck_clearance(step=5.0, yaw=80.0):
-    """Points du tracteur M1070B au-dessus du dessous du col (y > KINGPIN_Y), hors sellette, que le col balaie pour
-    un lacet de -yaw à +yaw : rend (nombre de points dedans, pire enfoncement, lacet du pire)."""
+def _neck_solids():
+    """Le col et ce qu'il porte, en solides prismatiques le long de x : [(x0, x1, profil (z, y))]. Un prisme garde son
+    profil exact (« prisme », même concave : l'arche) ; une boîte ou un cylindre, l'enveloppe convexe de sa projection
+    (z, y) (un cylindre penché dans un plan x = constante : un peu plus gros que lui)."""
+    import convoi_remorque as RE
+    gn = C.Geo(False)
+    neck(gn)
+    garde_corps(gn)
+    if CHARGEMENT:
+        import convoi_chargement as CH
+        CH.sur_le_col(gn, CHARGEMENT, col_T())
+    out = []
+    for P in gn.parts:
+        if "prisme" in P:
+            out.append(P["prisme"])
+            continue
+        pts = [p for f in P["faces"] for p in f[0]]
+        if not pts:
+            continue
+        hull = RE.hull([(p[2], p[1]) for p in pts])
+        if len(hull) >= 3:
+            out.append((min(p[0] for p in pts), max(p[0] for p in pts), hull))
+    return out
+
+
+def _tractor_points(spacing=0.06, y_min=0.9, reach=5.0):
+    """Points du M1070 (caisse et trois essieux arrière, sans le dessus graissé de la sellette) à spacing les uns des
+    autres sur chaque face, au-dessus de y_min et à moins de reach de la sellette. 14/12/2026 : l'essieu du milieu
+    (pièce animée, hors de la caisse) est ajouté ici comme les deux autres."""
+    import numpy as np
     import m1070
     keep = m1070.VARIANT
     m1070.configure("B")
-    gt = C.Geo(False)
-    m1070.build_body(gt)
+    g = C.Geo(False)
+    m1070.build_body(g)
+    for z in (m1070.Z_AXLES[1], m1070.Z_AXLES[3]) + ((m1070.Z_ANIME,) if m1070.ANIME else ()):
+        m1070.build_axle(g, m1070.R, z)
     m1070.configure(keep)
-    pts = []
-    for P in gt.parts:
+    out = []
+    for P in g.parts:
         for f, mat, _ in P["faces"]:
             if mat == "graisse":
                 continue
             for k in range(1, len(f) - 1):
-                a, b, c = f[0], f[k], f[k + 1]
-                for i in range(5):
-                    for j in range(5 - i):
-                        u, v = i / 4, j / 4
-                        q = tuple(a[t] + (b[t] - a[t]) * u + (c[t] - a[t]) * v for t in range(3))
-                        if q[1] > KINGPIN_Y + 0.005:
-                            pts.append(q)
+                a, b, c = (np.array(q, float) for q in (f[0], f[k], f[k + 1]))
+                L = max(np.linalg.norm(b - a), np.linalg.norm(c - b), np.linalg.norm(a - c))
+                n = max(2, int(math.ceil(L / spacing)))
+                i, j = np.meshgrid(np.arange(n + 1), np.arange(n + 1))
+                sel = (i + j) <= n
+                u, v = i[sel] / n, j[sel] / n
+                out.append(a[None] + (b - a)[None] * u[:, None] + (c - a)[None] * v[:, None])
+    pts = np.concatenate(out)
+    r = np.hypot(pts[:, 0], pts[:, 2] - m1070.FIFTH_Z)
+    return pts[(pts[:, 1] > y_min) & (r < reach)]
+
+
+def _inside(w, y, poly):
+    """Points (w, y) dans le polygone (règle du nombre de croisements, numpy)."""
+    import numpy as np
+    ins = np.zeros(w.shape, bool)
+    n = len(poly)
+    for i in range(n):
+        (z0, y0), (z1, y1) = poly[i], poly[(i + 1) % n]
+        if y0 == y1:
+            continue
+        c = ((y0 > y) != (y1 > y)) & (w < z0 + (y - y0) * (z1 - z0) / (y1 - y0))
+        ins ^= c
+    return ins
+
+
+def _edge_dist(w, y, poly):
+    import numpy as np
+    d = np.full(w.shape, np.inf)
+    n = len(poly)
+    for i in range(n):
+        (z0, y0), (z1, y1) = poly[i], poly[(i + 1) % n]
+        ez, ey = z1 - z0, y1 - y0
+        L2 = ez * ez + ey * ey or 1e-12
+        t = np.clip(((w - z0) * ez + (y - y0) * ey) / L2, 0, 1)
+        d = np.minimum(d, np.hypot(w - z0 - t * ez, y - y0 - t * ey))
+    return d
+
+
+def neck_clearance(step=2.5, yaw=80.0, pitches=(0.0, 3.0, -3.0)):
+    """Balayage du col en virage (14/12/2026, d'après meca/col_virage.py du mécanicien) : la remorque tourne autour du
+    pivot (lacet de -yaw à +yaw) et penche autour de lui (tangage) ; on compte les points du M1070 qui tombent dans
+    un solide du col (_neck_solids). Le col n'a pas de boîte physique : le contrôle est visuel, mais c'est lui qui se
+    voit en virage. Rend {points, enfoncement, lacet, tangage, poses, rayon_min_sous_1_42} ; le dernier : la règle
+    du mécanicien (rien du col sous y 1,42 à moins de 3,15 m du pivot)."""
+    import numpy as np
+    import m1070
+    pts = _tractor_points()
+    solids = _neck_solids()
+    x, y, z = pts[:, 0], pts[:, 1], pts[:, 2] - m1070.FIFTH_Z
+    n_in, worst, at, poses = 0, 0.0, (0.0, 0.0), []
+    for p in pitches:
+        cp, sp = math.cos(math.radians(p)), math.sin(math.radians(p))
+        a = -yaw
+        while a <= yaw + 1e-9:
+            cs, sn = math.cos(math.radians(a)), math.sin(math.radians(a))
+            u = x * cs + z * sn
+            d = -x * sn + z * cs                        # le long de la remorque, depuis le pivot (vers l'avant > 0)
+            yy = KINGPIN_Y + (y - KINGPIN_Y) * cp + d * sp
+            w = d * cp - (y - KINGPIN_Y) * sp + KINGPIN_Z
+            hit = 0
+            for x0, x1, poly in solids:
+                ws, ys = [q[0] for q in poly], [q[1] for q in poly]
+                m = (u >= x0) & (u <= x1) & (w >= min(ws)) & (w <= max(ws)) & (yy >= min(ys)) & (yy <= max(ys))
+                if not m.any():
+                    continue
+                idx = np.nonzero(m)[0]
+                ins = _inside(w[idx], yy[idx], poly)
+                if ins.any():
+                    k = idx[ins]
+                    dep = np.minimum(np.minimum(u[k] - x0, x1 - u[k]), _edge_dist(w[k], yy[k], poly))
+                    dep = dep[dep > 1e-3]
+                    hit += len(dep)
+                    if len(dep) and dep.max() > worst:
+                        worst, at = float(dep.max()), (a, p)
+            if hit:
+                n_in += hit
+                poses.append((round(a, 1), p, hit))
+            a += step
+    # règle du mécanicien, sur les sommets et le milieu des arêtes du col (modèle léger)
+    rmin = 99.0
     gn = C.Geo(False)
-    neck(gn); neck_top(gn)
-    boxes = []
+    neck(gn)
     for P in gn.parts:
-        xs = [p[0] for f in P["faces"] for p in f[0]]; ys = [p[1] for f in P["faces"] for p in f[0]]
-        zs = [p[2] for f in P["faces"] for p in f[0]]
-        if max(zs) > Z_NECK1 - 0.01:                                       # le haut du col et ce qu'il porte
-            boxes.append((min(xs), max(xs), min(ys), max(ys), min(zs), max(zs)))
-    worst, wa, n_in = 0.0, 0.0, 0
-    a = -yaw
-    while a <= yaw + 1e-9:
-        cs, sn = math.cos(math.radians(a)), math.sin(math.radians(a))
-        for x, y, z in pts:
-            dz = z - m1070.FIFTH_Z
-            u = x * cs + dz * sn
-            w = -x * sn + dz * cs + KINGPIN_Z
-            for x0, x1, y0, y1, z0, z1 in boxes:
-                d = min(u - x0, x1 - u, y - y0, y1 - y, w - z0, z1 - w)
-                if d > 1e-3:
-                    n_in += 1
-                    if d > worst:
-                        worst, wa = d, a
-        a += step
-    return n_in, round(worst, 3), wa
+        for f, _, _ in P["faces"]:
+            for i in range(len(f)):
+                for q in (f[i], tuple((f[i][t] + f[(i + 1) % len(f)][t]) / 2 for t in range(3))):
+                    if q[1] < RULE_Y:
+                        rmin = min(rmin, math.hypot(q[0], q[2] - KINGPIN_Z))
+    return {"points": n_in, "enfoncement": round(worst, 3), "lacet": at[0], "tangage": at[1], "poses": poses[:12],
+            "points_testes": int(len(pts)), "rayon_min_sous_1_42": round(rmin, 3)}
 
 
 def main():
@@ -395,7 +570,9 @@ def main():
                   % (v, "en travers" if tr else "en long", out["body"].tris(), len(hb), out["wheel"].tris(),
                      out["axle"].tris(), box))
     configure("A")
-    print("col en virage (-80 à +80°) : points du M1070B dans le col, enfoncement, lacet :", neck_clearance())
+    for ch in ("A", "B", "C"):
+        configure("A", chargement=ch)
+        print("col en virage (-80 à +80°, tangage 0 et ±3°), chargement %s :" % ch, neck_clearance())
 
 
 if __name__ == "__main__":

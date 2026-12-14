@@ -1,5 +1,11 @@
 # Refonte du convoi : M1070 HET + M1000 (fiche de mesures, 13/12/2026)
 
+> **État au 14/12/2026 : ce plan a été mené** dans la 0.6.0 (en préparation, pas encore publiée). Le convoi
+> d'aujourd'hui, ses essais en jeu et ce qui a changé par rapport à ce plan :
+> [convoi.md, La refonte de la 0.6.0](convoi.md#la-refonte-de-la-060). Changé depuis : la moitié B est posée **en long**
+> (choix du joueur du 14/12/2026, version B), pas en travers ; la cage et les chapeaux sont retirés ; le tracteur fait
+> 9,185 m (cotes du M1070A0). La colonne « Aujourd'hui (M-994) » du tableau ci-dessous est l'ancien convoi (0.5.11).
+
 Le joueur a demandé un rework complet du camion et de la remorque d'après deux maquettes Takom au 1/72 (M1070 &
 M1000, 70 t tank transporter). Ce fichier est l'**étape 1** : les mesures et le plan. Aucune ligne de code n'est encore
 changée ; tout ce qui suit est à faire.
@@ -75,9 +81,9 @@ du convoi (`KV_SitePlan`, `KV_Convoy`) devient une place sur la route, à revoir
 | Étape | Contenu | État |
 |---|---|---|
 | 1 | Cette fiche de mesures | ✅ fait (ce fichier) |
-| 2 | `convoi_mesures.py` réécrit + prototype de silhouette du tracteur (géométrie seule, 3 propositions) | à faire |
-| 3 | Détail et cuisson du tracteur, puis de la M1000 (col hydraulique, 5 essieux) | à faire |
-| 4 | Intégration : `KV_Convoy.txt`, plan du site, moitié B, livrées, version 0.6.0 | à faire |
+| 2 | `convoi_mesures.py` réécrit + prototype de silhouette du tracteur (géométrie seule, 3 propositions) | ✅ fait (14/12) |
+| 3 | Détail et cuisson du tracteur, puis de la M1000 (col hydraulique, 5 essieux) | ✅ fait (14/12) |
+| 4 | Intégration : `KV_Convoy.txt`, plan du site, moitié B, livrées, version 0.6.0 | ✅ fait, essayé en jeu (dédié, hébergé, solo) ; version 0.6.0 pas encore publiée |
 
 ## Reprise : les quatre gestes qui restent (état du 13/12/2026)
 

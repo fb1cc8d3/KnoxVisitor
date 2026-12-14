@@ -49,7 +49,7 @@ All five in one click: [the Knox series collection](https://steamcommunity.com/s
 | <img src="docs/images/icone_lame.png" width="32" alt="Visitor's Blade"> | **Visitor's Blade** | A hilt that lights up into a blade. Lit, one hit kills a zombie (sandbox option). The charge comes back on its own. |
 | <img src="docs/images/icone_coeur.png" width="32" alt="Visitor's Core"> | **Visitor's Core** | An endless generator: no fuel, no fumes, almost no noise. One per world. |
 
-<img src="docs/images/rendu_convoi.png" width="640" alt="The Army convoy: 6x6 tractor and lowboy trailer carrying half of the saucer, next to the game's camo pickup">
+<img src="docs/images/rendu_convoi.png" width="640" alt="The Army convoy: 8x8 M1070 tractor and M1000 lowboy trailer carrying half of the saucer and Army crates, next to the game's camo pickup">
 
 *The Army convoy, next to the game's camo pickup for scale (render of the mod's models, not a screenshot).*
 
@@ -284,26 +284,32 @@ of "toys"; the visitors' logbook, who came as neighbors; the name badge of "Juni
 
 ### The Army convoy
 
-At the listening post (size L), parked by the track: the **M-994 Army Tractor**, a 6x6 in 1993 Army camouflage, hitched
-to the **M-377 Lowboy Trailer**, which carries the other half of the saucer (it can't be unloaded).
+At the listening post (size L), parked by the track: the **M1070 Army Tractor**, the Army's 8x8 tank transporter of
+1993, hitched to the **M1000 Lowboy Trailer**, which carries the other half of the saucer (it can't be unloaded) and a
+load of Army crates. Each convoy gets one of three paint schemes, the same on both vehicles: NATO camouflage, Army
+green or desert sand.
 
-- **On arrival**: no key (hotwire it), 10 to 25 % fuel (bring a gas can), battery and parts at 55 to 80 %.
-- **Driving**: a heavy truck, slower than a pickup, with a wide turning circle. The convoy is 15 squares long and 3.5
-  wide: mind the trees and narrow streets.
-- **Tight turns, reversing**: like any trailer in the game, the M-377 comes off after a shock in the hitch: a turn
-  that is too tight (the game won't let the angle go past 90°) or fast reversing that jackknifes it. A message warns
-  you above the tractor (0.5.3): "The trailer is about to come off: straighten up!" near 65° (at low speed, about
-  1.5 s before), or "Back up slowly: the trailer is jackknifing!". Once it's off, hitch it again from the radial menu.
-- **Unhitch and hitch**: from the vehicle's radial menu, like any trailer in the game; back the fifth wheel under the
-  gooseneck. Unhitched, the trailer rests on two stands. Park the convoy on flat, clear ground: a trailer resting
-  crooked on cluttered ground can come off as soon as the driver starts.
+- **On arrival**: no key (hotwire it), 10 to 25 % fuel (bring a gas can), battery and parts at 55 to 80 %, a little
+  rust. The trailer's trunk holds a generator (almost out of fuel), two boxes of .308 ammunition and a tool case.
+- **Driving**: a heavy truck, slower than a pickup (about 50 km/h at most), with a wide turning circle. The convoy is
+  about 20 squares long and 3.3 wide: mind the trees and narrow streets. The site leaves it a way out: trees and the
+  game's burnt-out wrecks are cleared from its path (a car that still runs is left where it is).
+- **Wheels**: every axle turns, the middle ones too, forward and in reverse, and every player sees them turn.
+- **Tight turns, reversing**: like any trailer in the game, the M1000 comes off after a shock in the hitch. A message
+  warns you above the tractor: "The trailer is about to come off: straighten up!" from 50°, or "Back up slowly: the
+  trailer is jackknifing!". Past 75° going forward (60° in reverse), the brakes come on by themselves; hitched,
+  reversing is held to about 10 km/h. If the trailer comes off anyway, hitch it again from the radial menu.
+- **Unhitch and hitch**: from the radial menu of either vehicle, like any trailer in the game: your character walks
+  up to the fifth wheel. To hitch, back the fifth wheel under the gooseneck. Unhitched, the trailer stays level on its
+  wheels. Park the convoy on flat, clear ground: a trailer resting crooked on cluttered ground can come off as soon as
+  the driver starts.
 
 <details><summary>The tractor up close</summary>
 
-<img src="docs/images/rendu_tracteur.png" width="575" alt="The M-994 tractor up close: flat nose, recessed grille, brush guard, green, brown and black camouflage, U.S. ARMY stencil on the hood">
+<img src="docs/images/rendu_tracteur.png" width="575" alt="The M1070 tractor up close: narrow nose, tall grille, NATO camouflage, amber lights over the windshield, OVERSIZE LOAD plate on the bumper, four axles">
 
-*The M-994 tractor at the game's zoom 1: winch, brush guard, exhaust stack, beacon light, "U.S. ARMY" and "M-994"
-stencils (Blender render, not a screenshot).*
+*The M1070 tractor in NATO camouflage: tall grille, amber lights over the windshield, beacon, fifth wheel and deck
+behind the cab, four axles (Blender render, not a screenshot).*
 </details>
 
 The convoy in detail (in French): [docs/convoi.md](docs/convoi.md#le-convoi-en-jeu).
@@ -429,8 +435,8 @@ The details, with the game code checked for every point (in French): [docs/techn
 - A site already built doesn't get the new features of later versions: a new world has everything.
 - The camp fence can't be climbed: use the gate.
 - A player with several accounts gets one Ray and one Blade per account.
-- In a turn that is too tight or when reversing fast, the convoy's trailer comes off, like any trailer in the game: a
-  message warns you first (0.5.3).
+- In a turn that is too tight or when reversing fast, the convoy's trailer can still come off, like any trailer in
+  the game: a message warns you first, and the brakes come on past 75° (60° in reverse).
 
 Full list (in French): [docs/technique.md](docs/technique.md#limites-connues); tests: [docs/essais.md](docs/essais.md).
 

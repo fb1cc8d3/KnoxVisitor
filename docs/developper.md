@@ -108,9 +108,10 @@ Rendus et planches de l'ancien README, avec leurs légendes complètes (l'histor
 aussi au [CHANGELOG](../CHANGELOG.md)). Ce sont des rendus Blender des modèles du mod à la caméra du jeu, pas des
 captures du jeu.
 
-<img src="images/rendu_convoi.png" width="640" alt="Le convoi de l'armée : tracteur 6x6 et remorque surbaissée avec la moitié B de la soucoupe, à côté du pick-up camouflé du jeu">
+<img src="images/rendu_convoi.png" width="640" alt="Le convoi de l'armée : tracteur 8x8 M1070 et remorque surbaissée M1000 avec la moitié B de la soucoupe et des caisses de l'armée, à côté du pick-up camouflé du jeu">
 
-*0.2.0 : le convoi du poste d'écoute, le tracteur M-994 et la remorque surbaissée M-377 avec la moitié B, à côté du
+*0.6.0 (en préparation) : le convoi refait, le tracteur M1070 et la semi-remorque M1000, en camouflage OTAN, avec la
+moitié B en long et 9 caisses de l'armée, à côté du pick-up camouflé du jeu pour l'échelle. Avant (0.2.0 à 0.5.11) : le convoi du poste d'écoute, le tracteur M-994 et la remorque surbaissée M-377 avec la moitié B, à côté du
 pick-up camouflé du jeu pour l'échelle. 0.4.0 : la moitié B de la remorque en métal terni et sali par la route, et la
 tôle larmée un peu assombrie (elle paraissait blanche en jeu). 0.5.0 : le tracteur refait (version B « Peinture
 d'époque », camouflage trois tons de l'armée de 1993) et la remorque repeinte comme lui. Rendu Blender des modèles du mod à la caméra du jeu, pas

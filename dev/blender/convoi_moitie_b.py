@@ -133,34 +133,63 @@ def copper_mask(c):
     return (s > 0.22) & (hue > 8) & (hue < 48)
 
 
-def salir_moitie_b(sa, P):
+def coque_mask(sa, zone, seuil=105.0, k=4):
+    """14/12/2026 : la coque de la soucoupe dans le carré B (le grand croissant clair et lisse, la tôle du disque),
+    à part de la mécanique qu'on voit par la déchirure (bobines, cuivre, panneaux sombres) : gris clair peu saturé de
+    soucoupe.png, joints des panneaux bouchés (moyenne sur (2k+1)² px, puis seuil)."""
+    L = lum(sa)
+    mx, mn = sa.max(-1), sa.min(-1)
+    sat = (mx - mn) / np.maximum(mx, 1e-6)
+    m = ((L > seuil) & (sat < 0.20) & zone).astype(np.float32)
+    # moyenne glissante par sommes cumulées (numpy seul)
+    pad = np.pad(m, k + 1, mode="edge")
+    S = pad.cumsum(0).cumsum(1)
+    n = 2 * k + 1
+    a = (S[n:, n:] - S[:-n, n:] - S[n:, :-n] + S[:-n, :-n]) / (n * n)
+    a = a[:m.shape[0], :m.shape[1]]
+    return (a > 0.5) & zone
+
+
+def salir_moitie_b(sa, P, lisible=True):
     """Version A sur le carré de la moitié B (sa : h x w x 3 en 0-255, ligne 0 = bas ; P : passes du même carré).
-    Ne change que les texels cuits (cov) : le fond de l'atlas reste tel quel."""
+    Ne change que les texels cuits (cov) : le fond de l'atlas reste tel quel.
+    lisible (14/12/2026, D2) : en jeu, la moitié B se lisait comme « un tas de tôle grise froissée hérissée de
+    pointes » (capture du banc) : la coque, assombrie comme la mécanique, se confondait avec elle. La coque
+    (coque_mask) garde donc un métal clair et lisse (moins de crasse, occlusion plus douce) et son bord arrondi (côtés
+    de la coque) s'éclaircit en un liseré net ; la mécanique et la déchirure restent sombres : on lit un morceau de
+    disque qui montre ses entrailles. La forme (moitié B du cratère) ne change pas. lisible=False : la version A."""
     c = sa.astype(np.float32).copy()
     zone = P["cov"] > 0.5
     nz, hz, px, py = P["nz"], P["hz"], P["px"], P["py"]
     ao = np.clip(P["ao"], 0, 1)
     up = nz > 0.55
     side = np.abs(nz) <= 0.55
+    hull = coque_mask(sa, zone) if lisible else np.zeros(zone.shape, bool)
+    kh = np.where(hull, 0.40, 1.0)               # force de la crasse : 40 % sur la coque
     cu = copper_mask(c)
-    c = tone(c, 0.88, 0.68)
-    c = np.where(cu[..., None], c * np.array([0.92, 0.94, 0.94], np.float32), warm(c, 0.6))
-    c = c * (0.60 + 0.40 * ao ** 1.3)[..., None]
+    c = np.where(hull[..., None], tone(c, 0.96, 0.86), tone(c, 0.88, 0.68))
+    c = np.where(cu[..., None], c * np.array([0.92, 0.94, 0.94], np.float32),
+                 warm(c, np.where(hull, 0.35, 0.6)[..., None]))
+    c = c * np.where(hull, 0.80 + 0.20 * ao, 0.60 + 0.40 * ao ** 1.3)[..., None]
     # coulures verticales sur les côtés (pluie et crasse) : bruit étiré en hauteur
     ns = fbm(px * 9.0, py * 9.0, hz * 0.8, seed=3)
-    c = C.mixc(c, (62, 56, 46), np.clip(C.smooth(0.48, 0.74, ns) * 0.55 * side, 0, 0.55))
+    c = C.mixc(c, (62, 56, 46), np.clip(C.smooth(0.48, 0.74, ns) * 0.55 * side * kh, 0, 0.55))
     # sur le dessus : crasse qui coule vers le bord rond, en traînées
     nt_ = fbm(px * 1.1, py * 8.0, hz * 1.0, seed=5)
-    c = C.mixc(c, (74, 68, 56), np.clip(C.smooth(0.55, 0.78, nt_) * 0.40 * up, 0, 0.40))
+    c = C.mixc(c, (74, 68, 56), np.clip(C.smooth(0.55, 0.78, nt_) * 0.40 * up * kh, 0, 0.40))
     # film de crasse en plaques
     nb = fbm(px * 1.4, py * 1.4, hz * 1.4, seed=11)
-    c = C.mixc(c, (88, 80, 64), C.smooth(0.42, 0.72, nb) * 0.30)
+    c = C.mixc(c, (88, 80, 64), C.smooth(0.42, 0.72, nb) * 0.30 * kh)
     # poussière de la route sur le bas, projetée
     nd = fbm(px * 5.0, py * 5.0, hz * 5.0, seed=21)
-    kd = C.smooth(1.55, 0.85, hz) * (0.45 + 0.7 * nd) * (~up)
+    kd = C.smooth(1.55, 0.85, hz) * (0.45 + 0.7 * nd) * (~up) * kh
     c = C.mixc(c, (104, 90, 68), np.clip(kd, 0, 0.6))
     # voile de poussière sur ce qui regarde le ciel (plus chaud et plus sombre que le métal clair)
-    c = np.where(up[..., None], C.mixc(c, (110, 100, 80), 0.16 * (0.6 + 0.7 * nb)), c)
+    c = np.where(up[..., None], C.mixc(c, (110, 100, 80), 0.16 * (0.6 + 0.7 * nb) * kh), c)
+    if lisible:
+        # le bord arrondi du disque (côtés de la coque) : liseré clair et lisse, métal un peu chaud
+        rim = hull & side
+        c = np.where(rim[..., None], C.mixc(c, (172, 168, 156), 0.45), c)
     rng = np.random.default_rng(SEED)
     c = c + ((rng.random(c.shape[:2], dtype=np.float32) - 0.5) * 2 * 4.0)[..., None]
     out = sa.astype(np.float32).copy()

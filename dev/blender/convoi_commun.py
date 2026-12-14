@@ -84,16 +84,9 @@ CATS = {
     "pochoir": (20, (40, 40, 36), True),     # pochoirs noirs (passés)
     "pochoir_clair": (21, (150, 146, 128), True),  # pochoirs clairs
     "bandes":  (22, (112, 46, 38), True),    # bandes obliques rouges et blanches (arrière de la remorque)
-    # 0.2.1 : la cage aux trois chapeaux (convoi_cage.py). Un id partagé = la même peinture (24 feutre, 25 tissu).
-    "od_peint": (23, (90, 95, 68), True),    # vert olive de l'armée, peinture passée sur acier (la cage)
-    "feutre_brunfonce": (24, (74, 62, 50), False),   # feutres des chapeaux : jamais de rouille ni d'éclats
-    "feutre_beige":     (24, (140, 124, 100), False),
-    "dame_brique":      (24, (132, 102, 88), False),
-    "ruban":       (25, (44, 42, 40), False),        # rubans, fleur de tissu, plume, doublure
-    "ruban_clair": (25, (130, 120, 104), False),
-    "fleur":       (25, (152, 144, 128), False),
-    "plume":       (25, (112, 104, 92), False),
-    "doublure":    (25, (66, 58, 52), False),
+    # 0.2.1 : la cage aux trois chapeaux (convoi_cage.py). 14/12/2026 : la cage et ses chapeaux quittent la remorque (le
+    # joueur : « elle ne sert à rien ») ; leurs matières (ids 24 et 25) passent au chargement, plus bas.
+    "od_peint": (23, (90, 95, 68), True),    # vert olive de l'armée, peinture passée sur acier
     "trou":    (26, (34, 33, 30), False),    # trous d'écoulement (sombres, sans poussière)
     # 0.4.0, version A : béquilles à roues jumelées de la remorque (convoi_remorque.support). Même id = même peinture
     # que « od » (3) et « acier » (4) ; matières à part pour des arêtes plus fines (EDGE_R : pièces petites).
@@ -101,9 +94,22 @@ CATS = {
     "jambe_acier": (4, (104, 102, 96), False),   # tube intérieur, manivelle : acier nu
     "caoutchouc":  (27, (38, 37, 35), False),    # roues pleines : caoutchouc noir (sans boue : SOLID_IDS)
     "moyeu":       (28, (96, 95, 90), False),    # moyeux des roues pleines : acier (sans boue : pas beige)
+    # 14/12/2026, trois livrées en skins du même véhicule : les modèles des roues et des essieux lisent toujours la
+    # texture 0 (KV_Convoy.txt) ; leurs jantes prennent donc une teinte neutre, gris-vert foncé, que convoi_livrees ne
+    # recolore pas (même id que « od » : même peinture CARC).
+    "jante":       (3, (62, 64, 56), True),
+    # 14/12/2026 : le chargement de la remorque (convoi_chargement.py), aux couleurs des objets du jeu que le joueur
+    # connaît (teintes mesurées par le designer sur les tuiles du jeu, faces de côté) ; jamais recolorées par la livrée,
+    # ni rouille ni éclats (CARGO_IDS).
+    "caisse_v":    (24, (74, 84, 64), True),     # Military Crate, vert (location_military_generic_01_0)
+    "caisse_g":    (25, (92, 89, 78), True),     # Military Crate, gris-olive (location_military_generic_01_8)
+    "gen_r":       (29, (144, 68, 58), True),    # Generator, rouge (appliances_misc_01_0)
+    "bois_c":      (30, (96, 70, 40), False),    # Crate en bois (carpentry_01_16)
+    "fut":         (31, (100, 98, 82), True),    # fût vert clair (location_military_generic_01_6)
 }
-FELT_ID, FABRIC_ID, HOLE_ID, SOLID_ID, HUB_ID = 24, 25, 26, 27, 28
+HOLE_ID, SOLID_ID, HUB_ID = 26, 27, 28
 SOLID_IDS = (SOLID_ID, HUB_ID)
+CARGO_IDS = (24, 25, 29, 30, 31)    # le chargement : ni rouille, ni éclats, ni boue
 # rayon du nœud Bevel de la passe « edge » (usure des arêtes) : 0,025 par défaut ; plus fin sur les petites pièces,
 # sinon toute la pièce passe pour une arête et s'éclaircit (la roue de support de la 0.4.0 paraissait beige en jeu)
 EDGE_R = {"jambe": 0.008, "jambe_acier": 0.006, "caoutchouc": 0.008, "moyeu": 0.004}
@@ -479,9 +485,9 @@ def albedo_nodes(m):
         n2 = _noise(nt, P, 1.30, 4.0, 0.6, w=CAMO_SEED + 11.0, distortion=0.18)
         c = _mix(nt, _smooth(nt, 0.485, 0.515, n1), _c(CAMO_TONES[0]), _c(CAMO_TONES[1]))
         col = _mix(nt, _math(nt, "MULTIPLY", _smooth(nt, 0.555, 0.585, n2), 0.95), c, _c(CAMO_TONES[2]))
-    elif cat in ("bois", "cale"):
+    elif cat in ("bois", "cale", "bois_c"):
         # planches le long de l'avant (+Y Blender) : bandes en x, joints sombres, teinte par planche
-        k = _math(nt, "DIVIDE", x, 0.22 if cat == "bois" else 0.11)
+        k = _math(nt, "DIVIDE", x, {"bois": 0.22, "cale": 0.11, "bois_c": 0.21}[cat])
         fr = _math(nt, "FRACT", k)
         fl = _math(nt, "FLOOR", k)
         wn = nt.nodes.new("ShaderNodeTexWhiteNoise"); wn.noise_dimensions = "1D"
@@ -523,15 +529,10 @@ def albedo_nodes(m):
         # peinture olive passée par plaques (la cage)
         n1 = _noise(nt, P, 3.0, 3.0, 0.6, w=61.0)
         col = _mix(nt, n1, _c(tuple(v * 0.90 for v in base)), _c(tuple(v * 1.10 for v in base)))
-    elif CATS[cat][0] in (FELT_ID, FABRIC_ID, HOLE_ID):
-        # feutre et tissu : duvet fin, quelques marques plus sombres (feutre seulement)
-        fz = _noise(nt, P, 120.0 if CATS[cat][0] == FELT_ID else 80.0, 2.0, 0.5, w=43.0)
-        k = 0.07 if CATS[cat][0] == FELT_ID else 0.05
-        col = _mix(nt, fz, _c(tuple(v * (1 - k) for v in base)), _c(tuple(min(255, v * (1 + k)) for v in base)))
-        if CATS[cat][0] == FELT_ID:
-            mk = _noise(nt, P, 18.0, 2.0, 0.5, w=47.0)
-            col = _mix(nt, _math(nt, "MULTIPLY", _smooth(nt, 0.55, 0.75, mk), 0.35), col,
-                       _c(tuple(v * 0.82 for v in base)))
+    elif CATS[cat][0] == HOLE_ID:
+        # trous : grain fin (le duvet du tissu des chapeaux de la 0.2.1, gardé pour eux)
+        fz = _noise(nt, P, 80.0, 2.0, 0.5, w=43.0)
+        col = _mix(nt, fz, _c(tuple(v * 0.95 for v in base)), _c(tuple(min(255, v * 1.05) for v in base)))
     em.inputs["Color"].default_value = col if isinstance(col, tuple) else (0, 0, 0, 1)
     if not isinstance(col, tuple):
         nt.links.new(col, em.inputs["Color"])
@@ -1061,8 +1062,7 @@ def paint(P, seed=7, dirt=0.75, rust=0.35, wear=1.0, dust_top=0.14, carc_ids=())
     # shader et la texture vue en 512 x 256 : maxVehicleTextureSize)
     solid = np.isin(cid, SOLID_IDS)
     wood = np.isin(cid, [CATS["bois"][0], CATS["cale"][0]])
-    felt = cid == FELT_ID                                  # 0.2.1 : chapeaux de la cage
-    soft = felt | (cid == FABRIC_ID)                       # feutre et tissu : ni rouille, ni éclats, ni boue
+    soft = np.isin(cid, CARGO_IDS)                         # 14/12/2026 : le chargement : ni rouille, ni éclats, ni boue
     hole = cid == HOLE_ID
     vertical = np.abs(nz) < 0.6
     up = nz >= 0.6
@@ -1143,6 +1143,14 @@ EXPORT = dict(axis_forward="-Z", axis_up="Y", bake_space_transform=True, apply_s
               apply_unit_scale=True, global_scale=1.0, object_types={"MESH"}, use_mesh_modifiers=True,
               mesh_smooth_type="OFF", use_triangles=True, add_leaf_bones=False, bake_anim=False, path_mode="STRIP",
               embed_textures=False, use_custom_props=False, use_selection=True)
+# 14/12/2026 : FBX animé (essieux qui tournent en boucle, convoi.export_essieu_anime) : mêmes axes et même échelle que
+# les modèles statiques (le maillage tombe aux mêmes coordonnées que celui de l'essieu), plus le squelette (nœud
+# racine « Null », sans os de bout) et une seule pile d'animation, cuite image par image, sans simplification
+EXPORT_ANIM = dict(EXPORT, object_types={"MESH", "ARMATURE"}, bake_anim=True, bake_anim_use_all_bones=True,
+                   bake_anim_use_nla_strips=False, bake_anim_use_all_actions=False,
+                   bake_anim_force_startend_keying=True, bake_anim_step=1.0, bake_anim_simplify_factor=0.0,
+                   armature_nodetype="NULL", use_armature_deform_only=True, primary_bone_axis="Y",
+                   secondary_bone_axis="X")
 
 
 def export_fbx(ob, path, matname, uv_sets=1):

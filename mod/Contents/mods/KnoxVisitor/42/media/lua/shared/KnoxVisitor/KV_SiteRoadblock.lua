@@ -39,6 +39,15 @@
 --     KnoxVisitor.Dress.spawn comme tous nos zombies (server/KnoxVisitor/KV_Dress.lua). Avec l'option « Zombies du
 --     site » à 0, pas de zombie au barrage non plus.
 --
+-- 0.6.0, sortie du convoi (essai du routier du 14/12/2026) : quand le plan a la sortie du convoi (plan.exit, taille L,
+-- convoi en véhicules : KV_SitePlan.lua, étape 5b), les murets, barrières et véhicules vont TOUS du côté opposé à
+-- celui où le convoi rejoint la route (côté extérieur de son virage), à leur place « out » : voiture de police contre
+-- la piste (u = 3 et 4), pick-up de l'armée à côté (u = 6 et 7), murets de sacs u = 3 à 6, barrières devant chaque
+-- véhicule (u = 3 et 6), u compté vers ce côté. Un morceau qui n'y tient pas reprend sa place d'origine si elle est
+-- libre et hors des cases de passage du convoi (op.exit) : à A, la voiture de police reste entre la place du convoi et
+-- la piste, du côté extérieur de son virage vers le nord. Les cônes et les zombies ne bougent pas. Tailles S et M, ou
+-- convoi en accessoire : le barrage d'origine.
+--
 -- Raccord à l'étroit : un morceau qui ne tient pas est sauté, jamais déplacé sur la route, et noté dans
 -- plan.roadblock.skipped (le serveur l'écrit une fois dans le journal, avec le plan) :
 --   - une case déjà prise par le plan (réservée : véhicule, convoi, soucoupe, bâtiment ; objet, bord, zombie, objet au sol
@@ -80,11 +89,12 @@ Site.ROADBLOCK = {
         { kind = "cone", u = 1, a = 1, sprite = "street_decoration_01_26" },
         { kind = "cone", u = -2, a = 1, sprite = "street_decoration_01_27" },
         { kind = "cone", u = 2, a = 1, sprite = "street_decoration_01_27" },
-        { kind = "sandbag", u = 3, a = 1 }, { kind = "sandbag", u = 4, a = 1 },
-        { kind = "sandbag", u = -3, a = 1 }, { kind = "sandbag", u = -4, a = 1 },
-        { kind = "barrier", u = 3, a = 2 }, { kind = "barrier", u = -3, a = 2 },
-        { kind = "vehicle", id = "police", script = "Base.KV_CarLightsKST", u0 = 3, u1 = 4, a0 = 3, a1 = 8, corner = { 4, 5 } },
-        { kind = "vehicle", id = "army", script = "Base.KV_PickUpTruckCamo", u0 = -4, u1 = -3, a0 = 3, a1 = 8, corner = { -3, 5 } },
+        -- out : place du côté extérieur du virage du convoi (u compté vers ce côté ; 0.6.0)
+        { kind = "sandbag", u = 3, a = 1, out = 3 }, { kind = "sandbag", u = 4, a = 1, out = 4 },
+        { kind = "sandbag", u = -3, a = 1, out = 5 }, { kind = "sandbag", u = -4, a = 1, out = 6 },
+        { kind = "barrier", u = 3, a = 2, out = 3 }, { kind = "barrier", u = -3, a = 2, out = 6 },
+        { kind = "vehicle", id = "police", script = "Base.KV_CarLightsKST", u0 = 3, u1 = 4, a0 = 3, a1 = 8, corner = { 4, 5 }, out = 3 },
+        { kind = "vehicle", id = "army", script = "Base.KV_PickUpTruckCamo", u0 = -4, u1 = -3, a0 = 3, a1 = 8, corner = { -3, 5 }, out = 6 },
         { kind = "zombie", u = 1, a = 2, outfit = "PoliceState", female = 20 },
         { kind = "zombie", u = 1, a = 4, outfit = "PoliceState", female = 20 },
         { kind = "zombie", u = -1, a = 2, outfit = "ArmyCamoGreen", female = 15 },   -- 0.4.1 : tenue de base du jeu
@@ -155,7 +165,7 @@ function P.stepRoadblock(B)
         if pre[k] == nil then
             local op = squares[k]
             pre[k] = op ~= nil and (op.reserved ~= nil or op.objs ~= nil or op.zombies ~= nil or op.saucer ~= nil
-                or op.props ~= nil or op.items ~= nil or op.bld ~= nil or op.edges ~= nil)
+                or op.props ~= nil or op.items ~= nil or op.bld ~= nil or op.edges ~= nil or op.exit ~= nil)
         end
         return pre[k]
     end
@@ -174,64 +184,136 @@ function P.stepRoadblock(B)
         table.insert(rb.skipped, p.kind .. (p.id and (" " .. p.id) or "") .. " " .. p.u0 .. "," .. p.a0 .. " (" .. why .. ")")
     end
     local facing = P.rotDir(side, "S")          -- vers la route
+    -- 0.6.0 : côté extérieur du virage du convoi (u > 0 ou u < 0), nil sans sortie du convoi : barrage d'origine
+    local o = plan.exit and plan.exit.side and -plan.exit.side or nil
+    -- les places « out » repoussées vers l'extérieur d'autant de colonnes qu'il faut pour qu'aucune ne soit une case de
+    -- passage du convoi (op.exit : à I, la queue de la remorque balaie u = 3 et 4 en tournant au raccord)
+    local push = 0
+    if o ~= nil then
+        for k = 0, 4 do
+            local hit = false
+            for u = 3 + k, 7 + k do
+                for a = 1, 8 do
+                    local x, y = world(o * u, a)
+                    if squares[key(x, y)] and squares[key(x, y)].exit then hit = true end
+                end
+            end
+            if not hit then
+                push = k
+                break
+            end
+        end
+        rb.out, rb.push = o, push
+    end
+    -- les places à essayer, dans l'ordre : la place « out » du côté extérieur, puis la place d'origine
+    local function places(p0)
+        local list = {}
+        if o ~= nil and p0.out then
+            local out = p0.out + push
+            if p0.kind == "vehicle" then
+                local c1, c2 = o * out, o * (out + 1)
+                table.insert(list, { u0 = math.min(c1, c2), u1 = math.max(c1, c2), a0 = p0.a0, a1 = p0.a1,
+                                     corner = { math.max(c1, c2), p0.corner[2] } })
+            else
+                table.insert(list, { u = o * out, a = p0.a })
+            end
+        end
+        table.insert(list, p0)
+        return list
+    end
+    -- un mur ou une barrière : nil si la place convient, sinon la raison
+    local function barrierWhy(q)
+        local x, y = world(q.u, q.a)
+        local k = key(x, y)
+        if taken(k) then return "square taken" end
+        if mine[k] and (mine[k].obj or mine[k].vehicle or mine[k].zombie) then return "square taken" end
+        if band[k] then return "on the track" end
+        return nil
+    end
+    local function sandbagAt(q)
+        -- le bord côté site de la case (u, a) : bord N de la case (u, -a) du repère, entre les rangées a et a + 1
+        local wx, wy, s2 = P.rotEdge(side, q.u, -q.a, "N")
+        local x, y = frame.x + wx, frame.y + wy
+        local nx, ny = x, y - 1                  -- l'autre case du bord
+        if s2 == "W" then nx, ny = x - 1, y end
+        return x, y, nx, ny, s2
+    end
+    local function sandbagWhy(q)
+        local x, y, nx, ny, s2 = sandbagAt(q)
+        local k, nk = key(x, y), key(nx, ny)
+        if taken(k) or (taken(nk) and (squares[nk].reserved ~= nil or squares[nk].exit ~= nil)) then return "square taken" end
+        if (mine[k] and (mine[k][s2] or mine[k].vehicle)) or (mine[nk] and mine[nk].vehicle) then return "square taken" end
+        if band[k] or band[nk] then return "on the track" end
+        return nil
+    end
+    local function vehicleWhy(q)
+        local why = nil
+        for u = q.u0, q.u1 do
+            for a = q.a0, q.a1 do
+                local x, y = world(u, a)
+                local k = key(x, y)
+                if taken(k) or (mine[k] and (mine[k].obj or mine[k].vehicle or mine[k].zombie)) then return "square taken" end
+                if band[k] then why = why or "on the track" end
+            end
+        end
+        return why
+    end
+    local WHY = { barrier = barrierWhy, sandbag = sandbagWhy, vehicle = vehicleWhy }
     for _, p0 in ipairs(Site.ROADBLOCK.pieces) do
         local p = { kind = p0.kind, id = p0.id, u0 = p0.u0 or p0.u, a0 = p0.a0 or p0.a }
-        if p.kind == "cone" or p.kind == "barrier" then
+        local q, why = nil, nil
+        if WHY[p.kind] then
+            for _, c in ipairs(places(p0)) do
+                local w = WHY[p.kind](c)
+                if w == nil then q = c break end
+                why = why or w
+            end
+        end
+        if p.kind == "cone" then
             local x, y = world(p0.u, p0.a)
             local k = key(x, y)
             if taken(k) then skip(p, "square taken")
             elseif mine[k] and (mine[k].obj or mine[k].vehicle or mine[k].zombie) then skip(p, "square taken")
-            elseif p.kind == "barrier" and band[k] then skip(p, "on the track")
             else
                 local op = use(x, y, "obj")
                 op.objs = op.objs or {}
-                table.insert(op.objs, { sprite = (p.kind == "cone") and p0.sprite or P.RB_BARRIER[facing], rb = true })
+                table.insert(op.objs, { sprite = p0.sprite, rb = true })
                 rb.placed = rb.placed + 1
             end
+        elseif WHY[p.kind] and q == nil then
+            skip(p, why)
+        elseif p.kind == "barrier" then
+            local x, y = world(q.u, q.a)
+            local op = use(x, y, "obj")
+            op.objs = op.objs or {}
+            table.insert(op.objs, { sprite = P.RB_BARRIER[facing], rb = true })
+            rb.placed = rb.placed + 1
         elseif p.kind == "sandbag" then
-            -- le bord côté site de la case (u, a) : bord N de la case (u, -a) du repère, entre les rangées a et a + 1
-            local wx, wy, s2 = P.rotEdge(side, p0.u, -p0.a, "N")
-            local x, y = frame.x + wx, frame.y + wy
-            local nx, ny = x, y - 1                  -- l'autre case du bord
-            if s2 == "W" then nx, ny = x - 1, y end
-            local k, nk = key(x, y), key(nx, ny)
-            if taken(k) or (taken(nk) and squares[nk].reserved ~= nil) then skip(p, "square taken")
-            elseif (mine[k] and (mine[k][s2] or mine[k].vehicle)) or (mine[nk] and mine[nk].vehicle) then skip(p, "square taken")
-            elseif band[k] or band[nk] then skip(p, "on the track")
-            else
-                local op = use(x, y, s2)
-                use(nx, ny, "beside")
-                op.objs = op.objs or {}
-                table.insert(op.objs, { sprite = P.EDGES.sandbag[s2][1], edge = s2, rb = true })
-                op.edges = op.edges or {}               -- comme stepEdges : les bords posés sur la case
-                op.edges[s2] = "sandbag"
-                rb.placed = rb.placed + 1
-            end
+            local x, y, nx, ny, s2 = sandbagAt(q)
+            local op = use(x, y, s2)
+            use(nx, ny, "beside")
+            op.objs = op.objs or {}
+            table.insert(op.objs, { sprite = P.EDGES.sandbag[s2][1], edge = s2, rb = true })
+            op.edges = op.edges or {}               -- comme stepEdges : les bords posés sur la case
+            op.edges[s2] = "sandbag"
+            rb.placed = rb.placed + 1
         elseif p.kind == "vehicle" then
-            local keys, cells, ok, why = {}, {}, true, nil
-            for u = p0.u0, p0.u1 do
-                for a = p0.a0, p0.a1 do
+            local keys = {}
+            for u = q.u0, q.u1 do
+                for a = q.a0, q.a1 do
                     local x, y = world(u, a)
-                    local k = key(x, y)
-                    if taken(k) or (mine[k] and (mine[k].obj or mine[k].vehicle or mine[k].zombie)) then ok, why = false, "square taken"
-                    elseif band[k] and ok then ok, why = false, "on the track" end
-                    table.insert(keys, k)
-                    table.insert(cells, { x, y })
+                    use(x, y, "vehicle")
+                    B.reserve(x, y, "vehicle")
+                    table.insert(keys, key(x, y))
                 end
             end
-            if not ok then skip(p, why)
-            else
-                for _, c in ipairs(cells) do
-                    use(c[1], c[2], "vehicle")
-                    B.reserve(c[1], c[2], "vehicle")
-                end
-                local px, py = P.rotPoint(side, p0.corner[1], -p0.corner[2])
-                local unit = { id = "roadblock_" .. p0.id, kind = "vehicle", rb = true, script = p0.script, dir = facing,
-                               x = math.floor(frame.x + px + 0.5), y = math.floor(frame.y + py + 0.5), z = plan.z, keys = keys }
-                table.insert(plan.units, unit)
-                table.insert(rb.units, unit.id)
-                rb.placed = rb.placed + 1
-            end
+            local px, py = P.rotPoint(side, q.corner[1], -q.corner[2])
+            local unit = { id = "roadblock_" .. p0.id, kind = "vehicle", rb = true, script = p0.script, dir = facing,
+                           x = math.floor(frame.x + px + 0.5), y = math.floor(frame.y + py + 0.5), z = plan.z, keys = keys,
+                           out = (q ~= p0) or nil }
+            table.insert(plan.units, unit)
+            table.insert(rb.units, unit.id)
+            rb.placed = rb.placed + 1
         elseif p.kind == "zombie" then
             local x, y = world(p0.u, p0.a)
             local k = key(x, y)

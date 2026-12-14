@@ -32,23 +32,29 @@ PIVOT_Y = 0.40
 TRACTOR_R, TRAILER_R = 0.62, 0.40       # pneus 16.00 R20 du M1070 ; petites roues jumelées de la M1000
 # Roues physiques (4 au plus par véhicule) : nom -> (x, z, modèle, décalage x du modèle de la pièce). Le modèle est
 # posé au centre de la roue physique ; un essieu entier posé sur une roue décalée en x se recentre par ce décalage.
-# Les essieux sans roue physique sont dessinés, fixes, dans la caisse : l'essieu du milieu du groupe arrière du
-# tracteur, les lignes 2 et 4 de la remorque.
+# 14/12/2026 : l'essieu sans roue physique de chaque véhicule (l'essieu du milieu du groupe arrière du tracteur, la
+# dernière ligne de la remorque) n'est plus fixe dans la caisse : c'est une pièce animée (ANIM). La remorque a une
+# roue physique par ligne, en alternance gauche / droite ; chaque modèle « Axle » dessine sa ligne entière.
 PHYS = {
-    "tracteur": {                                       # m1070.PHYS (TRACK 0,98 ; essieux z 3,12 / -0,80 / -2,20 / -3,60)
-        "FrontLeft": (0.98, 3.12, "Wheel", 0.0),
-        "FrontRight": (-0.98, 3.12, "Wheel", 0.0),
-        "RearLeft": (0.98, -0.80, "Axle", -0.98),       # 1er essieu du groupe arrière, roue physique à gauche
-        "RearRight": (-0.98, -3.60, "Axle", 0.98),      # 3e essieu du groupe arrière, roue physique à droite
+    # 14/12/2026 : cotes du mécanicien (empattements 3,94 / 1,525 / 1,525 du M1070A0, voie de 2,08) :
+    "tracteur": {                                       # m1070.PHYS (TRACK 1,04 ; essieux z 3,11 / -0,83 / -2,355 / -3,88)
+        "FrontLeft": (1.04, 3.11, "Wheel", 0.0),
+        "FrontRight": (-1.04, 3.11, "Wheel", 0.0),
+        "RearLeft": (1.04, -0.83, "Axle", -1.04),       # 1er essieu du groupe arrière, roue physique à gauche
+        "RearRight": (-1.04, -3.88, "Axle", 1.04),      # 3e essieu du groupe arrière, roue physique à droite
     },
     "remorque": {                                       # m1000.PHYS (X_OUT 1,385 ; lignes z 1,00 / -0,80 / -2,60 / -4,40 / -6,20)
-        "FrontLeft": (1.385, 1.00, "Wheel", 0.0),       # 1re ligne : une paire jumelée de chaque côté
-        "FrontRight": (-1.385, 1.00, "Wheel", 0.0),
-        "RearLeft": (1.385, -2.60, "Axle", -1.385),     # 3e ligne entière
-        "RearRight": (-1.385, -6.20, "Axle", 1.385),    # 5e ligne entière
+        "FrontLeft": (1.385, 1.00, "Axle", -1.385),     # 1re ligne entière, roue physique à gauche
+        "FrontRight": (-1.385, -0.80, "Axle", 1.385),   # 2e ligne, à droite
+        "RearLeft": (1.385, -2.60, "Axle", -1.385),     # 3e ligne, à gauche
+        "RearRight": (-1.385, -4.40, "Axle", 1.385),    # 4e ligne, à droite
     },
 }
-TRACTOR_AXLES_Z = (3.12, -0.80, -2.20, -3.60)
+# Essieux animés (pièces du véhicule) : véhicule -> (modèle et fichier FBX, pièce, action, rayon, z) ; le modèle
+# est posé par la pièce au centre de l'essieu, x 0, y = rayon (convoi.ANIMES, m1070.Z_ANIME, m1000.Z_ANIME)
+ANIM = {"tracteur": ("KV_ArmyTractorMidAxle", "KV_MidAxle", "KV_MidAxle_Roll", 0.62, -2.355),
+        "remorque": ("KV_ArmyLowboyTrailerLastAxle", "KV_LastAxle", "KV_LastAxle_Roll", 0.40, -6.20)}
+TRACTOR_AXLES_Z = (3.11, -0.83, -2.355, -3.88)
 TRAILER_AXLES_Z = (1.00, -0.80, -2.60, -4.40, -6.20)
 
 # ------------------------------------------------------------------ l'ancien convoi (M-994 + M-377, 0.2.0 à 0.5.x)
@@ -108,19 +114,24 @@ PHYS_HET = {
 
 # ------------------------------------------------------------------ boîtes attendues (fiche, docs/convoi.md)
 BOX = {
-    # x : rétroviseurs ; y : sol -> haut de l'échappement ; z : feux arrière -> pare-chocs avant (infos.json du 13/12)
-    "tracteur": ((-1.59, 1.59), (0.0, 3.70), (-4.56, 4.545)),
-    # x : moitié B en long ; y : sol -> haut de la moitié B ; z : rampes relevées -> avant du col
-    "remorque": ((-1.655, 1.655), (0.0, 3.77), (-8.62, 7.73)),
+    # x : rétroviseurs ; y : sol -> haut de l'échappement ; z : arrière du plancher -> pare-chocs avant (14/12/2026 :
+    # longueur 9,185 du mécanicien, échappement à 3,58)
+    "tracteur": ((-1.59, 1.59), (0.0, 3.58), (-4.844, 4.341)),
+    # x : moitié B en long ; y : sol -> haut des rampes relevées ; z : rampes -> avant du col (14/12/2026 : col
+    # du mécanicien, avant à 7,51 ; rampes en échelle penchées de 7°)
+    "remorque": ((-1.655, 1.655), (0.0, 3.39), (-8.32, 7.53)),
 }
 BOX_TOL = 0.03
 # budgets de triangles du modèle du jeu (style du jeu : quelques milliers au plus pour un gros véhicule)
+# 14/12/2026 : le chargement (convoi_chargement.py) remplace la cage et les chapeaux
 BUDGET = {"tracteur": {"caisse": 2400, "total": (0, 3000)},
-          "remorque": {"caisse_sans_moitie_B": 1500, "cage_et_chapeaux": 450, "total": (0, 3800)}}
+          "remorque": {"caisse_sans_moitie_B": 1500, "chargement": 300, "total": (0, 3800)}}
 
-# Noms des modèles (KV_Convoy.txt) -> fichiers media/models_X/vehicles/<nom>.fbx
-MODELES = ("KV_ArmyTractor", "KV_ArmyTractorWheel", "KV_ArmyTractorAxle",
-           "KV_ArmyLowboyTrailer", "KV_ArmyLowboyTrailerWheel", "KV_ArmyLowboyTrailerAxle")
+# Noms des modèles (KV_Convoy.txt) -> fichiers media/models_X/vehicles/<nom>.fbx : les caisses, les modèles de roue
+# que PHYS emploie (14/12/2026 : la remorque n'emploie plus « Wheel »), les essieux animés
+MODELES = ("KV_ArmyTractor", "KV_ArmyLowboyTrailer") + tuple(sorted(
+    {("KV_ArmyTractor" if k == "tracteur" else "KV_ArmyLowboyTrailer") + w[2] for k in PHYS for w in PHYS[k].values()}
+)) + tuple(a[0] for a in ANIM.values())
 
 
 def to_blender(p):
@@ -180,7 +191,9 @@ def controle_sources(quiet=False):
              ("m1070.PHYS", t.get("PHYS"), PHYS["tracteur"]),
              ("m1000.KINGPIN_Z", r.get("KINGPIN_Z"), KINGPIN_Z), ("m1000.KINGPIN_Y", r.get("KINGPIN_Y"), KINGPIN_Y),
              ("m1000.R", r.get("R"), TRAILER_R), ("m1000.Z_AXLES", r.get("Z_AXLES"), TRAILER_AXLES_Z),
-             ("m1000.PHYS", r.get("PHYS"), PHYS["remorque"]))
+             ("m1000.PHYS", r.get("PHYS"), PHYS["remorque"]),
+             ("m1070.Z_ANIME", t.get("Z_ANIME"), ANIM["tracteur"][4]),
+             ("m1000.Z_ANIME", r.get("Z_ANIME"), ANIM["remorque"][4]))
     for what, got, want in pairs:
         if got != want:
             say("  ❌ %s = %r, convoi_mesures dit %r" % (what, got, want)); ok = False
@@ -231,7 +244,25 @@ def controle(script=SCRIPT, quiet=False):
             mo = _nums(om.group(1))[0] if om else 0.0
             if not fm or fm.group(1) != want or abs(mo - mx) > 1e-6:
                 say("  ❌ %s pneu %s : modèle %s décalage %s, attendu %s %.2f" % (vname, wname, fm and fm.group(1), mo, want, mx)); ok = False
-    # les 6 modèles : mesh = vehicles/<nom> (le jeu cherche le fichier par son nom, sans extension)
+    # 14/12/2026 : essieux animés : le modèle animé (static = false), la pièce qui le pose au centre de l'essieu
+    # (x 0, y = rayon, z de l'essieu), ses animations sur l'action du FBX
+    for vname, key in (("KV_ArmyTractor", "tracteur"), ("KV_ArmyLowboyTrailer", "remorque")):
+        mname, part, act, r, z = ANIM[key]
+        mb = _block(src, "model", mname)
+        if mb is None or not re.search(r"static\s*=\s*false", mb, re.I):
+            say("  ❌ modèle %s absent ou pas « static = false »" % mname); ok = False
+        pb = _block(_block(src, "vehicle", vname) or "", "part", part)
+        if pb is None:
+            say("  ❌ %s : pièce %s absente" % (vname, part)); ok = False; continue
+        fm = re.search(r"file\s*=\s*(\w+)", pb)
+        om = re.search(r"offset\s*=\s*([-\d. ]+),", pb)
+        o = _nums(om.group(1)) if om else [0.0, 0.0, 0.0]
+        if not fm or fm.group(1) != mname or any(abs(a - b) > 1e-6 for a, b in zip(o, (0.0, r, z))):
+            say("  ❌ %s pièce %s : modèle %s en %s, attendu %s en (0, %.2f, %.3f)"
+                % (vname, part, fm and fm.group(1), o, mname, r, z)); ok = False
+        if not re.search(r"anim\s*=\s*%s\s*," % act, pb):
+            say("  ❌ %s pièce %s : aucune animation ne joue %s" % (vname, part, act)); ok = False
+    # les modèles : mesh = vehicles/<nom> (le jeu cherche le fichier par son nom, sans extension)
     for m in MODELES:
         found = re.search(r"mesh\s*=\s*vehicles/%s\s*," % re.escape(m), src)
         if not found:

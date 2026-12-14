@@ -11,5 +11,6 @@
     "KnoxVisitor.VisitorCore": "Núcleo do Visitante",
     "KnoxVisitor.HazmatSuitArmy": "Traje NBQ do Exército",
     "KnoxVisitor.RadioLog": "Diário do Operador de Rádio",
-    "KnoxVisitor.DistressBeacon": "Sinalizador de Socorro"
+    "KnoxVisitor.DistressBeacon": "Sinalizador de Socorro",
+    "KnoxVisitor.ConvoyAxle": "Eixo do exército (comboio)"
 }

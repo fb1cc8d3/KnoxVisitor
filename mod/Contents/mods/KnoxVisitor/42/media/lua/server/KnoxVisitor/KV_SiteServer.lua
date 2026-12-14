@@ -659,6 +659,28 @@ end
 
 S.erosionBatch = {}
 
+-- 0.6.0 : une épave du jeu (scripts *Burnt / *Smashed*, dossier burntAndSmashedVehicles) sur le passage ou sur la
+-- place du convoi est enlevée (BaseVehicle:permanentlyRemove) ; un véhicule intact (peut-être celui d'un joueur)
+-- reste, noté une seule fois dans le journal (S.wayNoted : un véhicule couvre plusieurs cases, et chaque case de
+-- sortie est vue deux fois, à sa construction puis avant la pose du convoi ; banc du 14/12/2026 : 36 lignes pour une
+-- seule voiture). Les épaves naissent au hasard au chargement : chaque monde a les siennes.
+S.wayNoted = {}
+function S.clearWreck(sq)
+    local v = sq:getVehicleContainer()
+    if v == nil or v:getModData().KV_site then return false end
+    local name = v:getScriptName() or ""
+    if name:find("Burnt", 1, true) or name:find("Smashed", 1, true) then
+        log("exit: wreck " .. name .. " removed at " .. sq:getX() .. "," .. sq:getY())
+        v:permanentlyRemove()
+        return true
+    end
+    if not S.wayNoted[v] then
+        S.wayNoted[v] = true
+        log("exit: vehicle " .. name .. " left on the convoy's way at " .. sq:getX() .. "," .. sq:getY())
+    end
+    return false
+end
+
 -- Construit une case du plan. Retourne vrai si la case a été traitée maintenant (faux : déjà faite).
 function S.processSquare(sq, op)
     local d = data()
@@ -689,6 +711,7 @@ function S.processSquare(sq, op)
     if op.bld then md.KV_bsq = true end
     local changing = op.floor ~= nil and op.floor.base ~= nil
     local free = clearSquare(sq, changing)
+    if op.exit then S.clearWreck(sq) end
     if op.floor and free and setFloor(floor, op.floor) then S.stats.floors = S.stats.floors + 1 end
     sq:disableErosion()
     table.insert(S.erosionBatch, sq:getX())
@@ -1046,7 +1069,15 @@ function S.runUnit(p, unit, d)
             log("convoy already there")
             return false
         end
+        -- 0.6.0 : les épaves du jeu sur la place et sur le passage partent avant la pose (S.clearWreck)
+        for _, op in pairs(p.squares) do
+            if op.exit then
+                local q = getCell():getGridSquare(op.x, op.y, p.z or 0)
+                if q then S.clearWreck(q) end
+            end
+        end
         for _, sq in ipairs(squares) do
+            S.clearWreck(sq)
             if sq:getVehicleContainer() then
                 log("convoy: a vehicle is already there")
                 return false
@@ -1082,6 +1113,9 @@ function S.runUnit(p, unit, d)
         local center = getCell():getGridSquare(unit.x, unit.y, unit.z or 0)
         local v = addVehicleDebug(unit.script, IsoDirections[unit.dir] or IsoDirections.N, nil, center)
         if v then
+            -- 0.6.0 : cap exact pour le barrage (addVehicleDebug ajoute +-0,2 radian au hasard : jusqu'à ~0,5 case de
+            -- moins entre la voiture de police et le convoi à A)
+            if unit.rb and S.HEADINGS[unit.dir] then v:setAngles(0, S.HEADINGS[unit.dir][4], 0) end
             v:getModData().KV_site = true
             S.stats.vehicles = (S.stats.vehicles or 0) + 1
         end
@@ -1181,12 +1215,28 @@ S.CONVOY = {
     prop = "truckV1",                           -- l'accessoire statique de la 0.1.0 (repli)
     gap = 9,              -- cases entre l'origine du tracteur et celle de la remorque : sellette z -2,05 + pivot z +6,95
                           -- (0.6.0, M1070 + M1000 ; 5 jusqu'à la 0.5)
-    front = 4.545,        -- de l'origine du tracteur à son avant (pare-chocs), en cases (3,34 jusqu'à la 0.5)
+    front = 4.341,        -- de l'origine du tracteur à son avant (pare-chocs), en cases (3,34 jusqu'à la 0.5 ; 4,545
+                          -- avant les cotes du M1070A0 du 14/12/2026 : math.ceil donne toujours 5, même place)
     hitch = "trailer",    -- attache du tracteur (sellette) et de la remorque (pivot)
     fuel = { 10, 25 },    -- essence du tracteur, en % du réservoir
     battery = { 55, 80 }, -- charge de la batterie, en %
     condition = { 55, 80 }, -- état des pièces, en %
-    rust = { 20, 40 },    -- rouille, en %
+    -- rouille, en % (0.6.0 : 5 à 15 au lieu de 20 à 40 ; Veh_Rust du jeu tombe au hasard sur nos uv : à 40 %, 3 à 4 %
+    -- de l'atlas change de plus de 12/255, taches brunes sur la moitié B ; à 15 %, au plus 0,3 %)
+    rust = { 5, 15 },
+    -- 0.6.0 : les trois peintures (choix du joueur du 14/12/2026). Rang - 1 = index de skin (0, 1, 2) dans
+    -- KV_Convoy.txt, même ordre pour les deux véhicules ; 0 = la texture d'avant (convois déjà posés).
+    liveries = { "otan", "vert", "sable" },
+    -- 0.6.0 : le chargement, de vrais objets du jeu dans le coffre de la remorque (part TrailerTrunk de KV_Convoy.txt,
+    -- capacité 100) : { type, nombre, inside = { { type, nombre } } pour remplir un sac ou une boîte }. Poids environ
+    -- 46 : générateur 40, deux boîtes de munitions 2 x (1 + 0,6), mallette 1 + clé 1 + tournevis 0,5.
+    cargoPart = "TrailerTrunk",
+    cargo = {
+        { "Base.Generator", 1 },
+        { "Base.Bag_AmmoBox_308", 2, inside = { { "Base.308Box", 1 } } },
+        { "Base.Bag_ProtectiveCaseMilitary_Tools", 1, inside = { { "Base.Wrench", 1 }, { "Base.Screwdriver", 1 } } },
+    },
+    generatorFuel = { 0, 3 },   -- carburant du générateur (le jeu : 10 au plus, IsoGenerator.MaximumGeneratorFuel)
 }
 -- Sens de marche -> { dx, dy, direction donnée à addVehicleDebug, angle exact pour setAngles (degrés) }.
 -- addVehicleDebug tourne le véhicule de IsoDirections.toAngle() + pi, plus un écart au hasard de +-0,2 radian
@@ -1319,6 +1369,80 @@ function S.prepareConvoyVehicle(v, isTractor)
     v:transmitRust()
 end
 
+-- 0.6.0 : la peinture du convoi, tirée une fois pour les deux véhicules (rang 0 à 2 de S.CONVOY.liveries).
+function S.pickLivery()
+    return ZombRand(#S.CONVOY.liveries)
+end
+
+-- Donne la peinture `index` (skin de KV_Convoy.txt) au véhicule, comme le jeu (VehicleCommands.lua, setSkinIndex :
+-- setSkinIndex puis transmitSkinIndex sur le serveur) ; dans le même tick que la création, l'index part aussi avec le
+-- paquet complet du véhicule. updateSkin refait le modèle dans ce jeu (solo, partie hébergée) ; un serveur dédié ne
+-- dessine rien. Sans cela, chaque véhicule garderait la peinture tirée au hasard à sa création. Renvoie le nom.
+function S.applyLivery(v, index)
+    if v == nil or index == nil then return nil end
+    local n = v:getSkinCount()
+    if n <= 0 then return nil end
+    if index < 0 or index >= n then index = 0 end         -- peinture inconnue de ce script : la première
+    v:setSkinIndex(index)
+    v:transmitSkinIndex()
+    if not isServer() then pcall(function() v:updateSkin() end) end
+    local name = S.CONVOY.liveries[index + 1]
+    v:getModData().KV_livery = name        -- même tick que la création : part avec le véhicule
+    return name
+end
+
+-- Un objet du chargement (et ce qu'il contient s'il en a), à l'état de la pose.
+local function cargoItem(fullType, inside)
+    local item = instanceItem(fullType)
+    if item == nil then
+        log("convoy: cargo item not found: " .. tostring(fullType))
+        return nil
+    end
+    if fullType == "Base.Generator" then
+        item:setCondition(between(S.CONVOY.condition))
+        item:getModData().fuel = between(S.CONVOY.generatorFuel)   -- lu par IsoGenerator.setInfoFromItem une fois posé
+    end
+    if inside ~= nil and instanceof(item, "InventoryContainer") then
+        local bag = item:getItemContainer()
+        for _, e in ipairs(inside) do
+            for _ = 1, e[2] do
+                local sub = instanceItem(e[1])
+                -- pz-modkit: ignore item-not-sent (dans une boîte pas encore posée : le contenu part avec elle)
+                if sub ~= nil then bag:AddItem(sub) end
+            end
+        end
+    end
+    return item
+end
+
+-- 0.6.0 : remplit le coffre de la remorque avec le chargement (S.CONVOY.cargo), sur le serveur ou en solo, dans le
+-- même tick que la création. Pas de sendAddItemToContainer : la remorque neuve part ensuite chez les joueurs avec son
+-- coffre (paquet complet du véhicule) ; envoyé objet par objet dans ce tick, chaque objet arrivait avant le véhicule
+-- (banc du 14/12/2026 : « sendItemsToContainer: invalid vehicle id », une ligne par objet, coffre quand même complet,
+-- mêmes ids). Le contenu d'une boîte part avec elle. Renvoie le nombre d'objets mis (0 si le coffre manque : scripts
+-- d'avant la 0.6.0).
+function S.fillConvoyCargo(trailer)
+    local C = S.CONVOY
+    local part = trailer ~= nil and trailer:getPartById(C.cargoPart) or nil
+    local cont = part ~= nil and part:getItemContainer() or nil
+    if cont == nil then
+        log("convoy: no cargo container (" .. C.cargoPart .. ") on the trailer")
+        return 0
+    end
+    local n = 0
+    for _, e in ipairs(C.cargo) do
+        for _ = 1, e[2] do
+            local item = cargoItem(e[1], e.inside)
+            if item ~= nil then
+                -- pz-modkit: ignore item-not-sent (remorque neuve : le coffre part avec elle, voir plus haut)
+                cont:AddItem(item)
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
+
 -- Attelage par le serveur, sans joueur : seulement si le jeu dit que c'est possible (BaseVehicle.canAttachTrailer :
 -- attaches à moins d'1 case, véhicules alignés, aucun déjà attelé). addPointConstraint(nil, ...) : sans joueur, le jeu
 -- ne compare pas sa distance aux véhicules (@5-77, qui n'aurait de toute façon écrit qu'un avertissement « attached
@@ -1367,23 +1491,31 @@ function S.placeConvoy(fx, fy, z, heading, only)
             return "failed"
         end
         S.prepareConvoyVehicle(alone, only == "tractor")
+        local aloneLivery = S.applyLivery(alone, S.pickLivery())
+        local aloneCargo = only == "trailer" and S.fillConvoyCargo(alone) or 0
         if only == "tractor" then S.debugHotwire(alone) end
         S.stats.vehicles = (S.stats.vehicles or 0) + 1
-        log(string.format("convoy: %s alone at %d,%d heading %s", only, L[only][1], L[only][2], heading))
+        log(string.format("convoy: %s alone at %d,%d heading %s, livery %s, cargo %d", only, L[only][1], L[only][2],
+            heading, tostring(aloneLivery), aloneCargo))
         return only .. " alone"
     end
+    -- 0.6.0 : une seule peinture pour les deux véhicules
+    local livery = S.pickLivery()
     local trailer = S.spawnConvoyVehicle(trailerScript, L.trailer[1], L.trailer[2], z, L.h)
     if not trailer then
         log("convoy: trailer not placed")
         return "failed"
     end
     S.prepareConvoyVehicle(trailer, false)
+    local liveryName = S.applyLivery(trailer, livery)
+    local cargo = S.fillConvoyCargo(trailer)
     local tractor = S.spawnConvoyVehicle(S.CONVOY.tractor, L.tractor[1], L.tractor[2], z, L.h)
     if not tractor then
         log("convoy: tractor not placed, the trailer stays alone")
         return "trailer"
     end
     S.prepareConvoyVehicle(tractor, true)
+    S.applyLivery(tractor, livery)
     S.stats.vehicles = (S.stats.vehicles or 0) + 2
     local hitched = S.hitchConvoy(tractor, trailer)
     if S.placingDebug then S.debugHotwire(tractor) end
@@ -1391,8 +1523,9 @@ function S.placeConvoy(fx, fy, z, heading, only)
     -- la portière du tracteur (ISOpenVehicleDoor.complete n'ouvre qu'une porte non verrouillée, sans message) : les
     -- portes sont déverrouillées de nouveau APRÈS l'attelage, et le journal de debug dit leur état (KV_ConvoyDrive.lua).
     S.unlockCabDoors(tractor)
-    log(string.format("convoy: tractor at %d,%d and trailer at %d,%d heading %s, %s", L.tractor[1], L.tractor[2],
-        L.trailer[1], L.trailer[2], heading, hitched and "hitched" or "not hitched"))
+    log(string.format("convoy: tractor at %d,%d and trailer at %d,%d heading %s, %s, livery %s, cargo %d",
+        L.tractor[1], L.tractor[2], L.trailer[1], L.trailer[2], heading, hitched and "hitched" or "not hitched",
+        tostring(liveryName), cargo))
     return hitched and "hitched" or "unhitched"
 end
 

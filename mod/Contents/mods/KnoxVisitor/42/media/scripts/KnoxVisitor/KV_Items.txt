@@ -106,4 +106,18 @@ module KnoxVisitor
         Tooltip = Tooltip_KV_VisitorRayCharge,
         WorldStaticModel = KnoxVisitor.VisitorRayCharge,
     }
+
+    /* 0.6.0 : l'essieu sans roue physique du convoi (pièces KV_MidAxle du tracteur et KV_LastAxle de la remorque,
+       KV_Convoy.txt). Le jeu ne dessine le modèle d'une pièce de véhicule que si un objet y est installé (vu au banc
+       le 14/12/2026 : pièce sans objet = rien à l'écran, même après setModelVisible ; avec un objet, l'essieu se
+       voit et tourne). Jamais donné au joueur : la pièce est cachée (category = nodisplay), sans table uninstall. */
+    item ConvoyAxle
+    {
+        DisplayCategory = VehicleMaintenance,
+        ItemType = base:normal,
+        Weight = 60.0,
+        Icon = CarSuspension,
+        ConditionMax = 100,
+        WorldStaticModel = Suspension,
+    }
 }

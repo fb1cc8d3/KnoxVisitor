@@ -28,18 +28,22 @@ def set_style(style, peinture=None):
 
 
 # ------------------------------------------------------------------ roues (axe X, centrées sur l'origine)
-def tire(g, xc, w, r, outer=(1, -1), rim=True, n_lo=16, M=None):
+def tire(g, xc, w, r, outer=(1, -1), rim=True, n_lo=16, M=None, rim_k=0.66, rim_mat="od", hub_mat="od2"):
     """Un pneu d'axe X centré en x = xc. outer : flancs visibles (+1 = côté +X). Modèle détaillé : pneu arrondi,
-    sculptures, jante creuse, moyeu, écrous."""
+    sculptures, jante creuse, moyeu, écrous.
+    14/12/2026 : rim_k = rayon de la jante / rayon du pneu (0,66 : les roues d'avant, inchangées ; le M1070 a de petites
+    jantes dans de gros pneus 16.00 R20 : 0,46, photos r06, r08, m14) ; le flanc du pneu descend jusqu'à la jante.
+    rim_mat, hub_mat : matières de la jante et du moyeu (« jante » : teinte neutre des trois livrées)."""
     T = M or (lambda p: p)
     if not g.hi:
         P = g.cyl(T((xc - w / 2, 0, 0)), T((xc + w / 2, 0, 0)), r, "pneu", n=n_lo,
-                  caps=(-1 in outer, 1 in outer), cap_mat="od", phase=0.5)
+                  caps=(-1 in outer, 1 in outer), cap_mat=rim_mat, phase=0.5)
         return P
     n = 36
+    kf = rim_k + 0.04           # bas du flanc plat du pneu (0,70 avec la jante de 0,66)
     # bande de roulement et épaules (tour du profil)
-    prof = [(-w / 2, r * 0.70), (-w / 2, r * 0.86), (-w / 2 + 0.02, r * 0.965), (-w / 2 + 0.05, r), (w / 2 - 0.05, r),
-            (w / 2 - 0.02, r * 0.965), (w / 2, r * 0.86), (w / 2, r * 0.70)]
+    prof = [(-w / 2, r * kf), (-w / 2, r * 0.86), (-w / 2 + 0.02, r * 0.965), (-w / 2 + 0.05, r), (w / 2 - 0.05, r),
+            (w / 2 - 0.02, r * 0.965), (w / 2, r * 0.86), (w / 2, r * kf)]
     P = g.part(0.0)
     for i in range(n):
         a0 = 2 * math.pi * i / n; a1 = 2 * math.pi * (i + 1) / n
@@ -63,9 +67,9 @@ def tire(g, xc, w, r, outer=(1, -1), rim=True, n_lo=16, M=None):
     for s in outer:
         xf = xc + s * w / 2
         # flanc (anneau) puis jante creuse, moyeu, écrous
-        disc(g, T, xf - s * 0.005, r * 0.70, r * 0.66, s, "pneu")
-        disc(g, T, xf - s * 0.035, r * 0.66, 0.0, s, "od")
-        g.cyl(T((xf - s * 0.035, 0, 0)), T((xf + s * 0.005, 0, 0)), r * 0.24, "od2", n=16, caps=(False, True) if s > 0 else (True, False))
+        disc(g, T, xf - s * 0.005, r * kf, r * rim_k, s, "pneu")
+        disc(g, T, xf - s * 0.035, r * rim_k, 0.0, s, rim_mat)
+        g.cyl(T((xf - s * 0.035, 0, 0)), T((xf + s * 0.005, 0, 0)), r * 0.24, hub_mat, n=16, caps=(False, True) if s > 0 else (True, False))
         g.cyl(T((xf + s * 0.005, 0, 0)), T((xf + s * 0.02, 0, 0)), r * 0.10, "acier2", n=12, caps=(False, True) if s > 0 else (True, False))
         for k in range(8):
             a = 2 * math.pi * k / 8
@@ -73,7 +77,7 @@ def tire(g, xc, w, r, outer=(1, -1), rim=True, n_lo=16, M=None):
             g.cyl(T((xf - s * 0.005, c[0], c[1])), T((xf + s * 0.012, c[0], c[1])), 0.014, "acier2", n=6,
                   caps=(False, True) if s > 0 else (True, False))
         # bord de jante
-        ring(g, T, xf - s * 0.03, r * 0.66, r * 0.62, s)
+        ring(g, T, xf - s * 0.03, r * rim_k, r * (rim_k - 0.04), s, rim_mat)
     return P
 
 
@@ -93,7 +97,7 @@ def disc(g, T, x, r0, r1, s, mat, n=36):
         g.face(P, q, sub3(T((x + s, 0, 0)), T((x, 0, 0))), mat)
 
 
-def ring(g, T, x, r0, r1, s, n=36):
+def ring(g, T, x, r0, r1, s, mat="od", n=36):
     """Lèvre de jante : petit anneau en relief."""
     P = g.part(0.0)
     for i in range(n):
@@ -103,7 +107,7 @@ def ring(g, T, x, r0, r1, s, n=36):
                  T((xb, rb * math.sin(a1), rb * math.cos(a1))), T((xa, ra * math.sin(a1), ra * math.cos(a1)))]
             am = (a0 + a1) / 2
             out = (s * 0.3, math.sin(am), math.cos(am))
-            g.face(P, q, sub3(T(out), T((0, 0, 0))), "od")
+            g.face(P, q, sub3(T(out), T((0, 0, 0))), mat)
 
 
 def build_wheel(g):

@@ -439,7 +439,7 @@ P.apportion = apportion
 ---------------------------------------------------------------------------------------------------
 -- Le poste en coordonnées du plan (miroir u -> -u si besoin) : rectangles nettoyés, sols, objets, bords (grillage,
 -- murs de la baraque), zones, camion.
-function P.postLayer(post, mirror)
+function P.postLayer(post, mirror, spotId)
     local function mu(u) if mirror then return -u end return u end
     local function mrect(u, w) if mirror then return -(u + w - 1) end return u end
     local function mface(f) if not mirror then return f end if f == "E" then return "W" elseif f == "W" then return "E" end return f end
@@ -507,6 +507,10 @@ function P.postLayer(post, mirror)
     end
     local t = post.truck
     local d = DIR[t.heading] or DIR.S
+    -- 0.6.0 (sortie du convoi) : la place décalée à un endroit (truck.shift = { du, dv }, avant le miroir)
+    local shift = (spotId and t.shift and t.shift[spotId]) or { 0, 0 }
+    t = { prop = t.prop, front = { t.front[1] + shift[1], t.front[2] + shift[2] }, heading = t.heading, length = t.length,
+          width = t.width }
     -- front = point du milieu du pare-chocs avant ; la case u couvre [u, u + 1[ (bases_def.py : centre de case en
     -- u + 0,5). La case du pare-chocs est une demi-case en arrière de ce point ; en miroir, la case u devient -u.
     -- u (milieu du camion), comme frontU : la case u devient -u en miroir. away : le côté du bas-côté où il est garé
@@ -1107,6 +1111,96 @@ local function stepConvoy(B)
     end
 end
 
+-- Étape 5b de P.build (0.6.0, essai du routier du 14/12/2026) : la sortie du convoi, en véhicules seulement. Le convoi
+-- (22 cases) est posé cap vers la route, sans manœuvre (décision du joueur du 13/12/2026) ; il va tout droit puis
+-- tourne. Ses cases de passage sont nettoyées (arbres du monde et de la carte, herbes hautes : S.processSquare) et
+-- marquées op.exit = vrai (P.EXIT : tailles) ; le barrage (KV_SiteRoadblock.lua) les tient pour prises. Balayage
+-- vérifié par dev/test_site.lua (« sortie du convoi ») : tracteur et remorque, rayons 6,5 (le plus serré, en jeu) à 12.
+-- Repère du raccord, comme le barrage : a = cases depuis la route vers le site (a = 0 : la case du raccord, déjà sur
+-- la chaussée), l = de côté (l > 0 : à gauche en regardant le site depuis la route). La bande de la piste (|l| <= 2 sur
+-- son premier segment, cônes du barrage) est nettoyée sans marque.
+--   1. Cap vers la route (A à H) : couloir dans le prolongement de la place jusqu'à 9 cases au-delà du bord de la route
+--      (route de 5 à 8 cases ; le tracteur déborde de l'autre côté d'une route étroite en tournant), plus une colonne
+--      du côté du virage (5 cases) et une colonne nettoyée sans marque du côté de la piste ; puis le coin intérieur du
+--      virage, 22 colonnes à partir de celle-là, de a = -9 à 12 (la remorque coupe le virage, pliage de 57 degrés au
+--      rayon 6,5 ; sur une route de 5 cases, elle reste au bord jusqu'à 27 cases de côté) ; enfin la bande que balaie la
+--      queue de la remorque (6 cases derrière son essieu) du côté opposé au virage : 2 colonnes le long de la place, de
+--      a = 1 à 22. Le virage se fait du côté de la place (loin de la piste et du poste).
+--   2. Cap en travers de la piste (I : la piste tourne en diagonale devant le pare-chocs) : couloir tout droit jusqu'à 5
+--      cases au-delà de l'axe du premier segment, 2 colonnes à côté de la place (l'arrière du tracteur et la queue de la
+--      remorque débordent en tournant), le coin du virage vers le raccord (22 rangées, de 10 cases en arrière du
+--      pare-chocs jusqu'à l'axe) ; le convoi suit ensuite la piste (la remorque coupe d'abord vers son côté : 2 colonnes,
+--      l = 3 et 4) et tourne à gauche sur le chemin de terre : coin de l'embouchure (l = 3 à 34, le chemin tourne vers le
+--      nord-ouest 25 cases plus loin) et les cases du chemin devant la bouche.
+-- plan.exit = { case = 1 | 2, side = côté (l) par où il rejoint la route : 1 = son côté, 2 = le côté opposé à celui
+-- d'où il vient ; le barrage met ses murets, barrières et véhicules de l'autre côté, keep = cases marquées }.
+P.EXIT = { beyond = 9, corner = 22, cornerFrom = 12, swing = 22, past = 5, back = 10, mouth = 34 }
+local function stepExit(B)
+    local plan, route, squares, at = B.plan, B.route, B.squares, B.at
+    if plan.truck ~= "vehicles" then return end
+    local unit = nil
+    for _, u in ipairs(plan.units) do if u.kind == "convoy" then unit = u end end
+    local road = route.road
+    if unit == nil or road == nil or #road < 2 then return end
+    local jx, jy = road[1][1], road[1][2]
+    local tx, ty = road[2][1] - jx, road[2][2] - jy
+    tx = (tx > 0 and 1) or (tx < 0 and -1) or 0
+    ty = (ty > 0 and 1) or (ty < 0 and -1) or 0
+    if tx ~= 0 and ty ~= 0 then return end                  -- premier segment en diagonale : pas de repère
+    local nx, ny = -ty, tx
+    local a0, a1, l0, l1 = math.huge, -math.huge, math.huge, -math.huge
+    for _, k in ipairs(unit.keys) do
+        local op = squares[k]
+        local dx, dy = op.x - jx, op.y - jy
+        local a, l = dx * tx + dy * ty, dx * nx + dy * ny
+        a0, a1, l0, l1 = math.min(a0, a), math.max(a1, a), math.min(l0, l), math.max(l1, l)
+    end
+    local h = DIR[unit.heading]
+    local ha, hl = h[1] * tx + h[2] * ty, h[1] * nx + h[2] * ny
+    local s = (l0 + l1 > 0) and 1 or -1                     -- côté de la place
+    local E = P.EXIT
+    local ex = { case = 0, side = 0, keep = 0 }
+    local seg = math.abs(road[2][1] - jx) + math.abs(road[2][2] - jy)
+    local function mark(aa, ll, keep)
+        local x, y = jx + tx * aa + nx * ll, jy + ty * aa + ny * ll
+        local op = at(x, y)
+        if op.reserved == "convoy" then return end
+        if aa >= 0 and aa <= seg and math.abs(ll) <= 2 then keep = false end   -- la piste et ses bas-côtés : cônes
+        op.clear = true
+        if keep and not op.exit then
+            op.exit = true
+            ex.keep = ex.keep + 1
+        end
+    end
+    local function rect(ra0, ra1, rl0, rl1, keep)
+        for aa = math.min(ra0, ra1), math.max(ra0, ra1) do
+            for ll = math.min(rl0, rl1), math.max(rl0, rl1) do mark(aa, ll, keep) end
+        end
+    end
+    local inner, outer = (s > 0) and l0 or l1, (s > 0) and l1 or l0   -- colonne côté piste, colonne côté virage
+    if ha == -1 then
+        ex.case, ex.side = 1, s
+        rect(-E.beyond, a0 - 1, l0, l1, true)
+        rect(-E.beyond, a0 - 1, outer + s, outer + s, true)
+        rect(-E.beyond, a0 - 1, inner - s, inner - s, false)
+        rect(1, E.swing, inner - s, inner - 2 * s, true)
+        rect(-E.beyond, E.cornerFrom, outer + s, outer + E.corner * s, true)
+    elseif ha == 0 and hl == -s then
+        ex.case, ex.side = 2, -s
+        local front = (s > 0) and l0 or l1                  -- rangée du pare-chocs
+        rect(a0, a1, front - s, -s * E.past, true)
+        rect(a0 - 1, a0 - 1, front + s * E.back, -s * E.past, true)
+        rect(a1 + 1, a1 + 2, (s > 0) and l1 or l0, -s * E.past, true)   -- l'arrière du tracteur et la queue débordent
+        rect(a0 - 2, a0 - 1 - E.corner, front + s * E.back, -s * E.past, true)
+        rect(1, a0 - 2, s * 3, s * 4, true)
+        rect(-E.beyond, E.cornerFrom, -s * 3, -s * E.mouth, true)
+        rect(-E.beyond, 0, -2, 2, true)
+    else
+        return
+    end
+    plan.exit = ex
+end
+
 -- Étape 5 de P.build (fin) : véhicules du plan et cases possibles de la caisse K-7.
 local function stepUnits(B)
     local plan, options, layout, route, post, squares = B.plan, B.options, B.layout, B.route, B.post, B.squares
@@ -1621,7 +1715,7 @@ function P.build(spotId, size, zombieTotal, options)
     -- 2b. le poste (taille L)
     local post = nil
     if options.post and Site.POST then
-        post = P.postLayer(Site.POST, P.POST_MIRROR[spotId] == true)
+        post = P.postLayer(Site.POST, P.POST_MIRROR[spotId] == true, spotId)
         plan.post = { mirror = P.POST_MIRROR[spotId] == true }
         for _, r in ipairs(post.clear) do
             for u = r[1], r[3] do
@@ -1666,6 +1760,7 @@ function P.build(spotId, size, zombieTotal, options)
     stepCraterFloors(B)  -- 4b
     stepReserved(B)      -- 5
     stepConvoy(B)
+    stepExit(B)          -- 5b : la sortie du convoi (0.6.0)
     if P.stepBuildings then P.stepBuildings(B) end   -- 5c : guérite et mirador (KV_SiteBuildings.lua, 0.1.3)
     stepUnits(B)
     stepObjects(B)       -- 6

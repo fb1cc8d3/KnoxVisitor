@@ -2,6 +2,143 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.6.0 — en préparation, pas publiée (le convoi refait : un vrai M1070 et sa semi-remorque M1000)
+
+L'ancien convoi (« M-994 » et « M-377 ») était inventé. Il est remplacé par le tracteur porte-char de l'armée
+américaine en 1993, l'Oshkosh **M1070**, attelé à sa semi-remorque porte-char **M1000**. Les deux sont modelés d'après
+30 photos de Wikimedia Commons et les cotes des manuels techniques de l'armée ([sources](docs/sources.md)). Le convoi
+porte toujours la moitié B de la soucoupe, posée en long. Le travail a été fait par une équipe : un designer (écarts
+aux photos), un mécanicien (cotes, physique, peintures, chargement), un modélisateur 3D et un routier (sortie du site
+et essais de conduite au banc). Choix du joueur : le M1070 version B, la M1000 version B, la moitié B en long, le
+chargement A, les trois peintures ; la cage, les chapeaux et la roue de secours du col de cygne retirés.
+
+Les convois déjà posés dans un monde gardent leur place, mais prennent les nouveaux modèles et la peinture OTAN. Les
+sites pas encore construits reçoivent le nouveau convoi.
+
+### Ce qui change pour les joueurs
+
+- **Un vrai M1070** :
+  - nez étroit et calandre haute, ailes en tablette, visière avec feux orange, gyrophare ;
+  - deux treuils derrière la cabine, plaque « OVERSIZE LOAD » ;
+  - gros pneus à petites jantes, 4 essieux.
+- **Une vraie M1000** :
+  - col de cygne étroit qui monte vers l'arrière, avec marches et rambarde ;
+  - plateau de 10,6 m sur 5 lignes de roues ;
+  - rampes en échelle relevées, planches rayées et fanions à l'arrière.
+- **Tous les essieux tournent** : le troisième essieu du tracteur et la cinquième ligne de la remorque restaient
+  immobiles (vidéo du joueur : « la roue du milieu ne fonctionne pas »). Ils tournent maintenant avec les autres, en
+  avant comme en arrière, chez tous les joueurs qui les voient.
+- **Trois peintures**, tirées au hasard pour chaque convoi, la même sur le tracteur et la remorque : camouflage OTAN,
+  vert armée et sable.
+- **Un vrai chargement** : à la place de la cage, 9 caisses de l'armée en gradins sur le plateau. Le coffre de la
+  remorque contient de vrais objets du jeu : un générateur (presque sans essence), deux boîtes de munitions .308 (une
+  boîte de cartouches dans chacune) et une mallette militaire (clé à molette et tournevis).
+- **L'histoire** : les trois petits passagers ne mettent plus de chapeaux, et la cage du camion n'existe plus. Ils
+  sont « sous garde, sur le camion », puis ils « ont disparu ». Cela change le rapport du poste Juliette, le carnet du
+  visiteur et le cahier radio, dans les 8 langues.
+- **Un convoi lourd** : environ 20 cases de long et 3,3 de large ; pointe à 50 km/h. Avant, il accélérait deux fois
+  plus vite qu'un pick-up (0 à 50 km/h en 4,3 s) ; le moteur et la masse sont refaits pour qu'il soit plus lent qu'un
+  pick-up (prévu : 10 à 13 s, pas encore chronométré au volant).
+- **Atteler et dételer** marchent par le menu du jeu, depuis le tracteur comme depuis la remorque : le personnage va
+  à pied à côté de la sellette. Avant, le jeu répondait « Impossible de se frayer un chemin vers la remorque ».
+  Dételée, la remorque reste à plat sur ses roues.
+- **Virages serrés** :
+  - l'alerte de pliage vient dès 50° ;
+  - au-delà de 75° en marche avant (60° en marche arrière), les freins se serrent : le demi-tour ne décroche plus la
+    remorque.
+- **Marche arrière** : attelé, elle est tenue à environ 10 km/h (la remorque se mettait en travers).
+- **Sortie du site** : à la construction, le passage du convoi vers la route est dégagé (arbres, végétation, épaves
+  brûlées ou écrasées) ; une voiture intacte, peut-être celle d'un joueur, reste là. Le barrage de police est posé du
+  côté extérieur du virage. La place du convoi est décalée à A (2 cases au nord) et à C (5 cases à l'ouest).
+- **Moins de rouille** à la pose : 5 à 15 % au lieu de 20 à 40 % (le jeu tachait le convoi et la soucoupe au hasard).
+
+### Technique
+
+- `dev/blender/m1070.py`, `m1000.py` : refaits avec les cotes des manuels techniques.
+  - Tracteur : 9,185 m, essieux à z 3,11 / −0,83 / −2,355 / −3,88, voie 2,08.
+  - Remorque : col de 1,22 m de large, dessus de 2,05 à 2,60 m, charnière à 3,28 m du pivot.
+  - Sellette et pivot inchangés : 9 cases entre eux.
+- Nouveau `dev/blender/convoi_chargement.py` : `convoi.py --chargement=A|B|C|non`.
+- `dev/blender/convoi_livrees.py` : `convoi.py --livrees=otan,vert,sable`. Une seule cuisson des passes, puis trois
+  peintures. Les îles des roues sont identiques dans les trois, car les roues lisent toujours la texture 0.
+- Atlas carrés de 1024 pour le tracteur et pour la remorque, avec la moitié B dans le coin haut droit.
+- `KV_Convoy.txt` :
+  - cotes du tracteur et 3 blocs `skin` par véhicule (0 = OTAN, nom de texture d'avant : les convois déjà posés
+    gardent leur index) ;
+  - coffre `TrailerTrunk` (capacité 100) ;
+  - moteur 3 600, freins 80, vitesse de pointe 50, tracteur de masse 1 200, remorque de masse 500 ;
+  - essieux animés : pièces `KV_MidAxle` (tracteur) et `KV_LastAxle` (remorque), modèle à squelette au shader
+    `vehicle`, animations `Roll1` à `Roll14` et `Back1` à `Back8`, objet `KnoxVisitor.ConvoyAxle` (nouveau, dans
+    `KV_Items.txt`, nom traduit dans les 9 langues), `specificItem = false`.
+- Essieux animés, trois conditions trouvées au banc le 14/12/2026 (sans l'une d'elles, l'essieu reste invisible ou la
+  pose plante) :
+  - le modèle d'une pièce n'est dessiné qu'avec un objet installé : `KV_ConvoyAxlePart.lua` (nouveau, `shared/`)
+    le pose à la création et au chargement du véhicule, sur le serveur ou en solo, puis le transmet ;
+  - un modèle à squelette au shader `vehiclewheel` n'est pas dessiné : shader `vehicle`, comme les portières animées du
+    jeu ;
+  - sans `specificItem = false`, le jeu cherche « KnoxVisitor.ConvoyAxle2 » (le nom suivi du `mechanicType`) et
+    `VehicleUtils.createPartInventoryItem` plante (`Vehicles.lua:1180`).
+- `KV_ConvoyAxle.lua` (nouveau, `client/`) : choisit le palier d'animation d'après la vitesse, environ 6 fois par
+  seconde, dans chaque jeu (le jeu ne transmet pas les animations des pièces) ; vitesse estimée par le déplacement pour
+  un véhicule conduit par un autre joueur et pour la remorque (leur vitesse se lit 0).
+- `KV_SiteServer.lua` :
+  - `pickLivery` / `applyLivery` (`setSkinIndex` puis `transmitSkinIndex`, nom dans `modData.KV_livery`) ;
+  - remplissage du coffre (`S.fillConvoyCargo`), **sans** `sendAddItemToContainer` : le coffre part avec le paquet
+    complet de la remorque neuve ; envoyés objet par objet dans la même image, les objets arrivaient chez les joueurs
+    avant la remorque (« sendItemsToContainer: invalid vehicle id », une fois par objet) ;
+  - `S.clearWreck` : épaves du jeu (`Burnt`, `Smashed`) enlevées sur la place du convoi et sur son passage ; un
+    véhicule intact est laissé et noté **une fois** dans le journal (`S.wayNoted` ; 36 lignes pour une seule voiture
+    au banc) ;
+  - `rust = { 5, 15 }` ; `front = 4.341`.
+- `KV_ConvoyHitch.lua` : `walkToTrailer` est enveloppé, et le joueur va à côté de la sellette, sur une case libre. La
+  distance est celle du jeu : `ISDetachTrailerFromVehicle:perform` refuse au-delà de 4, mesurés par `DistTo(x, y)`,
+  qui depuis Lua additionne les écarts en x et en y aux cases entières. Une place à 2,34 cases en vrai valait 4,30
+  pour le jeu : le dételage échouait sans un mot (partie hébergée). Places choisies à 3,7 au plus, mesurées ainsi.
+- `KV_ConvoyWarn.lua` : alerte à 50°, butée douce à 75° / 60°, limiteur de marche arrière (freins serrés au-delà de
+  10 km/h, relâchés sous 8).
+- `KV_SitePlan.lua` : étape « sortie du convoi » (couloir de 5 cases, coin intérieur, bande de la queue ; cas du site
+  I, en travers de la piste). `KV_SitePost.lua` : places du convoi décalées à A et C. `KV_SiteRoadblock.lua` : barrage
+  du côté extérieur du virage.
+- Traductions : M-994 / M-377 → M1070 / M1000 (`IG_UI`, 9 langues). Textes sans chapeaux ni cage (`Print_Text`, 8
+  langues). `docs/histoire.md`.
+- `dev/check_vehicles.py` : règle 11 (modèle d'une pièce : shader `vehicle`, `itemType`, `specificItem = false` avec un
+  `mechanicType`) ; règle 8 : un modèle à squelette au shader `vehiclewheel` est une erreur.
+- Documentation : README (anglais et français), page Workshop (texte seulement, rien d'envoyé), `docs/convoi.md`
+  (section « La refonte de la 0.6.0 », « Le convoi en jeu » réécrit), `het.md`, `technique.md`, `sources.md`,
+  `essais.md`, `developper.md`.
+- Bancs hors jeu (14/12/2026, après toutes les corrections) : `test_axle.lua` (nouveau) 13 cas, 39 mutations sur 39
+  tuées ; `test_convoi.lua` 12 cas ; `test_hitch.lua` 10 cas, 19 mutations sur 19 ; `test_site.lua` 53 cas (passage
+  complet des mutations : <résultat>) ; `test_balise.lua` 1 429 / 0 ; `test_pilote.lua` 440 / 0 ; `test_blade`,
+  `test_core`, `test_effect`, `test_saucer`, `test_lore` verts ; `check_vehicles.py` sans erreur ; lint de pz-modkit
+  0.5.89 : aucune erreur, aucun avertissement ; Kahlua : 43 fichiers, pire 128 locales.
+
+### Tests en jeu
+
+Banc multijoueur local de pz-modkit, sans zombies. La conduite passe par une sonde (régulateur de vitesse ; poussée
+pour la marche arrière, le régulateur n'acceptant pas de vitesse négative).
+
+- ✅ **Serveur dédié** (deux joueurs, monde gardé, site I puis A) :
+  - un convoi posé avant le redémarrage reçoit les objets de ses essieux, sur le serveur et dans les deux jeux ;
+  - à 10 km/h, les deux essieux animés tournent dans le jeu qui conduit et dans celui qui regarde (à l'image : essieu
+    animé 0,015 à 0,017 d'écart entre deux captures, roue physique 0,018 à 0,021, cabine 0,0045) ; en marche arrière,
+    ils tournent à l'envers et le limiteur prend à −10,1 km/h ;
+  - coffre identique sur le serveur et dans les deux jeux (4 objets, mêmes numéros) ; même peinture partout ;
+  - dételée, la remorque reste presque à plat (1,7°) ; réattelée ;
+  - sortie de I : 1 489 cases construites, 0 arbre, 0 objet qui arrête ; 861 cases balayées par le convoi, 0 obstacle,
+    0 véhicule ;
+  - site déplacé à A, deux épaves et une voiture intacte posées sur le passage : épaves enlevées (une ligne de journal
+    chacune), voiture laissée ; nouveau convoi posé (sable), attelé, coffre plein ; 568 cases de sortie et 519
+    balayées, 0 obstacle ;
+  - aucune erreur.
+- ✅ **Partie hébergée** (site G) : peinture, objets des essieux et coffre identiques chez l'hôte et l'invité, aucun
+  « invalid vehicle id » ; les quatre essieux visibles en roulant ; limiteur à −10,3 km/h ; dételage d'abord raté
+  (4,30 pour le jeu), réussi après la correction (3,65) ; réattelée ; sortie : 729 cases construites, 588 balayées,
+  0 obstacle ; aucune erreur.
+- ✅ **Solo** (site G) : coffre de 4 objets, quatre essieux visibles en roulant, limiteur à −10,6 km/h, dételage (3,37)
+  et réattelage ; aucune erreur.
+- ⏳ Conduite au volant par une personne ; accélération chronométrée ; un monde commencé en 0.5.11 (convoi M-377 déjà
+  posé, sa remorque sans coffre rempli).
+
 ## 0.5.11 — 13/12/2026 (le fusil du camp a son chargeur et ses munitions)
 
 L'essai de la 0.5.10 au banc (13/12/2026, site L : 7 caisses 1, 6 caisses 2, 6 caisses 3) a montré que les caisses

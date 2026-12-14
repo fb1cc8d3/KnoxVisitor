@@ -260,6 +260,9 @@ do
                     g.att[an] = { offset = numbers(ab:match("offset%s*=%s*([^,\n]+),")), canAttach = ab:match("canAttach%s*=%s*([%w_]+)") }
                 end
                 for wn in body:gmatch("wheel%s+([%w_]+)%s*%b{}") do table.insert(g.wheels, wn) end
+                g.skins = 0                                          -- 0.6.0 : peintures (blocs skin)
+                for _ in body:gmatch("\n%s*skin%s*%b{}") do g.skins = g.skins + 1 end
+                g.trunk = body:find("template%s*=%s*Trunk/part/TrailerTrunk") ~= nil   -- 0.6.0 : coffre de remorque
                 VEHICLE_GEOM[full] = g
             end
         end
@@ -442,6 +445,19 @@ function Vehicle.methods:transmitPartDoor(part) vehicleTransmit(self, "door") en
 function Vehicle.methods:transmitRust() vehicleTransmit(self, "rust") end
 function Vehicle.methods:setRust(r) check(type(r) == "number" and r >= 0 and r <= 1, "setRust(0 à 1)"); self._rust = r end
 function Vehicle.methods:setAlarmed(b) self._alarmed = b == true end
+-- 0.6.0 : peintures (BaseVehicle.getSkinCount, getSkinIndex, setSkinIndex, transmitSkinIndex, updateSkin ; le jeu :
+-- VehicleCommands.lua, setSkinIndex puis transmitSkinIndex sur le serveur)
+function Vehicle.methods:getSkinCount() local g = VEHICLE_GEOM[self._script]; return g and g.skins or 0 end
+function Vehicle.methods:getSkinIndex() return self._skin or 0 end
+function Vehicle.methods:setSkinIndex(i)
+    check(type(i) == "number" and i == math.floor(i) and i >= 0 and i < self:getSkinCount(), "setSkinIndex(0 à getSkinCount() - 1)")
+    self._skin = i
+end
+function Vehicle.methods:transmitSkinIndex() vehicleTransmit(self, "skin") end
+function Vehicle.methods:updateSkin()
+    if self._proc and self._proc.kind == "server" then table.insert(VEHICLE_ERRORS, "updateSkin sur un serveur dédié") end
+    self._skinUpdated = (self._skinUpdated or 0) + 1
+end
 -- BaseVehicle.cheatHotwire(hotwired, broken) (la triche de mécanique du jeu, VehicleCommands.cheatHotwire)
 function Vehicle.methods:cheatHotwire(h, b) self._hotwired = h == true; self._hotwiredBroken = b == true end
 function Vehicle.methods:isHotwired() return self._hotwired == true end
@@ -552,6 +568,7 @@ function VPart.methods:setContainerContentAmount(n)
     self._amount = n
 end
 function VPart.methods:getDoor() return self._door end
+function VPart.methods:getItemContainer() return self._container end      -- 0.6.0 : coffre de la remorque
 function VDoor.methods:setOpen(b) self._open = b == true end
 function VDoor.methods:setLocked(b) self._locked = b == true end
 function VDoor.methods:setLockBroken(b) self._broken = b == true end
@@ -1459,6 +1476,10 @@ function Process:makeEnv()
                                      _x = sq._x, _y = sq._y, _sq = sq, _yaw = (base + p:rand(-11, 12)) % 360, _rust = 0,
                                      _alarmed = true })      -- le pire cas : alarme posée
             v._parts = makeParts(p, full)
+            if g.trunk then
+                table.insert(v._parts, VPart.make({ _id = "TrailerTrunk", _cond = 100,
+                    _container = newContainer(p, "TrailerTrunk", v) }))
+            end
             local mine = vehicleCorners(v)
             v._inWorld = not INVALID_PLACE[full]
             for _, o in ipairs(p.vehicles) do
@@ -1479,6 +1500,12 @@ function Process:makeEnv()
                     _x0 = sq._x - (ns and 0 or 2), _x1 = sq._x + (ns and 1 or 2),
                     _y0 = sq._y - (ns and 2 or 0), _y1 = sq._y + (ns and 2 or 1) }
         function v.getModData(self) return self._md end
+        -- 0.6.0 : véhicules du barrage remis à leur cap exact (BaseVehicle.setAngles, degrés)
+        function v.setAngles(self, ax, ay, az)
+            check(type(ax) == "number" and type(ay) == "number" and type(az) == "number", "setAngles(x, y, z) en degrés")
+            self._yaw = ay
+            self._setAngles = (self._setAngles or 0) + 1
+        end
         table.insert(p.vehicles, v)
         if p.kind == "server" then
             for _, cl in ipairs(CLIENTS) do table.insert(cl.inbox, { kind = "vehicle", script = full, x0 = v._x0, y0 = v._y0, x1 = v._x1, y1 = v._y1 }) end
@@ -2859,6 +2886,32 @@ scenario("solo L : construit au fil du chargement, case par case, jamais deux fo
         local gid = pickOutfitId(solo, "KV_ArmyNBC", false)
         while (gid % 65536) % 3 == 0 do gid = gid + 1 end   -- une graine qui habille
         good._id, good._outfit, good._visual, good._record, good._undies = gid, "KV_ArmyNBC", "KV_ArmyNBC", gid, true
+        -- (banc 0.6.0) le masque n'est jamais vu (sigHidden) : après sa propre tenue, D.reseed tire D.RESEED nouvelles
+        -- graines de la même tenue. Ces tirages du jeu (IsoGameCharacter.dressInPersistentOutfit -> pickOutfit) sont
+        -- écrits d'avance pour ces deux zombies : le cas ne dépend plus des tirages faits ailleurs avant lui (peinture
+        -- et chargement du convoi, 0.6.0). good : le dernier tirage laisse nu -> retour à son propre numéro, le premier
+        -- tirage habillé ; good2 : le dernier tirage habille -> gardé.
+        local RESEED = solo.env.KnoxVisitor.Dress.RESEED
+        local function scripted(z, lastNaked)
+            local calls, n = {}, 0
+            z.dressInPersistentOutfitID = function(self, id)
+                table.insert(calls, id)
+                return Zombie.methods.dressInPersistentOutfitID(self, id)
+            end
+            z.dressInPersistentOutfit = function(self, name)
+                check(name == "KV_ArmyNBC", "balayage (0.4.1) : rhabillé dans la même tenue, autre graine (" .. tostring(name) .. ")")
+                n = n + 1
+                local k = 3 * n + 1                                        -- une graine qui habille
+                if lastNaked and n == RESEED then k = 3 * n end            -- une graine qui laisse nu (badSeed du faux jeu)
+                self:dressInPersistentOutfitID(OUTFIT_INDEX[name] * 65536 + k)
+            end
+            return calls
+        end
+        local goodCalls = scripted(good, true)
+        local good2 = solo:realizeZombie(bb.x0 + 7, bb.y0 + 6, 0, 0)
+        local gid2 = OUTFIT_INDEX["KV_ArmyNBC"] * 65536 + 101                -- 101 : une graine qui habille
+        good2._id, good2._outfit, good2._visual, good2._record, good2._undies = gid2, "KV_ArmyNBC", "KV_ArmyNBC", gid2, true
+        local good2Calls = scripted(good2, false)
         -- une tenue du jeu faite pour les sous-vêtements (Naked) : jamais rhabillée
         local nk = solo:realizeZombie(bb.x0 + 8, bb.y0 + 4, 0, 0)
         local nid = pickOutfitId(solo, "Naked", false)
@@ -2891,6 +2944,13 @@ scenario("solo L : construit au fil du chargement, case par case, jamais deux fo
         check(kept._id == kid and (kept._resets or 0) == r0, "balayage (0.4.1) : un soldat habillé laissé tel quel")
         check(not good._undies and good._outfit == "KV_ArmyNBC" and good._id == gid and good._visual ~= nil and not good._bare,
             "balayage (0.4.1) : un zombie en culotte d'une sauvegarde rhabillé d'abord dans sa propre tenue (même numéro)")
+        check(goodCalls[1] == gid and #goodCalls == RESEED + 2 and goodCalls[#goodCalls] == gid,
+            "balayage (0.4.1) : sa propre tenue d'abord, " .. RESEED .. " autres graines, dernière nue : retour à son numéro (" ..
+            #goodCalls .. " habillages)")
+        local last2 = OUTFIT_INDEX["KV_ArmyNBC"] * 65536 + 3 * RESEED + 1
+        check(good2Calls[1] == gid2 and #good2Calls == RESEED + 1 and good2._id == last2 and not good2._undies and
+            good2._outfit == "KV_ArmyNBC" and good2._visual ~= nil and not good2._bare,
+            "balayage (0.4.1) : dernière graine habillée (sans masque vu) gardée, jamais nu (" .. #good2Calls .. " habillages)")
         check(nid ~= 0 and nk._undies and nk._id == nid and (nk._resets or 0) == 0,
             "balayage (0.4.1) : une tenue du jeu faite pour les sous-vêtements (Naked) jamais rhabillée")
     end
@@ -3207,9 +3267,12 @@ scenario("soucoupe : lot « soucoupe » case par case, groupes au choix ; repli 
         check(pp.truck == "props" and pp.convoy, spot .. " : convoi = l'accessoire du camion (pas de véhicules du mod)")
         -- pare-chocs : case (-6, 49) du poste (front -5,50 / 50,00, vers le sud, garé sur le bas-côté ouest de la piste :
         -- revue M-6 ; 0.6.0 : deux colonnes de la piste et au bout du poste, le convoi fait 22 cases) ; en miroir à A :
-        -- case (6, 49) ; tournée avec le site
+        -- case (6, 49) ; tournée avec le site ; 0.6.0 (sortie du convoi) : décalée à A de 2 cases vers l'extérieur
+        -- (truck.shift, avant le miroir : case (8, 49))
         local P = KVp.Site.Plan
-        local fx, fy = pp.world(spot == "A" and 6 or -6, 49)
+        local sh = KVp.Site.POST.truck.shift and KVp.Site.POST.truck.shift[spot] or { 0, 0 }
+        check(spot ~= "A" or (sh[1] == -2 and sh[2] == 0), "A : place du convoi décalée de 2 cases (sortie du convoi)")
+        local fx, fy = pp.world(spot == "A" and 6 - sh[1] or -6 + sh[1], 49 + sh[2])
         check(pp.convoy.front[1] == fx and pp.convoy.front[2] == fy, spot .. " : pare-chocs sur la case du poste")
         check(pp.convoy.heading == P.rotDir(pp.side, "S"), spot .. " : le camion regarde la route (sud du poste)")
         check(KVp.Props.heading("truckV1", pp.convoy.rot) == pp.convoy.heading, spot .. " : rotation = sens de marche (Props.rotFor)")
@@ -4517,7 +4580,8 @@ local function convoyState(tag, T, R)
                 check(inRange(part._cond, 55, 80), tag .. " : pièce " .. part._id .. " usée mais utilisable (" .. part._cond .. ")")
             end
         end
-        check(n > 0 and inRange(v._rust, 0.20, 0.40), tag .. " : " .. v._script .. " : pièces et rouille réglées")
+        -- 0.6.0 : rouille de 5 à 15 % (20 à 40 % jusqu'à l'essai du 14/12/2026, S.CONVOY.rust)
+        check(n > 0 and inRange(v._rust, 0.05, 0.15), tag .. " : " .. v._script .. " : pièces et rouille réglées")
         check(v._transmits and v._transmits.condition == n and v._transmits.rust == 1, tag .. " : changements envoyés aux joueurs")
     end
     for _, id in ipairs({ "DoorFrontLeft", "DoorFrontRight" }) do
@@ -4526,6 +4590,22 @@ local function convoyState(tag, T, R)
     end
     check(T._alarmed == false and T._transmits.modData == 1 and T._transmits.usedDelta == 1 and T._transmits.door == 2,
         tag .. " : pas d'alarme ; essence, batterie et portes envoyées")
+    -- 0.6.0 : une seule peinture tirée pour les deux (S.pickLivery, S.applyLivery), envoyée une fois à chacun
+    check(T._skin ~= nil and T._skin == R._skin and T._transmits.skin == 1 and R._transmits.skin == 1,
+        tag .. " : même peinture pour les deux, envoyée (" .. tostring(T._skin) .. ", " .. tostring(R._skin) .. ")")
+    check(T:getModData().KV_livery ~= nil and T:getModData().KV_livery == R:getModData().KV_livery,
+        tag .. " : nom de la peinture noté")
+    -- 0.6.0 : le chargement dans le coffre de la remorque (S.CONVOY.cargo), une seule fois
+    local trunk = R:getPartById("TrailerTrunk")
+    local got = {}
+    for _, it in ipairs(trunk and trunk._container and trunk._container._items or {}) do
+        got[it._fullType] = (got[it._fullType] or 0) + 1
+    end
+    check(got["Base.Generator"] == 1 and got["Base.Bag_AmmoBox_308"] == 2 and got["Base.Bag_ProtectiveCaseMilitary_Tools"] == 1,
+        tag .. " : chargement dans le coffre de la remorque (générateur 1, munitions 2, mallette 1)")
+    local gen = trunk and trunk._container and trunk._container._items[1]
+    check(gen and gen._fullType == "Base.Generator" and type(gen._md.fuel) == "number" and gen._md.fuel >= 0 and gen._md.fuel <= 3,
+        tag .. " : générateur avec 0 à 3 de carburant (sur 10)")
 end
 local function footprintInLane(tag, proc, unit, vehicles)
     local lane = {}
@@ -4646,6 +4726,12 @@ scenario("convoi 0.2.0 : posé, tourné juste, attelé par le serveur, état de 
     a:boot(); b:boot()
     loadPlan(server, sp); loadPlan(a, sp); loadPlan(b, sp)
     server:advance(12)
+    -- 0.6.0 (banc du 14/12/2026) : le chargement part avec la remorque neuve (paquet complet du véhicule) ; un
+    -- sendAddItemToContainer du même tick arrive chez le joueur avant le véhicule (« sendItemsToContainer: invalid
+    -- vehicle id », une ligne par objet)
+    local early, _, tl0 = 0, convoyOf(server)
+    for _, m in ipairs(a.inbox) do if m.kind == "addItem" and tl0[1] and m.owner == tl0[1] then early = early + 1 end end
+    check(tl0[1] and early == 0, "chargement : aucun envoi objet par objet vers le coffre de la remorque neuve (" .. early .. ")")
     flush()
     local trS, tlS = convoyOf(server)
     check(#trS == 1 and #tlS == 1 and trS[1]:getVehicleTowing() == tlS[1] and server.towed[trS[1]._id] == tlS[1]._id,
@@ -5280,7 +5366,7 @@ scenario("finition du camp (0.1.2, B « Grillage de Louisville ») : entrée gra
             local zones = {}
             for _, z in ipairs(Site.LAYOUTS[size].zones) do table.insert(zones, { z[2], z[3], z[4], z[5] }) end
             if plan.post then
-                for _, z in ipairs(P.postLayer(Site.POST, plan.post.mirror).zones) do table.insert(zones, { z[2], z[3], z[4], z[5] }) end
+                for _, z in ipairs(P.postLayer(Site.POST, plan.post.mirror, plan.spot).zones) do table.insert(zones, { z[2], z[3], z[4], z[5] }) end
             end
             local farOf = {}
             local function farCount(zi)
@@ -5416,7 +5502,7 @@ local function convoyAndCamp(P, Site, S, plan, tag, st)
     -- objet (cône, gabion, nid, tente, véhicule...) ou une clôture des données du camp ou du poste qui tomberait dessus
     -- disparaîtrait en silence
     local mirror = plan.post.mirror
-    local post = P.postLayer(Site.POST, mirror)
+    local post = P.postLayer(Site.POST, mirror, plan.spot)
     local objs = {}
     for _, o in ipairs(layout.objects) do
         if mirror and o.v > layout.half then table.insert(objs, { kind = o.kind, u = -(o.u + o.w - 1), v = o.v, w = o.w, h = o.h })
@@ -5737,7 +5823,7 @@ scenario("fichiers : options, traductions FR/EN, chaînes ASCII, syntaxe Kahlua,
             if s.s:find("[\128-\255]") then table.insert(nonAscii, f.key .. ":" .. s.line) end
         end
         local code = luaCode(source(f.key))
-        check(not code:find("goto%s") and not code:find("//") and not code:find("[^%w_]next%s*%(") and
+        check(not code:find("goto%s") and not code:find("//") and not code:find("[^%w_:.]next%s*%(") and
             not code:find("math%.random"), "Kahlua : goto, //, next ou math.random dans " .. f.key)
         check(not code:find("[^~=<>]~[^=]") and not code:find("[%w%)]%s*&%s*[%w%(]") and not code:find("<<") and
             not code:find(">>"), "Kahlua : opérateur binaire de Lua 5.3 dans " .. f.key)
@@ -7040,6 +7126,32 @@ do
                 end
             end
         end
+        -- 0.6.0 (sortie du convoi, KV_SitePlan.lua étape 5b) : avec plan.exit, murets, barrières et véhicules vont du côté
+        -- extérieur du virage du convoi (rb.out = côté, u compté vers lui ; rb.push : repoussés hors des cases de passage),
+        -- ou restent à leur place d'origine si elle est libre ; jamais sur une case de passage (op.exit), jamais du côté
+        -- intérieur : celui où le convoi tourne, vu de sa place (cas 1) ou de l'axe de la piste (cas 2, I)
+        local ex = plan.exit
+        local oSide, push = rb.out, rb.push or 0
+        check((ex == nil) == (oSide == nil) and (oSide == nil or oSide == -ex.side), tag .. " : barrage tourné vers le côté extérieur de la sortie")
+        local function sideOk(l, lo, hi)
+            return (math.abs(l) >= 3 and math.abs(l) <= 4) or (oSide ~= nil and l * oSide >= lo + push and l * oSide <= hi + push)
+        end
+        local laneL = nil
+        for _, u in ipairs(plan.units) do
+            if u.kind == "convoy" then
+                local sum = 0
+                for _, k in ipairs(u.keys) do local _, l = frame(plan.squares[k].x, plan.squares[k].y); sum = sum + l end
+                laneL = sum / #u.keys
+            end
+        end
+        local function outerOk(op, what)
+            if not ex then return end
+            local _, l = frame(op.x, op.y)
+            local outer = (ex.case == 1) and ((l - laneL) * ex.side < 0) or (l * ex.side < 0)
+            check(outer and not op.exit, tag .. " : " .. what .. " du côté intérieur du virage du convoi ou sur son passage (" ..
+                op.x .. "," .. op.y .. ")")
+            st.outer = (st.outer or 0) + 1
+        end
         local unitOf = {}
         local out = { placed = rb.placed, skipped = #rb.skipped, vehicles = {}, zombies = {}, cones = 0, sandbags = 0, barriers = 0 }
         for _, u in ipairs(plan.units) do
@@ -7071,8 +7183,10 @@ do
                         -- l'autre case du bord : celle du nord (bord N) ou de l'ouest (bord W) ; le bord est entre a = 1 et 2
                         local ox, oy = op.x - ((o.edge == "W") and 1 or 0), op.y - ((o.edge == "N") and 1 or 0)
                         local a2, l2 = frame(ox, oy)
-                        check(math.min(a, a2) == 1 and math.max(a, a2) == 2 and l == l2 and math.abs(l) >= 3 and math.abs(l) <= 4,
+                        check(math.min(a, a2) == 1 and math.max(a, a2) == 2 and l == l2 and sideOk(l, 3, 6),
                             tag .. " : muret de sacs hors des bas-côtés (" .. a .. "/" .. a2 .. "," .. l .. ")")
+                        outerOk(op, "muret de sacs")
+                        outerOk(plan.squares[ox .. "," .. oy] or { x = ox, y = oy }, "muret de sacs (case voisine)")
                         onMapOk(ox, oy, "muret (case voisine)")
                         local poly = (o.edge == "N") and { { op.x, op.y - 0.05 }, { op.x + 1, op.y - 0.05 }, { op.x + 1, op.y + 0.05 }, { op.x, op.y + 0.05 } }
                             or { { op.x - 0.05, op.y }, { op.x + 0.05, op.y }, { op.x + 0.05, op.y + 1 }, { op.x - 0.05, op.y + 1 } }
@@ -7080,8 +7194,10 @@ do
                     else
                         out.barriers = out.barriers + 1
                         local face = DXY[OPP[toward]]
-                        check(a == 2 and math.abs(l) == 3 and o.sprite == ((face[1] == 0) and "construction_01_8" or "construction_01_9"),
+                        check(a == 2 and (math.abs(l) == 3 or (oSide ~= nil and (l * oSide == 3 + push or l * oSide == 6 + push)))
+                            and o.sprite == ((face[1] == 0) and "construction_01_8" or "construction_01_9"),
                             tag .. " : barrière " .. o.sprite .. " hors de sa place ou pas tournée vers la route (" .. a .. "," .. l .. ")")
+                        outerOk(op, "barrière")
                         check(pr == nil or pr.solidtrans ~= nil, tag .. " : barrière « Road Block » (solidtrans)")
                         table.insert(blocking, { poly = squarePoly(op.x, op.y), what = o.sprite })
                     end
@@ -7121,15 +7237,21 @@ do
             check(MOD_VEHICLES[u.script] and MOD_VEHICLES[u.script]:find("neverSpawnKey%s*=%s*true"), tag .. " : " .. id .. " : véhicule du mod sans clé")
             check(u.dir == OPP[toward], tag .. " : " .. id .. " : l'avant pas vers la route (" .. tostring(u.dir) .. ")")
             local ac, lc = frameC(u.x, u.y)
-            check(ac == 5 and math.abs(lc) == 3.5, tag .. " : " .. id .. " posé au point (" .. ac .. "," .. lc .. ") au lieu de (5, 3,5)")
-            check((id == "roadblock_police") == (lc > 0) and (u.script == "Base.KV_CarLightsKST") == (id == "roadblock_police")
-                and (u.script == "Base.KV_PickUpTruckCamo") == (id == "roadblock_army"), tag .. " : " .. id .. " : véhicule ou côté")
+            -- place d'origine : à 3,5 cases de l'axe, la police à gauche (l > 0) ; dehors (0.6.0) : les deux du côté
+            -- extérieur, la police contre la piste (3,5 + push), le pick-up à côté (6,5 + push)
+            local police = id == "roadblock_police"
+            local want = (u.out and oSide) and (oSide * ((police and 3.5 or 6.5) + push)) or (police and 3.5 or -3.5)
+            check(u.out == nil or oSide ~= nil, tag .. " : " .. id .. " dehors sans sortie du convoi")
+            check(ac == 5 and lc == want, tag .. " : " .. id .. " posé au point (" .. ac .. "," .. lc .. ") au lieu de (5, " .. want .. ")")
+            check((u.script == "Base.KV_CarLightsKST") == police and (u.script == "Base.KV_PickUpTruckCamo") == (id == "roadblock_army"),
+                tag .. " : " .. id .. " : véhicule")
             check(#u.keys == 12, tag .. " : " .. id .. " : place de 2 x 6 cases")
             for _, k in ipairs(u.keys) do
                 local op = plan.squares[k]
                 local a, l = frame(op.x, op.y)
-                check(op.reserved == "vehicle" and op.rb and a >= 3 and a <= 8 and math.abs(l) >= 3 and math.abs(l) <= 4,
+                check(op.reserved == "vehicle" and op.rb and a >= 3 and a <= 8 and math.abs(l - want) <= 0.5,
                     tag .. " : " .. id .. " : case de sa place " .. k)
+                outerOk(op, id)
                 check(not op.objs and not op.zombies, tag .. " : quelque chose sur la place de " .. id)
                 onMapOk(op.x, op.y, id)
             end
@@ -7279,16 +7401,22 @@ do
         for k in pairs(want) do nW = nW + 1; if tiles[k] then nT = nT + 1 end end
         check(nW == 11 and nT == 11, "les 11 tuiles du barrage posées chacune une fois sur sa case (" .. nT .. "/" .. nW .. ")")
         local police, army = nil, nil
+        -- 0.6.0 (sortie du convoi) : les deux au sud de la piste, côté extérieur du virage du convoi vers le nord sur le
+        -- chemin de terre, repoussés de 2 cases hors du balayage de la queue de la remorque (avant : police au nord en
+        -- 7693,10800, armée au sud en 7693,10807)
         for _, v in ipairs(s1.vehicles) do
-            if v._sx == 7693 and v._sy == 10800 then police = v end
-            if v._sx == 7693 and v._sy == 10807 then army = v end
+            if v._sx == 7693 and v._sy == 10809 then police = v end
+            if v._sx == 7693 and v._sy == 10812 then army = v end
         end
         check(police and police._script == "Base.KV_CarLightsKST" and police._dir == "E" and police._md.KV_site,
-            "voiture de la police d'État au nord de la piste, l'avant vers la route (à l'est)")
+            "voiture de la police d'État au sud de la piste, contre elle, l'avant vers la route (à l'est)")
         check(army and army._script == "Base.KV_PickUpTruckCamo" and army._dir == "E" and army._md.KV_site,
-            "pick-up camouflé de l'armée au sud de la piste, l'avant vers la route")
+            "pick-up camouflé de l'armée au sud de la piste, à côté de la police, l'avant vers la route")
         for _, v in ipairs({ police, army }) do
             check(MOD_VEHICLES[v._script]:find("neverSpawnKey%s*=%s*true"), v._script .. " : sans clé (neverSpawnKey du script)")
+            -- 0.6.0 : cap exact (E = 90°), sans l'écart au hasard d'addVehicleDebug, une seule fois
+            check(v._yaw == 90 and v._setAngles == 1, v._script .. " : cap exact vers l'est (setAngles 0, 90, 0 une fois ; " ..
+                tostring(v._yaw) .. ", " .. tostring(v._setAngles) .. ")")
         end
         local zs = {}
         for _, z in ipairs(s1.zombies) do
@@ -7387,7 +7515,8 @@ do
         s5:boot()
         local p5 = planOf(s5)
         FLOOR_AT = function(x, y)
-            if (x == 7697 and y == 10803) or (x == 7693 and y == 10799) then return "blends_street_01_80" end
+            -- 0.6.0 : la voiture de police est au sud de la piste (sortie du convoi), sur 7690 à 7695 x 10809 à 10810
+            if (x == 7697 and y == 10803) or (x == 7693 and y == 10809) then return "blends_street_01_80" end
         end
         loadPlan(s5, p5, 3)
         s5:advance(12)
@@ -7481,6 +7610,296 @@ do
             "rechargement : rien en double ; ModData perdu : retrouvé ; monde d'avant la 0.4.0 (et ModData perdu) : aucun " ..
             "barrage ; route élargie : rien sur la chaussée, une ligne au journal ; multijoueur : joueur connecté et joueur " ..
             "arrivé plus tard voient le même barrage, ne construisent rien")
+    end)
+
+    -- 0.6.0, sortie du convoi (essai du routier du 14/12/2026 ; KV_SitePlan.lua étape 5b, KV_SitePost.lua truck.shift,
+    -- KV_SiteRoadblock.lua côté extérieur). Le convoi (22 cases) part cap vers la route, sans manœuvre, et la rejoint :
+    -- balayage cinématique du tracteur et de la remorque (boîtes et attaches de KV_Convoy.txt ; essieux effectifs du
+    -- modèle du routier : tracteur z -2,2, remorque z -2,6, d'où 9,55 cases du pivot à l'essieu, pliage de 57 degrés
+    -- dans un virage à 90 degrés de rayon 6,5 comme en jeu), boîtes grossies de 0,15 case, rayons 6,5 (le plus serré,
+    -- en jeu à 8 km/h), 8, 10 et 12. Cas 1 (A à H) : tout droit puis virage vers plan.exit.side jusqu'au milieu de la
+    -- route, puis tout droit (24 cases au plus). Cas 2 (I) : tout droit à travers la piste, virage sur son axe, la piste
+    -- jusqu'au chemin de terre, virage à gauche (nord). Chaque case touchée, côté site (a >= 1) : nettoyée par le plan,
+    -- marquée pour la sortie (op.exit) ou sur la place du convoi ou dans la bande de la piste, sans objet (les cônes,
+    -- renversés au passage, exceptés), bord, réservation ni objet bloquant de la carte ; côté route (a <= 0, dans la
+    -- carte des raccords) : route, chemin de terre ou case nettoyée, rien qui bloque. Le couloir fait 5 cases (voie +
+    -- une colonne), le coin intérieur au moins 10 x 10, aucun véhicule du barrage touché ni du côté intérieur.
+    scenario("sortie du convoi (0.6.0) : 9 endroits en L, cap vers la route sans manœuvre, couloir de 5 cases, coin intérieur dégagé, barrage du côté extérieur", function()
+        local EXIT_RA, EXIT_AXLE, EXIT_INFL, EXIT_TAIL = -2.2, -2.60, 0.15, 24
+        -- obstacles fixes de la carte (lettres B et W des raccords : poteaux, panneaux, murs ; le serveur ne les enlève
+        -- pas) : à une demi-case au moins des boîtes (un conducteur ne suit pas le tracé au centimètre ; à C, le poteau
+        -- 8749,8999 est à 0,9 case de la queue avec la place décalée de 5, à 0,1 avec 4)
+        local EXIT_MAP_INFL = 0.5
+        -- objets de la carte (lettre B des raccords) qu'un véhicule traverse : vérifiés dans les définitions des tuiles
+        local EXIT_PASSABLE = { ["4959,5930"] = "street_roadsigns_01_8 (ni solid, ni solidtrans, ni StopCar)" }
+        resetWorld()
+        local solo = newProcess("solo", "sortie"):boot()
+        local KVp = solo.env.KnoxVisitor
+        local Site, P = KVp.Site, KVp.Site.Plan
+        check(RACCORDS and RACCORDS.junctions, "carte des raccords (dev/cartes/raccords_carte.lua) lue")
+        local gT, gR = VEHICLE_GEOM["Base.KV_ArmyTractor"], VEHICLE_GEOM["Base.KV_ArmyLowboyTrailer"]
+        check(gT and gR and gT.att.trailer and gR.att.trailer, "géométrie du convoi (KV_Convoy.txt)")
+        local T = { zf = gT.com[3] + gT.extents[3] / 2, zr = gT.com[3] - gT.extents[3] / 2, w = gT.extents[1], hitch = gT.att.trailer.offset[3] }
+        local pivot = gR.att.trailer.offset[3]
+        local Rb = { zf = gR.com[3] + gR.extents[3] / 2 - pivot, zr = gR.com[3] - gR.extents[3] / 2 - pivot, w = gR.extents[1],
+                     lt = pivot - EXIT_AXLE }
+        local HEAD = { N = { 0, -1 }, S = { 0, 1 }, E = { 1, 0 }, W = { -1, 0 } }
+        local tot = { squares = 0, runs = 0, keep = 0, corner = 99999, maxArt = 0, minArt = 180, outer = 0, mapNear = 0 }
+        for _, spot in ipairs(Site.SPOTS) do
+            local tag = spot.id .. "L"
+            local plan = P.build(spot.id, "L", P.DEFAULT_ZOMBIES.L, { saucer = KVp.Saucer, post = true, postZombies = 60,
+                props = KVp.Props, convoy = "vehicles" })
+            local ex = plan.exit
+            check(ex and ex.case == ((spot.id == "I") and 2 or 1) and (ex.side == 1 or ex.side == -1) and ex.keep > 300,
+                tag .. " : sortie du convoi dans le plan (" .. tostring(ex and ex.case) .. ")")
+            local road = Site.ROUTES[spot.id].L.road
+            local jx, jy = road[1][1], road[1][2]
+            local tx, ty = road[2][1] - jx, road[2][2] - jy
+            tx = (tx > 0 and 1) or (tx < 0 and -1) or 0
+            ty = (ty > 0 and 1) or (ty < 0 and -1) or 0
+            local nx, ny = -ty, tx
+            local seg = math.abs(road[2][1] - jx) + math.abs(road[2][2] - jy)
+            local J = RACCORDS.junctions[jx .. "," .. jy]
+            local function mapAt(x, y)
+                local row = J and J.rows[y - jy + RACCORDS.R + 1]
+                local c = row and row:sub(x - jx + RACCORDS.R + 1, x - jx + RACCORDS.R + 1) or ""
+                return (c ~= "") and c or nil
+            end
+            local function sqAL(a, l) return jx + tx * a + nx * l, jy + ty * a + ny * l end
+            local function localOf(x, y) local dx, dy = x - jx, y - jy; return dx * tx + dy * ty, dx * nx + dy * ny end
+            -- largeur de la route au raccord : lettres R ou D sur 10 cases vers l'autre côté (I : un trou d'herbe)
+            local W = 0
+            for k = 0, 9 do
+                local m = mapAt(sqAL(-k, 0))
+                if m == "R" or m == "D" then W = W + 1 end
+            end
+            check(W == 5 or W == 8, tag .. " : route de " .. W .. " cases au raccord")
+            -- le convoi : origine du tracteur (S.convoyLayout, coin nord-ouest de la case : addVehicleDebug), cap
+            local cu = nil
+            for _, u in ipairs(plan.units) do if u.kind == "convoy" then cu = u end end
+            local L = srvOf(solo).convoyLayout(cu.fx, cu.fy, cu.heading)
+            local ox, oy = L.tractor[1], L.tractor[2]
+            local oa = (ox - (jx + 0.5)) * tx + (oy - (jy + 0.5)) * ty
+            local ol = (ox - (jx + 0.5)) * nx + (oy - (jy + 0.5)) * ny
+            local h = HEAD[cu.heading]
+            local h0 = { h[1] * tx + h[2] * ty, h[1] * nx + h[2] * ny }
+            check((ex.case == 1 and h0[1] == -1) or (ex.case == 2 and h0[1] == 0), tag .. " : convoi cap vers la route ou en travers de la piste")
+            -- la voie du convoi dans le repère du raccord
+            local a0, a1, l0, l1 = 99999, -99999, 99999, -99999
+            for _, k in ipairs(cu.keys) do
+                local a, l = localOf(plan.squares[k].x, plan.squares[k].y)
+                a0, a1, l0, l1 = math.min(a0, a), math.max(a1, a), math.min(l0, l), math.max(l1, l)
+            end
+            -- un parcours : liste d'étapes { "line", f(a, l) } ou { "arc", R, cap visé } ; rend les cases touchées
+            local function drive(steps)
+                local fa, fl = h0[1], h0[2]
+                local ra, rl = oa + EXIT_RA * fa, ol + EXIT_RA * fl
+                local hx, hy = oa + T.hitch * fa, ol + T.hitch * fl
+                local ax, ay = hx - Rb.lt * fa, hy - Rb.lt * fl
+                local hit, near, si, after, art, n, ds = {}, {}, 1, 0, 0, 0, 0.05
+                local function box(into, cx, cy, ga, gl, zf, zr, w)
+                    local pa, pl = -gl, ga
+                    local nz, nw = math.floor((zf - zr) / 0.25) + 2, math.floor(w / 0.25) + 2
+                    for i = 0, nz do
+                        local z = zr + (zf - zr) * i / nz
+                        for j = 0, nw do
+                            local q = -w / 2 + w * j / nw
+                            local a, l = cx + ga * z + pa * q, cy + gl * z + pl * q
+                            local x = math.floor(jx + 0.5 + tx * a + nx * l)
+                            local y = math.floor(jy + 0.5 + ty * a + ny * l)
+                            into[x .. "," .. y] = { x, y }
+                        end
+                    end
+                end
+                for _ = 1, 40000 do
+                    local stp = steps[si]
+                    ra, rl = ra + fa * ds, rl + fl * ds
+                    if stp == nil then
+                        after = after + ds
+                        if after > EXIT_TAIL then break end
+                    elseif stp[1] == "line" then
+                        if stp[2](ra, rl) then si = si + 1 end
+                    else
+                        local ta, tl = stp[3][1], stp[3][2]
+                        local sg = (fa * tl - fl * ta > 0) and 1 or -1
+                        local c, sn = math.cos(sg * ds / stp[2]), math.sin(sg * ds / stp[2])
+                        fa, fl = fa * c - fl * sn, fa * sn + fl * c
+                        if fa * ta + fl * tl > math.cos(ds / stp[2]) or (fa * tl - fl * ta) * sg < 0 then fa, fl, si = ta, tl, si + 1 end
+                    end
+                    local ca, cl = ra - EXIT_RA * fa, rl - EXIT_RA * fl
+                    hx, hy = ca + T.hitch * fa, cl + T.hitch * fl
+                    local dx, dy = hx - ax, hy - ay
+                    local d = math.sqrt(dx * dx + dy * dy)
+                    ax, ay = hx - Rb.lt * dx / d, hy - Rb.lt * dy / d
+                    local ga, gl = dx / d, dy / d
+                    art = math.max(art, math.deg(math.acos(math.max(-1, math.min(1, ga * fa + gl * fl)))))
+                    n = n + 1
+                    if n % 4 == 0 then
+                        box(hit, ca, cl, fa, fl, T.zf + EXIT_INFL, T.zr - EXIT_INFL, T.w + 2 * EXIT_INFL)
+                        box(hit, hx, hy, ga, gl, Rb.zf + EXIT_INFL, Rb.zr - EXIT_INFL, Rb.w + 2 * EXIT_INFL)
+                        box(near, ca, cl, fa, fl, T.zf + EXIT_MAP_INFL, T.zr - EXIT_MAP_INFL, T.w + 2 * EXIT_MAP_INFL)
+                        box(near, hx, hy, ga, gl, Rb.zf + EXIT_MAP_INFL, Rb.zr - EXIT_MAP_INFL, Rb.w + 2 * EXIT_MAP_INFL)
+                        -- fin : la remorque a quitté le côté site (tous ses coins en a < 0,5)
+                        if si > #steps then
+                            local off = true
+                            for _, cz in ipairs({ Rb.zf, Rb.zr }) do
+                                for _, cw in ipairs({ -Rb.w / 2, Rb.w / 2 }) do
+                                    if hx + ga * cz - gl * cw >= 0.5 then off = false end
+                                end
+                            end
+                            if off then break end
+                        end
+                    end
+                end
+                return hit, art, near
+            end
+            local rbKeys = {}
+            for _, u in ipairs(plan.units) do if u.rb then for _, k in ipairs(u.keys) do rbKeys[k] = u.id end end end
+            for _, R in ipairs({ 6.5, 8, 10, 12 }) do
+                local steps
+                if ex.case == 1 then
+                    steps = { { "line", function(a) return a <= -W / 2 + R end }, { "arc", R, { 0, ex.side } } }
+                else
+                    steps = { { "line", function(_, l) return (l + h0[2] * R) * h0[2] >= 0 end }, { "arc", R, { -1, 0 } },
+                              { "line", function(a) return a <= -W / 2 + R end }, { "arc", R, { 0, ex.side } } }
+                end
+                local hit, art, near = drive(steps)
+                for k, xy in pairs(near) do
+                    local m = mapAt(xy[1], xy[2])
+                    if m == "B" or m == "W" then
+                        tot.mapNear = tot.mapNear + 1
+                        check(EXIT_PASSABLE[k], tag .. " R " .. R .. " : " .. k .. " : obstacle de la carte (« " .. m .. " ») à moins d'une demi-case du convoi")
+                    end
+                end
+                tot.runs = tot.runs + 1
+                tot.maxArt, tot.minArt = math.max(tot.maxArt, art), math.min(tot.minArt, art)
+                for k, xy in pairs(hit) do
+                    local x, y = xy[1], xy[2]
+                    local a, l = localOf(x, y)
+                    local op, m = plan.squares[k], mapAt(x, y)
+                    local where = tag .. " R " .. R .. " : " .. k .. " (a " .. a .. ", l " .. l .. ")"
+                    tot.squares = tot.squares + 1
+                    check(not rbKeys[k], where .. " : le convoi touche " .. tostring(rbKeys[k]))
+                    if op then
+                        for _, o in ipairs(op.objs or {}) do check(RB_CONES[o.sprite], where .. " : le convoi touche " .. tostring(o.sprite)) end
+                        check(not op.edges and not op.props and not op.saucer and not op.bld and (op.reserved == nil or op.reserved == "convoy"),
+                            where .. " : le convoi touche un bord, un objet ou une place (" .. tostring(op.reserved) .. ")")
+                    end
+                    check(m == nil or (m ~= "B" and m ~= "W") or EXIT_PASSABLE[k], where .. " : obstacle de la carte (« " .. tostring(m) .. " »)")
+                    if a >= 1 then
+                        local band = a <= seg and math.abs(l) <= 2
+                        check(op and op.clear and (op.exit or op.reserved == "convoy" or band),
+                            where .. " : pas dégagée pour la sortie (" .. tostring(m) .. ")")
+                    elseif m ~= nil then
+                        check(m == "R" or m == "D" or (op and op.clear), where .. " : hors de la route et pas nettoyée (« " .. m .. " »)")
+                    end
+                end
+            end
+            -- couloir de 5 cases : la voie et la colonne du côté du virage, marquées jusqu'à la route (cas 1)
+            if ex.case == 1 then
+                local outer = (ex.side > 0) and l1 or l0
+                for a = 1, a0 - 1 do
+                    for l = math.min(l0, outer + ex.side), math.max(l1, outer + ex.side) do
+                        local op = plan.squares[(jx + tx * a + nx * l) .. "," .. (jy + ty * a + ny * l)]
+                        check(op and op.exit and op.clear, tag .. " : couloir de 5 cases coupé en (" .. a .. ", " .. l .. ")")
+                    end
+                end
+            end
+            -- coin intérieur : 10 x 10 cases marquées (a de 1 à 10), au-delà de la voie (cas 1) ou de la piste (cas 2)
+            local from = (ex.case == 1) and (((ex.side > 0) and l1 or l0) + ex.side) or (3 * ex.side)
+            local corner = 0
+            for a = 1, 10 do
+                for i = 0, 9 do
+                    local l = from + i * ex.side
+                    local op = plan.squares[(jx + tx * a + nx * l) .. "," .. (jy + ty * a + ny * l)]
+                    if op and op.exit and op.clear and not op.objs and not op.edges and not op.reserved then corner = corner + 1 end
+                end
+            end
+            check(corner == 100, tag .. " : coin intérieur dégagé " .. corner .. "/100")
+            tot.corner = math.min(tot.corner, corner)
+            -- véhicules du barrage : aucun sur une case de passage, du côté extérieur (vérifié aussi par le barrage)
+            local laneL = (l0 + l1) / 2
+            for k, id in pairs(rbKeys) do
+                local op = plan.squares[k]
+                local _, l = localOf(op.x, op.y)
+                local outer = (ex.case == 1) and ((l - laneL) * ex.side < 0) or (l * ex.side < 0)
+                check(outer and not op.exit, tag .. " : " .. id .. " du côté intérieur du virage ou sur le passage du convoi")
+                tot.outer = tot.outer + 1
+            end
+            tot.keep = tot.keep + ex.keep
+        end
+        ok("sortie du convoi : 9 endroits x 4 rayons (" .. tot.runs .. " parcours, " .. tot.squares .. " cases balayées, pliage " ..
+            string.format("%.0f à %.0f", tot.minArt, tot.maxArt) .. " degrés) : rien touché, tout dégagé, obstacles de la carte à " ..
+            "une demi-case au moins (" .. tot.mapNear .. " panneau(x) franchissable(s)) ; couloir de 5 cases, " ..
+            "coin intérieur 10 x 10 partout ; " .. tot.keep .. " cases marquées ; " .. tot.outer ..
+            " cases de véhicules du barrage du côté extérieur")
+    end)
+
+    -- 0.6.0, épaves du jeu (essai du routier du 14/12/2026 : Base.VanSeatsBurnt sur la route de C, juste où le convoi
+    -- s'engage) : S.clearWreck enlève une épave (script *Burnt / *Smashed*) sur la place du convoi ou sur une case de
+    -- sortie (op.exit), avant la pose ; un véhicule intact (peut-être celui d'un joueur) reste, noté au journal.
+    scenario("épaves du jeu (0.6.0) : enlevées de la place et de la sortie du convoi, véhicule intact laissé et noté", function()
+        resetWorld()
+        local solo = newProcess("solo", "épaves")
+        forceSpot(solo, "G")
+        solo:boot()
+        local plan = planOf(solo)
+        local cu = convoyUnit(plan)
+        check(cu and plan.exit, "G : unité convoy et sortie dans le plan")
+        local onPlace = {}
+        for _, k in ipairs(cu.keys) do onPlace[k] = true end
+        local reserved = {}
+        for _, u in ipairs(plan.units) do for _, k in ipairs(u.keys or {}) do reserved[k] = true end end
+        -- deux cases de sortie hors de toute unité, assez loin l'une de l'autre ; une case de la place du convoi
+        local exits = {}
+        local keys = {}
+        for k, op in pairs(plan.squares) do if op.exit and not reserved[k] then table.insert(keys, k) end end
+        table.sort(keys)
+        for _, k in ipairs(keys) do
+            local op = plan.squares[k]
+            local far = true
+            for _, e in ipairs(exits) do if math.abs(e.x - op.x) + math.abs(e.y - op.y) < 6 then far = false end end
+            if far then table.insert(exits, op) end
+            if #exits == 2 then break end
+        end
+        local placeKey = cu.keys[math.floor(#cu.keys / 2) + 1]
+        local place = plan.squares[placeKey]
+        check(#exits == 2 and place, "deux cases de sortie libres et une case de la place du convoi")
+        solo.vehicles = solo.vehicles or {}
+        local removed = {}
+        local function wreck(op, script)
+            local v = { _script = script, _md = {}, _id = newId(), _x0 = op.x, _x1 = op.x, _y0 = op.y, _y1 = op.y }
+            function v.getModData(self) return self._md end
+            function v.getScriptName(self) return self._script end
+            function v.permanentlyRemove(self)
+                for i, o in ipairs(solo.vehicles) do if o == self then table.remove(solo.vehicles, i); break end end
+                removed[self._script] = (removed[self._script] or 0) + 1
+            end
+            table.insert(solo.vehicles, v)
+            return v
+        end
+        wreck(place, "Base.CarNormalBurnt")
+        wreck(exits[1], "Base.VanSeatsBurnt")
+        local car = wreck(exits[2], "Base.CarNormal")
+        loadPlan(solo, plan)
+        solo:advance(12)
+        check(removed["Base.CarNormalBurnt"] == 1 and logged(solo, "exit: wreck Base.CarNormalBurnt removed"),
+            "épave sur la place du convoi : enlevée une fois, avant la pose ; journal")
+        check(removed["Base.VanSeatsBurnt"] == 1 and logged(solo, "exit: wreck Base.VanSeatsBurnt removed"),
+            "épave sur une case de sortie : enlevée une fois ; journal")
+        local still = false
+        for _, v in ipairs(solo.vehicles) do if v == car then still = true end end
+        local noted = 0
+        for _, l in ipairs(solo.logs) do
+            if l:find("exit: vehicle Base.CarNormal left on the convoy's way", 1, true) then noted = noted + 1 end
+        end
+        check(still and not removed["Base.CarNormal"] and noted == 1,
+            "véhicule intact sur la sortie : laissé, noté une seule fois au journal (" .. noted .. " lignes)")
+        local tr, tl = convoyOf(solo)
+        check(#tr == 1 and #tl == 1, "le convoi est posé malgré l'épave sur sa place (" .. #tr .. " + " .. #tl .. ")")
+        noErrorLogged(solo, "épaves")
+        ok("épaves (solo, G) : épave sur la place du convoi et sur la sortie enlevées avant la pose, une fois, journal ; " ..
+            "véhicule intact laissé et noté ; convoi posé")
     end)
 end
 
@@ -7616,7 +8035,14 @@ local MUTATIONS = {
     { "moitié B au cratère malgré le poste", "shared/KnoxVisitor/KV_SitePlan.lua", "(post and P.CRATER_WITH_POST)", "(false and P.CRATER_WITH_POST)" },
     { "convoi : véhicules du mod ignorés", "server/KnoxVisitor/KV_SiteServer.lua", "    if ok and v then return \"vehicles\" end\n", "" },
     { "convoi : accessoire ignoré", "server/KnoxVisitor/KV_SiteServer.lua", "    if S.propsReady() then return \"props\" end\n", "" },
-    { "convoi reposé après un arrêt brutal", "server/KnoxVisitor/KV_SiteServer.lua", "        if hasMarked(squares, \"KV_site\") then\n            log(\"convoy already there\")\n            return false\n        end\n        for _, sq in ipairs(squares) do\n            if sq:getVehicleContainer() then\n                log(\"convoy: a vehicle is already there\")\n                return false\n            end\n        end\n", "" },
+    { "convoi reposé après un arrêt brutal", "server/KnoxVisitor/KV_SiteServer.lua", "        if hasMarked(squares, \"KV_site\") then\n            log(\"convoy already there\")\n            return false\n        end\n        -- 0.6.0 : les épaves du jeu sur la place et sur le passage partent avant la pose (S.clearWreck)\n        for _, op in pairs(p.squares) do\n            if op.exit then\n                local q = getCell():getGridSquare(op.x, op.y, p.z or 0)\n                if q then S.clearWreck(q) end\n            end\n        end\n        for _, sq in ipairs(squares) do\n            S.clearWreck(sq)\n            if sq:getVehicleContainer() then\n                log(\"convoy: a vehicle is already there\")\n                return false\n            end\n        end\n", "" },
+    { "épaves : jamais enlevées", "server/KnoxVisitor/KV_SiteServer.lua", "function S.clearWreck(sq)\n    local v = sq:getVehicleContainer()", "function S.clearWreck(sq)\n    do return false end\n    local v = sq:getVehicleContainer()" },
+    { "épave notée mais laissée", "server/KnoxVisitor/KV_SiteServer.lua", "        v:permanentlyRemove()\n", "" },
+    { "véhicule intact enlevé comme une épave", "server/KnoxVisitor/KV_SiteServer.lua", "if name:find(\"Burnt\", 1, true) or name:find(\"Smashed\", 1, true) then", "if true then" },
+    { "chargement envoyé objet par objet avant la remorque", "server/KnoxVisitor/KV_SiteServer.lua", "                cont:AddItem(item)\n                n = n + 1", "                cont:AddItem(item)\n                sendAddItemToContainer(cont, item)\n                n = n + 1" },
+    { "véhicule intact noté à chaque case", "server/KnoxVisitor/KV_SiteServer.lua", "    if not S.wayNoted[v] then\n", "    if true then\n" },
+    { "place du convoi : épave pas enlevée avant la pose", "server/KnoxVisitor/KV_SiteServer.lua", "            S.clearWreck(sq)\n            if sq:getVehicleContainer() then\n                log(\"convoy: a vehicle", "            if sq:getVehicleContainer() then\n                log(\"convoy: a vehicle" },
+    { "barrage : cap au hasard d'addVehicleDebug", "server/KnoxVisitor/KV_SiteServer.lua", "            if unit.rb and S.HEADINGS[unit.dir] then v:setAngles(0, S.HEADINGS[unit.dir][4], 0) end\n", "" },
     { "un Coeur par compte", "server/KnoxVisitor/KV_SiteServer.lua", "local key = relic.perWorld and \"world\" or accountKey(player)", "local key = accountKey(player)" },
     { "Coeur pas préparé", "server/KnoxVisitor/KV_SiteServer.lua", "if core and type(core.prepareNew) == \"function\" then core.prepareNew(item) end", "" },
     { "cellules de Ray Generator sous un autre nom", "server/KnoxVisitor/KV_SiteServer.lua", "{ types = { \"RayGenerator.RayCell\" }", "{ types = { \"RayGenerator.GeneratorCell\" }" },
@@ -7820,7 +8246,7 @@ local MUTATIONS = {
     -- 0.2.0 + 0.1.3 : le convoi qui roule avec la guérite et le mirador (cas « convoi et camp »)
     { "convoi et bâtiments : mirador contre la place du convoi (L)", "shared/KnoxVisitor/KV_SiteLayouts.lua", "tower = { u = 13, v = 5 }", "tower = { u = -11, v = 27 }" },
     { "convoi et bâtiments : guérite dehors, contre le convoi du poste en miroir (L)", "shared/KnoxVisitor/KV_SiteLayouts.lua", "guard = { u = 4, v = 21, w = 3, h = 2, door = \"W\" }", "guard = { u = 6, v = 26, w = 3, h = 2, door = \"W\" }" },
-    { "convoi et bâtiments : guérite et mirador posés après les zombies (zombies sur leurs cases)", "shared/KnoxVisitor/KV_SitePlan.lua", "    stepConvoy(B)\n    if P.stepBuildings then P.stepBuildings(B) end   -- 5c : guérite et mirador (KV_SiteBuildings.lua, 0.1.3)\n    stepUnits(B)\n    stepObjects(B)       -- 6\n    stepCraterDecor(B)   -- 6b\n    stepEdges(B)         -- 7, 8\n    stepHuts(B)          -- 7b\n    stepZombies(B)       -- 9\n    stepPostZombies(B)   -- 9b\n", "    stepConvoy(B)\n    stepUnits(B)\n    stepObjects(B)       -- 6\n    stepCraterDecor(B)   -- 6b\n    stepEdges(B)         -- 7, 8\n    stepHuts(B)          -- 7b\n    stepZombies(B)       -- 9\n    stepPostZombies(B)   -- 9b\n    if P.stepBuildings then P.stepBuildings(B) end\n" },
+    { "convoi et bâtiments : guérite et mirador posés après les zombies (zombies sur leurs cases)", "shared/KnoxVisitor/KV_SitePlan.lua", "    stepConvoy(B)\n    stepExit(B)          -- 5b : la sortie du convoi (0.6.0)\n    if P.stepBuildings then P.stepBuildings(B) end   -- 5c : guérite et mirador (KV_SiteBuildings.lua, 0.1.3)\n    stepUnits(B)\n    stepObjects(B)       -- 6\n    stepCraterDecor(B)   -- 6b\n    stepEdges(B)         -- 7, 8\n    stepHuts(B)          -- 7b\n    stepZombies(B)       -- 9\n    stepPostZombies(B)   -- 9b\n", "    stepConvoy(B)\n    stepExit(B)          -- 5b : la sortie du convoi (0.6.0)\n    stepUnits(B)\n    stepObjects(B)       -- 6\n    stepCraterDecor(B)   -- 6b\n    stepEdges(B)         -- 7, 8\n    stepHuts(B)          -- 7b\n    stepZombies(B)       -- 9\n    stepPostZombies(B)   -- 9b\n    if P.stepBuildings then P.stepBuildings(B) end\n" },
     { "convoi et bâtiments : la guérite réservée comme le convoi", "shared/KnoxVisitor/KV_SiteBuildings.lua", "            B.reserve(x, y, \"building\")\n            B.at(x, y).bld = true\n        end\n    end\n    B.bldEdges", "            B.reserve(x, y, \"convoy\")\n            B.at(x, y).bld = true\n        end\n    end\n    B.bldEdges" },
     -- 0.4.0 : tenues, habillage de nos zombies (KV_Dress.lua), zone KV_Site des zombies de la région (KV_SiteZone.lua)
     { "tenues : Ghillie à 10 % de femmes (nues)", "shared/KnoxVisitor/KV_SitePlan.lua", "HazardSuit = 40, Ghillie = 0,", "HazardSuit = 40, Ghillie = 10," },
@@ -7877,15 +8303,15 @@ local MUTATIONS = {
     { "barrage : une case trop près, sur la route", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "        local x, y = P.rot(side, u, -a)", "        local x, y = P.rot(side, u, 1 - a)" },
     { "barrage : pas tourné selon la piste (toujours le même sens)", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "toward = toward, side = P.RB_OPPOSITE[toward] }", "toward = toward, side = \"S\" }" },
     { "barrage : posé du côté de la route (sens de la piste inversé)", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "toward = toward, side = P.RB_OPPOSITE[toward] }", "toward = toward, side = toward }" },
-    { "barrage : véhicule sur la piste (bande pas regardée)", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "                    elseif band[k] and ok then ok, why = false, \"on the track\" end", "                    end" },
+    { "barrage : véhicule sur la piste (bande pas regardée)", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "                if band[k] then why = why or \"on the track\" end\n", "" },
     { "barrage : bande de la piste trop étroite (diagonale de I en S)", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "            for ox = -2, 2 do\n                for oy = -2, 2 do", "            for ox = -1, 1 do\n                for oy = -1, 1 do" },
-    { "barrage : véhicule sur une case du camp (A en L)", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "if taken(k) or (mine[k] and (mine[k].obj or mine[k].vehicle or mine[k].zombie)) then ok, why", "if (mine[k] and (mine[k].obj or mine[k].vehicle or mine[k].zombie)) then ok, why" },
+    { "barrage : véhicule sur une case du camp (A en L)", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "if taken(k) or (mine[k] and (mine[k].obj or mine[k].vehicle or mine[k].zombie)) then return \"square taken\" end", "if (mine[k] and (mine[k].obj or mine[k].vehicle or mine[k].zombie)) then return \"square taken\" end" },
     { "barrage : véhicules tournés vers le site", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "    local facing = P.rotDir(side, \"S\")", "    local facing = P.rotDir(side, \"N\")" },
-    { "barrage : voiture garée dans la voie du convoi (axe à 2,5 cases)", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "corner = { 4, 5 } }", "corner = { 3, 5 } }" },
+    { "barrage : voiture garée dans la voie du convoi (axe à 2,5 cases)", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "corner = { 4, 5 }, out = 3 }", "corner = { 3, 5 }, out = 3 }" },
     { "barrage : voiture de police du jeu (avec sa clé)", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "script = \"Base.KV_CarLightsKST\", u0 = 3", "script = \"Base.CarLightsKST\", u0 = 3" },
     { "barrage : un bloc de béton au lieu d'un cône (bloque le convoi)", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "{ kind = \"cone\", u = 0, a = 1, sprite = \"street_decoration_01_26\" },", "{ kind = \"cone\", u = 0, a = 1, sprite = \"street_decoration_01_28\" }," },
     { "barrage : murets de sacs posés en tas (objet)", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "edge = s2, rb = true })", "rb = true })" },
-    { "barrage : murets du côté de la route", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "P.rotEdge(side, p0.u, -p0.a, \"N\")", "P.rotEdge(side, p0.u, 1 - p0.a, \"N\")" },
+    { "barrage : murets du côté de la route", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "P.rotEdge(side, q.u, -q.a, \"N\")", "P.rotEdge(side, q.u, 1 - q.a, \"N\")" },
     { "barrage : policier en soldat", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "{ kind = \"zombie\", u = 1, a = 2, outfit = \"PoliceState\", female = 20 },", "{ kind = \"zombie\", u = 1, a = 2, outfit = \"KV_ArmyCombat\", female = 20 }," },
     { "barrage : zombies malgré l'option « 0 zombie »", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "            if (plan.zombieTotal or 0) <= 0 then", "            if false then" },
     { "barrage : posé dans un monde d'avant la 0.4.0", "server/KnoxVisitor/KV_SiteServer.lua", "    return d.roadblock == true\n", "    return true\n" },
@@ -7902,7 +8328,7 @@ local MUTATIONS = {
     { "convoi, essai : « sit at the wheel » n'entre pas dans le tracteur", "client/KnoxVisitor/KV_ConvoyClient.lua", "    local ok = v:enter(0, player)", "    local ok = true" },
     { "convoi, essai : la remorque proche pas suivie jusqu'au tracteur", "client/KnoxVisitor/KV_ConvoyClient.lua", "        v = v:getVehicleTowedBy()", "        v = v" },
     { "convoi : tracteur de nouveau trop lourd (1 800 : roues arrière au plafond une fois attelé)", "media/scripts/KnoxVisitor/KV_Convoy.txt", "        mass = 1200,", "        mass = 1800," },
-    { "convoi : remorque de nouveau trop lourde (1 400)", "media/scripts/KnoxVisitor/KV_Convoy.txt", "        mass = 200,", "        mass = 1400," },   -- 0.5.0 : remorque 200 (virages)
+    { "convoi : remorque de nouveau trop lourde (1 400)", "media/scripts/KnoxVisitor/KV_Convoy.txt", "        mass = 500,", "        mass = 1400," },   -- 0.5.0 : remorque 200 (virages) ; 0.6.0 : 500 (M2)
     { "convoi : origine du tracteur de nouveau au ras du sol (étage -1 une fois penché)", "media/scripts/KnoxVisitor/KV_Convoy.txt", "            offset = 0.0 -0.40 0.0,", "            offset = 0.0 0.0 0.0," },
     -- 0.4.0 : les bords de la piste (version A « demi-cases vanilla », choisie par le joueur le 03/12/2026)
     { "bords de la piste : bandes seules comme en 0.3.x (bords en escalier)", "shared/KnoxVisitor/KV_SitePlan.lua", "        grassEdges(grassSides, f.grass)        -- 0.4.0", "        for _, s in ipairs(P.SIDES) do if grassSides[s] then table.insert(f.grass, P.GRASS_BAND[s]) end end        -- 0.4.0" },
@@ -7910,6 +8336,28 @@ local MUTATIONS = {
     { "bords de la piste : demi-case une fois sur deux", "shared/KnoxVisitor/KV_SitePlan.lua", "-- coins coupés en biais\n        if left[hf[1]] and left[hf[2]] then", "-- coins coupés en biais\n        if left[hf[1]] and left[hf[2]] and hf[3] % 2 == 0 then" },
     { "bords de la piste : demi-cases tournées du mauvais côté", "shared/KnoxVisitor/KV_SitePlan.lua", "-- coins coupés en biais\n        if left[hf[1]] and left[hf[2]] then\n            table.insert(out, hf[3])", "-- coins coupés en biais\n        if left[hf[1]] and left[hf[2]] then\n            table.insert(out, hf[3] % 4 + 1)" },
     { "bords de la piste : bande en plus de la demi-case (deux morceaux sur un côté)", "shared/KnoxVisitor/KV_SitePlan.lua", "            table.insert(out, hf[3])\n            left[hf[1]], left[hf[2]] = nil, nil\n        end\n    end\n    for _, s in ipairs(P.SIDES) do\n        if left[s] then table.insert(out, P.GRASS_BAND[s]) end", "            table.insert(out, hf[3])\n        end\n    end\n    for _, s in ipairs(P.SIDES) do\n        if left[s] then table.insert(out, P.GRASS_BAND[s]) end" },
+    -- 0.6.0 : la sortie du convoi (essai du routier du 14/12/2026 ; scénario « sortie du convoi », barrage du côté extérieur)
+    { "sortie du convoi : pas de sortie (étape 5b retirée)", "shared/KnoxVisitor/KV_SitePlan.lua", "    stepExit(B)          -- 5b : la sortie du convoi (0.6.0)\n", "" },
+    { "sortie du convoi : coin intérieur de 8 colonnes", "shared/KnoxVisitor/KV_SitePlan.lua", "corner = 22,", "corner = 8," },
+    { "sortie du convoi : couloir de 4 cases (sans la colonne du côté du virage)", "shared/KnoxVisitor/KV_SitePlan.lua", "        rect(-E.beyond, a0 - 1, outer + s, outer + s, true)\n", "" },
+    { "sortie du convoi : coin commencé une colonne plus loin", "shared/KnoxVisitor/KV_SitePlan.lua", "        rect(-E.beyond, E.cornerFrom, outer + s, outer + E.corner * s, true)", "        rect(-E.beyond, E.cornerFrom, outer + 2 * s, outer + E.corner * s, true)" },
+    { "sortie du convoi : coin seulement jusqu'à 6 cases de la route", "shared/KnoxVisitor/KV_SitePlan.lua", "cornerFrom = 12,", "cornerFrom = 6," },
+    { "sortie du convoi : queue de la remorque pas prévue (bande retirée)", "shared/KnoxVisitor/KV_SitePlan.lua", "        rect(1, E.swing, inner - s, inner - 2 * s, true)\n", "" },
+    { "sortie du convoi : couloir arrêté au bord de la route", "shared/KnoxVisitor/KV_SitePlan.lua", "beyond = 9,", "beyond = 0," },
+    { "sortie du convoi : bande de la piste marquée (cônes sautés)", "shared/KnoxVisitor/KV_SitePlan.lua", "        if aa >= 0 and aa <= seg and math.abs(ll) <= 2 then keep = false end", "        if false then keep = false end" },
+    { "sortie du convoi, I : pas de coin à l'embouchure", "shared/KnoxVisitor/KV_SitePlan.lua", "        rect(-E.beyond, E.cornerFrom, -s * 3, -s * E.mouth, true)\n", "" },
+    { "sortie du convoi, I : couloir arrêté sur l'axe de la piste", "shared/KnoxVisitor/KV_SitePlan.lua", "past = 5,", "past = 0," },
+    { "sortie du convoi, I : arrière du tracteur pas prévu", "shared/KnoxVisitor/KV_SitePlan.lua", "        rect(a1 + 1, a1 + 2, (s > 0) and l1 or l0, -s * E.past, true)", "        rect(a1 + 1, a1 + 1, (s > 0) and l1 or l1, -s * E.past, true)" },
+    { "sortie du convoi, I : la remorque qui coupe le long de la piste pas prévue", "shared/KnoxVisitor/KV_SitePlan.lua", "        rect(1, a0 - 2, s * 3, s * 4, true)\n", "" },
+    { "sortie du convoi : place du convoi pas décalée à C (poteau)", "shared/KnoxVisitor/KV_SitePost.lua", "C = { -5, 0 }", "C = { 0, 0 }" },
+    { "sortie du convoi : place du convoi décalée de 4 seulement à C (poteau)", "shared/KnoxVisitor/KV_SitePost.lua", "C = { -5, 0 }", "C = { -4, 0 }" },
+    { "sortie du convoi : place du convoi pas décalée à A (voiture de police)", "shared/KnoxVisitor/KV_SitePost.lua", "A = { -2, 0 }", "A = { 0, 0 }" },
+    { "barrage : sortie du convoi ignorée (barrage d'origine)", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "    local o = plan.exit and plan.exit.side and -plan.exit.side or nil", "    local o = nil" },
+    { "barrage : du côté intérieur du virage", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "    local o = plan.exit and plan.exit.side and -plan.exit.side or nil", "    local o = plan.exit and plan.exit.side or nil" },
+    { "barrage : places du côté extérieur pas repoussées hors du passage", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "            local out = p0.out + push", "            local out = p0.out" },
+    { "convoi : rouille de nouveau tirée jusqu'à 60 % (0.6.0 : 5 à 15 %)", "server/KnoxVisitor/KV_SiteServer.lua", "    rust = { 5, 15 },", "    rust = { 20, 60 }," },
+    -- (pas de mutation pour « op.exit » dans taken() du barrage : garde-fou que les 9 endroits n'atteignent pas, les places
+    -- « out » étant déjà repoussées hors des cases de passage, push ; la mutation survivait)
     -- D15 (0.5.0) : le grillage du poste ne double plus le cordon du camp
     { "D15 : un raccord du poste oublié", "shared/KnoxVisitor/KV_SitePost.lua", '{"fence_cl",7,25,"W"}, ', "" },
     { "D15 : le grillage du poste double encore le cordon", "shared/KnoxVisitor/KV_SitePost.lua", '{"fence_cl",7,47,"N"}, {"fence_cl",8,47,"N"},', '{"fence_cl",7,27,"N"}, {"fence_cl",7,47,"N"}, {"fence_cl",8,47,"N"},' },

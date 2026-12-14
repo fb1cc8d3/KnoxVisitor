@@ -6,7 +6,19 @@ L'historique des essais, version par version et avec les journaux, est dans le [
 page reprend la liste « Essais en jeu » de l'ancien README et le tableau des bancs d'essai hors jeu, mis à jour pour la
 0.5.6. Le README n'en garde qu'une ligne (section « Multijoueur »).
 
-## Dernier essai en jeu (0.5.6, 2026-12-07, multijoueur local et solo)
+## Essai du convoi de la 0.6.0 (2026-12-14, en préparation, pas encore publiée)
+
+Banc multijoueur local de pz-modkit, sans zombies : serveur dédié à deux joueurs, partie hébergée, solo ; aucune
+erreur dans les journaux à la fin. La conduite passe par une sonde (régulateur de vitesse, poussée pour la marche
+arrière) ; la conduite au volant par une personne reste à faire ⏳.
+- ✅ **Serveur dédié** : les essieux animés tournent dans le jeu qui conduit et dans celui qui regarde, en avant et en
+  arrière ; limiteur de marche arrière à −10,1 km/h ; coffre identique partout ; dételage et réattelage ; sorties
+  des sites I et A dégagées (0 obstacle), épaves enlevées, voiture intacte laissée.
+- ✅ **Partie hébergée** : même convoi chez l'hôte et l'invité ; dételage réparé (distance mesurée comme le jeu).
+- ✅ **Solo** : conduite, essieux, limiteur, dételage et réattelage.
+Détail : [convoi.md, La refonte de la 0.6.0](convoi.md#la-refonte-de-la-060).
+
+## Dernier essai publié (0.5.6, 2026-12-07, multijoueur local et solo)
 
 Banc de pz-modkit 0.4.2 (serveur dédié + 1 joueur, puis une partie solo) ; aucune erreur Lua du mod dans les journaux.
 - ✅ **Numéros des tenues** donnés par le jeu, les mêmes au serveur et en solo (pilote : 90) ; le calcul n'ajoute aucun
@@ -125,7 +137,7 @@ l'option du Rayon coupée, les langues. Détail : [CHANGELOG](../CHANGELOG.md) (
   site après une sauvegarde, trajet par la porte et le couloir jusqu'au cratère (à côté de la guérite), collisions de la moitié B,
   nuit et feux, sens gauche/droite et échelle des modèles Blender, multijoueur à 2, journaux. Liste dans la 0.2.0 du
   [CHANGELOG](../CHANGELOG.md).
-- ⏳ **La petite cage de la remorque (0.2.1)** : posée sur le plateau arrière, vue dans les 4 sens du convoi, aux zooms
+- ⏳ **La petite cage de la remorque (0.2.1)** (retirée en 0.6.0) : posée sur le plateau arrière, vue dans les 4 sens du convoi, aux zooms
   1 et 2, en conduite et à 2 joueurs. Liste dans la 0.2.1 du [CHANGELOG](../CHANGELOG.md).
 - ⏳ **Le pilote (0.3.0)** : sa place derrière le camp, sa tenue, le parachute sur son cadavre (aussi s'il brûle), une
   seule fois, sans Knox Parachute puis avec, en solo et à 2 en multijoueur. Liste dans la 0.3.0 du

@@ -148,6 +148,12 @@ def vehicle(key, origin, heading, files=None):
         o = instance(models[model], "%s_%s" % (key, wname))
         o.location = Vector(C.to_blender((x + mx, r, z)))
         o.parent = root
+    # 14/12/2026 : l'essieu animé (pièce du véhicule) : son FBX a le maillage de l'essieu, au repos
+    an = CM.ANIM[key]
+    if files is None and os.path.exists(os.path.join(MODELS, an[0] + ".fbx")):
+        o = instance(models["Axle"], "%s_%s" % (key, an[1]))
+        o.location = Vector(C.to_blender((0.0, an[3], an[4])))
+        o.parent = root
     for m in models.values():
         m.hide_render = True
     place(root, origin, heading)

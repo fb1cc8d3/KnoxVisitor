@@ -11,5 +11,6 @@
     "KnoxVisitor.VisitorCore": "Cœur du Visiteur",
     "KnoxVisitor.HazmatSuitArmy": "Combinaison NBC de l'armée",
     "KnoxVisitor.RadioLog": "Cahier de l'opérateur radio",
-    "KnoxVisitor.DistressBeacon": "Balise de détresse"
+    "KnoxVisitor.DistressBeacon": "Balise de détresse",
+    "KnoxVisitor.ConvoyAxle": "Essieu de l'armée (convoi)"
 }

@@ -39,6 +39,19 @@
 --   miroir), le barrage de police garde sa voiture. Le bas-côté ouest est nettoyé de u = -10 à 3 et jusqu'à v = 49
 --   (clear[2]). La moitié B est vers v = 33 à 40 : la zone « LA CHARGE » la suit, des deux côtés de la remorque
 --   (u = -10 à -1, v = 31 à 41) ; la zone « CONVOI » couvre la nouvelle place.
+-- 0.6.0, sortie du convoi (essai du routier du 14/12/2026 ; KV_SitePlan.lua, étape 5b) : truck.shift = { du, dv }
+--   décale la place du convoi à un endroit (avant le miroir ; dv < 0 : en arrière). Dans un virage à 90 degrés, la
+--   queue de la remorque (6 cases derrière son essieu) balaie jusqu'à 1,5 case du côté opposé au virage.
+--   - A (en miroir, cap vers l'est, virage vers le nord) : la queue de la remorque balayait la voiture de police
+--     garée entre la place et la piste. Place écartée de 2 cases vers le nord (y = 10662 à 10665 au lieu de 10664 à
+--     10667, x = 9931 à 9953 sans changement) : voiture de police à 0,6 à 0,8 case de la queue dans le virage le plus
+--     serré. La place n'est pas reculée : le pare-chocs est déjà à 0,66 case de la route (avant à 4,341 du centre,
+--     KV_SiteServer.lua) ; reculée d'une case, son arrière toucherait le grillage et le portail de l'entrée du
+--     site L (v = 26, x = 9930) : le banc le refuse (« convoi et camp », battants du portail).
+--   - C : un poteau de la carte (appliances_com_01_88 : PhysicsShape Tree, StopCar ; 8749,8999) est à 3 cases du
+--     bord de la route, sous la colonne de la voie côté piste (u = -7) : le convoi le heurtait en allant tout droit
+--     vers la route. Décalé de 5 cases vers l'ouest (u = -12 à -9), la queue de la remorque passe à plus d'une case
+--     du poteau en tournant vers le sud.
 
 KnoxVisitor = KnoxVisitor or {}
 KnoxVisitor.Site = KnoxVisitor.Site or {}
@@ -114,7 +127,7 @@ KnoxVisitor.Site.POST = {
         {"fence_cl",7,41,"W"}, {"fence_cl",29,41,"W"}, {"fence_cl",7,42,"W"}, {"fence_cl",29,42,"W"}, {"fence_cl",7,43,"W"}, {"fence_cl",29,43,"W"}, {"fence_cl",7,44,"W"}, {"fence_cl",29,44,"W"},
         {"fence_cl",7,45,"W"}, {"fence_cl",29,45,"W"}, {"fence_cl",7,46,"W"}, {"fence_cl",29,46,"W"}
     },
-    truck = { prop = "truckV1", front = { -5.50, 50.00 }, heading = "S", length = 23, width = 4 },
+    truck = { prop = "truckV1", front = { -5.50, 50.00 }, heading = "S", length = 23, width = 4, shift = { A = { -2, 0 }, C = { -5, 0 } } },
     zones = {
         { "ArmyCamoGreen", -10, 27, 6, 47, 10, "CONVOI" },
         { "HazardSuit", -10, 31, -1, 41, 3, "LA CHARGE" },
