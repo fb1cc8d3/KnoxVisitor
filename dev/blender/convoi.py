@@ -680,10 +680,14 @@ def controle_essieu_anime(path, path_essieu, bone, act):
         ecarts.append("peau : %s" % {k: v for k, v in ob.items() if k[0] == "Deformer"})
     if not ob.get(("Pose", "BindPose")):
         ecarts.append("pas de pose de liaison")
-    fin = F["glob"].get("TimeSpanStop", [0])[0]
+    # la durée : celle de la pile (LocalStop) et la dernière clé des courbes, comme pour les portes ; TimeSpanStop des
+    # réglages globaux vaut toujours 1 s chez l'exporteur de Blender (juste pour l'essieu par hasard : 30 images à 30 i/s)
+    fin = F["piles"].get(act, {}).get("LocalStop", [0])[0]
+    cles = max((int(t[-1]) for t, _ in F["courbes"] if len(t)), default=0)
     images = round(fin / FBX_SECONDE * IPS)
-    if images != IMAGES or abs(fin - IMAGES * FBX_SECONDE / IPS) > FBX_SECONDE / IPS / 100:
-        ecarts.append("durée %s (attendu %d images)" % (fin, IMAGES))
+    if images != IMAGES or abs(fin - IMAGES * FBX_SECONDE / IPS) > FBX_SECONDE / IPS / 100 or \
+            abs(cles - fin) > FBX_SECONDE / IPS / 100:
+        ecarts.append("durée : pile %s, dernière clé %s (attendu %d images)" % (fin, cles, IMAGES))
     lcl = F["modeles"].get(bone, {})
     rac = F["modeles"].get(next(iter(ob.get(("Model", "Null"), [""]))), {})
     rx = 0.0
