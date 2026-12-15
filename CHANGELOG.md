@@ -2,6 +2,53 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.5.12 — en préparation, pas publiée (le Cœur du Visiteur ne fume plus du tout)
+
+Un joueur l'a signalé sur le Workshop (14/12/2026) : par moments, le Cœur du Visiteur fumait. L'icône de la fumée
+apparaissait un instant, et en dormant à côté, son personnage est mort.
+
+Le jeu rend toxique, à chaque heure pleine, le bâtiment de tout générateur allumé à l'intérieur. Le mod effaçait
+ces fumées une fois par minute de jeu, mais l'heure pleine tombe juste après ce passage : elles restaient donc
+**une minute de jeu par heure**. Dans un bâtiment toxique, le personnage perd de la santé à la tête et au haut du
+torse. Sur un serveur, c'est le serveur qui blesse le personnage et décide de sa mort : au banc, un personnage
+resté à côté du Cœur perdait 11,9 points au torse à chaque heure pleine (temps accéléré), et il est mort.
+
+### Ce qui change pour les joueurs
+
+- **Le Cœur ne fume plus du tout**, ni à l'heure pleine ni quand on l'allume : plus d'icône de fumée, plus de
+  blessure. On peut dormir à côté.
+- Un vrai générateur à essence dans le même bâtiment fume toujours, comme avant.
+- Avec l'option « Cœur du Visiteur » désactivée, le Cœur reste un générateur ordinaire, qui fume.
+- Rien d'autre ne change.
+
+### Technique
+
+- **Masque horaire** (`KV_VisitorCoreServer.lua`) : le générateur du jeu ne rend son bâtiment toxique que si sa case
+  n'est pas « extérieur ». `EveryHours` tourne une image avant le passage de l'heure des générateurs (mesuré en solo
+  et sur un serveur) : la case de chaque Cœur allumé est marquée « extérieur » à `EveryHours`, puis rendue deux
+  ticks plus tard. Le jeu ne pose plus le drapeau.
+- Ce qui viendrait quand même est effacé : à l'allumage (`ISActivateGenerator.complete`), au rallumage du chien de
+  garde, à chaque tick, à chaque minute, et juste avant la mise à jour de chaque personnage (`OnPlayerUpdate`, fichier
+  partagé : dans une image, le jeu fait générateur, `OnPlayerUpdate`, blessure, puis `OnTick`).
+- Mesures et témoins du 15/12/2026 (jeu 42.23.0) : `docs/coeur.md`.
+- `dev/test_core.lua` : 20 cas (4 nouveaux) et 88 mutations ; `dev/test_site.lua` : 51 cas. Lint de pz-modkit
+  0.5.93 : aucune erreur.
+
+### Tests en jeu
+
+Sur le banc de pz-modkit, le 15/12/2026, un Cœur allumé dans un bureau de Muldraugh, les personnages à côté, sans
+mode dieu, temps accéléré (×40) :
+
+- ✅ **Serveur dédié** : 10 heures de jeu, le drapeau n'a plus jamais été posé ; la santé de bob vue par le serveur
+  est restée à 100 (tête et torse) ; son jeu n'a jamais vu le bâtiment toxique. Témoin (effacement à chaque tick
+  seulement) : −11,9 au torse de bob à chaque heure pleine sur le serveur, et bob est mort.
+- ✅ **Partie hébergée** : 9 heures, aucune baisse pour l'hôte ni pour alice. Témoin (masque retiré pendant 7 heures
+  de jeu) : le drapeau revient, et l'hôte et alice perdent 11,8 au torse à chaque heure pleine ; masque remis, plus
+  rien les 4 heures suivantes.
+- ✅ **Solo** : 7,7 h de sommeil à côté du Cœur, réveil à l'heure prévue, santé intacte, jamais de fumée. Témoin
+  (comportement de la 0.5.11 remis à chaud) : le drapeau revient à chaque heure pleine pendant le sommeil.
+- Aucune erreur Lua dans les trois modes.
+
 ## 0.5.11 — 13/12/2026 (le fusil du camp a son chargeur et ses munitions)
 
 L'essai de la 0.5.10 au banc (13/12/2026, site L : 7 caisses 1, 6 caisses 2, 6 caisses 3) a montré que les caisses
