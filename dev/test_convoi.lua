@@ -2,8 +2,9 @@
 -- « la remorque va se décrocher » en virage serré et « reculez doucement » en marche arrière rapide, au seul
 -- conducteur, une fois par épisode, au plus toutes les 4 s. 0.6.0 : message dès 50° (au lieu de 65°), et la butée
 -- douce : freins serrés (setForceBrake) à chaque mise à jour quand l'angle dépasse 75° en avançant (60° en marche
--- arrière) et grandit encore, jamais à l'arrêt. Limiteur de marche arrière (essai du 14/12/2026, 20 km/h en arrière) :
--- attelé, freins serrés au-delà de 10 km/h en arrière, relâchés sous 8 km/h ; marche avant et tracteur seul libres.
+-- arrière) et grandit encore, jamais à l'arrêt. Le limiteur de marche arrière en Lua (14/12/2026) est retiré le
+-- 15/12/2026 (sans effet au volant, touche de recul tenue) : la vitesse arrière est tenue par le script du tracteur
+-- (maxSpeedReverse = 15, KV_Convoy.txt), contrôlé ici.
 --
 -- Le jeu est remplacé par de faux objets STRICTS (une méthode absente plante avec son nom), d'après ce qui a été
 -- vérifié dans le jeu 42.22.2 et en jeu le 05/12/2026 :
@@ -275,37 +276,27 @@ case("butée douce : un coup de frein par mise à jour ; plus rien une fois desc
     expect(G.W.state[0] == nil, "état gardé après être descendu")
 end)
 
-case("limiteur de marche arrière : attelé, freins au-delà de 10 km/h, relâchés sous 8 ; marche avant et tracteur seul libres", function(src)
+case("marche arrière rapide en ligne droite : aucun frein ni message en Lua (la vitesse arrière est tenue par le script)", function(src)
     local G = newGame(src)
     local p, tr, tl = rig(G)
-    tr._s.kmh = -9
-    run(G, p, 1000)
-    expect(#tr._s.brakeAt == 0, "à -9 km/h sans avoir freiné : " .. #tr._s.brakeAt .. " coups de frein")
-    tr._s.kmh = -12
-    run(G, p, 1000)
-    expect(#tr._s.brakeAt >= 50, "à -12 km/h : " .. #tr._s.brakeAt .. " coups de frein en 1 s (attendu 50 au moins)")
-    local logs = 0
-    for _, l in ipairs(G.prints) do if l:find("reverse limit at -12.0 km/h", 1, true) then logs = logs + 1 end end
-    expect(logs == 1, "ligne de journal du limiteur : " .. logs .. " (attendu 1)")
-    local n = #tr._s.brakeAt
-    tr._s.kmh = -9                                      -- ralenti, mais pas encore sous 8 km/h : on freine encore
-    run(G, p, 1000)
-    expect(#tr._s.brakeAt - n >= 50, "à -9 km/h après avoir freiné : " .. (#tr._s.brakeAt - n) .. " coups de frein")
-    tr._s.kmh = -7                                      -- sous 8 km/h : relâché (au plus un contrôle de retard)
-    run(G, p, 200)
-    n = #tr._s.brakeAt
-    run(G, p, 1000)
-    expect(#tr._s.brakeAt == n, "à -7 km/h : " .. (#tr._s.brakeAt - n) .. " coups de frein de plus")
-    tr._s.kmh = -9                                      -- de nouveau -9 : relâché, il faut repasser 10 km/h
-    run(G, p, 1000)
-    expect(#tr._s.brakeAt == n, "retour à -9 km/h : " .. (#tr._s.brakeAt - n) .. " coups de frein de plus")
-    tr._s.kmh = 25                                      -- la marche avant ne change pas
-    run(G, p, 1000)
-    expect(#tr._s.brakeAt == n, "marche avant à 25 km/h : " .. (#tr._s.brakeAt - n) .. " coups de frein")
-    tr._s.tow = nil                                     -- tracteur seul : pas de limiteur
-    tr._s.kmh = -18
-    run(G, p, 1000)
-    expect(#tr._s.brakeAt == n, "tracteur seul à -18 km/h : " .. (#tr._s.brakeAt - n) .. " coups de frein")
+    for _, kmh in ipairs({ -9, -12, -26.8 }) do
+        tr._s.kmh = kmh
+        run(G, p, 1000)
+    end
+    expect(#tr._s.brakeAt == 0, "attelé, droit, jusqu'à -26,8 km/h : " .. #tr._s.brakeAt .. " coups de frein (attendu 0)")
+    expect(#G.halos == 0, "attelé, droit : " .. #G.halos .. " message(s) (attendu 0)")
+    for _, l in ipairs(G.prints) do expect(not l:find("reverse limit", 1, true), "ligne de l'ancien limiteur : " .. l) end
+end)
+
+case("le tracteur tient sa marche arrière par son script : maxSpeedReverse = 15 (10 km/h au volant), pas la remorque", function()
+    local txt = readAll(MEDIA .. "/scripts/KnoxVisitor/KV_Convoy.txt")
+    local a = txt:find("vehicle KV_ArmyTractor", 1, true)
+    local b = txt:find("vehicle KV_ArmyLowboyTrailer", 1, true)
+    expect(a and b and a < b, "blocs du tracteur et de la remorque introuvables")
+    local tractor, trailer = txt:sub(a, b - 1), txt:sub(b)
+    local v = tractor:match("\n%s*maxSpeedReverse%s*=%s*([%d%.]+)%s*,")
+    expect(tonumber(v) == 15, "maxSpeedReverse du tracteur : " .. tostring(v) .. " (attendu 15)")
+    expect(not trailer:find("maxSpeedReverse", 1, true), "maxSpeedReverse dans la remorque (le jeu ne la conduit pas)")
 end)
 
 case("au plus un message toutes les 4 s, et le message retardé arrive quand même", function(src)
@@ -413,13 +404,9 @@ end
 local MUTATIONS = {
     { "seuil du virage à 85°", "W.FORWARD_DEG = 50", "W.FORWARD_DEG = 85" },
     { "seuil du virage revenu à 65°", "W.FORWARD_DEG = 50", "W.FORWARD_DEG = 65" },
-    { "pas de butée douce", "    local stop = W.mustBrake(st, art, kmh)\n", "    local stop = false\n" },
-    { "pas de limiteur de marche arrière", "    local slow = W.reverseTooFast(st, kmh)\n", "    local slow = false\n" },
-    { "limiteur à 20 km/h", "W.REVERSE_MAX_KMH = 10", "W.REVERSE_MAX_KMH = 20" },
-    { "limiteur sans écart (relâché dès 10 km/h)", "if kmh > -W.REVERSE_FREE_KMH then", "if kmh > -W.REVERSE_MAX_KMH then" },
-    { "limiteur jamais relâché", "        if kmh > -W.REVERSE_FREE_KMH then st.slowing = false end\n", "" },
-    { "marche avant limitée aussi", "    elseif kmh <= -W.REVERSE_MAX_KMH then", "    elseif math.abs(kmh) >= W.REVERSE_MAX_KMH then" },
-    { "limiteur sans ligne de journal", "            print(string.format(\"[KnoxVisitor] convoy: reverse limit at %.1f km/h\", kmh))\n", "" },
+    { "pas de butée douce", "    if W.mustBrake(st, art, kmh) then\n", "    if false then\n" },
+    { "butée douce sans ligne de journal", "            print(string.format(\"[KnoxVisitor] convoy: brake at %.0f degrees, %.1f km/h\", art, kmh))\n", "" },
+    { "ancien limiteur revenu (freins dès 10 km/h en arrière)", "    if W.mustBrake(st, art, kmh) then\n", "    if W.mustBrake(st, art, kmh) or kmh <= -10 then\n" },
     { "butée douce à 85°", "W.BRAKE_DEG = 75", "W.BRAKE_DEG = 85" },
     { "freins même si l'angle ne grandit pas", "local growing = art - last > W.BRAKE_GROW", "local growing = true" },
     { "freins à l'arrêt", "    if math.abs(kmh) < W.BRAKE_KMH then return false end\n", "" },

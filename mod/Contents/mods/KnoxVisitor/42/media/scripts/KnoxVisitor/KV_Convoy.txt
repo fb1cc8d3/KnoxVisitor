@@ -266,6 +266,12 @@ module Base
         engineQuality = 70,
         engineLoudness = 120,
         maxSpeed = 50.0,
+        /* Marche arrière (15/12/2026, essai au volant du joueur) : sans cette clé, le convoi attelé reculait jusqu'à
+           26,7 km/h, et le limiteur de KV_ConvoyWarn.lua (setForceBrake) ne freine pas tant que la touche de recul
+           est tenue. CarController lit maxSpeedReverse dans le script (VehicleScript.Load), et la vitesse arrière
+           plafonne net : 7,5 a donné -5,0 km/h pendant 20 s au volant (régime stable, convoi attelé). Ce n'est pas
+           l'unité de maxSpeed (50 donne 69 km/h en avant) : 15 vise 10 km/h, attelé ou seul. */
+        maxSpeedReverse = 15.0,
         brakingForce = 80,
         rollInfluence = 0.4,
         steeringIncrement = 0.03,

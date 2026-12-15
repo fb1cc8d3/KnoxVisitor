@@ -10,12 +10,16 @@ page reprend la liste « Essais en jeu » de l'ancien README et le tableau des b
 
 Banc multijoueur local de pz-modkit, sans zombies : serveur dédié à deux joueurs, partie hébergée, solo ; aucune
 erreur dans les journaux à la fin. La conduite passe par une sonde (régulateur de vitesse, poussée pour la marche
-arrière) ; la conduite au volant par une personne reste à faire ⏳.
+arrière).
 - ✅ **Serveur dédié** : les essieux animés tournent dans le jeu qui conduit et dans celui qui regarde, en avant et en
-  arrière ; limiteur de marche arrière à −10,1 km/h ; coffre identique partout ; dételage et réattelage ; sorties
+  arrière ; ligne du limiteur de marche arrière à −10,1 km/h (limiteur retiré le 15/12) ; coffre identique partout ; dételage et réattelage ; sorties
   des sites I et A dégagées (0 obstacle), épaves enlevées, voiture intacte laissée.
 - ✅ **Partie hébergée** : même convoi chez l'hôte et l'invité ; dételage réparé (distance mesurée comme le jeu).
-- ✅ **Solo** : conduite, essieux, limiteur, dételage et réattelage.
+- ✅ **Solo** : conduite, essieux, dételage et réattelage.
+- **Au volant, par le joueur** (2026-12-15, solo, longue ligne droite) : ✅ environ 10 s de 0 à 50 km/h attelé ;
+  pointe 67 à 69 km/h ; ❌ marche arrière jusqu'à 26,8 km/h malgré le limiteur en Lua, corrigé par le script du
+  tracteur (`maxSpeedReverse = 15`) : ✅ −10,0 à −10,2 km/h ; ✅ virage serré (message à 50°, freins de 65 à 81°,
+  jamais dételée) ; ✅ aucune erreur ; ⏳ tracteur seul en marche arrière.
 Détail : [convoi.md, La refonte de la 0.6.0](convoi.md#la-refonte-de-la-060).
 
 ## Dernier essai publié (0.5.6, 2026-12-07, multijoueur local et solo)

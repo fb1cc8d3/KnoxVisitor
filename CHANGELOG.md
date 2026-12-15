@@ -42,9 +42,9 @@ une seule fois. Les sites pas encore construits reçoivent le nouveau convoi.
 - **L'histoire** : les trois petits passagers ne mettent plus de chapeaux, et la cage du camion n'existe plus. Ils
   sont « sous garde, sur le camion », puis ils « ont disparu ». Cela change le rapport du poste Juliette, le carnet du
   visiteur et le cahier radio, dans les 8 langues.
-- **Un convoi lourd** : environ 20 cases de long et 3,3 de large ; pointe à 50 km/h. Avant, il accélérait deux fois
-  plus vite qu'un pick-up (0 à 50 km/h en 4,3 s) ; le moteur et la masse sont refaits pour qu'il soit plus lent qu'un
-  pick-up (prévu : 10 à 13 s, pas encore chronométré au volant).
+- **Un convoi lourd** : environ 20 cases de long et 3,3 de large ; pointe de 67 à 69 km/h attelé, au volant. Avant,
+  il accélérait deux fois plus vite qu'un pick-up (0 à 50 km/h en 4,3 s) ; le moteur et la masse sont refaits pour
+  qu'il soit plus lent qu'un pick-up : au volant, environ 10 s de 0 à 50 km/h attelé (pick-up du jeu : 9,4 s).
 - **Atteler et dételer** marchent par le menu du jeu, depuis le tracteur comme depuis la remorque : le personnage va
   à pied à côté de la sellette. Avant, le jeu répondait « Impossible de se frayer un chemin vers la remorque ».
   Dételée, la remorque reste à plat sur ses roues.
@@ -52,7 +52,9 @@ une seule fois. Les sites pas encore construits reçoivent le nouveau convoi.
   - l'alerte de pliage vient dès 50° ;
   - au-delà de 75° en marche avant (60° en marche arrière), les freins se serrent : le demi-tour ne décroche plus la
     remorque.
-- **Marche arrière** : attelé, elle est tenue à environ 10 km/h (la remorque se mettait en travers).
+- **Marche arrière** : tenue à 10 km/h (la remorque se mettait en travers). Mesuré au volant, attelé : le convoi
+  reculait jusqu'à 26,8 km/h malgré le limiteur de la première version, il reste maintenant à 10 km/h. Le tracteur
+  seul a la même limite ⏳ (pas encore essayé au volant).
 - **Sortie du site** : à la construction, le passage du convoi vers la route est dégagé (arbres, végétation, épaves
   brûlées ou écrasées) ; une voiture intacte, peut-être celle d'un joueur, reste là. Le barrage de police est posé du
   côté extérieur du virage. La place du convoi est décalée à A (2 cases au nord) et à C (5 cases à l'ouest).
@@ -79,7 +81,8 @@ une seule fois. Les sites pas encore construits reçoivent le nouveau convoi.
   - cotes du tracteur et 3 blocs `skin` par véhicule (0 = OTAN, nom de texture d'avant : les convois déjà posés
     gardent leur index) ;
   - coffre `TrailerTrunk` (capacité 100) ;
-  - moteur 3 600, freins 80, vitesse de pointe 50, tracteur de masse 1 200, remorque de masse 500 ;
+  - moteur 3 600, freins 80, `maxSpeed` 50 (69 km/h au volant : ce n'est pas des km/h), `maxSpeedReverse` 15
+    (10 km/h au volant), tracteur de masse 1 200, remorque de masse 500 ;
   - essieux animés : pièces `KV_MidAxle` (tracteur) et `KV_LastAxle` (remorque), modèle à squelette au shader
     `vehicle`, animations `Roll1` à `Roll14` et `Back1` à `Back8`, objet `KnoxVisitor.ConvoyAxle` (nouveau, dans
     `KV_Items.txt`, nom traduit dans les 9 langues), `specificItem = false`.
@@ -123,8 +126,11 @@ une seule fois. Les sites pas encore construits reçoivent le nouveau convoi.
   monde, mesuré au banc ; `getAngleY` donne 0 pour un cap nord) et `getAttachmentWorldPos`. Refusé : convoi attelé ou
   sellette sous le pivot (convoi neuf), remorque pliée de plus de 10°, tracteur qui tire autre chose, quelqu'un dans la
   cabine, moteur en marche, clé sur le contact, place devant pas chargée, prise par un véhicule ou par un objet plein.
-- `KV_ConvoyWarn.lua` : alerte à 50°, butée douce à 75° / 60°, limiteur de marche arrière (freins serrés au-delà de
-  10 km/h, relâchés sous 8).
+- `KV_ConvoyWarn.lua` : alerte à 50°, butée douce à 75° / 60°. Le limiteur de marche arrière en Lua (freins serrés
+  au-delà de 10 km/h, relâchés sous 8) est retiré : `setForceBrake` ne retient pas un convoi tant que le conducteur
+  tient la touche de recul (26,8 km/h au volant, 15/12/2026). La vitesse arrière est tenue par le script du tracteur :
+  `maxSpeedReverse`, une clé que le jeu lit (`VehicleScript`, `CarController`) et qu'aucun véhicule du jeu n'emploie,
+  dans une autre unité que `maxSpeed` : 7,5 a donné 5,0 km/h, 15 donne 10,0 km/h, sans écart.
 - `KV_SitePlan.lua` : étape « sortie du convoi » (couloir de 5 cases, coin intérieur, bande de la queue ; cas du site
   I, en travers de la piste). `KV_SitePost.lua` : places du convoi décalées à A et C. `KV_SiteRoadblock.lua` : barrage
   du côté extérieur du virage.
@@ -150,7 +156,8 @@ une seule fois. Les sites pas encore construits reçoivent le nouveau convoi.
   (section « La refonte de la 0.6.0 », « Le convoi en jeu » réécrit), `het.md`, `technique.md`, `sources.md`,
   `essais.md`, `developper.md`.
 - Bancs hors jeu (14/12/2026, après toutes les corrections) : `test_axle.lua` (nouveau) 13 cas, 39 mutations sur 39
-  tuées ; `test_convoi.lua` 12 cas ; `test_hitch.lua` 10 cas, 19 mutations sur 19 ; `test_site.lua` 55 cas, 453 mutations
+  tuées ; `test_convoi.lua` 13 cas, 21 mutations sur 21 (15/12/2026 : limiteur retiré, `maxSpeedReverse` du
+  tracteur contrôlé) ; `test_hitch.lua` 10 cas, 19 mutations sur 19 ; `test_site.lua` 55 cas, 453 mutations
   tuées (les 410 du passage complet du 15/12/2026, puis les 43 nouvelles du convoi d'avant la 0.6.0 : 13 pour le
   coffre, 30 pour le tracteur) ; `test_balise.lua` 1 429 / 0 ; `test_pilote.lua` 440 / 0 ; `test_blade`,
   `test_core`, `test_effect`, `test_saucer`, `test_lore` verts ; `check_vehicles.py` sans erreur (cabine comprise) ; lint de
@@ -165,7 +172,7 @@ pour la marche arrière, le régulateur n'acceptant pas de vitesse négative).
   - un convoi posé avant le redémarrage reçoit les objets de ses essieux, sur le serveur et dans les deux jeux ;
   - à 10 km/h, les deux essieux animés tournent dans le jeu qui conduit et dans celui qui regarde (à l'image : essieu
     animé 0,015 à 0,017 d'écart entre deux captures, roue physique 0,018 à 0,021, cabine 0,0045) ; en marche arrière,
-    ils tournent à l'envers et le limiteur prend à −10,1 km/h ;
+    ils tournent à l'envers et le limiteur (retiré depuis) se déclenche à −10,1 km/h ;
   - coffre identique sur le serveur et dans les deux jeux (4 objets, mêmes numéros) ; même peinture partout ;
   - dételée, la remorque reste presque à plat (1,7°) ; réattelée ;
   - sortie de I : 1 489 cases construites, 0 arbre, 0 objet qui arrête ; 861 cases balayées par le convoi, 0 obstacle,
@@ -175,10 +182,10 @@ pour la marche arrière, le régulateur n'acceptant pas de vitesse négative).
     balayées, 0 obstacle ;
   - aucune erreur.
 - ✅ **Partie hébergée** (site G) : peinture, objets des essieux et coffre identiques chez l'hôte et l'invité, aucun
-  « invalid vehicle id » ; les quatre essieux visibles en roulant ; limiteur à −10,3 km/h ; dételage d'abord raté
+  « invalid vehicle id » ; les quatre essieux visibles en roulant ; limiteur (retiré depuis) à −10,3 km/h ; dételage d'abord raté
   (4,30 pour le jeu), réussi après la correction (3,65) ; réattelée ; sortie : 729 cases construites, 588 balayées,
   0 obstacle ; aucune erreur.
-- ✅ **Solo** (site G) : coffre de 4 objets, quatre essieux visibles en roulant, limiteur à −10,6 km/h, dételage (3,37)
+- ✅ **Solo** (site G) : coffre de 4 objets, quatre essieux visibles en roulant, limiteur (retiré depuis) à −10,6 km/h, dételage (3,37)
   et réattelage ; aucune erreur.
 - ✅ **La cabine (version C)**, essayée sur une copie du mod le 14/12/2026, puis dans le mod au serveur dédié le
   15/12/2026 :
@@ -196,7 +203,14 @@ pour la marche arrière, le régulateur n'acceptant pas de vitesse négative).
   sur le serveur ni dans les jeux. Serveur redémarré ensuite : le jeu rattelle le convoi tout seul, rien n'est refait,
   le coffre reste tel quel. Solo : le banc ne sait pas recharger un vieux monde en solo (partie neuve à chaque fois) ;
   le banc hors jeu le couvre (`test_site`, convoi est-ouest).
-- ⏳ Conduite au volant par une personne ; accélération chronométrée.
+- ✅ **Au volant, par le joueur** (15/12/2026, solo sur le banc, Dixie Highway, trois convois, un par peinture) :
+  - accélération attelée : environ 10 s de 0 à 50 km/h, 5,0 à 5,5 s de 0 à 30 ; pointe de 67 à 69 km/h, au régime
+    maximum (4 500 tr/min) ;
+  - marche arrière attelée : d'abord jusqu'à 26,8 km/h malgré le limiteur en Lua (❌), puis tenue à −10,0 à −10,2 km/h
+    pendant 20 s avec `maxSpeedReverse = 15` (essayé à 7,5 : −5,0 km/h) ;
+  - virage serré : message à 50°, freins serrés de 65 à 81°, jamais dételée ; dételage et rattelage par le menu ;
+    démarrage aux fils (Électricité 1, Mécanique 2) ;
+  - aucune erreur du mod.
 
 ## 0.5.11 — 13/12/2026 (le fusil du camp a son chargeur et ses munitions)
 

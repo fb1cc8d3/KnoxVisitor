@@ -384,10 +384,12 @@ Détails et preuves dans [convoi.md](convoi.md) (et, pour le joueur, [le convoi 
   d'animation est choisi dans chaque jeu (`KV_ConvoyAxle.lua`) ;
 - atteler et dételer depuis les deux véhicules (`KV_ConvoyHitch.lua`), avec la distance telle que le jeu la mesure
   (`DistTo` en cases entières, écarts en x et en y additionnés) ;
-- freins serrés au-delà de 75° (60° en reculant) et marche arrière tenue à 10 km/h (`KV_ConvoyWarn.lua`) ;
+- freins serrés au-delà de 75° (60° en reculant) (`KV_ConvoyWarn.lua`) ; marche arrière tenue à 10 km/h par le script
+  du tracteur (`maxSpeedReverse = 15`, `KV_Convoy.txt`) ;
 - sortie du site dégagée à la construction (arbres, épaves brûlées ou écrasées ; un véhicule intact reste), barrage du
   côté extérieur du virage ;
-- rouille de départ 5 à 15 %, pointe 50 km/h, moteur 3 600, masse 1 200, remorque 500.
+- rouille de départ 5 à 15 %, `maxSpeed` 50 (pointe de 67 à 69 km/h au volant), moteur 3 600, masse 1 200,
+  remorque 500.
 
 Les points qui suivent décrivent le convoi de la 0.2.0 à la 0.5.11 ; leurs mesures (masses, cotes, triangles, cage)
 sont celles du M-994 et de la M-377.

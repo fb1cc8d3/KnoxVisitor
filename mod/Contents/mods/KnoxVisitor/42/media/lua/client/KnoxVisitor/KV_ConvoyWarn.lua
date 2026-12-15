@@ -31,11 +31,10 @@
 --     conducteur serre les freins (BaseVehicle.setForceBrake, comme l'action « arrêter le véhicule » du jeu,
 --     ISStopVehicle) à chaque mise à jour, jusqu'à ce que l'angle ne grandisse plus ou que le convoi soit arrêté.
 --     Redresser le volant puis repartir fait redescendre l'angle : plus de freinage. Le conducteur garde la main.
---   - un limiteur de marche arrière (essai du routier du 14/12/2026 : le convoi reculait à 20 km/h) : attelé, au-delà
---     de 10 km/h en arrière, le jeu du conducteur serre les freins de la même façon, et les relâche quand la vitesse
---     redescend sous 8 km/h. La marche avant et le tracteur seul ne changent pas. Le script du véhicule n'offre pas
---     de réglage sûr : le seul champ de vitesse arrière de VehicleScript (maxSpeedReverse) n'est utilisé par aucun
---     véhicule du jeu, et le rapport de marche arrière (gearRatioR) change la force, pas la vitesse atteinte.
+--   - la marche arrière n'est plus limitée ici. Un limiteur en Lua (freins serrés au-delà de 10 km/h en arrière,
+--     14/12/2026) marchait avec une sonde qui poussait le convoi, pas au volant : le 15/12/2026, touche de recul
+--     tenue, le convoi attelé est monté à 26,8 km/h malgré setForceBrake à chaque mise à jour. La vitesse arrière est
+--     tenue par le script du tracteur (maxSpeedReverse, KV_Convoy.txt) : 10 km/h mesurés au volant, attelé.
 -- Tourne chez chaque joueur, pour le véhicule qu'il conduit (solo et multijoueur ; en multijoueur, le jeu du
 -- conducteur fait la physique de son véhicule) ; rien sur le serveur, aucun message réseau.
 
@@ -58,8 +57,6 @@ W.BRAKE_DEG = 75          -- butée douce, en avançant : freins serrés à part
 W.BRAKE_REVERSE_DEG = 60  -- ... en marche arrière : à partir de cet angle
 W.BRAKE_GROW = 0.05       -- l'angle grandit : plus de 0,05° depuis le contrôle précédent (environ 0,1 s)
 W.BRAKE_KMH = 0.5         -- en dessous de cette vitesse (en valeur absolue), le convoi est arrêté : pas de freinage
-W.REVERSE_MAX_KMH = 10    -- limiteur : attelé, freins serrés en marche arrière au-delà de cette vitesse (km/h)...
-W.REVERSE_FREE_KMH = 8    -- ... et relâchés quand elle redescend sous celle-ci
 W.KEY_TIGHT = "IGUI_KV_ConvoyTooTight"
 W.KEY_REVERSE = "IGUI_KV_ConvoyReverse"
 
@@ -91,18 +88,6 @@ function W.mustBrake(st, art, kmh)
     if not growing then return false end
     if kmh > 0 then return art >= W.BRAKE_DEG end
     return art >= W.BRAKE_REVERSE_DEG
-end
-
--- Le limiteur de marche arrière, sans le jeu (testé par dev/test_convoi.lua). st : état gardé ; kmh : vitesse
--- (négative en marche arrière). Renvoie true s'il faut serrer les freins. Un écart entre les deux seuils évite de
--- serrer et relâcher à chaque contrôle autour d'une même vitesse.
-function W.reverseTooFast(st, kmh)
-    if st.slowing then
-        if kmh > -W.REVERSE_FREE_KMH then st.slowing = false end
-    elseif kmh <= -W.REVERSE_MAX_KMH then
-        st.slowing = true
-    end
-    return st.slowing
 end
 
 -- Angle entre les deux véhicules, vu de dessus (composantes x et z des vecteurs avant, comme le jeu dans
@@ -160,14 +145,9 @@ function W.onPlayerUpdate(player)
         W.state[n] = st
     end
     local art, kmh = W.articulation(v, t), v:getCurrentSpeedKmHour()
-    local wasSlowing = st.slowing
-    local stop = W.mustBrake(st, art, kmh)
-    local slow = W.reverseTooFast(st, kmh)
-    if stop or slow then
-        if stop and st.braking == nil then
+    if W.mustBrake(st, art, kmh) then
+        if st.braking == nil then
             print(string.format("[KnoxVisitor] convoy: brake at %.0f degrees, %.1f km/h", art, kmh))
-        elseif slow and not wasSlowing then
-            print(string.format("[KnoxVisitor] convoy: reverse limit at %.1f km/h", kmh))
         end
         st.braking = v
         v:setForceBrake()

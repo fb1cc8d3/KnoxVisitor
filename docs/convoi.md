@@ -45,7 +45,7 @@ Fichiers :
 | `media/lua/shared/KnoxVisitor/KV_ConvoyCargoPart.lua` | `init` du coffre de la remorque : objet de la pièce, puis, un peu après chaque chargement, le convoi d'avant la 0.6.0 (tracteur, coffre rempli une fois) (0.6.0) |
 | `media/lua/shared/KnoxVisitor/KV_SitePlan.lua` | l'unité « convoy » du plan (point du pare-chocs, sens de marche) |
 | `media/lua/client/KnoxVisitor/KV_ConvoyClient.lua` | le sous-menu `[KV debug] > Convoy` |
-| `media/lua/client/KnoxVisitor/KV_ConvoyWarn.lua` | alerte de pliage, freins dans les virages trop serrés, limiteur de marche arrière (0.5.3, 0.6.0) |
+| `media/lua/client/KnoxVisitor/KV_ConvoyWarn.lua` | alerte de pliage, freins dans les virages trop serrés (0.5.3, 0.6.0) ; la marche arrière est tenue par le script (`maxSpeedReverse`, `KV_Convoy.txt`) |
 | `media/lua/client/KnoxVisitor/KV_ConvoyHitch.lua` | atteler et dételer depuis le tracteur comme depuis la remorque (0.6.0) |
 | `media/lua/client/KnoxVisitor/KV_ConvoyAxle.lua`, `media/lua/shared/KnoxVisitor/KV_ConvoyAxlePart.lua` | les essieux animés : le palier d'animation chez chaque joueur, l'objet de la pièce posé par le serveur (0.6.0) |
 | `dev/blender/` | les modèles Blender : `convoi.py` (la commande), `convoi_tracteur.py`, `convoi_remorque.py`, `convoi_cage.py` (0.2.1 : la cage du plateau arrière), `convoi_commun.py`, `convoi_mesures.py` (mesures ★ et contrôle du script), `calibrage.py`, `rendus.py`, `lecture_modeles.py`, `convoi_tracteur.blend`, `convoi_remorque.blend`, `infos.json` (mesures) |
@@ -538,8 +538,12 @@ Une place à 2,34 cases en vrai valait 4,30 pour le jeu : le dételage échouait
 Les places sont maintenant choisies avec la mesure du jeu, à 3,7 au plus.
 
 **Les virages et la marche arrière** (`KV_ConvoyWarn.lua`) : message dès 50° d'angle entre le tracteur et la remorque ;
-au-delà de 75° en avançant (60° en reculant), si l'angle grandit encore, les freins se serrent ; attelé, la marche
-arrière est tenue à 10 km/h (freins serrés au-delà, relâchés sous 8).
+au-delà de 75° en avançant (60° en reculant), si l'angle grandit encore, les freins se serrent. La marche arrière est
+tenue à 10 km/h par le script du tracteur : `maxSpeedReverse = 15`, une clé que le jeu lit (`VehicleScript`,
+`CarController`) et qu'aucun véhicule du jeu n'emploie, dans une autre unité que `maxSpeed` (au volant : 7,5 donne
+5,0 km/h, 15 donne 10,0 km/h, sans écart). Un premier limiteur en Lua serrait les freins (`setForceBrake`) au-delà de
+10 km/h : il marchait avec la sonde du banc, qui poussait le convoi, mais pas au volant. Touche de recul tenue, le
+convoi est monté à 26,8 km/h (essai du joueur, 15/12/2026) : retiré.
 
 **La sortie du site** (`KV_SitePlan.lua`, étape « sortie du convoi ») : à la construction, le serveur dégage un couloir
 de 5 cases et le coin intérieur du virage (arbres et végétation), et enlève les épaves du jeu (véhicules brûlés ou
@@ -555,17 +559,17 @@ remorque, arrivait chez les joueurs avant la remorque (« sendItemsToContainer: 
 objet).
 
 **Bancs hors jeu** (après toutes les corrections du 14/12/2026) : `test_axle` 13 cas (39 mutations sur 39 tuées),
-`test_convoi` 12, `test_hitch` 10 (19 sur 19), `test_site` 55 (avec le convoi d'avant la 0.6.0 : coffre et tracteur,
+`test_convoi` 13 (21 mutations sur 21, 15/12/2026), `test_hitch` 10 (19 sur 19), `test_site` 55 (avec le convoi d'avant la 0.6.0 : coffre et tracteur,
 43 mutations sur 43 tuées), `check_vehicles.py` sans erreur, lint de pz-modkit sans erreur ni avertissement, limites
 de Kahlua : pire fichier à 128 locales.
 
 **Essais en jeu du 14/12/2026** (banc multijoueur local de pz-modkit, sans zombies). La conduite passe par une sonde
-(régulateur de vitesse ; poussée pour la marche arrière) : la conduite au volant par une personne reste à faire ⏳.
+(régulateur de vitesse ; poussée pour la marche arrière). La conduite au volant par le joueur est plus bas.
 
 - ✅ **Serveur dédié** (deux joueurs, monde gardé) :
   - un convoi posé avant le redémarrage reçoit les objets de ses essieux, sur le serveur et dans les deux jeux ;
   - à 10 km/h, les deux essieux animés tournent dans le jeu qui conduit et dans celui qui regarde ; en marche arrière, ils
-    tournent à l'envers et le limiteur prend à −10,1 km/h ;
+    tournent à l'envers et le limiteur (retiré depuis) se déclenche à −10,1 km/h ;
   - coffre identique sur le serveur et dans les deux jeux (4 objets, mêmes numéros) ; même peinture partout ;
   - dételée, la remorque reste presque à plat (1,7° d'écart) ; réattelée ;
   - sortie du site I : 1 489 cases construites, 0 arbre, 0 objet qui arrête ; 861 cases balayées par le convoi,
@@ -575,13 +579,24 @@ de Kahlua : pire fichier à 128 locales.
     cases de sortie et 519 balayées, 0 obstacle ;
   - aucune erreur.
 - ✅ **Partie hébergée** (site G) : peinture, objets des essieux et coffre identiques dans le jeu de l'hôte et dans le jeu
-  invité, aucun « invalid vehicle id » ; les quatre essieux visibles en roulant ; limiteur à −10,3 km/h ; le dételage échouait
+  invité, aucun « invalid vehicle id » ; les quatre essieux visibles en roulant ; limiteur (retiré depuis) à −10,3 km/h ; le dételage échouait
   (4,30 pour le jeu) puis a marché après la correction (3,65) ; réattelée ; sortie : 729 cases construites, 588
   balayées, 0 obstacle ; aucune erreur.
-- ✅ **Solo** (site G) : coffre de 4 objets, quatre essieux visibles en roulant, limiteur à −10,6 km/h, dételage (3,37)
+- ✅ **Solo** (site G) : coffre de 4 objets, quatre essieux visibles en roulant, limiteur (retiré depuis) à −10,6 km/h, dételage (3,37)
   et réattelage ; aucune erreur.
-- ⏳ L'accélération attelée après le nouveau réglage (moteur 3 600, masse 1 200, remorque 500) : prévue entre 10 et
-  13 s de 0 à 50 km/h (pick-up du jeu : 9,4 s), pas encore chronométrée.
+
+**Au volant, par le joueur (15/12/2026)**, en solo sur le banc : Dixie Highway (31W), longue ligne droite au sud de
+Muldraugh, trois convois posés cap au sud (un par peinture), sans zombies, personnage en Électricité 1 et
+Mécanique 2. Une sonde lit la vitesse au volant et affiche les temps au-dessus du personnage.
+
+- ✅ démarrage aux fils ; accélération attelée : environ 10 s de 0 à 50 km/h (prévu 10 à 13 ; pick-up du jeu 9,4),
+  5,0 à 5,5 s de 0 à 30 ; pointe de 67 à 69 km/h, au régime maximum (4 500 tr/min) : le `maxSpeed = 50` du script
+  n'est pas des km/h ;
+- ❌ puis ✅ marche arrière attelée : 26,8 km/h avec le limiteur en Lua ; −5,0 km/h avec `maxSpeedReverse = 7.5` ;
+  −10,0 à −10,2 km/h pendant 20 s avec 15 ;
+- ✅ virage serré : message à 50°, freins serrés de 65 à 81°, jamais dételée ; dételage et rattelage par le menu ;
+- ✅ aucune erreur du mod ;
+- ⏳ le tracteur seul en marche arrière (même limite, pas encore essayé au volant).
 
 <!-- ajout refonte README 2026-12-04 -->
 ## Le convoi en jeu
@@ -620,13 +635,13 @@ Ce qu'on trouve en arrivant :
 | Pièces | usées : 55 à 80 % (pièces « robustes » de l'armée) | 55 à 80 % |
 | Rouille | 5 à 15 % | 5 à 15 % |
 
-**Conduire** : un convoi lourd, environ 20 cases de long et 3,3 de large (la moitié B dépasse du plateau) ; pointe à
-50 km/h ; il accélère et freine moins bien qu'un pick-up. Attention aux arbres, aux poteaux et aux rues étroites.
+**Conduire** : un convoi lourd, environ 20 cases de long et 3,3 de large (la moitié B dépasse du plateau) ; pointe vers
+69 km/h ; il accélère et freine moins bien qu'un pick-up (environ 10 s de 0 à 50 km/h attelé). Attention aux arbres, aux poteaux et aux rues étroites.
 Tous les essieux tournent, ceux du tracteur comme les 5 lignes de la remorque.
 
 **Virages serrés et marche arrière** : un message prévient dès 50° d'angle entre le tracteur et la remorque ; au-delà
 de 75° en avançant (60° en reculant), les freins se serrent tant que l'angle grandit : le demi-tour ne décroche plus la
-remorque. Attelé, la marche arrière est tenue à environ 10 km/h.
+remorque. La marche arrière est tenue à 10 km/h.
 
 **Atteler et dételer** : par le menu radial du véhicule, depuis le tracteur comme depuis la remorque ; le personnage
 va à pied à côté de la sellette. Dételée, la remorque reste à plat sur ses roues.
@@ -733,7 +748,7 @@ alignés, la sellette sous le pivot : un clic dans le menu du véhicule suffit.
 ### La remorque qui se décroche toute seule (0.5.3)
 
 *0.6.0 : le message vient dès 50° (65° avant), et au-delà de 75° en avançant (60° en reculant) les freins se serrent ;
-attelé, la marche arrière est tenue à 10 km/h. Le reste de cette section décrit la M-377 de la 0.5.3.*
+la marche arrière est tenue à 10 km/h par le script du tracteur. Le reste de cette section décrit la M-377 de la 0.5.3.*
 
 **Pour le joueur** : comme toute remorque du jeu, la M-377 se décroche après un choc dans l'attelage. Le convoi y
 arrive vite : sa remorque est très longue (8,8 cases du pivot à ses roues), et en plein braquage à petite vitesse
