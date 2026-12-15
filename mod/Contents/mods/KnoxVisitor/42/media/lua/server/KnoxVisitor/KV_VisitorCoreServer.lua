@@ -18,8 +18,16 @@
 --      s'il est éteint avec de l'énergie, c'est le joueur : KV_on est effacé ;
 --   2. charge comptée à 0 (setTotalPowerUsing) : le calcul par heure ne brûle plus rien ;
 --   3. plein (10 L) et état 100, seulement si besoin.
--- Chaque minute de jeu : fumées effacées (setToxic(false)) d'un bâtiment toxique où un coeur est allumé, sauf si un
--- vrai générateur à essence y tourne aussi.
+-- Fumées (0.5.12, voir aussi shared/KnoxVisitor/KV_VisitorCore.lua) :
+--   1. le jeu ne les pose plus à l'heure pleine : la case de chaque coeur allumé est marquée « extérieur » de
+--      EveryHours jusqu'à deux ticks plus tard (masque horaire, plus bas) ;
+--   2. celles qui viendraient quand même (allumage, rallumage, rattrapage au chargement) sont effacées
+--      (setToxic(false)) dès qu'un joueur allume un coeur (ISActivateGenerator.complete), au rallumage, à chaque tick
+--      et chaque minute, sauf si un vrai générateur à essence tourne aussi dans le bâtiment ;
+--   3. chaque personnage est protégé juste avant sa mise à jour (OnPlayerUpdate, fichier partagé).
+-- Sur un serveur, le 3 ne vaut que dans le jeu de chaque joueur : le serveur ne lance pas OnPlayerUpdate, et sa
+-- copie du joueur, qu'il blesse lui-même, a perdu 11,9 points au haut du torse à chaque heure pleine (le serveur
+-- n'efface qu'à la fin du tick), jusqu'à la mort (42.23.0, 15/12/2026, vitesse 40). D'où le 1.
 -- Feu : le coeur ne brûle pas. Si le jeu l'enlève (feu, ou toute autre cause que le ramassage), le serveur le note
 -- dans le ModData global « KnoxVisitor_Core » et le repose sur sa case une fois le feu éteint, débranché et éteint.
 
@@ -40,17 +48,6 @@ local log = Core.log
 
 local function globalData()
     return ModData.getOrCreate(Core.GLOBAL)
-end
-
--- Les coeurs chargés (serveur : autour de tous les joueurs ; solo : autour du joueur).
-function Core.loadedCores()
-    local out = {}
-    local list = getCell():getProcessIsoObjects()
-    for i = 0, list:size() - 1 do
-        local o = list:get(i)
-        if Core.isCore(o) and o:getSquare() ~= nil then out[#out + 1] = o end
-    end
-    return out
 end
 
 -- Entretien d'un coeur. Retourne le nombre d'appels qui envoient un paquet.
@@ -81,6 +78,7 @@ function Core.service(gen)
         gen:setActivated(true)
         sent = sent + 1
         local sq = gen:getSquare()
+        if Core.clearBuilding(sq:getBuilding()) then sent = sent + 1 end   -- l'allumage rend toxique (0.5.12)
         log(string.format("restarted at %d,%d,%d", sq:getX(), sq:getY(), sq:getZ()))
     end
     return sent
@@ -96,37 +94,92 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Fumées
 
--- Un vrai générateur (pas un coeur) allumé à l'intérieur de ce bâtiment ?
-function Core.otherFumes(building)
-    local list = getCell():getProcessIsoObjects()
-    for i = 0, list:size() - 1 do
-        local o = list:get(i)
-        if instanceof(o, "IsoGenerator") and not Core.isCore(o) and o:isActivated() then
-            local sq = o:getSquare()
-            if sq ~= nil and sq:getBuilding() == building and not sq:getProperties():has(IsoFlagType.exterior) then return true end
-        end
-    end
-    return false
-end
-
--- Retourne le nombre de bâtiments rendus sains.
-function Core.clearFumes()
-    if not Core.enabled() then return 0 end
-    local cores = Core.loadedCores()
+-- Efface les fumées des bâtiments des coeurs donnés. Retourne le nombre de bâtiments rendus sains.
+local function clearAll(cores)
     local seen, n = {}, 0
     for i = 1, #cores do
         local gen = cores[i]
         local sq = gen:getSquare()
-        local b = sq:getBuilding()
-        if gen:isActivated() and b ~= nil and not seen[b] then
+        local b = sq ~= nil and sq:getBuilding() or nil
+        if b ~= nil and not seen[b] and gen:isActivated() then
             seen[b] = true
-            if b:isToxic() and not Core.otherFumes(b) then
-                b:setToxic(false)
-                n = n + 1
-            end
+            if Core.clearBuilding(b) then n = n + 1 end
         end
     end
     return n
+end
+
+-- Chaque minute de jeu : relit les coeurs chargés, puis efface.
+function Core.clearFumes()
+    if not Core.enabled() then return 0 end
+    return clearAll(Core.loadedCores())
+end
+
+-- Masque horaire. Le générateur du jeu ne rend son bâtiment toxique que si sa case n'est pas « extérieur »
+-- (IsoGenerator.update lit IsoGridSquare.getProperties():has(IsoFlagType.exterior)). Ordre mesuré (solo et serveur) :
+-- EveryHours tourne dans l'image N, le générateur passe l'heure dans l'image N+1. La case de chaque coeur allumé
+-- d'un bâtiment est marquée « extérieur » à EveryHours, puis rendue deux ticks plus tard : le drapeau n'est plus posé
+-- du tout (ni paquet, ni icône, ni blessure, même sur la copie du joueur que tient le serveur).
+-- Une case déjà « extérieur » n'est pas touchée. Un vrai générateur garde ses fumées (sa case n'est pas marquée).
+Core.MASK_TICKS = 2
+Core.masked = {}
+Core.maskLeft = 0
+
+function Core.unmaskSquares()
+    local n = #Core.masked
+    for i = 1, n do Core.masked[i]:getProperties():unset(IsoFlagType.exterior) end
+    Core.masked = {}
+    Core.maskLeft = 0
+    return n
+end
+
+-- Retourne le nombre de cases marquées.
+function Core.maskSquares()
+    Core.unmaskSquares()
+    if not Core.enabled() then return 0 end
+    local cores = Core.loadedCores()
+    for i = 1, #cores do
+        local gen = cores[i]
+        local sq = gen:getSquare()
+        if gen:isActivated() and sq:getBuilding() ~= nil then
+            local props = sq:getProperties()
+            if not props:has(IsoFlagType.exterior) then
+                props:set(IsoFlagType.exterior)
+                Core.masked[#Core.masked + 1] = sq
+            end
+        end
+    end
+    if #Core.masked > 0 then Core.maskLeft = Core.MASK_TICKS end
+    return #Core.masked
+end
+
+-- Chaque tick : rend les cases masquées au bon moment, puis efface, pour les coeurs connus seulement (peu
+-- nombreux) ; un drapeau posé malgré tout ne survit pas au tick.
+function Core.onTick()
+    if Core.maskLeft > 0 then
+        Core.maskLeft = Core.maskLeft - 1
+        if Core.maskLeft == 0 then Core.unmaskSquares() end
+    end
+    if not Core.enabled() then return 0 end
+    return clearAll(Core.known)
+end
+
+-- Un joueur allume un coeur (action du jeu ISActivateGenerator, exécutée par le serveur) : le jeu rend le bâtiment
+-- toxique tout de suite, le coeur est connu et ses fumées effacées dans la foulée.
+function Core.wrapActivateGenerator()
+    if ISActivateGenerator == nil or Core.wrappedActivate then return end
+    local original = ISActivateGenerator.complete
+    ISActivateGenerator.complete = function(self)
+        local r = original(self)
+        local gen = self.generator
+        if Core.enabled() and Core.isCore(gen) and gen:isActivated() then
+            Core.remember(gen)
+            local sq = gen:getSquare()
+            if sq ~= nil then Core.clearBuilding(sq:getBuilding()) end
+        end
+        return r
+    end
+    Core.wrappedActivate = true
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -263,8 +316,11 @@ function Core.onClientCommand(module, command, player, args)
 end
 
 Core.wrapTakeGenerator()
+Core.wrapActivateGenerator()
 Core.protectFromSledgehammer()
 Events.EveryTenMinutes.Add(Core.everyTenMinutes)
 Events.EveryOneMinute.Add(Core.clearFumes)
+Events.EveryHours.Add(Core.maskSquares)
+Events.OnTick.Add(Core.onTick)
 Events.OnObjectAboutToBeRemoved.Add(Core.onObjectAboutToBeRemoved)
 Events.OnClientCommand.Add(Core.onClientCommand)

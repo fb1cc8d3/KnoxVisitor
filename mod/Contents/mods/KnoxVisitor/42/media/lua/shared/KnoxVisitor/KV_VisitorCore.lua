@@ -79,6 +79,108 @@ function Core.prepareNew(item)
 end
 
 ---------------------------------------------------------------------------------------------------
+-- Fumées (0.5.12). Le jeu rend toxique le bâtiment d'un générateur allumé à l'intérieur, à l'allumage puis à chaque
+-- heure pleine (IsoGenerator.update, serveur ou solo ; IsoBuilding.setToxic l'envoie aux joueurs, qui le posent chez
+-- eux). Tant que le drapeau est posé, chaque mise à jour du personnage lui ôte de la santé à la tête et au haut du
+-- torse (IsoGameCharacter, sauf masque) : mesuré en solo, 0,024 point par image à vitesse 1. Effacé chaque minute
+-- (0.5.11 et avant), le drapeau restait une minute de jeu par heure ; sur un serveur, la copie du joueur que tient
+-- le serveur en mourait (rapport d'un joueur, 14/12/2026 ; essai au banc le 15/12/2026, docs/coeur.md).
+-- Le serveur (et le solo) empêche le jeu de poser le drapeau à l'heure pleine (masque horaire,
+-- KV_VisitorCoreServer.lua) et efface ce qui viendrait quand même. Ici, en plus, le personnage est protégé : ordre
+-- mesuré dans une image, générateur (drapeau posé), puis mise à jour du personnage (OnPlayerUpdate, PUIS la
+-- blessure), puis OnTick. Le drapeau est donc effacé dans OnPlayerUpdate (solo, et chaque joueur pour son
+-- personnage ; un serveur dédié ne lance pas OnPlayerUpdate). Jamais si un vrai générateur à essence tourne aussi
+-- dans le bâtiment : ses fumées restent.
+
+Core.RESCAN_MS = 1000       -- un bâtiment toxique sans coeur connu fait relire les objets au plus une fois par seconde
+
+Core.known = {}             -- coeurs chargés de ce processus (relus chaque minute de jeu)
+Core.knownAt = nil          -- heure (getTimestampMs) de la dernière lecture
+Core.fumesUntil = {}        -- [bâtiment] = heure jusqu'à laquelle un vrai générateur y est réputé allumé
+
+-- Les coeurs chargés (serveur : autour de tous les joueurs ; joueur et solo : autour du joueur), gardés dans Core.known.
+function Core.loadedCores()
+    local out = {}
+    local list = getCell():getProcessIsoObjects()
+    for i = 0, list:size() - 1 do
+        local o = list:get(i)
+        if Core.isCore(o) and o:getSquare() ~= nil then out[#out + 1] = o end
+    end
+    Core.known = out
+    Core.knownAt = getTimestampMs()
+    return out
+end
+
+-- Ajoute un coeur à Core.known (allumé à l'instant, sans attendre la minute suivante).
+function Core.remember(gen)
+    for i = 1, #Core.known do
+        if Core.known[i] == gen then return end
+    end
+    Core.known[#Core.known + 1] = gen
+end
+
+local function knownCoreIn(building)
+    for i = 1, #Core.known do
+        local g = Core.known[i]
+        local sq = g:getSquare()
+        if sq ~= nil and g:getObjectIndex() ~= -1 and g:isActivated() and sq:getBuilding() == building then return true end
+    end
+    return false
+end
+
+-- Un coeur allumé dans ce bâtiment ? Un coeur pas encore connu (posé ou chargé depuis la dernière minute) est trouvé
+-- en relisant les objets, au plus une fois par seconde.
+function Core.coreIn(building)
+    if knownCoreIn(building) then return true end
+    local now = getTimestampMs()
+    if Core.knownAt ~= nil and now - Core.knownAt < Core.RESCAN_MS then return false end
+    Core.loadedCores()
+    return knownCoreIn(building)
+end
+
+-- Un vrai générateur (pas un coeur) allumé à l'intérieur de ce bâtiment ?
+function Core.otherFumes(building)
+    local list = getCell():getProcessIsoObjects()
+    for i = 0, list:size() - 1 do
+        local o = list:get(i)
+        if instanceof(o, "IsoGenerator") and not Core.isCore(o) and o:isActivated() then
+            local sq = o:getSquare()
+            if sq ~= nil and sq:getBuilding() == building and not sq:getProperties():has(IsoFlagType.exterior) then return true end
+        end
+    end
+    return false
+end
+
+-- Comme otherFumes, mais un « oui » est gardé une seconde : un personnage qui reste près d'un vrai générateur ne
+-- fait pas relire les objets à chaque image. Un « non » n'est jamais gardé (il mène à effacer, une seule fois).
+function Core.realFumes(building)
+    local now = getTimestampMs()
+    local untilMs = Core.fumesUntil[building]
+    if untilMs ~= nil and now < untilMs then return true end
+    if Core.otherFumes(building) then
+        Core.fumesUntil[building] = now + Core.RESCAN_MS
+        return true
+    end
+    Core.fumesUntil[building] = nil
+    return false
+end
+
+-- Efface les fumées d'un bâtiment toxique qui ne viennent que d'un coeur. Retourne vrai si elles sont effacées.
+function Core.clearBuilding(building)
+    if building == nil or not building:isToxic() then return false end
+    if not Core.coreIn(building) or Core.realFumes(building) then return false end
+    building:setToxic(false)
+    return true
+end
+
+-- Juste avant la blessure de la fumée (voir plus haut). Chez un joueur, l'effacement ne vaut que chez lui (pas de
+-- paquet) : le serveur efface aussi de son côté, et le renvoie.
+function Core.guardPlayer(player)
+    if not Core.enabled() then return end
+    Core.clearBuilding(player:getCurrentBuilding())
+end
+
+---------------------------------------------------------------------------------------------------
 -- La tuile du coeur.
 
 function Core.registerSoundValue()
@@ -116,3 +218,4 @@ end
 
 Events.OnInitWorld.Add(Core.registerSoundValue)
 Events.OnLoadedTileDefinitions.Add(Core.registerTile)
+Events.OnPlayerUpdate.Add(Core.guardPlayer)
