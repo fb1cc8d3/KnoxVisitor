@@ -295,6 +295,7 @@ green or desert sand.
   about 20 squares long and 3.3 wide: mind the trees and narrow streets. The site leaves it a way out: trees and the
   game's burnt-out wrecks are cleared from its path (a car that still runs is left where it is).
 - **Wheels**: every axle turns, the middle ones too, forward and in reverse, and every player sees them turn.
+- **Cab**: the two front doors open on a furnished cab (seats, dashboard, Army radios, crew bench, helmets, a map).
 - **Tight turns, reversing**: like any trailer in the game, the M1000 comes off after a shock in the hitch. A message
   warns you above the tractor: "The trailer is about to come off: straighten up!" from 50°, or "Back up slowly: the
   trailer is jackknifing!". Past 75° going forward (60° in reverse), the brakes come on by themselves; hitched,

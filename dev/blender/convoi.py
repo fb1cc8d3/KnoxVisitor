@@ -20,13 +20,14 @@
               dernière ligne de la remorque sont des pièces du véhicule qui tournent en boucle (ANIMES) :
               KV_ArmyTractorMidAxle.fbx et KV_ArmyLowboyTrailerLastAxle.fbx, contrôlés à l'écriture
               (controle_essieu_anime) ; --essieux-fixes (plan B) : ils reviennent, fixes, dans la caisse.
-    --portes=A|B|C (14/12/2026, chantier P1, à faire choisir) : les portes avant du M1070 s'ouvrent. Chacune sort de
+    --portes=A|B|C|non (14/12/2026, chantier P1 ; C « En mission » choisie le 15/12/2026, c'est la version par
+              défaut du M1070) : les portes avant du M1070 s'ouvrent. Chacune sort de
               la caisse après la cuisson (mêmes uv, mêmes zones du masque) en un FBX à squelette, comme les essieux
               animés : KV_ArmyTractorDoorFrontLeft.fbx et ...DoorFrontRight.fbx, un os à la charnière avant (axe
               vertical), une action « fermeture » de la porte ouverte (m1070.OUVERTURE) à fermée (PORTES_ANIM),
               contrôlées à l'écriture et relues (controle_porte). La cabine a un trou de porte, un encadrement et un
-              intérieur dans la version A « Sobre », B « Équipé » ou C « En mission » (m1070.py). Sans --portes, le
-              tracteur et ses fichiers sont ceux d'avant. Images pour le choix : rendus_portes.py.
+              intérieur dans la version A « Sobre », B « Équipé » ou C « En mission » (m1070.py). --portes=non refait
+              la cabine fermée d'avant. Images pour le choix : rendus_portes.py.
     blender -b --factory-startup -P dev/blender/convoi.py -- tracteur --livrees=otan,vert,sable --portes=A \
               --sortie=<dossier>
 
@@ -1289,14 +1290,19 @@ def main():
         import m1070
         import m1000
         m1070.ANIME = m1000.ANIME = False
-    if opt(opts, "--portes"):
+    # 15/12/2026 : le joueur a choisi C « En mission » : c'est la version par défaut du M1070 ; --portes=non refait
+    # la cabine fermée d'avant
+    portes = opt(opts, "--portes", "C" if style.startswith("M1070") else None)
+    if portes == "non":
+        portes = None
+    if portes:
         # 14/12/2026, P1 : portes qui s'ouvrent et intérieur de la cabine du M1070 (m1070.PORTES) ; les matières de
         # l'intérieur rejoignent celles d'origine (peinture() les remet à chaque véhicule), la passe de couleur les
         # assombrit loin des portes (albedo_portes)
         if not style.startswith("M1070"):
             sys.exit("convoi.py : --portes va avec le M1070 (m1070.py)")
         import m1070
-        m1070.configure_portes(opt(opts, "--portes"))
+        m1070.configure_portes(portes)
         CATS0.update(m1070.CATS_INTERIEUR)
         C.CATS.update(m1070.CATS_INTERIEUR)
         C.EDGE_R.update(m1070.EDGE_INTERIEUR)

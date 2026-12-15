@@ -519,6 +519,16 @@ l'essieu reste invisible ou fait planter la pose :
 
 Règle 11 de `dev/check_vehicles.py`, banc `dev/test_axle.lua`.
 
+**La cabine qui s'ouvre** (chantier P1, version C « En mission » choisie par le joueur le 15/12/2026, parmi A
+« Sobre », B « Équipé » et C, montrées côte à côte). Les deux portes avant sont des pièces animées, comme les
+portières des voitures du jeu (`vehicle_car_modern_martin.txt` : un modèle par porte, `static = false`, shader
+`vehicle`, sans ligne de texture : la porte prend la peinture du véhicule ; animations `Close`, `Open` à l'envers,
+`Closed` et `Opened` figées). `convoi.py` sort les portes de la caisse après la cuisson (mêmes uv, mêmes zones du
+masque : une vitre démontée se voit sur la porte) et écrit deux FBX à squelette, un os à la charnière avant, une
+action de fermeture de 15 images. L'objet des pièces (`Base.FrontCarDoor2`) vient du gabarit `Door` du jeu, comme
+pour ses voitures. `m1070.py` creuse le trou de porte, son encadrement (la porte fermée le recouvre de 2 cm : ni trou
+ni jour) et l'intérieur. Coût : 643 triangles de plus (3 363 en tout), peinture de 55,3 à 46,8 pixels par case.
+
 **Atteler et dételer.** Le menu du jeu ne marchait pas avec un véhicule si long : « Impossible de se frayer un chemin
 vers la remorque ». `KV_ConvoyHitch.lua` envoie le personnage à pied à côté de la sellette, sur une case libre, depuis
 le tracteur comme depuis la remorque. Le jeu refuse de dételer si le personnage est à plus de 4 de l'attache, mais il
@@ -583,6 +593,7 @@ l'avant tourné vers elle, attelés :
 - **le tracteur M1070** (« Tracteur de l'armée M1070 ») : le tracteur porte-char de l'armée américaine, en service
   depuis 1992. 8x8 (4 essieux), nez étroit et calandre haute, ailes en tablette, visière avec feux orange, gyrophare,
   deux treuils derrière la cabine, plaque « OVERSIZE LOAD », gros pneus ; un coffre contre la cabine (40 de capacité) ;
+  deux portes avant qui s'ouvrent sur une cabine aménagée ;
 - **la semi-remorque porte-char M1000** (« Remorque surbaissée M1000 ») : col de cygne étroit avec marches et
   rambarde, plateau sur 5 lignes de roues, rampes en échelle relevées, planches rayées et fanions à l'arrière. Elle
   porte **la moitié B de la soucoupe, en long**, et **9 caisses de l'armée** en gradins : les deux font partie de la
@@ -617,6 +628,11 @@ remorque. Attelé, la marche arrière est tenue à environ 10 km/h.
 
 **Atteler et dételer** : par le menu radial du véhicule, depuis le tracteur comme depuis la remorque ; le personnage
 va à pied à côté de la sellette. Dételée, la remorque reste à plat sur ses roues.
+
+**La cabine** : les deux portes avant s'ouvrent vers l'extérieur, comme les portières des voitures du jeu. Derrière :
+deux sièges, planche de bord et volant, console, deux postes radio, levier de vitesses, banquette de l'équipage, tapis
+de sol, carte pliée, deux casques, gourde et sac. Une porte fermée par un joueur reste dessinée ouverte chez les
+autres joueurs : les voitures du jeu font pareil (42.23).
 
 **La sortie** : le passage du convoi vers la route est dégagé à la construction du site (arbres, végétation, épaves
 brûlées) ; une voiture intacte qui s'y trouverait reste là. Le barrage est du côté extérieur du virage.

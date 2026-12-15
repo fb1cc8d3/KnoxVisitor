@@ -10,7 +10,7 @@ américaine en 1993, l'Oshkosh **M1070**, attelé à sa semi-remorque porte-char
 porte toujours la moitié B de la soucoupe, posée en long. Le travail a été fait par une équipe : un designer (écarts
 aux photos), un mécanicien (cotes, physique, peintures, chargement), un modélisateur 3D et un routier (sortie du site
 et essais de conduite au banc). Choix du joueur : le M1070 version B, la M1000 version B, la moitié B en long, le
-chargement A, les trois peintures ; la cage, les chapeaux et la roue de secours du col de cygne retirés.
+chargement A, les trois peintures, la cabine C ; la cage, les chapeaux et la roue de secours du col de cygne retirés.
 
 Les convois déjà posés dans un monde gardent leur place, mais prennent les nouveaux modèles et la peinture OTAN. Les
 sites pas encore construits reçoivent le nouveau convoi.
@@ -28,6 +28,11 @@ sites pas encore construits reçoivent le nouveau convoi.
 - **Tous les essieux tournent** : le troisième essieu du tracteur et la cinquième ligne de la remorque restaient
   immobiles (vidéo du joueur : « la roue du milieu ne fonctionne pas »). Ils tournent maintenant avec les autres, en
   avant comme en arrière, chez tous les joueurs qui les voient.
+- **La cabine s'ouvre** : les deux portes avant du tracteur s'ouvrent vers l'extérieur, comme les portières des
+  voitures du jeu, et prennent la peinture du camion. Derrière, une vraie cabine (version C, choisie par le joueur) :
+  deux sièges, planche de bord et volant, console, deux postes radio et leur combiné, levier de vitesses, banquette de
+  l'équipage, tapis de sol, carte pliée, deux casques, gourde et sac. Une porte démontée laisse voir l'intérieur ; une
+  vitre démontée se voit sur la porte.
 - **Trois peintures**, tirées au hasard pour chaque convoi, la même sur le tracteur et la remorque : camouflage OTAN,
   vert armée et sable.
 - **Un vrai chargement** : à la place de la cage, 9 caisses de l'armée en gradins sur le plateau. Le coffre de la
@@ -101,16 +106,30 @@ sites pas encore construits reçoivent le nouveau convoi.
   du côté extérieur du virage.
 - Traductions : M-994 / M-377 → M1070 / M1000 (`IG_UI`, 9 langues). Textes sans chapeaux ni cage (`Print_Text`, 8
   langues). `docs/histoire.md`.
+- La cabine (chantier P1, version C choisie le 15/12/2026) :
+  - `dev/blender/m1070.py` : trou de porte, encadrement et intérieur A, B ou C ; C est la version par défaut,
+    `convoi.py --portes=non` refait la cabine fermée d'avant ;
+  - `convoi.py` : les portes quittent la caisse cuite (mêmes uv, mêmes zones du masque) et deviennent deux FBX à
+    squelette, `KV_ArmyTractorDoorFrontLeft.fbx` et `...DoorFrontRight.fbx` : un os à la charnière avant, une action
+    de fermeture de 15 images (ouverte à 70°, puis fermée), contrôlées à l'écriture et relues ; `rendus_portes.py`
+    fait les images du choix ;
+  - `KV_Convoy.txt` : pièces `DoorFrontLeft` et `DoorFrontRight` avec le modèle de la porte et les quatre animations
+    des portières du jeu (`Close`, `Open`, `Closed`, `Opened`) ; leur objet (`Base.FrontCarDoor2`) vient du gabarit
+    `Door` du jeu ;
+  - tracteur : 3 363 triangles (2 720 avant), peinture à 46,8 pixels par case (55,3 avant).
 - `dev/check_vehicles.py` : règle 11 (modèle d'une pièce : shader `vehicle`, `itemType`, `specificItem = false` avec un
-  `mechanicType`) ; règle 8 : un modèle à squelette au shader `vehiclewheel` est une erreur.
+  `mechanicType`) ; l'objet d'une pièce peut venir d'un gabarit du jeu (les portes) ; règle 8 : un modèle à squelette
+  au shader `vehiclewheel` est une erreur.
+- `convoi.py`, contrôle des essieux animés : la durée de l'animation se lit dans sa pile et sa dernière clé (Blender
+  écrit toujours 1 s dans `TimeSpanStop`).
 - Documentation : README (anglais et français), page Workshop (texte seulement, rien d'envoyé), `docs/convoi.md`
   (section « La refonte de la 0.6.0 », « Le convoi en jeu » réécrit), `het.md`, `technique.md`, `sources.md`,
   `essais.md`, `developper.md`.
 - Bancs hors jeu (14/12/2026, après toutes les corrections) : `test_axle.lua` (nouveau) 13 cas, 39 mutations sur 39
   tuées ; `test_convoi.lua` 12 cas ; `test_hitch.lua` 10 cas, 19 mutations sur 19 ; `test_site.lua` 53 cas, 410 mutations
   sur 410 tuées (passage complet, 15/12/2026) ; `test_balise.lua` 1 429 / 0 ; `test_pilote.lua` 440 / 0 ; `test_blade`,
-  `test_core`, `test_effect`, `test_saucer`, `test_lore` verts ; `check_vehicles.py` sans erreur ; lint de pz-modkit
-  0.5.89 : aucune erreur, aucun avertissement ; Kahlua : 43 fichiers, pire 128 locales.
+  `test_core`, `test_effect`, `test_saucer`, `test_lore` verts ; `check_vehicles.py` sans erreur (cabine comprise) ; lint de
+  pz-modkit 0.5.90 (15/12/2026) : aucune erreur, aucun avertissement ; Kahlua : 43 fichiers, pire 128 locales.
 
 ### Tests en jeu
 
@@ -136,6 +155,15 @@ pour la marche arrière, le régulateur n'acceptant pas de vitesse négative).
   0 obstacle ; aucune erreur.
 - ✅ **Solo** (site G) : coffre de 4 objets, quatre essieux visibles en roulant, limiteur à −10,6 km/h, dételage (3,37)
   et réattelage ; aucune erreur.
+- ✅ **La cabine (version C)**, essayée sur une copie du mod le 14/12/2026, puis dans le mod au serveur dédié le
+  15/12/2026 :
+  - serveur dédié : portes dessinées avec leur objet, sans jour une fois fermées ; elles suivent les trois peintures ;
+    ouvertes et fermées par le menu du jeu, vers l'extérieur ; porte démontée : on voit l'intérieur par le trou, pas à
+    travers la cabine ; vitre démontée : la vitre de la porte devient sombre ; monter et descendre des deux côtés ;
+  - partie hébergée et solo : portes ouvertes et refermées, montée et descente des deux côtés ;
+  - aucune erreur du mod ;
+  - une porte fermée par un joueur reste dessinée ouverte dans le jeu de l'autre : une voiture du jeu fait pareil
+    (42.23), ce n'est pas le mod.
 - ⏳ Conduite au volant par une personne ; accélération chronométrée ; un monde commencé en 0.5.11 (convoi M-377 déjà
   posé, sa remorque sans coffre rempli).
 

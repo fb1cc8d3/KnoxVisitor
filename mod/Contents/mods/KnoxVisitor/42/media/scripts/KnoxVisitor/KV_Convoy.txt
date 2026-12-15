@@ -112,6 +112,25 @@ module Base
         scale = 1.0,
     }
 
+    /* P1 (cabine C « En mission », choisie le 15/12/2026) : portes avant du M1070, pièces animées comme les portières du jeu (vehicle_car_modern_martin_model.txt :
+       static = false, shader = vehicle, pas de texture : la porte prend la peinture du véhicule). Un os à la charnière
+       avant, action KV_DoorFrontLeft_closing / KV_DoorFrontRight_closing (image 0 ouverte à 70°, image 15 fermée). */
+    model KV_ArmyTractorDoorFrontLeft
+    {
+        mesh = vehicles/KV_ArmyTractorDoorFrontLeft,
+        shader = vehicle,
+        static = false,
+        scale = 1.0,
+    }
+
+    model KV_ArmyTractorDoorFrontRight
+    {
+        mesh = vehicles/KV_ArmyTractorDoorFrontRight,
+        shader = vehicle,
+        static = false,
+        scale = 1.0,
+    }
+
     model KV_ArmyLowboyTrailerBody
     {
         mesh = vehicles/KV_ArmyLowboyTrailer,
@@ -389,6 +408,68 @@ module Base
         template = Radio,
         template = Headlight,
 
+        part DoorFrontLeft
+        {
+            model Default
+            {
+                file = KV_ArmyTractorDoorFrontLeft,
+                offset = 1.23 1.62 2.67,
+                rotate = 0.0 0.0 0.0,
+            }
+            anim Close
+            {
+                anim = KV_DoorFrontLeft_closing,
+                rate = 2.5,
+            }
+            anim Open
+            {
+                anim = KV_DoorFrontLeft_closing,
+                reverse = true,
+                rate = 2.0,
+            }
+            anim Closed
+            {
+                anim = KV_DoorFrontLeft_closing,
+                reverse = true,
+                animate = false,
+            }
+            anim Opened
+            {
+                anim = KV_DoorFrontLeft_closing,
+                animate = false,
+            }
+        }
+        part DoorFrontRight
+        {
+            model Default
+            {
+                file = KV_ArmyTractorDoorFrontRight,
+                offset = -1.23 1.62 2.67,
+                rotate = 0.0 0.0 0.0,
+            }
+            anim Close
+            {
+                anim = KV_DoorFrontRight_closing,
+                rate = 2.5,
+            }
+            anim Open
+            {
+                anim = KV_DoorFrontRight_closing,
+                reverse = true,
+                rate = 2.0,
+            }
+            anim Closed
+            {
+                anim = KV_DoorFrontRight_closing,
+                reverse = true,
+                animate = false,
+            }
+            anim Opened
+            {
+                anim = KV_DoorFrontRight_closing,
+                animate = false,
+            }
+        }
         /* le coffre et les caisses derrière la cabine */
         part TruckBed
         {

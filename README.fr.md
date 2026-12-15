@@ -299,6 +299,8 @@ les deux véhicules : camouflage OTAN, vert armée ou sable.
   les arbres et les épaves brûlées du jeu sont enlevés de son passage (une voiture en état reste où elle est).
 - **Roues** : tous les essieux tournent, ceux du milieu aussi, en avant comme en arrière, et chaque joueur les voit
   tourner.
+- **Cabine** : les deux portes avant s'ouvrent sur une cabine aménagée (sièges, planche de bord, radios de l'armée,
+  banquette de l'équipage, casques, carte).
 - **Virages serrés, marche arrière** : comme toute remorque du jeu, la M1000 se décroche après un choc dans
   l'attelage. Un message vous prévient au-dessus du tracteur : « La remorque va se décrocher : redressez ! » dès 50°,
   ou « Reculez doucement : la remorque se met en travers ! ». Au-delà de 75° en avançant (60° en marche arrière), les
