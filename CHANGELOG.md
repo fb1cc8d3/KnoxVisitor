@@ -107,8 +107,8 @@ sites pas encore construits reçoivent le nouveau convoi.
   (section « La refonte de la 0.6.0 », « Le convoi en jeu » réécrit), `het.md`, `technique.md`, `sources.md`,
   `essais.md`, `developper.md`.
 - Bancs hors jeu (14/12/2026, après toutes les corrections) : `test_axle.lua` (nouveau) 13 cas, 39 mutations sur 39
-  tuées ; `test_convoi.lua` 12 cas ; `test_hitch.lua` 10 cas, 19 mutations sur 19 ; `test_site.lua` 53 cas (passage
-  complet des mutations : <résultat>) ; `test_balise.lua` 1 429 / 0 ; `test_pilote.lua` 440 / 0 ; `test_blade`,
+  tuées ; `test_convoi.lua` 12 cas ; `test_hitch.lua` 10 cas, 19 mutations sur 19 ; `test_site.lua` 53 cas, 410 mutations
+  sur 410 tuées (passage complet, 15/12/2026) ; `test_balise.lua` 1 429 / 0 ; `test_pilote.lua` 440 / 0 ; `test_blade`,
   `test_core`, `test_effect`, `test_saucer`, `test_lore` verts ; `check_vehicles.py` sans erreur ; lint de pz-modkit
   0.5.89 : aucune erreur, aucun avertissement ; Kahlua : 43 fichiers, pire 128 locales.
 
