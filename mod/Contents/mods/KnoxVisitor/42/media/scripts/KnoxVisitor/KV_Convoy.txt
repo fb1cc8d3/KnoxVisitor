@@ -930,6 +930,17 @@ module Base
            vrais objets du jeu (KV_SiteServer.lua, S.fillConvoyCargo) : un générateur (40), des boîtes de munitions et
            une mallette. Un gabarit « X/part/Y » ne recopie pas la physique (règle 1 de dev/check_vehicles.py). */
         template = Trunk/part/TrailerTrunk,
+        /* 15/12/2026 : une remorque posée avant la 0.6.0 reçoit cette pièce sans objet et le coffre vide : init pose
+           l'objet et, une seule fois, le chargement (shared/KnoxVisitor/KV_ConvoyCargoPart.lua). create reste celui
+           du gabarit (une pièce de même id est complétée, pas remplacée). */
+        part TrailerTrunk
+        {
+            lua
+            {
+                create = Vehicles.Create.Default,
+                init = KnoxVisitor.ConvoyCargoPart.init,
+            }
+        }
         part TireFrontLeft
         {
             table install

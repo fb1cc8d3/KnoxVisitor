@@ -263,6 +263,9 @@ do
                 g.skins = 0                                          -- 0.6.0 : peintures (blocs skin)
                 for _ in body:gmatch("\n%s*skin%s*%b{}") do g.skins = g.skins + 1 end
                 g.trunk = body:find("template%s*=%s*Trunk/part/TrailerTrunk") ~= nil   -- 0.6.0 : coffre de remorque
+                -- 15/12/2026 : la pièce du coffre complétée par l'init de KV_ConvoyCargoPart.lua (convoi d'avant la 0.6.0)
+                local tb = body:match("part%s+TrailerTrunk%s*(%b{})") or ""
+                g.trunkInit = tb:find("init%s*=%s*KnoxVisitor%.ConvoyCargoPart%.init%s*,") ~= nil
                 VEHICLE_GEOM[full] = g
             end
         end
@@ -409,6 +412,11 @@ local Vehicle = Class("BaseVehicle")
 local VPart = Class("VehiclePart")
 local VDoor = Class("VehicleDoor")
 local PartItem = Class("DrainableComboItem")
+-- Vehicle.gloveboxLoot (banc, 15/12/2026) : objet mis dans la boîte à gants d'un tracteur à sa création
+Class("Vector3f")
+function Classes.Vector3f.methods:x() return self._x end
+function Classes.Vector3f.methods:y() return self._y end
+function Classes.Vector3f.methods:z() return self._z end
 local VEHICLE_ERRORS = {}      -- appels interdits vus (véhicule fantôme, attelage chez un joueur...)
 local HITCH_REFUSED = false    -- banc : canAttachTrailer répond non (repli « dételés, alignés »)
 local INVALID_PLACE = {}       -- banc : [script] = vrai : le jeu ne met pas ce véhicule dans le monde (place non valide)
@@ -443,6 +451,46 @@ function Vehicle.methods:transmitPartModData(part) vehicleTransmit(self, "modDat
 function Vehicle.methods:transmitPartUsedDelta(part) vehicleTransmit(self, "usedDelta") end
 function Vehicle.methods:transmitPartDoor(part) vehicleTransmit(self, "door") end
 function Vehicle.methods:transmitRust() vehicleTransmit(self, "rust") end
+-- 15/12/2026 : coffre d'un convoi d'avant la 0.6.0 (KV_ConvoyCargoPart.lua) : BaseVehicle.transmitModData,
+-- transmitPartItem, isRemovedFromWorld (zone déchargée : banc, _removed)
+function Vehicle.methods:transmitModData() vehicleTransmit(self, "vehicleModData") end
+function Vehicle.methods:transmitPartItem(part) vehicleTransmit(self, "partItem") end
+function Vehicle.methods:isRemovedFromWorld() return self._removed == true or not self._inWorld end
+-- 15/12/2026 : convoi d'avant la 0.6.0 (S.refitOldConvoy) : vecteur avant et attaches dans le monde (Vector3f : x, z
+-- du vecteur avant = x, y du monde ; mesuré au banc : cap N -> 0, -1), sièges, moteur, clé, retrait du véhicule.
+-- BaseVehicle.getForwardVector(Vector3f), getAttachmentWorldPos(nom, Vector3f), getMaxPassengers, getCharacter(siège),
+-- isEngineRunning, isKeysInIgnition, getEngineQuality / Loudness / Power, setEngineFeature, getKeyId, setKeyId,
+-- isHotwiredBroken, getRust, permanentlyRemove (sur un serveur, retiré aussi chez les joueurs).
+function Vehicle.methods:getForwardVector(out)
+    local t = math.rad(self._yaw)
+    out._x, out._y, out._z = math.sin(t), 0, math.cos(t)
+    return out
+end
+function Vehicle.methods:getMaxPassengers() return 2 end
+function Vehicle.methods:getCharacter(seat) return self._seats ~= nil and self._seats[seat] or nil end
+function Vehicle.methods:isEngineRunning() return self._engineRunning == true end
+function Vehicle.methods:isKeysInIgnition() return self._keysIn == true end
+function Vehicle.methods:getEngineQuality() return self._engine and self._engine[1] or 100 end
+function Vehicle.methods:getEngineLoudness() return self._engine and self._engine[2] or 30 end
+function Vehicle.methods:getEnginePower() return self._engine and self._engine[3] or 700 end
+function Vehicle.methods:setEngineFeature(q, l, f)
+    check(type(q) == "number" and type(l) == "number" and type(f) == "number", "setEngineFeature(qualité, bruit, puissance)")
+    self._engine = { q, l, f }
+end
+function Vehicle.methods:getKeyId() return self._keyId or -1 end
+function Vehicle.methods:setKeyId(k) check(type(k) == "number", "setKeyId(nombre)"); self._keyId = k end
+function Vehicle.methods:isHotwiredBroken() return self._hotwiredBroken == true end
+function Vehicle.methods:getRust() return self._rust or 0 end
+function Vehicle.methods:permanentlyRemove()
+    local proc = self._proc
+    check(proc and proc.kind ~= "client", "permanentlyRemove chez un joueur")
+    for i, o in ipairs(proc.vehicles or {}) do if o == self then table.remove(proc.vehicles, i); break end end
+    self._removed, self._inWorld = true, false
+    proc.removedVehicles = (proc.removedVehicles or 0) + 1
+    if proc.kind == "server" then
+        for _, cl in ipairs(CLIENTS) do table.insert(cl.inbox, { kind = "vehicleRemove", id = self._id }) end
+    end
+end
 function Vehicle.methods:setRust(r) check(type(r) == "number" and r >= 0 and r <= 1, "setRust(0 à 1)"); self._rust = r end
 function Vehicle.methods:setAlarmed(b) self._alarmed = b == true end
 -- 0.6.0 : peintures (BaseVehicle.getSkinCount, getSkinIndex, setSkinIndex, transmitSkinIndex, updateSkin ; le jeu :
@@ -485,6 +533,13 @@ local function attachWorld(v, name)
     local t = math.rad(v._yaw)
     local ax, az = a.offset[1], a.offset[3]
     return v._x + ax * math.cos(t) + az * math.sin(t), v._y - ax * math.sin(t) + az * math.cos(t), a.offset[2]
+end
+-- 15/12/2026 : BaseVehicle.getAttachmentWorldPos(nom, Vector3f) (S.oldConvoyTractor)
+function Vehicle.methods:getAttachmentWorldPos(name, out)
+    local x, y, h = attachWorld(self, name)
+    check(x ~= nil, "getAttachmentWorldPos : attache inconnue " .. tostring(name))
+    out._x, out._y, out._z = x, y, h
+    return out
 end
 -- Coins de la boîte extents (centrée sur centerOfMassOffset), dans le monde.
 local function vehicleCorners(v)
@@ -569,6 +624,10 @@ function VPart.methods:setContainerContentAmount(n)
 end
 function VPart.methods:getDoor() return self._door end
 function VPart.methods:getItemContainer() return self._container end      -- 0.6.0 : coffre de la remorque
+function VPart.methods:setInventoryItem(item)       -- 15/12/2026 : objet repris de l'ancien tracteur, ou nil
+    check(item == nil or instanceOf(item, "DrainableComboItem"), "VehiclePart:setInventoryItem(objet de pièce ou nil)")
+    self._item = item
+end
 function VDoor.methods:setOpen(b) self._open = b == true end
 function VDoor.methods:setLocked(b) self._locked = b == true end
 function VDoor.methods:setLockBroken(b) self._broken = b == true end
@@ -654,6 +713,11 @@ function Container.methods:setType(t) self._type = t end
 function Container.methods:setExplored(b) self._explored = b end
 function Container.methods:isExplored() return self._explored end
 function Container.methods:getItems() return list(self._items) end
+function Container.methods:isEmpty() return #self._items == 0 end     -- 15/12/2026 (KV_ConvoyCargoPart.lua)
+function Container.methods:removeAllItems()        -- 15/12/2026 (S.refitOldConvoy : butin du tracteur neuf)
+    for _, it in ipairs(self._items) do it._container = nil end
+    self._items = {}
+end
 
 local makeItem -- défini plus bas
 function Container.methods:AddItem(x)
@@ -1407,7 +1471,11 @@ function Process:makeEnv()
     env.Events = setmetatable({}, { __index = function(t, k)
         if not KNOWN_EVENTS[k] then error("événement inconnu du banc (à vérifier dans le jeu) : " .. tostring(k), 2) end
         local e = { Add = function(f) p.handlers[k] = p.handlers[k] or {}; table.insert(p.handlers[k], f) end,
-                    Remove = function() end }
+                    -- 15/12/2026 : Remove retire vraiment (KV_ConvoyCargoPart.lua se retire de OnTick) ; une fonction vide
+                    -- prend sa place pour ne pas décaler l'appel en cours (Process:fire)
+                    Remove = function(f)
+                        for i, h in ipairs(p.handlers[k] or {}) do if h == f then p.handlers[k][i] = function() end end end
+                    end }
         rawset(t, k, e)
         return e
     end })
@@ -1444,6 +1512,7 @@ function Process:makeEnv()
         }
     end
     env.instanceItem = function(t) return makeItem(p, t) end
+    env.Vector3f = { new = function() return Classes.Vector3f.make({ _x = 0, _y = 0, _z = 0 }) end }   -- org.joml.Vector3f
     env.getScriptManager = function()
         return { FindItem = function(_, t) return (MOD_ITEMS[t] or GAME_ITEMS == nil or GAME_ITEMS[t]) and {} or nil end,
                  getVehicle = function(_, n)
@@ -1479,6 +1548,14 @@ function Process:makeEnv()
             if g.trunk then
                 table.insert(v._parts, VPart.make({ _id = "TrailerTrunk", _cond = 100,
                     _container = newContainer(p, "TrailerTrunk", v) }))
+            end
+            -- 15/12/2026 : boîte à gants du tracteur (conteneur de pièce) ; Vehicle.gloveboxLoot : un objet tiré à la création (le
+            -- pire cas pour S.refitOldConvoy, qui rend au tracteur neuf le contenu de l'ancien)
+            for _, part in ipairs(v._parts) do
+                if part._id == "GloveBox" then
+                    part._container = newContainer(p, "GloveBox", v)
+                    if Vehicle.gloveboxLoot then part._container:AddItem(Vehicle.gloveboxLoot) end
+                end
             end
             local mine = vehicleCorners(v)
             v._inWorld = not INVALID_PLACE[full]
@@ -1563,6 +1640,7 @@ function Process:makeEnv()
         return list(made)
     end
     env.sendAddItemToContainer = function(c, item)
+        p.sendAdds = (p.sendAdds or 0) + 1       -- 15/12/2026 : compté partout (en solo, aucun envoi attendu)
         if p.kind ~= "server" then return end
         for _, cl in ipairs(CLIENTS) do
             table.insert(cl.inbox, { kind = "addItem", owner = c._owner, cid = c._id, t = item._fullType, id = item._id,
@@ -1842,6 +1920,8 @@ local function applyToClient(cl, m)
         else
             table.insert(cl.vehicles, { _script = m.script, _x0 = m.x0, _y0 = m.y0, _x1 = m.x1, _y1 = m.y1 })
         end
+    elseif m.kind == "vehicleRemove" then
+        for i, o in ipairs(cl.vehicles or {}) do if o._id == m.id then table.remove(cl.vehicles, i); break end end
     elseif m.kind == "towing" then
         -- VehicleTowingAttach (processClient : la paire dans VehicleManager.towedVehicleMap, puis addPointConstraint)
         cl.towed = cl.towed or {}
@@ -5670,6 +5750,355 @@ local function convoyAndBuildings(P, Site, plan, base, lane, under, tag, st)
     st.bldCells = math.max(st.bldCells or 0, n)
 end
 
+scenario("convoi d'avant la 0.6.0 : coffre de la remorque rempli une seule fois au premier chargement (serveur, solo), jamais chez un joueur", function()
+    -- choix du joueur du 15/12/2026. Une remorque posée avant la 0.6.0 reçoit au chargement la pièce TrailerTrunk sans
+    -- objet, coffre vide : son init (KV_ConvoyCargoPart.lua) pose l'objet, puis, un peu plus tard, une seule fois, le
+    -- chargement ; un convoi neuf (marqué à la pose) et un coffre déjà garni ne sont pas touchés.
+    check(VEHICLE_GEOM["Base.KV_ArmyLowboyTrailer"] and VEHICLE_GEOM["Base.KV_ArmyLowboyTrailer"].trunkInit,
+        "KV_Convoy.txt : la pièce TrailerTrunk de la remorque appelle KnoxVisitor.ConvoyCargoPart.init")
+    local function cargoCount(v)
+        local trunk = v:getPartById("TrailerTrunk")
+        local got, n = {}, 0
+        for _, it in ipairs(trunk._container._items) do got[it._fullType] = (got[it._fullType] or 0) + 1; n = n + 1 end
+        return n, got
+    end
+    local function fullCargo(v)
+        local n, got = cargoCount(v)
+        return n == 4 and got["Base.Generator"] == 1 and got["Base.Bag_AmmoBox_308"] == 2
+            and got["Base.Bag_ProtectiveCaseMilitary_Tools"] == 1
+    end
+    -- la remorque telle qu'un monde d'avant la 0.6.0 la recharge : pièce du coffre sans objet, coffre vide, pas de marque
+    local function makeOld(v)
+        local trunk = v:getPartById("TrailerTrunk")
+        trunk._item = nil
+        trunk._container._items = {}
+        v._md.KV_cargo = nil
+        v._transmits = {}
+    end
+    local function withPartItems(proc)
+        -- VehicleUtils.createPartInventoryItem (Vehicles.lua du jeu) : pose l'objet de la pièce et le rend
+        proc.env.VehicleUtils = { createPartInventoryItem = function(part)
+            part._item = PartItem.make({ _delta = 1, _fullType = "Base.TrailerTrunk" })
+            return part._item
+        end }
+    end
+    local function addItemsTo(cl, v)
+        local n = 0
+        for _, m in ipairs(cl.inbox) do
+            if m.kind == "addItem" and m.owner == v then n = n + 1 end
+        end
+        return n
+    end
+
+    -- 1. serveur dédié et deux joueurs
+    resetWorld()
+    local server = newProcess("server", "serveur, monde d'avant la 0.6.0")
+    SERVER = server
+    forceSpot(server, "G")
+    server:boot()
+    local sp = planOf(server)
+    local a = newProcess("client", "joueur A"); a.user = "alice"
+    local b = newProcess("client", "joueur B"); b.user = "bob"
+    CLIENTS = { a, b }
+    a:boot(); b:boot()
+    loadPlan(server, sp); loadPlan(a, sp); loadPlan(b, sp)
+    server:advance(12)
+    flush()
+    local _, tls = convoyOf(server)
+    local tl = tls[1]
+    check(tl and fullCargo(tl) and tl._md.KV_cargo == true, "convoi neuf : chargement mis et remorque marquée à la pose")
+    withPartItems(server)
+    local P = server.env.KnoxVisitor.ConvoyCargoPart
+    check(P ~= nil and type(P.init) == "function", "KnoxVisitor.ConvoyCargoPart.init existe sur le serveur")
+    -- convoi neuf rechargé : rien de plus
+    a.inbox = {}
+    P.init(tl, tl:getPartById("TrailerTrunk"))
+    server:advance(15)
+    check(fullCargo(tl) and addItemsTo(a, tl) == 0, "convoi neuf rechargé : coffre inchangé, rien envoyé")
+    flush()
+    -- l'init appelé dans le tick de la pose, avant le chargement (ordre possible du jeu) : rien en double
+    makeOld(tl)
+    P.init(tl, tl:getPartById("TrailerTrunk"))
+    srvOf(server).fillConvoyCargo(tl)
+    server:advance(15)
+    check(fullCargo(tl), "init avant le chargement de la pose : pas de chargement en double (" .. cargoCount(tl) .. ")")
+    -- remorque d'avant la 0.6.0
+    makeOld(tl)
+    a.inbox, b.inbox = {}, {}
+    P.init(tl, tl:getPartById("TrailerTrunk"))
+    check(tl:getPartById("TrailerTrunk")._item ~= nil and tl._transmits.partItem == 1,
+        "remorque d'avant la 0.6.0 : objet de la pièce du coffre posé et envoyé aux joueurs")
+    server:advance(1)
+    check(cargoCount(tl) == 0, "pas tout de suite : les joueurs n'ont peut-être pas encore la remorque")
+    server:advance(14)
+    local sentA, sentB = addItemsTo(a, tl), addItemsTo(b, tl)
+    flush()
+    check(fullCargo(tl) and tl._md.KV_cargo == true and tl._transmits.vehicleModData == 1,
+        "remorque d'avant la 0.6.0 : coffre rempli (générateur 1, munitions 2, mallette 1), marquée, marque envoyée")
+    check(sentA == 4 and sentB == 4, "chaque objet envoyé aux deux joueurs (" .. sentA .. ", " .. sentB .. ")")
+    -- rechargée encore : une seule fois
+    a.inbox = {}
+    P.init(tl, tl:getPartById("TrailerTrunk"))
+    server:advance(15)
+    check(fullCargo(tl) and addItemsTo(a, tl) == 0, "rechargée : pas rempli une deuxième fois, rien envoyé")
+    -- coffre vidé par un joueur puis rechargé : toujours rien
+    tl:getPartById("TrailerTrunk")._container._items = {}
+    P.init(tl, tl:getPartById("TrailerTrunk"))
+    server:advance(15)
+    check(cargoCount(tl) == 0, "coffre vidé par un joueur : pas rempli de nouveau")
+    -- coffre d'avant la 0.6.0 qui contient déjà quelque chose : seulement marqué
+    makeOld(tl)
+    tl:getPartById("TrailerTrunk")._container:AddItem("Base.Hammer")
+    P.init(tl, tl:getPartById("TrailerTrunk"))
+    server:advance(15)
+    check(cargoCount(tl) == 1 and tl._md.KV_cargo == true, "coffre déjà garni : rien ajouté, remorque marquée")
+    -- zone déchargée avant l'heure : rien, puis rempli au chargement suivant
+    makeOld(tl)
+    P.init(tl, tl:getPartById("TrailerTrunk"))
+    tl._removed = true
+    server:advance(15)
+    check(cargoCount(tl) == 0 and tl._md.KV_cargo == nil, "remorque déchargée avant l'heure : ni remplie ni marquée")
+    tl._removed = nil
+    P.init(tl, tl:getPartById("TrailerTrunk"))
+    server:advance(15)
+    check(fullCargo(tl), "rechargée ensuite : remplie")
+    -- jeu d'un joueur (le jeu appelle aussi init chez lui) : rien ; la même remorque, en état d'avant la 0.6.0
+    withPartItems(a)
+    makeOld(tl)
+    a.env.KnoxVisitor.ConvoyCargoPart.init(tl, tl:getPartById("TrailerTrunk"))
+    a:advance(15)
+    check(tl:getPartById("TrailerTrunk")._item == nil and cargoCount(tl) == 0 and tl._md.KV_cargo == nil
+        and #a.env.KnoxVisitor.ConvoyCargoPart.pending == 0,
+        "jeu d'un joueur : ni objet posé, ni chargement, ni attente (le serveur s'en charge)")
+    check(#VEHICLE_ERRORS == 0, "appels interdits : " .. table.concat(VEHICLE_ERRORS, ", "))
+    noErrorLogged(server, "serveur, coffre d'avant la 0.6.0")
+    SERVER, CLIENTS = nil, {}
+
+    -- 2. solo
+    resetWorld()
+    local solo = newProcess("solo", "solo, monde d'avant la 0.6.0")
+    forceSpot(solo, "G")
+    solo:boot()
+    local plan = planOf(solo)
+    loadPlan(solo, plan)
+    solo:advance(12)
+    local _, tlo = convoyOf(solo)
+    local so = tlo[1]
+    check(so and fullCargo(so), "solo : convoi neuf chargé")
+    withPartItems(solo)
+    makeOld(so)
+    solo.env.KnoxVisitor.ConvoyCargoPart.init(so, so:getPartById("TrailerTrunk"))
+    solo:advance(15)
+    check(fullCargo(so) and so._md.KV_cargo == true and so:getPartById("TrailerTrunk")._item ~= nil
+        and (so._transmits.partItem or 0) == 0 and (so._transmits.vehicleModData or 0) == 0 and (solo.sendAdds or 0) == 0,
+        "solo : objet de la pièce et chargement mis une fois, rien envoyé (pas de joueurs)")
+    noErrorLogged(solo, "solo, coffre d'avant la 0.6.0")
+    ok("convoi d'avant la 0.6.0 : objet du coffre posé et chargement mis une seule fois, un peu après le chargement de la "
+        .. "remorque, envoyé aux joueurs ; convoi neuf, coffre garni ou vidé, remorque déchargée : pas touchés ; rien chez un joueur")
+end)
+
+scenario("convoi d'avant la 0.6.0 : le tracteur avance de 4 cases, garde son état et s'attelle (serveur, solo) ; pas avec quelqu'un dans la cabine, moteur en marche, clé sur le contact, sans place devant ; convoi neuf, remorque pliée ou tirée par un autre, tracteur qui tire autre chose : pas touchés", function()
+    -- 15/12/2026. Jusqu'à la 0.5, la remorque était à 5 cases du tracteur ; la 0.6.0 les veut à 9 : rechargés, le pivot
+    -- de la remorque est 4 cases devant la sellette, dans la cabine, et le jeu ne les rattelle pas (banc du 15/12/2026).
+    -- S.refitOldConvoy (appelé par KV_ConvoyCargoPart.lua) remplace le tracteur à sa place de la 0.6.0 et l'attelle.
+    local function withPartItems(proc)
+        proc.env.VehicleUtils = { createPartInventoryItem = function(part)
+            part._item = PartItem.make({ _delta = 1, _fullType = "Base.TrailerTrunk" })
+            return part._item
+        end }
+    end
+    local function partOf(v, id) for _, p in ipairs(v._parts) do if p._id == id then return p end end end
+    local function firstTire(v) for _, p in ipairs(v._parts) do if p._id:find("^Tire") then return p end end end
+    local function countLogs(proc, text)
+        local n = 0
+        for _, l in ipairs(proc.logs) do if l:find(text, 1, true) then n = n + 1 end end
+        return n
+    end
+    -- un convoi de la 0.6.0 mis dans l'état d'un convoi d'avant : dételé, tracteur reculé de 4 cases (sa sellette 4
+    -- cases derrière le pivot), avec un état bien à lui à reprendre
+    local function makeOld(proc, tr, tl)
+        tr._towing, tl._towedBy = nil, nil
+        if proc.towed then proc.towed[tr._id] = nil end
+        local x0, y0, yaw0 = tr._x, tr._y, tr._yaw
+        local t = math.rad(tr._yaw)
+        tr._x, tr._y = math.floor(tr._x - 4 * math.sin(t) + 0.5), math.floor(tr._y - 4 * math.cos(t) + 0.5)
+        tr._sq = sqAt(proc, tr._x, tr._y)
+        tr._rust, tr._skin, tr._engine, tr._keyId = 0.33, 2, { 77, 40, 900 }, 1234
+        tr._hotwired, tr._hotwiredBroken = true, false
+        tr._md.KV_test = 7
+        partOf(tr, "GasTank")._amount = 42
+        partOf(tr, "Engine")._cond = 61
+        local tire = firstTire(tr)
+        tire._item = nil
+        local glove = partOf(tr, "GloveBox")._container
+        glove._items = {}
+        local g1, g2 = glove:AddItem("Base.Screwdriver"), glove:AddItem("Base.Wrench")
+        return { x = x0, y = y0, yaw = yaw0, battery = partOf(tr, "Battery")._item, tire = tire._id, glove = { g1, g2 } }
+    end
+    local function stateKept(nt, old, tag)
+        local glove = partOf(nt, "GloveBox")._container._items
+        check(nt._x == old.x and nt._y == old.y and math.abs(nt._yaw - old.yaw) < 0.01,
+            tag .. " : tracteur neuf à sa place de la 0.6.0, 4 cases devant, même cap (" .. nt._x .. "," .. nt._y .. ", " .. nt._yaw .. ")")
+        check(nt._rust == 0.33 and nt._skin == 2 and nt._engine[1] == 77 and nt._engine[2] == 40 and nt._engine[3] == 900
+            and nt._keyId == 1234 and nt._hotwired == true and nt._hotwiredBroken == false,
+            tag .. " : rouille, peinture, moteur, numéro de clé et fils repris")
+        check(nt._md.KV_test == 7 and nt._md.KV_site == true and nt._md.KV_livery == "sable", tag .. " : ModData repris")
+        check(partOf(nt, "Battery")._item == old.battery and partOf(nt, "GasTank")._amount == 42
+            and partOf(nt, "Engine")._cond == 61 and partOf(nt, old.tire)._item == nil,
+            tag .. " : objets et état des pièces repris (batterie, essence, moteur ; pneu enlevé par un joueur : toujours enlevé)")
+        check(#glove == 2 and glove[1] == old.glove[1] and glove[2] == old.glove[2],
+            tag .. " : boîte à gants : le contenu de l'ancien, sans le butin du neuf (" .. #glove .. ")")
+        check(not partOf(nt, "DoorFrontLeft")._door._locked and not partOf(nt, "DoorFrontRight")._door._locked and not nt._alarmed,
+            tag .. " : portes déverrouillées, pas d'alarme")
+    end
+
+    -- 1. serveur dédié et un joueur
+    resetWorld()
+    local server = newProcess("server", "serveur, tracteur d'avant la 0.6.0")
+    SERVER = server
+    forceSpot(server, "G")
+    server:boot()
+    local sp = planOf(server)
+    local a = newProcess("client", "joueur A"); a.user = "alice"
+    CLIENTS = { a }
+    a:boot()
+    loadPlan(server, sp); loadPlan(a, sp)
+    server:advance(12)
+    flush()
+    local trs, tls = convoyOf(server)
+    local tr, tl = trs[1], tls[1]
+    check(tr and tl and tr._towing == tl, "convoi neuf posé et attelé")
+    withPartItems(server)
+    local C = srvOf(server).CONVOY
+    check(C.width == VEHICLE_GEOM["Base.KV_ArmyTractor"].extents[1],
+        "S.CONVOY.width = largeur du tracteur dans KV_Convoy.txt (" .. tostring(C.width) .. ")")
+    local P = server.env.KnoxVisitor.ConvoyCargoPart
+    local function reload()
+        P.init(tl, tl:getPartById("TrailerTrunk"))
+        server:advance(15)
+    end
+    -- convoi neuf rechargé, attelé puis dételé (le jeu a pu refuser l'attelage : sellette sous le pivot) : rien
+    reload()
+    check(convoyOf(server)[1] == tr and tr._towing == tl, "convoi neuf attelé rechargé : tracteur gardé")
+    tr._towing, tl._towedBy = nil, nil
+    reload()
+    check(convoyOf(server)[1] == tr and not tr._removed and countLogs(server, "from before 0.6.0 (tractor") == 0,
+        "convoi neuf dételé, sellette sous le pivot : tracteur gardé, rien dans le journal")
+    local nCargo = #tl:getPartById("TrailerTrunk")._container._items
+    local old = makeOld(server, tr, tl)
+    Vehicle.gloveboxLoot = "Base.Hammer"
+    -- pas maintenant : quelqu'un dans la cabine, moteur en marche, clé sur le contact
+    tr._seats = { [0] = Player.make({}) }
+    reload()
+    check(not tr._removed and countLogs(server, "someone in the cab, not moved now") == 1, "quelqu'un dans la cabine : pas maintenant")
+    tr._seats = nil
+    tr._engineRunning = true
+    reload()
+    check(not tr._removed and countLogs(server, "engine running or key in the ignition") == 1, "moteur en marche : pas maintenant")
+    tr._engineRunning = nil
+    tr._keysIn = true
+    reload()
+    check(not tr._removed and countLogs(server, "engine running or key in the ignition") == 2, "clé sur le contact : pas maintenant")
+    tr._keysIn = nil
+    -- pas de place devant : une voiture, une case pleine, une case pas chargée (sur le passage du tracteur neuf)
+    local t = math.rad(tr._yaw)
+    local fx, fy = math.floor(math.sin(t) + 0.5), math.floor(math.cos(t) + 0.5)
+    local ax, ay = math.floor(tr._x + fx * 6.5), math.floor(tr._y + fy * 6.5)
+    local car = server.env.addVehicleDebug("Base.CarNormal", server.env.IsoDirections.N, nil, sqAt(server, ax, ay))
+    reload()
+    check(not tr._removed and countLogs(server, "no room ahead of the tractor (a vehicle at") == 1, "une voiture devant : pas remplacé")
+    for i, o in ipairs(server.vehicles) do if o == car then table.remove(server.vehicles, i); break end end
+    local bsq = sqAt(server, ax, ay)
+    local blocker = newObject(server, bsq, "carpentry_01_16"); blocker._solid = true
+    table.insert(bsq._objects, blocker)
+    reload()
+    check(not tr._removed and countLogs(server, "blocked), left as it is") == 1, "une case pleine devant : pas remplacé")
+    table.remove(bsq._objects)
+    local k = key(ax, ay, 0)
+    server.world.squares[k] = nil
+    reload()
+    check(not tr._removed and countLogs(server, "not loaded), left as it is") == 1, "une case pas chargée devant : pas remplacé")
+    server.world.squares[k] = bsq
+    -- tracteur qui tire autre chose, remorque pliée : pas touchés
+    tr._towing = Vehicle.make({ _script = "Base.TrailerCover", _md = {} })
+    reload()
+    check(not tr._removed, "tracteur qui tire une autre remorque : pas touché")
+    tr._towing = nil
+    tl._towedBy = Vehicle.make({ _script = "Base.PickUpTruck", _md = {} })
+    reload()
+    check(not tr._removed, "remorque tirée par un autre véhicule : pas touchée")
+    tl._towedBy = nil
+    -- remorque pliée de 20 degrés autour de son pivot (le pivot reste dans la cabine) : pas touchée
+    local yaw, tx0, ty0 = tl._yaw, tl._x, tl._y
+    local px, py = tx0 + 6.95 * math.sin(math.rad(yaw)), ty0 + 6.95 * math.cos(math.rad(yaw))
+    tl._yaw = (yaw + 20) % 360
+    tl._x, tl._y = px - 6.95 * math.sin(math.rad(tl._yaw)), py - 6.95 * math.cos(math.rad(tl._yaw))
+    reload()
+    check(not tr._removed, "remorque pliée de 20 degrés autour de son pivot : pas touchée")
+    tl._yaw, tl._x, tl._y = yaw, tx0, ty0
+    -- remplacé, un peu après le chargement
+    a.inbox = {}
+    P.init(tl, tl:getPartById("TrailerTrunk"))
+    server:advance(1)
+    check(not tr._removed, "pas tout de suite : le jeu rattelle et charge d'abord ce qu'il peut")
+    server:advance(14)
+    local trs2 = convoyOf(server)
+    local nt = trs2[1]
+    check(#trs2 == 1 and nt ~= tr and tr._removed == true, "ancien tracteur enlevé, un seul tracteur (" .. #trs2 .. ")")
+    stateKept(nt, old, "serveur")
+    check(nt._towing == tl and tl._towedBy == nt, "tracteur neuf attelé à la remorque")
+    check(#tl:getPartById("TrailerTrunk")._container._items == nCargo, "remorque gardée, coffre inchangé")
+    check(logged(server, "moved 4.0 squares ahead") and logged(server, "hitched, 2 items carried"), "journal : 4 cases, attelé, 2 objets")
+    flush()
+    local seen, gone = clientSeesHitched(a)
+    check(seen, "le joueur voit le tracteur neuf attelé (" .. tostring(gone) .. ")")
+    for _, v in ipairs(a.vehicles or {}) do check(v._id ~= tr._id, "le joueur ne voit plus l'ancien tracteur") end
+    -- rechargé : rien de plus
+    reload()
+    check(convoyOf(server)[1] == nt and nt._towing == tl, "rechargé : tracteur neuf gardé, attelé")
+    check(#VEHICLE_ERRORS == 0, "appels interdits : " .. table.concat(VEHICLE_ERRORS, ", "))
+    noErrorLogged(server, "serveur, tracteur d'avant la 0.6.0")
+    Vehicle.gloveboxLoot = nil
+    SERVER, CLIENTS = nil, {}
+
+    -- 2. solo, convoi est-ouest (le tracteur avance en x)
+    local solo, so, sr
+    for _, spot in ipairs(server.env.KnoxVisitor.Site.SPOTS) do
+        resetWorld()
+        solo = newProcess("solo", "solo, tracteur d'avant la 0.6.0, endroit " .. spot.id)
+        forceSpot(solo, spot.id)
+        solo:boot()
+        local plan = planOf(solo)
+        local unit
+        for _, u in ipairs(plan.units) do if u.kind == "convoy" then unit = u end end
+        if unit and (unit.heading == "E" or unit.heading == "W") then
+            loadPlan(solo, plan)
+            solo:advance(12)
+            local a2, b2 = convoyOf(solo)
+            sr, so = a2[1], b2[1]
+            break
+        end
+        solo = nil
+    end
+    check(solo and sr and so and sr._towing == so, "solo : un endroit où le convoi roule est-ouest, convoi posé")
+    withPartItems(solo)
+    local oldS = makeOld(solo, sr, so)
+    Vehicle.gloveboxLoot = "Base.Hammer"
+    solo.env.KnoxVisitor.ConvoyCargoPart.init(so, so:getPartById("TrailerTrunk"))
+    solo:advance(15)
+    Vehicle.gloveboxLoot = nil
+    local ntS = convoyOf(solo)[1]
+    check(ntS ~= sr and sr._removed == true and ntS._towing == so, "solo : tracteur remplacé et attelé")
+    stateKept(ntS, oldS, "solo")
+    check((solo.sendAdds or 0) == 0, "solo : rien envoyé (" .. tostring(solo.sendAdds) .. ")")
+    noErrorLogged(solo, "solo, tracteur d'avant la 0.6.0")
+    ok("convoi d'avant la 0.6.0 : tracteur remplacé 4 cases plus en avant (nord-sud sur le serveur, est-ouest en solo), "
+        .. "attelé, avec son état (pièces, essence, boîte à gants, peinture, rouille, moteur, fils, clé, ModData) ; vu par "
+        .. "le joueur ; pas maintenant avec quelqu'un dans la cabine, moteur en marche ou clé sur le contact ; pas sans "
+        .. "place devant (voiture, case pleine, case pas chargée) ; convoi neuf, attelé ou non, remorque pliée ou tirée "
+        .. "par un autre véhicule, tracteur qui tire autre chose : pas touchés")
+end)
+
 scenario("convoi et camp (0.2.0 + 0.1.2 + 0.1.3) : le convoi garé hors de la porte, du couloir et de la piste ; sa place libre, rien dessous, pas de zombie contre lui ; la guérite et le mirador loin de lui ; 9 endroits x 4 rotations", function()
     resetWorld()
     local solo = newProcess("solo", "convoi et camp"):boot()
@@ -7939,6 +8368,51 @@ end
 
 -- Mutations : chaque version cassée du mod doit faire échouer le banc.
 local MUTATIONS = {
+    -- 15/12/2026 : convoi d'avant la 0.6.0, tracteur remplacé (S.refitOldConvoy)
+    { "vieux convoi pas remplacé", "shared/KnoxVisitor/KV_ConvoyCargoPart.lua", "    if S ~= nil and type(S.refitOldConvoy) == \"function\" then S.refitOldConvoy(vehicle) end\n", "" },
+    { "remorque attelée prise pour un vieux convoi", "server/KnoxVisitor/KV_SiteServer.lua", "    if trailer == nil or trailer:getVehicleTowedBy() ~= nil then return nil end\n", "    if trailer == nil then return nil end\n" },
+    { "tracteur qui tire autre chose pris", "server/KnoxVisitor/KV_SiteServer.lua", " or tractor:getVehicleTowing() ~= nil then return nil end", " then return nil end" },
+    { "remorque pliée prise", "server/KnoxVisitor/KV_SiteServer.lua", " or fx * rx + fy * ry < C.refitAlign then return nil end", " then return nil end" },
+    { "convoi neuf dételé pris (sellette sous le pivot)", "server/KnoxVisitor/KV_SiteServer.lua", "    if along < 1 or along > C.gap", "    if along > C.gap" },
+    { "tracteur remplacé avec quelqu'un dans la cabine", "server/KnoxVisitor/KV_SiteServer.lua", "            log(tag .. \"someone in the cab, not moved now\")\n            return nil\n", "" },
+    { "tracteur remplacé moteur en marche", "server/KnoxVisitor/KV_SiteServer.lua", "    if tractor:isEngineRunning() or tractor:isKeysInIgnition() then\n", "    if tractor:isKeysInIgnition() then\n" },
+    { "tracteur remplacé clé sur le contact", "server/KnoxVisitor/KV_SiteServer.lua", "    if tractor:isEngineRunning() or tractor:isKeysInIgnition() then\n", "    if tractor:isEngineRunning() then\n" },
+    { "place devant pas regardée", "server/KnoxVisitor/KV_SiteServer.lua", "    if not room then\n", "    if false then\n" },
+    { "véhicule devant ignoré", "server/KnoxVisitor/KV_SiteServer.lua", "if v ~= nil and v ~= tractor and v ~= trailer then return false, \"a vehicle at \"", "if false then return false, \"a vehicle at \"" },
+    { "case pleine devant ignorée", "server/KnoxVisitor/KV_SiteServer.lua", "and not sq:isFree(false) then", "and false then" },
+    { "case pas chargée devant ignorée", "server/KnoxVisitor/KV_SiteServer.lua", "if sq == nil then return false, \"square \"", "if sq == nil then return true, \"square \"" },
+    { "objets des pièces pas repris", "server/KnoxVisitor/KV_SiteServer.lua", "            part:setInventoryItem(e.item)         -- nil : pièce enlevée par un joueur, enlevée aussi\n", "" },
+    { "état des pièces pas repris", "server/KnoxVisitor/KV_SiteServer.lua", "                part:setCondition(e.cond)\n", "" },
+    { "essence pas reprise", "server/KnoxVisitor/KV_SiteServer.lua", "                part:setContainerContentAmount(math.min(e.amount, cap))\n", "" },
+    { "boîte à gants pas reprise", "server/KnoxVisitor/KV_SiteServer.lua", "                for _, item in ipairs(e.items) do cont:AddItem(item); moved = moved + 1 end\n", "" },
+    { "butin du tracteur neuf gardé", "server/KnoxVisitor/KV_SiteServer.lua", "                cont:removeAllItems()             -- le butin tiré à la création du neuf\n", "" },
+    { "ModData du tracteur perdu", "server/KnoxVisitor/KV_SiteServer.lua", "    for k, val in pairs(st.md) do v:getModData()[k] = val end\n", "" },
+    { "peinture du tracteur perdue", "server/KnoxVisitor/KV_SiteServer.lua", "    S.applyLivery(v, st.skin)\n", "" },
+    { "rouille du tracteur perdue", "server/KnoxVisitor/KV_SiteServer.lua", "    v:setRust(st.rust)\n", "" },
+    { "moteur du tracteur perdu", "server/KnoxVisitor/KV_SiteServer.lua", "    v:setEngineFeature(st.engine[1], st.engine[2], st.engine[3])\n", "" },
+    { "numéro de clé perdu", "server/KnoxVisitor/KV_SiteServer.lua", "    v:setKeyId(st.keyId)\n", "" },
+    { "fils du tracteur perdus", "server/KnoxVisitor/KV_SiteServer.lua", "    if st.hotwired then v:cheatHotwire(true, st.hotwiredBroken) end\n", "" },
+    { "alarme du tracteur neuf", "server/KnoxVisitor/KV_SiteServer.lua", "    v:setAlarmed(false)\n    return moved\n", "    return moved\n" },
+    { "ancien tracteur gardé", "server/KnoxVisitor/KV_SiteServer.lua", "    tractor:permanentlyRemove()\n", "" },
+    { "tracteur neuf pas attelé", "server/KnoxVisitor/KV_SiteServer.lua", "    local hitched = S.hitchConvoy(new, trailer)\n", "    local hitched = false\n" },
+    { "portes du tracteur neuf verrouillées", "server/KnoxVisitor/KV_SiteServer.lua", "    S.unlockCabDoors(new)\n    log(string.format(\"%smoved", "    log(string.format(\"%smoved" },
+    { "tracteur neuf pas avancé en x", "server/KnoxVisitor/KV_SiteServer.lua", "math.floor(tractor:getX() + dx + 0.5)", "math.floor(tractor:getX() + 0.5)" },
+    { "tracteur neuf pas avancé en y", "server/KnoxVisitor/KV_SiteServer.lua", "math.floor(tractor:getY() + dy + 0.5)", "math.floor(tractor:getY() + 0.5)" },
+    { "cap du tracteur neuf faux", "server/KnoxVisitor/KV_SiteServer.lua", "{ h[1], h[2], h[3], yaw }", "{ h[1], h[2], h[3], yaw + 5 }" },
+    -- 15/12/2026 : coffre d'un convoi d'avant la 0.6.0 (KV_ConvoyCargoPart.lua)
+    { "coffre d'avant la 0.6.0 jamais rempli", "shared/KnoxVisitor/KV_ConvoyCargoPart.lua", "    table.insert(P.pending, { v = vehicle, left = P.DELAY_TICKS })\n", "" },
+    { "coffre rempli à chaque chargement", "shared/KnoxVisitor/KV_ConvoyCargoPart.lua", "    if md[P.MARK] then return end                  -- convoi neuf", "    if false then return end                  -- convoi neuf" },
+    { "remorque pas marquée à la pose", "server/KnoxVisitor/KV_SiteServer.lua", "    trailer:getModData()[C.cargoMark] = true\n", "" },
+    { "objets du coffre pas envoyés aux joueurs", "server/KnoxVisitor/KV_SiteServer.lua", "                if send then sendAddItemToContainer(cont, item) end\n", "" },
+    { "objets envoyés aussi pour une remorque neuve", "server/KnoxVisitor/KV_SiteServer.lua", "                if send then sendAddItemToContainer(cont, item) end\n", "                if true then sendAddItemToContainer(cont, item) end\n" },
+    { "coffre déjà garni rempli quand même", "shared/KnoxVisitor/KV_ConvoyCargoPart.lua", "    if not cont:isEmpty() then", "    if false then" },
+    { "coffre rempli tout de suite", "shared/KnoxVisitor/KV_ConvoyCargoPart.lua", "P.DELAY_TICKS = 100", "P.DELAY_TICKS = 1" },
+    { "objet de la pièce du coffre pas posé", "shared/KnoxVisitor/KV_ConvoyCargoPart.lua", "        if VehicleUtils.createPartInventoryItem(part) ~= nil and isServer() then vehicle:transmitPartItem(part) end\n", "" },
+    { "objet de la pièce pas envoyé aux joueurs", "shared/KnoxVisitor/KV_ConvoyCargoPart.lua", " and isServer() then vehicle:transmitPartItem(part) end", " and false then vehicle:transmitPartItem(part) end" },
+    { "coffre rempli chez un joueur", "shared/KnoxVisitor/KV_ConvoyCargoPart.lua", "    if isClient() then return end\n    if vehicle == nil", "    if vehicle == nil" },
+    { "remorque déchargée remplie quand même", "shared/KnoxVisitor/KV_ConvoyCargoPart.lua", "    if not stillThere(vehicle) then return end", "    if false then return end" },
+    { "marque pas envoyée aux joueurs", "shared/KnoxVisitor/KV_ConvoyCargoPart.lua", "    local n = S.fillConvoyCargo(vehicle, isServer())\n    if isServer() then vehicle:transmitModData() end", "    local n = S.fillConvoyCargo(vehicle, isServer())" },
+    { "objets envoyés en solo", "shared/KnoxVisitor/KV_ConvoyCargoPart.lua", "S.fillConvoyCargo(vehicle, isServer())", "S.fillConvoyCargo(vehicle, true)" },
     { "server/ ne s'arrête plus chez les joueurs", "server/KnoxVisitor/KV_SiteServer.lua", "if isClient() then return end", "" },
     { "un objet à chaque passage", "server/KnoxVisitor/KV_SiteServer.lua", "    if given[key] then return nil end\n", "" },
     { "un seul objet pour tout le serveur", "server/KnoxVisitor/KV_SiteServer.lua", "if isServer() then return \"user:\" .. tostring(player:getUsername()) end", "" },

@@ -12,8 +12,9 @@ aux photos), un mécanicien (cotes, physique, peintures, chargement), un modéli
 et essais de conduite au banc). Choix du joueur : le M1070 version B, la M1000 version B, la moitié B en long, le
 chargement A, les trois peintures, la cabine C ; la cage, les chapeaux et la roue de secours du col de cygne retirés.
 
-Les convois déjà posés dans un monde gardent leur place, mais prennent les nouveaux modèles et la peinture OTAN. Les
-sites pas encore construits reçoivent le nouveau convoi.
+Les convois déjà posés dans un monde prennent les nouveaux modèles et la peinture OTAN ; au premier chargement, leur
+tracteur avance de 4 cases et s'attelle (la semi-remorque M1000 est plus longue), et le coffre de la remorque est rempli
+une seule fois. Les sites pas encore construits reçoivent le nouveau convoi.
 
 ### Ce qui change pour les joueurs
 
@@ -55,6 +56,13 @@ sites pas encore construits reçoivent le nouveau convoi.
 - **Sortie du site** : à la construction, le passage du convoi vers la route est dégagé (arbres, végétation, épaves
   brûlées ou écrasées) ; une voiture intacte, peut-être celle d'un joueur, reste là. Le barrage de police est posé du
   côté extérieur du virage. La place du convoi est décalée à A (2 cases au nord) et à C (5 cases à l'ouest).
+- **Un convoi déjà posé** (monde commencé avant la 0.6.0) : au premier chargement, la remorque reçoit son coffre et le
+  même chargement qu'un convoi neuf, une seule fois (choix du joueur). Un coffre qui contient déjà quelque chose n'est
+  pas touché. La M1000 est plus longue que l'ancienne remorque : rechargée telle quelle, son col de cygne entrait dans la
+  cabine et le convoi restait dételé. Le tracteur avance donc de 4 cases, à sa place de la 0.6.0, et s'attelle ; il
+  garde tout ce qu'il avait (essence, batterie, pièces et leur état, pièces enlevées, boîte à gants, peinture, rouille,
+  moteur, fils). Pas tant que quelqu'un est dans la cabine, que le moteur tourne, qu'une clé est sur le contact ou que
+  la place devant est prise : nouvel essai au chargement suivant.
 - **Moins de rouille** à la pose : 5 à 15 % au lieu de 20 à 40 % (le jeu tachait le convoi et la soucoupe au hasard).
 
 ### Technique
@@ -99,6 +107,22 @@ sites pas encore construits reçoivent le nouveau convoi.
   distance est celle du jeu : `ISDetachTrailerFromVehicle:perform` refuse au-delà de 4, mesurés par `DistTo(x, y)`,
   qui depuis Lua additionne les écarts en x et en y aux cases entières. Une place à 2,34 cases en vrai valait 4,30
   pour le jeu : le dételage échouait sans un mot (partie hébergée). Places choisies à 3,7 au plus, mesurées ainsi.
+- `KV_ConvoyCargoPart.lua` (nouveau, `shared/`, 15/12/2026) : `init` de la pièce `TrailerTrunk` (`KV_Convoy.txt`).
+  Une remorque d'avant la 0.6.0 reçoit la pièce sans objet : l'objet est posé et envoyé aux joueurs. Sans la marque
+  `KV_cargo`, la remorque attend 100 ticks (environ 10 s sur un serveur, le temps que les joueurs proches la reçoivent),
+  puis le serveur remplit son coffre s'il est vide (`S.fillConvoyCargo(remorque, true)` : chaque objet envoyé), la
+  marque et l'envoie. Un convoi neuf est marqué à la pose ; une remorque déchargée avant l'heure attend le chargement
+  suivant. Le jeu d'un joueur ne fait rien.
+- `S.refitOldConvoy` (`KV_SiteServer.lua`, 15/12/2026), appelé au même moment pour chaque remorque chargée : jusqu'à la
+  0.5, la remorque était à 5 cases du tracteur, la 0.6.0 les veut à 9. Rechargé, le pivot de la remorque tombe 4 cases
+  devant la sellette, et le jeu ne les rattelle pas (banc : dételés chez le serveur et chez le joueur). La remorque ne
+  peut pas reculer (clôture du site L à 2 rangées derrière elle), et la place de la 0.6.0 est celle de la 0.5 allongée de
+  5 rangées vers l'avant : c'est le tracteur qui avance. Aucun code du jeu ne déplace un véhicule : le tracteur est
+  remplacé (`permanentlyRemove`, puis `S.spawnConvoyVehicle`, sellette sous le pivot), il reçoit dans le même tick les
+  objets et l'état de l'ancien, puis il est attelé (`S.hitchConvoy`). Repéré par `getForwardVector` (x et z = x et y du
+  monde, mesuré au banc ; `getAngleY` donne 0 pour un cap nord) et `getAttachmentWorldPos`. Refusé : convoi attelé ou
+  sellette sous le pivot (convoi neuf), remorque pliée de plus de 10°, tracteur qui tire autre chose, quelqu'un dans la
+  cabine, moteur en marche, clé sur le contact, place devant pas chargée, prise par un véhicule ou par un objet plein.
 - `KV_ConvoyWarn.lua` : alerte à 50°, butée douce à 75° / 60°, limiteur de marche arrière (freins serrés au-delà de
   10 km/h, relâchés sous 8).
 - `KV_SitePlan.lua` : étape « sortie du convoi » (couloir de 5 cases, coin intérieur, bande de la queue ; cas du site
@@ -126,10 +150,11 @@ sites pas encore construits reçoivent le nouveau convoi.
   (section « La refonte de la 0.6.0 », « Le convoi en jeu » réécrit), `het.md`, `technique.md`, `sources.md`,
   `essais.md`, `developper.md`.
 - Bancs hors jeu (14/12/2026, après toutes les corrections) : `test_axle.lua` (nouveau) 13 cas, 39 mutations sur 39
-  tuées ; `test_convoi.lua` 12 cas ; `test_hitch.lua` 10 cas, 19 mutations sur 19 ; `test_site.lua` 53 cas, 410 mutations
-  sur 410 tuées (passage complet, 15/12/2026) ; `test_balise.lua` 1 429 / 0 ; `test_pilote.lua` 440 / 0 ; `test_blade`,
+  tuées ; `test_convoi.lua` 12 cas ; `test_hitch.lua` 10 cas, 19 mutations sur 19 ; `test_site.lua` 55 cas, 453 mutations
+  tuées (les 410 du passage complet du 15/12/2026, puis les 43 nouvelles du convoi d'avant la 0.6.0 : 13 pour le
+  coffre, 30 pour le tracteur) ; `test_balise.lua` 1 429 / 0 ; `test_pilote.lua` 440 / 0 ; `test_blade`,
   `test_core`, `test_effect`, `test_saucer`, `test_lore` verts ; `check_vehicles.py` sans erreur (cabine comprise) ; lint de
-  pz-modkit 0.5.90 (15/12/2026) : aucune erreur, aucun avertissement ; Kahlua : 43 fichiers, pire 128 locales.
+  pz-modkit 0.5.90 (15/12/2026) : aucune erreur, aucun avertissement ; Kahlua : 45 fichiers, pire 128 locales.
 
 ### Tests en jeu
 
@@ -164,8 +189,14 @@ pour la marche arrière, le régulateur n'acceptant pas de vitesse négative).
   - aucune erreur du mod ;
   - une porte fermée par un joueur reste dessinée ouverte dans le jeu de l'autre : une voiture du jeu fait pareil
     (42.23), ce n'est pas le mod.
-- ⏳ Conduite au volant par une personne ; accélération chronométrée ; un monde commencé en 0.5.11 (convoi M-377 déjà
-  posé, sa remorque sans coffre rempli).
+- ✅ Un monde commencé en 0.5.11 (convoi posé et attelé), rechargé en 0.6.0 (15/12/2026) : **serveur dédié** à deux
+  joueurs et **partie hébergée** (hôte + un invité) : le tracteur avance de 4 cases (7652,10824 → 7652,10820, cap N) et
+  s'attelle (« moved 4.0 squares ahead … hitched ») ; puis le coffre est rempli une fois (générateur, 2 boîtes de
+  munitions, mallette) ; le joueur voit le même convoi attelé et le même coffre (mêmes numéros d'objets) ; aucune erreur
+  sur le serveur ni dans les jeux. Serveur redémarré ensuite : le jeu rattelle le convoi tout seul, rien n'est refait,
+  le coffre reste tel quel. Solo : le banc ne sait pas recharger un vieux monde en solo (partie neuve à chaque fois) ;
+  le banc hors jeu le couvre (`test_site`, convoi est-ouest).
+- ⏳ Conduite au volant par une personne ; accélération chronométrée.
 
 ## 0.5.11 — 13/12/2026 (le fusil du camp a son chargeur et ses munitions)
 

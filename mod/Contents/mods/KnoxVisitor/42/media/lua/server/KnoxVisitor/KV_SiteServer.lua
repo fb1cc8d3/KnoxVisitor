@@ -1217,6 +1217,8 @@ S.CONVOY = {
                           -- (0.6.0, M1070 + M1000 ; 5 jusqu'à la 0.5)
     front = 4.341,        -- de l'origine du tracteur à son avant (pare-chocs), en cases (3,34 jusqu'à la 0.5 ; 4,545
                           -- avant les cotes du M1070A0 du 14/12/2026 : math.ceil donne toujours 5, même place)
+    width = 2.60,         -- largeur du tracteur (extents x de KV_Convoy.txt), pour la place devant lui (S.refitOldConvoy)
+    refitAlign = 0.985,   -- convoi d'avant la 0.6.0 : tracteur et remorque alignés à 10 degrés près (cosinus)
     hitch = "trailer",    -- attache du tracteur (sellette) et de la remorque (pivot)
     fuel = { 10, 25 },    -- essence du tracteur, en % du réservoir
     battery = { 55, 80 }, -- charge de la batterie, en %
@@ -1231,6 +1233,9 @@ S.CONVOY = {
     -- capacité 100) : { type, nombre, inside = { { type, nombre } } pour remplir un sac ou une boîte }. Poids environ
     -- 46 : générateur 40, deux boîtes de munitions 2 x (1 + 0,6), mallette 1 + clé 1 + tournevis 0,5.
     cargoPart = "TrailerTrunk",
+    -- ModData de la remorque : chargement mis (à la pose, ou une fois au premier chargement d'un convoi posé avant la
+    -- 0.6.0 : shared/KnoxVisitor/KV_ConvoyCargoPart.lua, même nom que P.MARK)
+    cargoMark = "KV_cargo",
     cargo = {
         { "Base.Generator", 1 },
         { "Base.Bag_AmmoBox_308", 2, inside = { { "Base.308Box", 1 } } },
@@ -1421,7 +1426,9 @@ end
 -- (banc du 14/12/2026 : « sendItemsToContainer: invalid vehicle id », une ligne par objet, coffre quand même complet,
 -- mêmes ids). Le contenu d'une boîte part avec elle. Renvoie le nombre d'objets mis (0 si le coffre manque : scripts
 -- d'avant la 0.6.0).
-function S.fillConvoyCargo(trailer)
+-- send (15/12/2026) : remorque déjà chez les joueurs (convoi posé avant la 0.6.0, rempli une fois au premier
+-- chargement, KV_ConvoyCargoPart.lua) : chaque objet leur est envoyé. La remorque est marquée (S.CONVOY.cargoMark).
+function S.fillConvoyCargo(trailer, send)
     local C = S.CONVOY
     local part = trailer ~= nil and trailer:getPartById(C.cargoPart) or nil
     local cont = part ~= nil and part:getItemContainer() or nil
@@ -1429,6 +1436,7 @@ function S.fillConvoyCargo(trailer)
         log("convoy: no cargo container (" .. C.cargoPart .. ") on the trailer")
         return 0
     end
+    trailer:getModData()[C.cargoMark] = true
     local n = 0
     for _, e in ipairs(C.cargo) do
         for _ = 1, e[2] do
@@ -1436,6 +1444,7 @@ function S.fillConvoyCargo(trailer)
             if item ~= nil then
                 -- pz-modkit: ignore item-not-sent (remorque neuve : le coffre part avec elle, voir plus haut)
                 cont:AddItem(item)
+                if send then sendAddItemToContainer(cont, item) end
                 n = n + 1
             end
         end
@@ -1468,6 +1477,193 @@ function S.hitchConvoy(tractor, trailer)
         return false
     end
     return true
+end
+
+-- 15/12/2026 : un convoi posé avant la 0.6.0. Jusqu'à la 0.5, la remorque était à 5 cases du tracteur ; la 0.6.0
+-- (M1070 + M1000) les veut à 9 (S.CONVOY.gap). Rechargés avec les scripts de la 0.6.0, les deux véhicules restent où
+-- ils étaient : le pivot de la remorque tombe 4 cases devant la sellette, dans la cabine, et le jeu ne les rattelle pas
+-- (banc du 15/12/2026, monde de la 0.5.11 rechargé en 0.6.0 : dételés chez le serveur et chez le joueur, boîtes l'une
+-- dans l'autre). La place de la 0.6.0 est celle de la 0.5 allongée de 5 rangées vers l'avant (KV_SitePost.lua :
+-- truck.front v 45 -> 50, length 18 -> 23), et la clôture du site est à 2 rangées derrière la remorque (site L) : c'est
+-- le tracteur qui avance, la remorque reste. Aucun code du jeu ne déplace un véhicule : le tracteur est remplacé
+-- (BaseVehicle.permanentlyRemove, comme VehicleCommands.lua ; puis S.spawnConvoyVehicle) par un neuf, la sellette sous
+-- le pivot, avec ce que l'ancien avait (objets des pièces, état, essence, air des pneus, contenu des conteneurs,
+-- peinture, rouille, moteur, fils, numéro de clé, ModData), dans le tick de sa pose : tout part chez les joueurs avec
+-- le paquet complet du véhicule. Puis l'attelage (S.hitchConvoy). Appelé une centaine de ticks après le chargement de
+-- la remorque (shared/KnoxVisitor/KV_ConvoyCargoPart.lua), sur le serveur ou en solo.
+local function groundForward(v)
+    local f = Vector3f.new()
+    v:getForwardVector(f)
+    local x, y = f:x(), f:z()          -- x et z du vecteur avant = x et y du monde (banc du 15/12/2026 : cap N = 0, -1)
+    local l = math.sqrt(x * x + y * y)
+    if l < 0.01 then return nil end
+    return x / l, y / l
+end
+local function attachmentAt(v, name)
+    local p = Vector3f.new()
+    local ok = pcall(function() v:getAttachmentWorldPos(name, p) end)
+    if not ok then return nil end
+    return p:x(), p:y()
+end
+
+-- Le tracteur du convoi dont la cabine contient le pivot de cette remorque (dételée), et (dx, dy) qui met sa sellette
+-- sous le pivot, puis son vecteur avant ; nil sinon. Un convoi neuf (attelé, ou dételé : sellette et pivot l'un sur
+-- l'autre) n'est jamais pris.
+function S.oldConvoyTractor(trailer)
+    local C = S.CONVOY
+    if trailer == nil or trailer:getVehicleTowedBy() ~= nil then return nil end
+    local rx, ry = groundForward(trailer)
+    local px, py = attachmentAt(trailer, C.hitch)
+    if rx == nil or px == nil then return nil end
+    local sq0 = trailer:getSquare()
+    local z = sq0 ~= nil and sq0:getZ() or 0
+    local tractor = nil
+    for k = 0, 3 do
+        local sq = getCell():getGridSquare(math.floor(px + rx * k), math.floor(py + ry * k), z)
+        local v = sq ~= nil and sq:getVehicleContainer() or nil
+        if v ~= nil and v ~= trailer then
+            tractor = v
+            break
+        end
+    end
+    if tractor == nil or tractor:getScriptName() ~= C.tractor or tractor:getVehicleTowing() ~= nil then return nil end
+    local fx, fy = groundForward(tractor)
+    local hx, hy = attachmentAt(tractor, C.hitch)
+    if fx == nil or hx == nil or fx * rx + fy * ry < C.refitAlign then return nil end
+    local dx, dy = px - hx, py - hy
+    local along, side = dx * fx + dy * fy, dx * fy - dy * fx
+    if along < 1 or along > C.gap or math.abs(side) > 1 then return nil end
+    return tractor, dx, dy, fx, fy
+end
+
+-- Les cases que le tracteur neuf prendra devant l'ancien : chargées, sans autre véhicule (le jeu ne met pas dans le
+-- monde un véhicule posé sur un autre), libres (sans objet plein). Vrai, ou faux et la raison.
+local function roomAhead(tractor, trailer, dx, dy, fx, fy)
+    local C = S.CONVOY
+    local ox, oy = tractor:getX(), tractor:getY()
+    local z = tractor:getSquare():getZ()
+    local d = math.sqrt(dx * dx + dy * dy)
+    local half = C.width / 2
+    local reach = math.ceil(C.front + d + 2)
+    for sx = math.floor(ox) - reach, math.floor(ox) + reach do
+        for sy = math.floor(oy) - reach, math.floor(oy) + reach do
+            local cx, cy = sx + 0.5 - ox, sy + 0.5 - oy
+            local a, l = cx * fx + cy * fy, math.abs(cx * fy - cy * fx)
+            if a > C.front - 0.5 and a < C.front + d + 0.5 and l < half + 0.5 then
+                local sq = getCell():getGridSquare(sx, sy, z)
+                if sq == nil then return false, "square " .. sx .. "," .. sy .. " not loaded" end
+                local v = sq:getVehicleContainer()
+                if v ~= nil and v ~= tractor and v ~= trailer then return false, "a vehicle at " .. sx .. "," .. sy end
+                if a > C.front and a < C.front + d and l < half and not sq:isFree(false) then
+                    return false, "square " .. sx .. "," .. sy .. " blocked"
+                end
+            end
+        end
+    end
+    return true
+end
+
+-- Ce que le tracteur avait, lu avant de l'enlever : pièces (objet, état, contenu, conteneur), puis le reste.
+local function tractorState(v)
+    local st = { parts = {}, md = {} }
+    for i = 0, v:getPartCount() - 1 do
+        local part = v:getPartByIndex(i)
+        if part ~= nil then
+            local e = { id = part:getId(), item = part:getInventoryItem(), cond = part:getCondition() }
+            if (part:getContainerCapacity() or 0) > 0 then e.amount = part:getContainerContentAmount() end
+            local cont = part:getItemContainer()
+            if cont ~= nil then
+                e.items = {}
+                local list = cont:getItems()
+                for j = 0, list:size() - 1 do table.insert(e.items, list:get(j)) end
+            end
+            table.insert(st.parts, e)
+        end
+    end
+    for k, val in pairs(v:getModData()) do st.md[k] = val end
+    st.skin = v:getSkinIndex()
+    st.rust = v:getRust()
+    st.hotwired, st.hotwiredBroken = v:isHotwired(), v:isHotwiredBroken()
+    st.engine = { v:getEngineQuality(), v:getEngineLoudness(), v:getEnginePower() }
+    st.keyId = v:getKeyId()
+    return st
+end
+
+local function giveState(v, st)
+    local moved = 0
+    for _, e in ipairs(st.parts) do
+        local part = v:getPartById(e.id)
+        if part ~= nil then
+            part:setInventoryItem(e.item)         -- nil : pièce enlevée par un joueur, enlevée aussi
+            if e.item ~= nil then
+                part:setCondition(e.cond)
+                v:transmitPartCondition(part)     -- comme S.prepareConvoyVehicle, dans le même tick
+            end
+            local cap = part:getContainerCapacity() or 0
+            if e.amount ~= nil and cap > 0 then
+                part:setContainerContentAmount(math.min(e.amount, cap))
+                v:transmitPartModData(part)
+            end
+            local cont = part:getItemContainer()
+            if cont ~= nil and e.items ~= nil then
+                cont:removeAllItems()             -- le butin tiré à la création du neuf
+                -- pz-modkit: ignore item-not-sent (tracteur neuf : ses conteneurs partent avec lui, voir plus haut)
+                for _, item in ipairs(e.items) do cont:AddItem(item); moved = moved + 1 end
+            end
+        end
+    end
+    for k, val in pairs(st.md) do v:getModData()[k] = val end
+    S.applyLivery(v, st.skin)
+    v:setRust(st.rust)
+    v:setEngineFeature(st.engine[1], st.engine[2], st.engine[3])
+    v:setKeyId(st.keyId)
+    if st.hotwired then v:cheatHotwire(true, st.hotwiredBroken) end
+    v:setAlarmed(false)
+    return moved
+end
+
+-- Remplace le tracteur d'un convoi d'avant la 0.6.0 (voir plus haut). Renvoie le tracteur neuf, ou nil (pas un vieux
+-- convoi, ou pas maintenant : quelqu'un dans la cabine, moteur en marche, clé sur le contact, pas de place devant).
+function S.refitOldConvoy(trailer)
+    local tractor, dx, dy, fx, fy = S.oldConvoyTractor(trailer)
+    if tractor == nil then return nil end
+    local C = S.CONVOY
+    local tag = "convoy from before 0.6.0 (tractor " .. tostring(tractor:getId()) .. ", trailer " ..
+        tostring(trailer:getId()) .. "): "
+    for i = 0, tractor:getMaxPassengers() - 1 do
+        if tractor:getCharacter(i) ~= nil then
+            log(tag .. "someone in the cab, not moved now")
+            return nil
+        end
+    end
+    if tractor:isEngineRunning() or tractor:isKeysInIgnition() then
+        log(tag .. "engine running or key in the ignition, not moved now")
+        return nil
+    end
+    local room, why = roomAhead(tractor, trailer, dx, dy, fx, fy)
+    if not room then
+        log(tag .. "no room ahead of the tractor (" .. tostring(why) .. "), left as it is")
+        return nil
+    end
+    local sq = tractor:getSquare()
+    local x, y, z = math.floor(tractor:getX() + dx + 0.5), math.floor(tractor:getY() + dy + 0.5), sq:getZ()
+    local letter
+    if math.abs(fx) > math.abs(fy) then letter = fx > 0 and "E" or "W" else letter = fy > 0 and "S" or "N" end
+    local h = S.HEADINGS[letter]
+    local yaw = math.deg(math.atan2(fx, fy)) % 360     -- lacet 0 : l'avant vers le sud (S.HEADINGS)
+    local st = tractorState(tractor)
+    tractor:permanentlyRemove()
+    local new = S.spawnConvoyVehicle(C.tractor, x, y, z, { h[1], h[2], h[3], yaw })
+    if new == nil then
+        log(tag .. "ERROR: tractor removed but the new one was not placed at " .. x .. "," .. y)
+        return nil
+    end
+    local moved = giveState(new, st)
+    local hitched = S.hitchConvoy(new, trailer)
+    S.unlockCabDoors(new)
+    log(string.format("%smoved %.1f squares ahead to %d,%d (new tractor %s), %s, %d items carried", tag,
+        math.sqrt(dx * dx + dy * dy), x, y, tostring(new:getId()), hitched and "hitched" or "not hitched", moved))
+    return new
 end
 
 -- Pose le convoi : l'avant du tracteur au point (fx, fy) (coin de case), marche vers heading (N, E, S, W). La

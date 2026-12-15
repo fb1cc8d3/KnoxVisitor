@@ -41,7 +41,8 @@ Fichiers :
 | `media/scripts/KnoxVisitor/KV_Convoy.txt` | les deux véhicules et leurs modèles (module `Base`) ; 0.6.0 : 3 peintures, coffre de la remorque, essieux animés `KV_MidAxle` et `KV_LastAxle` |
 | `media/models_X/vehicles/KV_ArmyTractor*.fbx`, `KV_ArmyLowboyTrailer*.fbx` | caisses, roues, essieux (faits dans Blender) |
 | `media/textures/Vehicles/KV_ArmyTractor*.png`, `KV_ArmyLowboyTrailer*.png` | peinture, masque des zones, feux |
-| `media/lua/server/KnoxVisitor/KV_SiteServer.lua` | `S.CONVOY`, `S.placeConvoy`, attelage, état de départ, menu de debug (serveur) |
+| `media/lua/server/KnoxVisitor/KV_SiteServer.lua` | `S.CONVOY`, `S.placeConvoy`, attelage, état de départ, menu de debug (serveur) ; 0.6.0 : chargement du coffre, `S.refitOldConvoy` (tracteur d'un convoi d'avant la 0.6.0 avancé de 4 cases) |
+| `media/lua/shared/KnoxVisitor/KV_ConvoyCargoPart.lua` | `init` du coffre de la remorque : objet de la pièce, puis, un peu après chaque chargement, le convoi d'avant la 0.6.0 (tracteur, coffre rempli une fois) (0.6.0) |
 | `media/lua/shared/KnoxVisitor/KV_SitePlan.lua` | l'unité « convoy » du plan (point du pare-chocs, sens de marche) |
 | `media/lua/client/KnoxVisitor/KV_ConvoyClient.lua` | le sous-menu `[KV debug] > Convoy` |
 | `media/lua/client/KnoxVisitor/KV_ConvoyWarn.lua` | alerte de pliage, freins dans les virages trop serrés, limiteur de marche arrière (0.5.3, 0.6.0) |
@@ -554,8 +555,9 @@ remorque, arrivait chez les joueurs avant la remorque (« sendItemsToContainer: 
 objet).
 
 **Bancs hors jeu** (après toutes les corrections du 14/12/2026) : `test_axle` 13 cas (39 mutations sur 39 tuées),
-`test_convoi` 12, `test_hitch` 10 (19 sur 19), `test_site` 53, `check_vehicles.py` sans erreur, lint de pz-modkit
-sans erreur ni avertissement, limites de Kahlua : pire fichier à 128 locales.
+`test_convoi` 12, `test_hitch` 10 (19 sur 19), `test_site` 55 (avec le convoi d'avant la 0.6.0 : coffre et tracteur,
+43 mutations sur 43 tuées), `check_vehicles.py` sans erreur, lint de pz-modkit sans erreur ni avertissement, limites
+de Kahlua : pire fichier à 128 locales.
 
 **Essais en jeu du 14/12/2026** (banc multijoueur local de pz-modkit, sans zombies). La conduite passe par une sonde
 (régulateur de vitesse ; poussée pour la marche arrière) : la conduite au volant par une personne reste à faire ⏳.
@@ -638,9 +640,41 @@ autres joueurs : les voitures du jeu font pareil (42.23).
 brûlées) ; une voiture intacte qui s'y trouverait reste là. Le barrage est du côté extérieur du virage.
 
 Un monde commencé avant la 0.6.0 : un convoi déjà posé prend les nouveaux modèles et la peinture OTAN (sa peinture
-d'avant porte le même numéro) ; son coffre n'est pas rempli (le serveur ne le remplit qu'à la pose d'un convoi neuf).
-Ses essieux animés reçoivent leur objet au chargement : vu au banc pour un convoi posé avant un redémarrage ; un convoi
-d'une version d'avant la 0.6.0 n'a pas encore été essayé ⏳.
+d'avant porte le même numéro). Au premier chargement, sa remorque reçoit son coffre et le même chargement qu'un convoi
+neuf, une seule fois, une dizaine de secondes après (`shared/KnoxVisitor/KV_ConvoyCargoPart.lua`, marque `KV_cargo` ;
+choix du joueur du 15/12/2026). Un coffre qui contient déjà quelque chose n'est pas touché.
+Ses essieux animés reçoivent leur objet au chargement.
+
+**Le tracteur d'un convoi d'avant la 0.6.0 avance de 4 cases.** Jusqu'à la 0.5, la remorque était à 5 cases du
+tracteur (origines) ; la 0.6.0 les veut à 9 (`S.CONVOY.gap` : sellette z −2,05, pivot z +6,95). Rechargés avec les
+scripts de la 0.6.0, les deux véhicules restent où ils étaient : le pivot de la M1000 tombe 4 cases devant la sellette,
+dans la cabine, et le jeu ne les rattelle pas (banc du 15/12/2026 : monde de la 0.5.11 rechargé en 0.6.0, dételés chez
+le serveur et chez le joueur, boîtes l'une dans l'autre). La remorque ne peut pas reculer : au site L, la clôture n'est
+qu'à 2 rangées derrière elle. La place de la 0.6.0 est celle de la 0.5 allongée de 5 rangées vers l'avant
+(`KV_SitePost.lua` : `truck.front` v 45 → 50, `length` 18 → 23), et la remorque y est déjà à sa place : c'est le
+tracteur qui avance.
+
+Aucun code du jeu ne déplace un véhicule. `S.refitOldConvoy` (`KV_SiteServer.lua`), appelé une centaine de ticks après
+le chargement de chaque remorque (`KV_ConvoyCargoPart.lua`, avant le coffre), sur le serveur ou en solo :
+
+1. cherche le tracteur sur les cases devant le pivot de la remorque (`getAttachmentWorldPos("trailer")`,
+   `getVehicleContainer`) ; garde le cas seulement si le pivot est de 1 à 9 cases devant la sellette, à moins d'une
+   case de l'axe, les deux véhicules alignés à 10° près (`getForwardVector` : x et z du vecteur = x et y du monde,
+   mesuré au banc ; `getAngleY` donne 0 pour un cap nord, inutilisable), aucun des deux attelé ;
+2. attend un autre chargement si quelqu'un est dans la cabine, si le moteur tourne, si une clé est sur le contact, ou
+   si la place devant n'est pas libre (case pas chargée, autre véhicule, objet plein : `isFree(false)`) ;
+3. lit l'état du tracteur, l'enlève (`permanentlyRemove`, comme `VehicleCommands.lua`), en pose un neuf, la sellette
+   sous le pivot (`S.spawnConvoyVehicle`, cap exact), et lui rend dans le même tick : les objets des pièces (une pièce
+   enlevée par un joueur le reste), leur état, l'essence et l'air des pneus, le contenu des conteneurs (le butin tiré à
+   la création est retiré), la peinture, la rouille, le moteur (`setEngineFeature`), le numéro de clé, les fils, le
+   ModData ; portes déverrouillées, pas d'alarme ;
+4. l'attelle (`S.hitchConvoy`) et l'écrit au journal (`convoy from before 0.6.0 … moved 4.0 squares ahead … hitched`).
+
+Essayé le 15/12/2026 (banc multijoueur local de pz-modkit) : un monde commencé en 0.5.11 à l'endroit I (convoi posé
+attelé, tracteur en 7652,10824, remorque en 7652,10829, cap N), rechargé en 0.6.0, en **serveur dédié** et en **partie
+hébergée** ✅ : tracteur remplacé en 7652,10820 et attelé, coffre rempli une fois ensuite, le même convoi et le même
+coffre chez le joueur, aucune erreur. Redémarré encore : le jeu rattelle seul, rien n'est refait. Le solo ne se
+recharge pas sur le banc (partie neuve à chaque fois) : `test_site` le couvre.
 
 ### Avant la 0.6.0 : le M-994 et la M-377 (historique)
 
