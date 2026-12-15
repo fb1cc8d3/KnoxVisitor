@@ -109,7 +109,7 @@ Le nom de l'objet ne contient pas `.Generator` : sinon il deviendrait un génér
 | `media/textures/KnoxVisitor/KV_CoreTile.png` | image 2D de secours (128 × 256, cadre d'une tuile 2x) |
 | `media/textures/Item_KV_VisitorCore.png` | icône 32 × 32 |
 | `media/sound/KV_Core*.wav` | bourdonnement doux (synthèse) |
-| `lua/shared/KnoxVisitor/KV_VisitorCore.lua` | tuile, `KnoxVisitor.Core.prepareNew(item)`, `isCore`, option |
+| `lua/shared/KnoxVisitor/KV_VisitorCore.lua` | tuile, `KnoxVisitor.Core.prepareNew(item)`, `isCore`, option, fumées : cœurs connus et garde du personnage (0.5.12) |
 | `lua/server/KnoxVisitor/KV_VisitorCoreServer.lua` | garde-plein, chien de garde, fumées, feu, masse, ramassage, debug |
 | `lua/client/KnoxVisitor/KV_VisitorCoreClient.lua` | fenêtre d'infos, pas d'option de carburant, curseur de la masse, sous-menu « Visitor's Core » du menu commun [KV debug] (`KV_DebugMenu.lua`) |
 | `dev/coeur/fabrique_coeur.py` | refait le modèle, la texture, l'icône, l'image 2D et les sons (avec ses copies : `make_energie.py`, `rendus_energie.py`, `rendu3d.py`, `scene.py`, `toile.py`, `mannequin.py`, `font5x7.py`) |
@@ -150,11 +150,56 @@ Repère du `.x` : le même que la soucoupe (`docs/soucoupe.md` sur `v0.1/soucoup
 3. **Plein (10 L) et état 100**, seulement si la valeur a changé : `setFuel` et `setCondition` envoient chacun un
    paquet (@0-35).
 
-**Chaque minute de jeu** : si un bâtiment est toxique et qu'un Cœur y est allumé, `setToxic(false)`.
+**Fumées** : si un bâtiment est toxique et qu'un Cœur y est allumé, `setToxic(false)`, sauf si un vrai générateur à
+essence tourne aussi dans ce bâtiment (ses fumées restent).
 
-- On ne le fait pas si un vrai générateur à essence tourne aussi dans ce bâtiment.
-- Le jeu remet le drapeau à l'allumage et à chaque heure (`setActivated` @9-43, `update` @164-201).
-- `setToxic` envoie un paquet à chaque appel. Il n'est donc appelé que si le bâtiment est toxique.
+- Le jeu pose le drapeau à l'allumage et à chaque heure pleine (`setActivated` @9-43, `update` @164-201).
+  `IsoBuilding.setToxic` l'envoie aux joueurs (`GameServer.sendToxicBuilding`), qui le posent chez eux
+  (`GameClient`).
+- Tant qu'il est posé, chaque mise à jour du personnage lui ôte de la santé **à la tête et au haut du torse**
+  (`IsoGameCharacter` : `isToxic`, `isProtectedFromToxic`, `ReduceHealth`, `Head`, `Torso_Upper`), sauf masque.
+  Mesuré en solo (42.23.0, 15/12/2026) : **0,024 point par image** à vitesse 1 ; 400 images toxiques ôtent 9,6 points.
+- **Jusqu'à la 0.5.11**, le drapeau n'était effacé que chaque minute de jeu, et l'heure pleine tombe juste après
+  le passage de la minute : il restait posé **une minute de jeu par heure** (de HH:00 à HH:01, mesuré : 11 mises à
+  jour du personnage par heure à vitesse 40, 435 à vitesse 1, soit une dizaine de points par heure en solo), et
+  l'icône de mauvaise odeur clignotait à chaque heure. Rapport d'un joueur sur le Workshop, 14/12/2026 : en dormant
+  à côté, « il y a une chance infime qu'on meure ».
+- **Ordre mesuré dans une image** : le générateur pose le drapeau, puis la mise à jour du personnage lance
+  `OnPlayerUpdate` **puis** le blesse, puis vient `OnTick`. Effacé dans `OnPlayerUpdate`, le drapeau ne blesse
+  plus jamais (400 images : 0 point perdu ; témoin sans effacement : 9,6 et 9,8 points).
+- **Sur un serveur, cela ne suffit pas.** Le serveur ne lance pas `OnPlayerUpdate` (0 appel en 300 ticks) et tient
+  sa propre copie de chaque joueur, qu'il blesse lui-même et qui décide de sa mort. Essai du 15/12/2026 (serveur
+  dédié, vitesse 40, effacement à chaque tick seulement) : la copie de bob, debout à côté du Cœur, perdait
+  **11,9 points au haut du torse à chaque heure pleine**, dans le tick où le jeu pose le drapeau (le serveur
+  n'efface qu'à la fin du tick), soit 3,4 points nets par heure avec la guérison ; le jeu de bob, lui, le voyait
+  intact. Le torse est passé de 100 à 60,8 en une douzaine d'heures ; puis une perte continue partout (tête et
+  torse, sans doute la soif ou la faim : rien bu ni mangé pendant l'essai) s'y est ajoutée, le torse est tombé à 0 à
+  18 h 02 et bob est **mort**.
+- **Sommeil en solo** (15/12/2026, le personnage couché par terre à côté du Cœur) : avec la correction, 7,7 h de
+  sommeil, réveil à l'heure prévue, aucune image toxique ; témoin (comportement de la 0.5.11 remis à chaud) : le
+  drapeau revient à chaque heure pleine, 28 images toxiques en 7 h de sommeil, ni réveil ni perte de santé mesurable
+  (la guérison du sommeil couvre ces quelques images en solo).
+- **Le masque horaire (0.5.12)** empêche le jeu de poser le drapeau. Le générateur ne rend son bâtiment toxique que
+  si **sa case** n'est pas « extérieur » (`IsoGenerator.update` lit `IsoGridSquare.getProperties` puis
+  `PropertyContainer.has(IsoFlagType.exterior)`). Et l'ordre est mesuré : `EveryHours` tourne dans l'image N, le
+  générateur passe l'heure dans l'image N+1 (solo : relevé horaire image 13365, drapeau 13366 ; serveur : 2662 puis
+  2663). À `EveryHours`, la case de chaque Cœur allumé d'un bâtiment est donc marquée « extérieur »
+  (`getProperties():set(IsoFlagType.exterior)`), puis rendue deux ticks plus tard (`unset`). Une case déjà
+  « extérieur » n'est pas touchée ; la case d'un vrai générateur non plus. Essai avec une sonde : 13 effacements en
+  13 heures avant, **aucun** ensuite (le drapeau n'est plus posé du tout : ni paquet, ni icône, ni blessure sur le
+  serveur).
+- **Depuis la 0.5.12**, en plus du masque, le drapeau qui viendrait quand même (allumage, rallumage, rattrapage au
+  chargement) est effacé :
+  - dès qu'un joueur allume un Cœur (`ISActivateGenerator.complete`, enveloppée sur le serveur) et au rallumage du
+    chien de garde, dans la foulée ;
+  - dans `OnPlayerUpdate`, pour le bâtiment du personnage (fichier `shared/` : solo, et chaque joueur pour son
+    personnage ; chez un joueur, sans paquet) ;
+  - à chaque tick sur le serveur et en solo (`OnTick`), pour les Cœurs connus ;
+  - chaque minute, en relisant les Cœurs chargés (`Core.known`).
+- Un bâtiment toxique sans Cœur connu fait relire les objets au plus une fois par seconde (Cœur posé ou chargé
+  depuis la dernière minute). Un « oui, un vrai générateur tourne ici » est gardé une seconde : on ne relit pas les
+  objets à chaque image près d'un vrai générateur.
+- `setToxic` envoie un paquet à chaque appel sur le serveur. Il n'est donc appelé que si le bâtiment est toxique.
 
 **Option de carburant** : le jeu appelle `ISWorldObjectContextMenu.onAddFuelGenerator`, qui crée elle-même l'option
 (`ISWorldObjectContextMenu.lua:565-646`). Pour un Cœur, elle ne fait rien.
@@ -201,6 +246,8 @@ K-7 la première fois qu'un joueur l'atteint. Il n'y a ni recette ni butin au ha
 | Tuile (numéro, nom, son, modèle) | chaque processus, à `IsoWorld.init` (fichier `shared/`) |
 | Poser, ramasser, brancher, allumer | actions vanilla : `complete()` tourne sur le serveur (`LuaTimedActionNew.complete` @31-61) |
 | Plein, état, rallumage, fumées, retour après le feu | serveur seulement (`server/` s'arrête chez les joueurs). Paquets du jeu (`sync`, `sendToxicBuilding`), seulement si une valeur change |
+| Fumées : masque horaire (0.5.12) | serveur et solo : la case du Cœur est « extérieur » de `EveryHours` à deux ticks plus tard ; le jeu ne pose plus le drapeau, et ne blesse donc plus la copie du joueur que tient le serveur |
+| Fumées, garde du personnage (0.5.12) | chaque joueur pour son personnage, juste avant sa blessure (`OnPlayerUpdate`) : un drapeau reçu du serveur est effacé chez lui, sans paquet ; le serveur l'efface aussi à chaque tick et le renvoie |
 | Fenêtre d'infos, option de carburant, curseur de la masse | chaque joueur, affichage seulement |
 | Commande de debug | le joueur demande (`sendClientCommand`, aussi en solo). Le serveur accepte si `getDebug()` ou `Capability.AddItem` (droit vanilla d'ajouter des objets, `ClientCommands.lua:354`) et répond à ce joueur seul |
 
@@ -242,7 +289,7 @@ Si la tuile créée en Lua ne marchait pas en jeu (journal `[KnoxVisitor] core: 
    - lumière et frigo alimentés ;
    - fenêtre d'infos « Énergie : sans fin / Aucune fumée » ;
    - pas d'option « Ajouter du carburant » ;
-   - après une minute de jeu, pas de fatigue due aux fumées.
+   - aucune heure pleine ne blesse le personnage, même endormi à côté (0.5.12 : icône de mauvaise odeur jamais vue).
 5. Attendre quelques heures (ou *Service loaded cores now*) : toujours plein, état 100.
 6. Éteindre, débrancher, ramasser : on doit récupérer un **Cœur du Visiteur**, pas un générateur rouge.
 7. Feu (debug) sur sa case : le Cœur disparaît, puis revient une fois le feu éteint (dans les 10 minutes de jeu).

@@ -1249,6 +1249,8 @@ local KNOWN_EVENTS = {
     -- 0.5.2 : l'éclair du tir d'un autre joueur (KV_ClientFX.lua ; LuaEventManager.AddEvents, Umbrella events.lua)
     OnWeaponSwing = true,
     EveryTenMinutes = true, OnClientCommand = true, OnServerCommand = true, LoadGridsquare = true,
+    -- 0.5.12 : masque horaire du Coeur (KV_VisitorCoreServer.lua ; vu en jeu 42.23.0)
+    EveryHours = true,
     -- autres lots (noms vérifiés par leurs bancs : test_blade.lua, test_core.lua, test_saucer.lua ; LuaEventManager)
     OnInitWorld = true, OnLoadedTileDefinitions = true, OnKeyPressed = true, OnPlayerUpdate = true,
     OnEquipSecondary = true, OnObjectAboutToBeRemoved = true, OnFillWorldObjectContextMenu = true,
@@ -1306,6 +1308,7 @@ function Process:makeEnv()
     env.isClient = function() return p.kind == "client" end
     env.isServer = function() return p.kind == "server" end
     env.getDebug = function() return p.debug == true end
+    env.getTimestampMs = function() return math.floor((p.tick or 0) * 100) end   -- horloge réelle : 10 ticks par seconde
     env.ZombRand = function(a, b) return p:rand(a, b) end
     -- 0.5.6 : IsoZombie.new(nil), un objet zombie jamais posé dans le monde (KV_Dress.lua, D.outfitNumbers) ; ses
     -- habillages ne comptent pas dans le chargement des vêtements du processus

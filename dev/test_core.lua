@@ -18,7 +18,11 @@
 --     (propriété GeneratorSound), setFuel/setCondition/setActivated/setConnected envoient un paquet (serveur),
 --     setTotalPowerUsing non ; calcul par heure (serveur, solo) : toxique, essence, usure, arrêt à 0 ;
 --   - le retrait d'un objet lance OnObjectAboutToBeRemoved (solo et serveur) ;
---   - actions vanilla ISTakeGenerator.complete, ISGeneratorInfoWindow, onAddFuelGenerator : copies de leur logique.
+--   - actions vanilla ISTakeGenerator.complete, ISActivateGenerator.complete, ISGeneratorInfoWindow,
+--     onAddFuelGenerator : copies de leur logique ;
+--   - fumées (0.5.12, mesuré en jeu 42.23.0) : dans une image, le générateur pose le drapeau, puis la mise à jour du
+--     personnage lance OnPlayerUpdate PUIS le blesse s'il est encore posé, puis OnTick : hurtFrame() le rejoue ; un
+--     joueur reçoit le drapeau du serveur (setToxic chez lui, sans paquet en retour).
 --
 -- Usage (depuis la racine du dépôt) :
 --   lua dev/test_core.lua [dossier media]               tous les cas
@@ -222,6 +226,10 @@ function HashMap.methods:containsKey(k) return self.m[k] ~= nil end
 -- Propriétés des tuiles : table des noms et valeurs (TilePropertyAliasMap).
 local PropertyContainer = Class("PropertyContainer")
 function PropertyContainer.methods:set(name, value, checkFlag)
+    if type(name) == "table" and name.flag then           -- set(IsoFlagType.x) : drapeau de la case
+        self._flags[name.flag] = true
+        return
+    end
     check(type(name) == "string", "PropertyContainer.set(nom, ...) attendu")
     if value == nil then value = "" end
     local alias = self._proc.alias
@@ -241,6 +249,10 @@ function PropertyContainer.methods:get(name) return self._p[name] end
 function PropertyContainer.methods:has(flag)
     if type(flag) == "table" and flag.flag then return self._flags[flag.flag] == true end
     return self._p[flag] ~= nil
+end
+function PropertyContainer.methods:unset(flag)
+    check(type(flag) == "table" and flag.flag ~= nil, "PropertyContainer.unset(IsoFlagType.x) attendu")
+    self._flags[flag.flag] = nil
 end
 function PropertyContainer.methods:CreateKeySet() self._keyset = true end
 
@@ -314,6 +326,7 @@ function IsoObject.methods:getObjectIndex()
 end
 
 local NET = { toServer = {} }
+local CLOCK = { ms = 100000 }  -- getTimestampMs du banc, avancé à la main
 local CLIENTS = {}
 
 -- Retrait d'un objet du monde (RemoveTileObject en solo, removeItemFromMap sur un serveur) : événement, puis retrait.
@@ -431,6 +444,7 @@ function Player.methods:getY() return self._y or 0 end
 function Player.methods:getRole() return self._role end
 function Player.methods:getInventory() return self._inv end
 function Player.methods:Say(t) check(type(t) == "string", "Say(chaîne) attendu"); table.insert(self._said, t) end
+function Player.methods:getCurrentBuilding() return self._building end
 
 local Menu = Class("ISContextMenu")
 local function newMenu() return Menu.make({ _options = {} }) end
@@ -525,7 +539,7 @@ end
 
 local KNOWN_EVENTS = { OnInitWorld = true, OnLoadedTileDefinitions = true, EveryTenMinutes = true, EveryOneMinute = true,
     OnObjectAboutToBeRemoved = true, OnClientCommand = true, OnServerCommand = true, OnFillWorldObjectContextMenu = true,
-    OnGameStart = true }
+    OnGameStart = true, OnTick = true, OnPlayerUpdate = true, EveryHours = true }
 
 function Process:makeEnv()
     local p = self
@@ -547,6 +561,7 @@ function Process:makeEnv()
     env.isClient = function() return p.kind == "client" end
     env.isServer = function() return p.kind == "server" end
     env.getDebug = function() return p.debug end
+    env.getTimestampMs = function() return CLOCK.ms end
     env.SandboxVars = { KnoxVisitor = p.sandbox }
     env.Capability = { UseBrushToolManager = "UseBrushToolManager", AddItem = "AddItem" }
     env.IsoFlagType = { exterior = FlagExterior }
@@ -582,6 +597,7 @@ function Process:makeEnv()
     env.getCell = function()
         return { getGridSquare = function(_, x, y, z) return p.squares[key(x, y, z)] end,
                  getProcessIsoObjects = function()
+                     p.scans = (p.scans or 0) + 1
                      local t = {}
                      for o in pairs(p.process) do t[#t + 1] = o end
                      table.sort(t, function(a, b) return a._uid < b._uid end)
@@ -622,6 +638,13 @@ function Process:makeEnv()
         it:setCondition(g:getCondition())
         if g:getFuel() > 0 then it:getModData().fuel = g:getFuel() end
         g:remove()
+        return true
+    end }
+    -- branche d'échec (état <= 50, une chance sur deux) omise : un coeur est toujours à 100
+    env.ISActivateGenerator = { complete = function(self)
+        if not self.generator then return end
+        self.generator:setActivated(self.activate)
+        self.generator:sync()
         return true
     end }
     env.ISDestroyStuffAction = { isValid = function(self) return true end, complete = function(self) return true end }
@@ -781,6 +804,35 @@ local function pump(server)
         cl.inbox = {}
         for _, m in ipairs(inbox) do applyToClient(cl, m) end
     end
+end
+
+-- Une image du jeu pour ce personnage (ordre mesuré en jeu) : OnPlayerUpdate, puis la blessure si le bâtiment est
+-- encore toxique, puis OnTick. Retourne vrai si le personnage a été blessé.
+local function hurtFrame(proc, pl)
+    proc:fire("OnPlayerUpdate", pl)
+    local b = pl._building
+    local hurt = b ~= nil and b._toxic == true
+    if hurt then pl._hurt = (pl._hurt or 0) + 1 end
+    proc:fire("OnTick", 0)
+    CLOCK.ms = CLOCK.ms + 16
+    return hurt
+end
+
+-- Heure pleine dans l'ordre mesuré (solo et serveur, 42.23.0) : image N, EveryHours puis OnTick ; image N+1, le
+-- générateur passe l'heure (hourTick), puis le personnage, puis OnTick. remote : copie d'un joueur tenue par le
+-- serveur, qu'il met à jour (et blesse) sans lancer OnPlayerUpdate.
+local function fullHour(proc, gen, pl, remote)
+    proc:fire("EveryHours")
+    proc:fire("OnTick", 0)
+    hourTick(proc, gen, 1, 0)
+    if remote then
+        local b = pl._building
+        local hurt = b ~= nil and b._toxic == true
+        if hurt then pl._hurt = (pl._hurt or 0) + 1 end
+        proc:fire("OnTick", 0)
+        return hurt
+    end
+    return hurtFrame(proc, pl)
 end
 
 local function pumpSolo(p)
@@ -1013,6 +1065,17 @@ case("chien de garde : rallumé après une longue absence, pas si le joueur l'a 
     check(g._on == false and g._md.KV_on == nil, "coeur éteint par le joueur rallumé")
     p:fire("EveryTenMinutes")
     check(g._on == false, "coeur éteint par le joueur rallumé au passage suivant")
+    -- 0.5.12 : dans une maison, le rallumage (qui rend toxique) est suivi de l'effacement, dans le même passage
+    local house = Building.make({})
+    local h = dropCore(p, 8, 8, { building = house })
+    h._plug = true
+    h:setActivated(true); p:fire("EveryTenMinutes")
+    h._power = 0.5
+    hourTick(p, h, 500, 0.5)
+    check(h._on == false, "préparation : le rattrapage devait l'éteindre (maison)")
+    house._toxic = false
+    p:fire("EveryTenMinutes")
+    check(h._on == true and house._toxic == false, "rallumage dans une maison : fumées laissées jusqu'au tick")
     -- débranché puis vidé : pas rallumé (le jeu refuse d'allumer un générateur débranché)
     g:setActivated(true); p:fire("EveryTenMinutes")
     g._plug = false; g._fuel = 0; g._on = false
@@ -1048,6 +1111,128 @@ case("fumées : effacées pour un coeur, gardées si un vrai générateur tourne
     ok()
 end)
 
+case("fumées (0.5.12) : le personnage n'est jamais blessé (solo : allumage, heures pleines, tick)", function()
+    local p = solo()
+    local pl = p.players[1]
+    local house = Building.make({})
+    pl._building = house
+    p:fire("EveryOneMinute")                    -- coeurs relus juste avant la pose : celui-ci n'est pas encore connu
+    local g = dropCore(p, 5, 5, { building = house })
+    g._plug = true
+    p.env.ISActivateGenerator.complete({ generator = g, activate = true, character = pl })
+    check(g._on == true, "préparation : coeur allumé")
+    check(house._toxic == false, "allumage d'un coeur : fumées non effacées tout de suite")
+    for h = 1, 3 do
+        hourTick(p, g, 1, 0)
+        check(house._toxic == true, "préparation : le calcul par heure pose le drapeau")
+        check(not hurtFrame(p, pl), "heure pleine " .. h .. " : personnage blessé par les fumées du coeur")
+        check(house._toxic == false, "heure pleine " .. h .. " : drapeau gardé après l'image")
+    end
+    -- personnage ailleurs : effacé quand même à la fin de l'image (un autre peut entrer)
+    pl._building = nil
+    hourTick(p, g, 1, 0)
+    hurtFrame(p, pl)
+    check(house._toxic == false, "tick : fumées gardées quand personne n'est dedans")
+    -- vrai générateur dans la même maison : ses fumées restent, sans relire les objets à chaque image
+    pl._building = house
+    local v = addGenerator(p, p:square(7, 5, 0, { building = house }), p.manager.named.appliances_misc_01_0, { _fuel = 5, _plug = true })
+    v:setActivated(true)
+    p.scans = 0
+    local hurt = 0
+    for _ = 1, 20 do if hurtFrame(p, pl) then hurt = hurt + 1 end end
+    check(hurt == 20 and house._toxic == true, "fumées d'un vrai générateur effacées (" .. hurt .. " images)")
+    check(p.scans <= 2, "objets relus " .. p.scans .. " fois en 20 images près d'un vrai générateur")
+    ok()
+end)
+
+case("fumées (0.5.12) : masque horaire, le jeu ne pose plus le drapeau ; copie du joueur sur le serveur", function()
+    local s = mp()
+    local shouse = Building.make({})
+    local sp = s.players[1]
+    sp._building = shouse
+    local g, sq = dropCore(s, 5, 5, { building = shouse })
+    g._plug = true
+    s.env.ISActivateGenerator.complete({ generator = g, activate = true, character = sp })
+    shouse._toxicCalls = 0
+    for h = 1, 3 do
+        check(not fullHour(s, g, sp, true), "heure pleine " .. h .. " : copie du joueur blessée sur le serveur")
+        check(shouse._toxicCalls == 0, "heure pleine " .. h .. " : le jeu a posé le drapeau (paquet, icône, blessure)")
+        check(not sq._props:has(FlagExterior), "heure pleine " .. h .. " : case du coeur laissée « extérieur »")
+    end
+    -- coeur sur une case déjà « extérieur » d'un bâtiment : la case le reste
+    local g2, sq2 = dropCore(s, 9, 9, { building = shouse, exterior = true })
+    g2._plug = true
+    g2:setActivated(true)
+    fullHour(s, g2, sp, true)
+    check(sq2._props:has(FlagExterior), "case « extérieur » rendue intérieure par le masque")
+    -- vrai générateur dans la même maison : ses fumées restent
+    local v = addGenerator(s, s:square(7, 5, 0, { building = shouse }), s.manager.named.appliances_misc_01_0, { _fuel = 5, _plug = true })
+    v:setActivated(true)
+    check(fullHour(s, v, sp, true) and shouse._toxic == true, "fumées d'un vrai générateur effacées")
+    ok()
+end)
+
+case("fumées (0.5.12) : maison sans coeur ; coeur ramassé", function()
+    local p = solo()
+    local pl = p.players[1]
+    local shed = Building.make({})
+    pl._building = shed
+    local v = addGenerator(p, p:square(40, 40, 0, { building = shed }), p.manager.named.appliances_misc_01_0, { _fuel = 5, _plug = true })
+    v:setActivated(true)
+    p:fire("EveryOneMinute")
+    p.scans = 0
+    for _ = 1, 20 do hurtFrame(p, pl) end
+    check(shed._toxic == true, "fumées d'une maison sans coeur effacées")
+    check(p.scans <= 1, "objets relus " .. p.scans .. " fois en 20 images dans une maison sans coeur")
+    -- coeur ramassé : encore dans la liste jusqu'à la minute suivante, il ne compte plus
+    local house = Building.make({})
+    local g = dropCore(p, 5, 5, { building = house })
+    g._plug = true
+    p.env.ISActivateGenerator.complete({ generator = g, activate = true, character = pl })
+    p.env.ISTakeGenerator.complete({ generator = g, character = pl })
+    house._toxic = true
+    pl._building = house
+    hurtFrame(p, pl)
+    check(house._toxic == true, "coeur ramassé : fumées effacées quand même")
+    ok()
+end)
+
+case("fumées (0.5.12) : chaque joueur efface chez lui avant d'être blessé, le serveur à chaque tick", function()
+    local s, c = mp()
+    local shouse, chouse = Building.make({}), Building.make({})
+    c:square(5, 5, 0, { building = chouse })
+    c:square(7, 5, 0, { building = chouse })
+    local sp, cp = s.players[1], c.players[1]
+    sp._building, cp._building = shouse, chouse
+    local g = dropCore(s, 5, 5, { building = shouse })
+    g._plug = true
+    s.env.ISActivateGenerator.complete({ generator = g, activate = true, character = sp })
+    check(shouse._toxic == false, "serveur : fumées non effacées à l'allumage")
+    pump(s)
+    check(#generators(c) == 1 and generators(c)[1]._on == true, "préparation : coeur allumé chez le joueur")
+    for h = 1, 2 do
+        hourTick(s, g, 1, 0)
+        chouse._toxic = true                       -- paquet du serveur (IsoBuilding.setToxic -> sendToxicBuilding)
+        check(not hurtFrame(c, cp), "heure pleine " .. h .. " : joueur blessé par les fumées du coeur")
+        check(chouse._toxic == false, "heure pleine " .. h .. " : drapeau gardé chez le joueur")
+        check(#NET.toServer == 0, "le joueur envoie quelque chose au serveur")
+        s:fire("OnTick", 0)
+        check(shouse._toxic == false, "heure pleine " .. h .. " : serveur, drapeau gardé après le tick")
+    end
+    -- vrai générateur : ses fumées restent chez le joueur et sur le serveur
+    local v = addGenerator(s, s:square(7, 5, 0, { building = shouse }), s.manager.named.appliances_misc_01_0, { _fuel = 5, _plug = true })
+    for _, cl in ipairs(CLIENTS) do
+        table.insert(cl.inbox, { kind = "addGen", x = 7, y = 5, z = 0, id = v._uid, spriteId = v._sprite._id, fuel = 5, cond = 100, on = false, plug = true })
+    end
+    v:setActivated(true)
+    pump(s)
+    chouse._toxic = true
+    check(hurtFrame(c, cp) and chouse._toxic == true, "joueur : fumées d'un vrai générateur effacées")
+    s:fire("OnTick", 0)
+    check(shouse._toxic == true, "serveur : fumées d'un vrai générateur effacées")
+    ok()
+end)
+
 case("option CoreEnabled désactivée : le coeur redevient un générateur ordinaire", function()
     local p = solo({ sandbox = { CoreEnabled = false } })
     local house = Building.make({})
@@ -1056,6 +1241,11 @@ case("option CoreEnabled désactivée : le coeur redevient un générateur ordin
     g._fuel = 4
     p:fire("EveryTenMinutes"); p:fire("EveryOneMinute")
     check(g._fuel == 4 and house._toxic == true, "option désactivée : le serveur garde quand même le coeur")
+    p.players[1]._building = house
+    p.env.KnoxVisitor.Core.loadedCores()        -- coeurs connus quand même (commande de debug « service »)
+    check(hurtFrame(p, p.players[1]) and house._toxic == true, "option désactivée : fumées du coeur effacées quand même")
+    house._toxic = false
+    check(fullHour(p, g, p.players[1]) and house._toxic == true, "option désactivée : heure pleine sans fumées (masque)")
     local menu = newMenu()
     p.env.ISWorldObjectContextMenu.onAddFuelGenerator({}, nil, g, 0, menu)
     check(#menu._options == 1, "option désactivée : « Ajouter du carburant » doit revenir")
@@ -1304,10 +1494,32 @@ local MUTATIONS = {
     { "chien de garde rallume ce que le joueur éteint", SERVER, "            md.KV_on = nil\n        end", "            restart = gen:isConnected()\n        end" },
     { "chien de garde ignore le branchement", SERVER, "if (fuel <= Core.FUEL_EPS or cond <= 0) and gen:isConnected() then", "if fuel <= Core.FUEL_EPS or cond <= 0 then" },
     { "boucle des 10 minutes non branchée", SERVER, "Events.EveryTenMinutes.Add(Core.everyTenMinutes)", "" },
-    { "fumées jamais effacées", SERVER, "                b:setToxic(false)\n", "" },
-    { "fumées d'un vrai générateur effacées", SERVER, "if b:isToxic() and not Core.otherFumes(b) then", "if b:isToxic() then" },
-    { "setToxic sans changement", SERVER, "if b:isToxic() and not Core.otherFumes(b) then", "if not Core.otherFumes(b) then" },
+    { "fumées jamais effacées", SHARED, "    building:setToxic(false)\n", "" },
+    { "fumées d'un vrai générateur effacées", SHARED, 'if instanceof(o, "IsoGenerator") and not Core.isCore(o) and o:isActivated() then', "if false then" },
+    { "setToxic sans changement", SHARED, "if building == nil or not building:isToxic() then return false end", "if building == nil then return false end" },
     { "fumées : passage par minute non branché", SERVER, "Events.EveryOneMinute.Add(Core.clearFumes)", "" },
+    { "0.5.12 : garde du personnage non branchée", SHARED, "Events.OnPlayerUpdate.Add(Core.guardPlayer)", "" },
+    { "0.5.12 : garde sans l'option", SHARED, "    if not Core.enabled() then return end\n    Core.clearBuilding", "    Core.clearBuilding" },
+    { "0.5.12 : vrai générateur effacé par la garde", SHARED, "if not Core.coreIn(building) or Core.realFumes(building) then return false end",
+        "if not Core.coreIn(building) then return false end" },
+    { "0.5.12 : fumées effacées sans coeur", SHARED, "if not Core.coreIn(building) or Core.realFumes(building) then return false end",
+        "if Core.realFumes(building) then return false end" },
+    { "0.5.12 : coeur pas encore connu jamais trouvé", SHARED, "    Core.loadedCores()\n    return knownCoreIn(building)", "    return false" },
+    { "0.5.12 : objets relus à chaque image (maison sans coeur)", SHARED,
+        "if Core.knownAt ~= nil and now - Core.knownAt < Core.RESCAN_MS then return false end", "" },
+    { "0.5.12 : « oui » d'un vrai générateur pas gardé", SHARED, "        Core.fumesUntil[building] = now + Core.RESCAN_MS\n", "" },
+    { "0.5.12 : coeur ramassé encore compté", SHARED, "if sq ~= nil and g:getObjectIndex() ~= -1 and g:isActivated()", "if g:isActivated()" },
+    { "0.5.12 : tick non branché", SERVER, "Events.OnTick.Add(Core.onTick)", "" },
+    { "0.5.12 : tick sans l'option", SERVER, "    if not Core.enabled() then return 0 end\n    return clearAll(Core.known)", "    return clearAll(Core.known)" },
+    { "0.5.12 : masque horaire non branché", SERVER, "Events.EveryHours.Add(Core.maskSquares)", "" },
+    { "0.5.12 : masque rendu au premier tick", SERVER, "Core.MASK_TICKS = 2", "Core.MASK_TICKS = 1" },
+    { "0.5.12 : masque jamais rendu", SERVER, "        if Core.maskLeft == 0 then Core.unmaskSquares() end\n", "" },
+    { "0.5.12 : case déjà « extérieur » rendue intérieure", SERVER, "            if not props:has(IsoFlagType.exterior) then\n                props:set",
+        "            if true then\n                props:set" },
+    { "0.5.12 : masque sans l'option", SERVER, "    Core.unmaskSquares()\n    if not Core.enabled() then return 0 end\n", "    Core.unmaskSquares()\n" },
+    { "0.5.12 : rallumage sans effacement", SERVER, "        if Core.clearBuilding(sq:getBuilding()) then sent = sent + 1 end", "" },
+    { "0.5.12 : allumage non enveloppé", SERVER, "Core.wrapActivateGenerator()\nCore.protect", "Core.protect" },
+    { "0.5.12 : coeur allumé non retenu", SERVER, "            Core.remember(gen)\n", "" },
     { "ramassage non marqué", SERVER, "        if mine then gen:getModData().KV_taking = true end\n", "" },
     { "ramassage : action non enveloppée", SERVER, "Core.wrapTakeGenerator()\nCore", "Core" },
     { "feu : coeur perdu", SERVER, "Events.OnObjectAboutToBeRemoved.Add(Core.onObjectAboutToBeRemoved)", "" },
