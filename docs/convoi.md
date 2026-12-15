@@ -596,7 +596,28 @@ Mécanique 2. Une sonde lit la vitesse au volant et affiche les temps au-dessus 
   −10,0 à −10,2 km/h pendant 20 s avec 15 ;
 - ✅ virage serré : message à 50°, freins serrés de 65 à 81°, jamais dételée ; dételage et rattelage par le menu ;
 - ✅ aucune erreur du mod ;
-- ⏳ le tracteur seul en marche arrière (même limite, pas encore essayé au volant).
+- ✅ le tracteur seul en marche arrière : −10,0 à −10,25 km/h pendant 15 s (même limite) ;
+- trop vite pour un convoi annoncé à 50 km/h : `maxSpeed` bridé ensuite à 32 (choix du joueur).
+
+**Vitesse bridée, au régulateur (15/12/2026 au soir)**, mesurée seul sur le banc à la demande du joueur, dans les
+trois modes : une sonde met le régulateur du jeu à 100 km/h (la commande `setRegulatorSpeed` du jeu), une autre relève
+vitesse et position deux fois par seconde ; la vitesse vraie est la distance parcourue sur le temps.
+
+| `maxSpeed` 32 | Solo | Serveur dédié | Partie hébergée |
+|---|---|---|---|
+| Convoi attelé, pointe | 52,0 km/h | 41,5 km/h | 41,4 km/h |
+| Convoi attelé, 0 à 30 / 0 à 50 km/h | 4,9 s / 16,4 s | 5,1 s / jamais | — |
+| Tracteur seul, pointe | 52,0 km/h | 41,5 km/h | — |
+| Tracteur seul, 0 à 30 / 0 à 50 km/h | 3,4 s / 11,1 s | 3,5 s / jamais | — |
+
+- la pointe vaut `maxSpeed` + 20 km/h en solo (32 → 52,0 ; 36 → 56,0 ; 50 → 69 à 70) ; le jeu borne aussi le
+  régulateur à `maxSpeed` + 20 (`ISVehicleRegulator.lua`) ;
+- sur un serveur, l'option `SpeedLimit` (70 par défaut) ralentit tous les véhicules : témoin du jeu, la fourgonnette
+  `Base.PickUpVan` (`maxSpeed` 60) fait 79,9 km/h en solo et 55,3 sur le serveur dédié ; avec `SpeedLimit` à 120, le
+  convoi fait 52,0 km/h sur le serveur dédié, comme en solo. Ce n'est pas le mod ;
+- la marche arrière ne se commande pas depuis le Lua (le régulateur ignore une vitesse négative) : pas remesurée
+  avec 32 ; `maxSpeedReverse` n'en dépend pas (−10 km/h au volant avec 36 comme avec 50) ;
+- ✅ aucune erreur du mod, dans les trois modes.
 
 <!-- ajout refonte README 2026-12-04 -->
 ## Le convoi en jeu
@@ -636,7 +657,8 @@ Ce qu'on trouve en arrivant :
 | Rouille | 5 à 15 % | 5 à 15 % |
 
 **Conduire** : un convoi lourd, environ 20 cases de long et 3,3 de large (la moitié B dépasse du plateau) ; pointe vers
-69 km/h ; il accélère et freine moins bien qu'un pick-up (environ 10 s de 0 à 50 km/h attelé). Attention aux arbres, aux poteaux et aux rues étroites.
+52 km/h (environ 41 sur un serveur réglé comme par défaut, qui ralentit tous les véhicules) ; il accélère et freine
+moins bien qu'un pick-up (environ 16 s de 0 à 50 km/h attelé). Attention aux arbres, aux poteaux et aux rues étroites.
 Tous les essieux tournent, ceux du tracteur comme les 5 lignes de la remorque.
 
 **Virages serrés et marche arrière** : un message prévient dès 50° d'angle entre le tracteur et la remorque ; au-delà

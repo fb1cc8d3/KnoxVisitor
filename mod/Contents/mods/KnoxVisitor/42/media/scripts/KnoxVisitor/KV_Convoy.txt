@@ -259,18 +259,28 @@ module Base
            13 s (pick-up 9,4) ; 9,8 s attelé si l'on part du convoi mesuré (4,3 s à 4,1), toujours plus lent que le
            pick-up. Arrêt depuis 53 km/h : environ 16 cases attelé (pick-up 9,6). Le jeu ne donne aucune force à une
            remorque (CarController.updateTrailer : moteur 1e-4, frein 0, braquage 0 ; CHANGELOG 0.5.0) : c'est le
-           tracteur qui tire et freine tout le poids. Vitesse de pointe 50 (pick-up 70 ; HET chargé, lent et
-           prudent). */
+           tracteur qui tire et freine tout le poids. Vitesse de pointe : maxSpeed plus bas (pick-up 70 ; HET chargé,
+           lent et prudent). */
         mass = 1200,
         engineForce = 3600,
         engineQuality = 70,
         engineLoudness = 120,
-        maxSpeed = 50.0,
+        /* Vitesse de pointe (15/12/2026, essais au volant du joueur et au régulateur) : la pointe vaut maxSpeed + 20
+           km/h. À 50, le convoi attelé montait vers 70 (69 au volant) ; à 36, plafond net à 56,0 au régulateur (le
+           jeu borne aussi le régulateur à maxSpeed + 20, ISVehicleRegulator.lua). Choix du joueur : brider vers
+           50 km/h, comme le disent les README ; 32 donne 52,0 au régulateur, attelé comme seul (banc du même soir :
+           0 à 50 en 16,4 s attelé, 11,1 s seul), et 50 reste atteignable (à 30, la vitesse ne ferait que s'en
+           approcher). En multijoueur (dédié comme hébergé), l'option SpeedLimit du serveur (70 par défaut) ralentit
+           tous les véhicules : 41,5 km/h pour le convoi, 55,3 pour une fourgonnette du jeu réglée à 60 (80 en
+           solo) ; avec SpeedLimit à 120, 52,0 comme en solo. maxSpeedReverse n'en dépend pas : -10 km/h avec 36
+           comme avec 50. */
+        maxSpeed = 32.0,
         /* Marche arrière (15/12/2026, essai au volant du joueur) : sans cette clé, le convoi attelé reculait jusqu'à
            26,7 km/h, et le limiteur de KV_ConvoyWarn.lua (setForceBrake) ne freine pas tant que la touche de recul
            est tenue. CarController lit maxSpeedReverse dans le script (VehicleScript.Load), et la vitesse arrière
            plafonne net : 7,5 a donné -5,0 km/h pendant 20 s au volant (régime stable, convoi attelé). Ce n'est pas
-           l'unité de maxSpeed (50 donne 69 km/h en avant) : 15 vise 10 km/h, attelé ou seul. */
+           l'unité de maxSpeed (50 donne 69 km/h en avant) : 15 donne 10 km/h, attelé (10,0 à 10,2) comme seul
+           (10,0 à 10,25, essai au volant du joueur). */
         maxSpeedReverse = 15.0,
         brakingForce = 80,
         rollInfluence = 0.4,

@@ -42,9 +42,11 @@ une seule fois. Les sites pas encore construits reçoivent le nouveau convoi.
 - **L'histoire** : les trois petits passagers ne mettent plus de chapeaux, et la cage du camion n'existe plus. Ils
   sont « sous garde, sur le camion », puis ils « ont disparu ». Cela change le rapport du poste Juliette, le carnet du
   visiteur et le cahier radio, dans les 8 langues.
-- **Un convoi lourd** : environ 20 cases de long et 3,3 de large ; pointe de 67 à 69 km/h attelé, au volant. Avant,
-  il accélérait deux fois plus vite qu'un pick-up (0 à 50 km/h en 4,3 s) ; le moteur et la masse sont refaits pour
-  qu'il soit plus lent qu'un pick-up : au volant, environ 10 s de 0 à 50 km/h attelé (pick-up du jeu : 9,4 s).
+- **Un convoi lourd** : environ 20 cases de long et 3,3 de large, bridé vers 50 km/h (52 km/h au plus en solo).
+  Avant, il accélérait deux fois plus vite qu'un pick-up (0 à 50 km/h en 4,3 s) ; le moteur et la masse sont refaits
+  pour qu'il soit plus lent qu'un pick-up : environ 16 s de 0 à 50 km/h attelé, 11 s sans remorque (pick-up du
+  jeu : 9,4 s). Sur un serveur, l'option « limite de vitesse » (70 par défaut) ralentit tous les véhicules, le
+  convoi compris : environ 41 km/h au plus.
 - **Atteler et dételer** marchent par le menu du jeu, depuis le tracteur comme depuis la remorque : le personnage va
   à pied à côté de la sellette. Avant, le jeu répondait « Impossible de se frayer un chemin vers la remorque ».
   Dételée, la remorque reste à plat sur ses roues.
@@ -54,7 +56,7 @@ une seule fois. Les sites pas encore construits reçoivent le nouveau convoi.
     remorque.
 - **Marche arrière** : tenue à 10 km/h (la remorque se mettait en travers). Mesuré au volant, attelé : le convoi
   reculait jusqu'à 26,8 km/h malgré le limiteur de la première version, il reste maintenant à 10 km/h. Le tracteur
-  seul a la même limite ⏳ (pas encore essayé au volant).
+  seul a la même limite (essayé au volant).
 - **Sortie du site** : à la construction, le passage du convoi vers la route est dégagé (arbres, végétation, épaves
   brûlées ou écrasées) ; une voiture intacte, peut-être celle d'un joueur, reste là. Le barrage de police est posé du
   côté extérieur du virage. La place du convoi est décalée à A (2 cases au nord) et à C (5 cases à l'ouest).
@@ -81,8 +83,9 @@ une seule fois. Les sites pas encore construits reçoivent le nouveau convoi.
   - cotes du tracteur et 3 blocs `skin` par véhicule (0 = OTAN, nom de texture d'avant : les convois déjà posés
     gardent leur index) ;
   - coffre `TrailerTrunk` (capacité 100) ;
-  - moteur 3 600, freins 80, `maxSpeed` 50 (69 km/h au volant : ce n'est pas des km/h), `maxSpeedReverse` 15
-    (10 km/h au volant), tracteur de masse 1 200, remorque de masse 500 ;
+  - moteur 3 600, freins 80, `maxSpeed` 32 (ce n'est pas des km/h : la pointe vaut `maxSpeed` + 20, soit 52 km/h ;
+    50 donnait 69 au volant), `maxSpeedReverse` 15 (10 km/h au volant), tracteur de masse 1 200, remorque de
+    masse 500 ;
   - essieux animés : pièces `KV_MidAxle` (tracteur) et `KV_LastAxle` (remorque), modèle à squelette au shader
     `vehicle`, animations `Roll1` à `Roll14` et `Back1` à `Back8`, objet `KnoxVisitor.ConvoyAxle` (nouveau, dans
     `KV_Items.txt`, nom traduit dans les 9 langues), `specificItem = false`.
@@ -156,8 +159,8 @@ une seule fois. Les sites pas encore construits reçoivent le nouveau convoi.
   (section « La refonte de la 0.6.0 », « Le convoi en jeu » réécrit), `het.md`, `technique.md`, `sources.md`,
   `essais.md`, `developper.md`.
 - Bancs hors jeu (14/12/2026, après toutes les corrections) : `test_axle.lua` (nouveau) 13 cas, 39 mutations sur 39
-  tuées ; `test_convoi.lua` 13 cas, 21 mutations sur 21 (15/12/2026 : limiteur retiré, `maxSpeedReverse` du
-  tracteur contrôlé) ; `test_hitch.lua` 10 cas, 19 mutations sur 19 ; `test_site.lua` 55 cas, 453 mutations
+  tuées ; `test_convoi.lua` 13 cas, 21 mutations sur 21 (15/12/2026 : limiteur retiré, `maxSpeed` et
+  `maxSpeedReverse` du tracteur contrôlés) ; `test_hitch.lua` 10 cas, 19 mutations sur 19 ; `test_site.lua` 55 cas, 453 mutations
   tuées (les 410 du passage complet du 15/12/2026, puis les 43 nouvelles du convoi d'avant la 0.6.0 : 13 pour le
   coffre, 30 pour le tracteur) ; `test_balise.lua` 1 429 / 0 ; `test_pilote.lua` 440 / 0 ; `test_blade`,
   `test_core`, `test_effect`, `test_saucer`, `test_lore` verts ; `check_vehicles.py` sans erreur (cabine comprise) ; lint de
@@ -204,13 +207,26 @@ pour la marche arrière, le régulateur n'acceptant pas de vitesse négative).
   le coffre reste tel quel. Solo : le banc ne sait pas recharger un vieux monde en solo (partie neuve à chaque fois) ;
   le banc hors jeu le couvre (`test_site`, convoi est-ouest).
 - ✅ **Au volant, par le joueur** (15/12/2026, solo sur le banc, Dixie Highway, trois convois, un par peinture) :
-  - accélération attelée : environ 10 s de 0 à 50 km/h, 5,0 à 5,5 s de 0 à 30 ; pointe de 67 à 69 km/h, au régime
-    maximum (4 500 tr/min) ;
+  - accélération attelée (`maxSpeed` 50) : environ 10 s de 0 à 50 km/h, 5,0 à 5,5 s de 0 à 30 ; pointe de 67 à
+    69 km/h, au régime maximum (4 500 tr/min) ; trop vite pour un convoi annoncé à 50 km/h : bridé ensuite (36,
+    puis 32) ; avec 36, tracteur seul : 0 à 50 km/h en 8,6 s ;
   - marche arrière attelée : d'abord jusqu'à 26,8 km/h malgré le limiteur en Lua (❌), puis tenue à −10,0 à −10,2 km/h
-    pendant 20 s avec `maxSpeedReverse = 15` (essayé à 7,5 : −5,0 km/h) ;
+    pendant 20 s avec `maxSpeedReverse = 15` (essayé à 7,5 : −5,0 km/h) ; tracteur seul : −10,0 à −10,25 km/h
+    pendant 15 s ;
   - virage serré : message à 50°, freins serrés de 65 à 81°, jamais dételée ; dételage et rattelage par le menu ;
     démarrage aux fils (Électricité 1, Mécanique 2) ;
   - aucune erreur du mod.
+- ✅ **Vitesse bridée, au régulateur** (15/12/2026 au soir, banc, `maxSpeed` 32, mesuré seul sur le banc à la
+  demande du joueur ; vitesse vraie = distance parcourue / temps) :
+  - solo : 52,0 km/h au plus, attelé comme seul ; 0 à 30 km/h en 4,9 s et 0 à 50 en 16,4 s attelé, 3,4 s et 11,1 s
+    seul ;
+  - serveur dédié (bob au volant) et partie hébergée (l'hôte au volant) : 41,5 km/h au plus, attelé comme seul. Ce
+    n'est pas le mod : l'option `SpeedLimit` du serveur (70 par défaut) ralentit tous les véhicules (témoin : une
+    fourgonnette du jeu, `maxSpeed` 60, fait 79,9 km/h en solo et 55,3 sur le serveur dédié) ; avec `SpeedLimit` à
+    120, le convoi fait 52,0 km/h sur le serveur dédié, comme en solo ;
+  - la marche arrière ne se commande pas depuis le Lua (le régulateur ignore une vitesse négative) : pas remesurée
+    avec 32 ; `maxSpeedReverse` ne dépend pas de `maxSpeed` (−10 km/h au volant avec 36 comme avec 50) ;
+  - aucune erreur du mod sur le serveur ni dans les jeux, dans les trois modes.
 
 ## 0.5.11 — 13/12/2026 (le fusil du camp a son chargeur et ses munitions)
 

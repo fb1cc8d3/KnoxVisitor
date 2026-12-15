@@ -19,7 +19,11 @@ arrière).
 - **Au volant, par le joueur** (2026-12-15, solo, longue ligne droite) : ✅ environ 10 s de 0 à 50 km/h attelé ;
   pointe 67 à 69 km/h ; ❌ marche arrière jusqu'à 26,8 km/h malgré le limiteur en Lua, corrigé par le script du
   tracteur (`maxSpeedReverse = 15`) : ✅ −10,0 à −10,2 km/h ; ✅ virage serré (message à 50°, freins de 65 à 81°,
-  jamais dételée) ; ✅ aucune erreur ; ⏳ tracteur seul en marche arrière.
+  jamais dételée) ; ✅ aucune erreur ; ✅ tracteur seul en marche arrière (−10,0 à −10,25 km/h).
+- **Vitesse bridée** (2026-12-15 au soir, au régulateur, `maxSpeed` 32) : ✅ solo 52,0 km/h au plus (16,4 s de 0 à
+  50 km/h attelé, 11,1 s seul) ; ✅ serveur dédié et partie hébergée 41,5 km/h au plus, à cause de l'option
+  `SpeedLimit` du serveur (70 par défaut), qui ralentit aussi les véhicules du jeu (témoin : fourgonnette 79,9 en
+  solo, 55,3 sur le serveur) ; 52,0 sur le serveur avec `SpeedLimit` à 120 ; ✅ aucune erreur du mod.
 Détail : [convoi.md, La refonte de la 0.6.0](convoi.md#la-refonte-de-la-060).
 
 ## Dernier essai publié (0.5.6, 2026-12-07, multijoueur local et solo)

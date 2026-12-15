@@ -4,7 +4,7 @@
 -- douce : freins serrés (setForceBrake) à chaque mise à jour quand l'angle dépasse 75° en avançant (60° en marche
 -- arrière) et grandit encore, jamais à l'arrêt. Le limiteur de marche arrière en Lua (14/12/2026) est retiré le
 -- 15/12/2026 (sans effet au volant, touche de recul tenue) : la vitesse arrière est tenue par le script du tracteur
--- (maxSpeedReverse = 15, KV_Convoy.txt), contrôlé ici.
+-- (maxSpeedReverse = 15, KV_Convoy.txt), contrôlé ici, comme la pointe bridée vers 50 km/h (maxSpeed = 32).
 --
 -- Le jeu est remplacé par de faux objets STRICTS (une méthode absente plante avec son nom), d'après ce qui a été
 -- vérifié dans le jeu 42.22.2 et en jeu le 05/12/2026 :
@@ -288,12 +288,15 @@ case("marche arrière rapide en ligne droite : aucun frein ni message en Lua (la
     for _, l in ipairs(G.prints) do expect(not l:find("reverse limit", 1, true), "ligne de l'ancien limiteur : " .. l) end
 end)
 
-case("le tracteur tient sa marche arrière par son script : maxSpeedReverse = 15 (10 km/h au volant), pas la remorque", function()
+case("le tracteur tient ses vitesses par son script : maxSpeed = 32 (pointe 52 km/h en solo), maxSpeedReverse = 15 (10 km/h au volant), pas la remorque", function()
     local txt = readAll(MEDIA .. "/scripts/KnoxVisitor/KV_Convoy.txt")
     local a = txt:find("vehicle KV_ArmyTractor", 1, true)
     local b = txt:find("vehicle KV_ArmyLowboyTrailer", 1, true)
     expect(a and b and a < b, "blocs du tracteur et de la remorque introuvables")
     local tractor, trailer = txt:sub(a, b - 1), txt:sub(b)
+    -- la pointe vaut maxSpeed + 20 km/h en solo (banc du 15/12/2026 : 32 -> 52,0 ; 36 -> 56,0 ; 50 -> 69 à 70)
+    local top = tractor:match("\n%s*maxSpeed%s*=%s*([%d%.]+)%s*,")
+    expect(tonumber(top) == 32, "maxSpeed du tracteur : " .. tostring(top) .. " (attendu 32, bridé vers 50 km/h)")
     local v = tractor:match("\n%s*maxSpeedReverse%s*=%s*([%d%.]+)%s*,")
     expect(tonumber(v) == 15, "maxSpeedReverse du tracteur : " .. tostring(v) .. " (attendu 15)")
     expect(not trailer:find("maxSpeedReverse", 1, true), "maxSpeedReverse dans la remorque (le jeu ne la conduit pas)")
