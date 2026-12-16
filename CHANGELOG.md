@@ -2,6 +2,88 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.6.1 — en préparation (les rampes de la M1000 s'abaissent, un coffre de 200 à leur pied)
+
+Pas encore une version : branche locale `v0.6.1/convoi`, ni poussée ni envoyée sur le Workshop. La roue de secours
+et la cheminée viendront dans la même version.
+
+Les rampes de la semi-remorque M1000 étaient dessinées relevées, sans pouvoir bouger. Elles s'abaissent maintenant
+une par une, et le coffre de la remorque s'ouvre à leur pied. Choix du joueur (16/12/2026) : mouvement B (la gauche,
+puis la droite, 1,5 s chacune), icône de porte, sons C, coffre au pied des rampes et de 200 de capacité. Un convoi
+neuf arrive avec la rampe gauche baissée. Un convoi déjà posé dans un monde garde ses deux rampes relevées : rien ne
+change pour lui avant qu'un joueur les abaisse.
+
+### Ce qui change pour les joueurs
+
+- **Abaisser les rampes / Relever les rampes** : deux choix du menu radial de la remorque, à 5 cases au plus de
+  l'arrière. Le personnage marche jusqu'au pied des rampes. Les rampes bougent l'une après l'autre (gauche puis
+  droite pour abaisser, droite puis gauche pour relever), 1,5 s chacune, et tous les joueurs proches voient le même
+  mouvement.
+- **Sons** : chaîne décrochée, grincement de la charnière, puis choc de la rampe au sol, qui attire les zombies à
+  environ 8 cases. Pour relever : grincement, puis chaîne accrochée.
+- **Le coffre** (« Remorque ») s'ouvre seulement quand une rampe est baissée. Il apparaît alors dans la fenêtre du
+  butin, au pied des rampes, et disparaît quand elles sont relevées. Sa capacité passe de 100 à **200** (160 quand la
+  pièce est très abîmée).
+- **Rouler rampes baissées** : le conducteur lit « Rampes baissées : relevez-les avant de rouler. ». À partir de
+  3 km/h, il lit aussi « Les rampes raclent la route ! ». Le raclement s'entend, et il attire les zombies à 10 cases.
+- **Refus**, écrits au-dessus du personnage : « Arrêtez d'abord le convoi. », « Les rampes bougent encore. »,
+  « Approchez-vous de l'arrière de la remorque. ».
+- **Fenêtre de mécanique** : deux pièces de carrosserie, « Rampe gauche » et « Rampe droite », qu'on ne peut pas
+  démonter.
+- À la construction du site, les épaves que le jeu a posées au pied des rampes sont enlevées, comme celles de la sortie.
+
+### Technique
+
+- `shared/KnoxVisitor/KV_ConvoyRamps.lua` (nouveau) : réglages, état des rampes dans le ModData de la remorque
+  (`KV_rampL`, `KV_rampR`), plan du mouvement, textes. Il contient aussi `R.keepCapacity`. Le jeu recalcule la
+  capacité d'une pièce nommée `TrailerTrunk` à chaque changement d'état ou d'objet : il la ramène à l'état de la
+  pièce, borné entre 80 et 100, quelle que soit la capacité du script. C'est mesuré au banc, et la remorque du jeu
+  fait pareil. Le mod remet donc le double de cette valeur, sur le serveur et dans chaque jeu, sans rien envoyer
+  sur le réseau.
+- `server/KnoxVisitor/KV_ConvoyRampsServer.lua` (nouveau) : le serveur décide de chaque demande, dans cet ordre :
+  convoi en marche, puis distance, puis rampes qui bougent encore. Il tient la vitesse de chaque convoi, parce
+  qu'un véhicule conduit par un autre joueur lit 0 km/h. Il fait aussi le bruit pour les zombies.
+- `client/KnoxVisitor/KV_ConvoyRampsClient.lua` (nouveau) : menu radial, action, animation et sons joués par chaque
+  jeu, messages au conducteur. L'événement `OnRefreshInventoryWindowContainers` ajoute le coffre à la fenêtre du
+  butin : le jeu ne cherche les véhicules que sur les 3 × 3 cases autour du joueur, et le pied des rampes est à
+  environ 2 cases de la remorque.
+- `server/KnoxVisitor/KV_SiteServer.lua` : `S.clearRampFoot` enlève les épaves sur les 5 × 5 cases du pied des rampes
+  à la pose d'un convoi.
+- `scripts/KnoxVisitor/KV_Convoy.txt` : pièces `KV_RampLeft` et `KV_RampRight` animées (45 images, 30 i/s) ; zone
+  `TruckBed` du coffre au pied des rampes.
+- Modèles : `dev/blender/rampes_anim.py` (nouveau) fabrique les deux rampes animées ; elles sont retirées du modèle de
+  la remorque.
+- Bancs hors jeu : `dev/test_rampes.lua` (nouveau) passe 13 cas et attrape 93 mutations sur 93. `dev/test_site.lua`
+  passe 55 cas et vérifie les épaves du pied des rampes. Les autres bancs restent verts, et le lint de pz-modkit
+  ne trouve aucune erreur.
+
+### Tests en jeu (banc pz-modkit, 16/12/2026)
+
+- ✅ **Serveur dédié** (bob et alice) :
+  - convoi neuf : rampe gauche baissée, sans son ;
+  - abaisser et relever : 1,5 s par rampe, une seule animation et une seule suite de sons dans chaque jeu ;
+  - coffre dans la fenêtre du butin, puis retiré ; capacité 200, et 160 pour une pièce à 70 % ;
+  - refus « Les rampes bougent encore. » et « Arrêtez d'abord le convoi. » ;
+  - messages au conducteur seulement ; raclement entendu dans les deux jeux, bruit à partir de 3 km/h (aucun à
+    2 km/h) ;
+  - un zombie à 8,4 cases vient au pied des rampes ; le témoin, sans bruit, ne bouge pas ;
+  - état gardé après un redémarrage du serveur ; vieux convoi relevé ;
+  - aucune erreur du mod.
+- ✅ **Partie hébergée** (hôte et alice) :
+  - vieux convois relevés, capacité 160 pour une pièce à 10 % ;
+  - l'hôte abaisse, alice relève : le coffre apparaît puis disparaît dans le butin de l'hôte ;
+  - alice lit « Les rampes bougent encore. » ;
+  - aucune erreur.
+- ✅ **Solo** :
+  - convoi neuf posé : quatre épaves enlevées au pied des rampes, capacité 160 pour une pièce à 61 % ;
+  - abaisser la droite, tout relever (3 s), tout abaisser ; coffre dans le butin ;
+  - les deux messages en roulant, raclement toutes les 2,5 s ;
+  - aucune erreur.
+  - Le refus « convoi en marche » ne peut pas arriver en solo : le seul joueur conduit, et le menu n'est pas
+    proposé depuis un siège.
+- ⏳ À écouter et regarder par le joueur : les sons des rampes et du raclement ; l'aspect de la fenêtre de mécanique ;
+  les images par seconde près du convoi.
+
 ## 0.6.0 — 16/12/2026 (le convoi refait : un vrai M1070 et sa semi-remorque M1000)
 
 Publiée sur GitHub le 16/12/2026 ; pas encore envoyée sur le Workshop, qui reste en 0.5.12.

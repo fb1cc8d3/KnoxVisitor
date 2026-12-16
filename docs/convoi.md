@@ -718,6 +718,77 @@ Essai au banc (16/12/2026, deux convois OTAN et sable) :
   secondes d'écart, de face et de dos) ;
 - ✅ aucune erreur du mod.
 
+### Les rampes animées et le coffre de 200 (0.6.1, en préparation)
+
+Choix du joueur (16/12/2026) : mouvement **B** (gauche puis droite, 1,5 s chacune ; relevées dans l'ordre inverse),
+menu « Abaisser les rampes » / « Relever les rampes », icône de porte du jeu (`media/ui/vehicles/vehicle_exit.png`),
+sons **C**, coffre au pied des rampes, capacité 200. Un convoi neuf arrive rampe gauche baissée ; un convoi déjà posé
+garde ses deux rampes relevées.
+
+**Les pièces.** `KV_RampLeft` et `KV_RampRight` (`KV_Convoy.txt`) sont des pièces de carrosserie sans objet à
+démonter ; chacune a son modèle (`KV_ArmyLowboyTrailerRampLeft.fbx`, `…RampRight.fbx`, fabriqués par
+`dev/blender/rampes_anim.py`) et une animation de 45 images à 30 i/s (`rate = 1.0`) : 1,5 s. Charnières
+(`R.HINGE`) en x ±1,21, y 1,10, z −7,98 ; bout de la rampe baissée au sol en z −10,03. Les rampes ne font plus partie
+du modèle de la remorque.
+
+**Qui décide.** L'état est dans le ModData de la remorque (`KV_rampL`, `KV_rampR` : vrai = baissée), écrit par le
+serveur seul (`server/KnoxVisitor/KV_ConvoyRampsServer.lua`). Une demande d'un joueur (`convoyRamps`, `{ vehicle,
+lower }`) est refusée, dans cet ordre, si le convoi roule (« Arrêtez d'abord le convoi. »), si le joueur est à plus de
+2 cases du pied des rampes (« Approchez-vous de l'arrière de la remorque. ») ou si une rampe bouge encore (« Les
+rampes bougent encore. »). Le serveur estime lui-même la vitesse du convoi à partir de ses positions : dans le jeu
+d'un autre joueur, `getCurrentSpeedKmHour()` d'un véhicule conduit par quelqu'un d'autre lit 0. Au banc, il lit 3,2 à
+4,4 km/h pour 4 réels et 9,5 à 10,9 pour 10. Un convoi reste « en marche » environ 1,3 s après l'arrêt.
+
+**Ce que fait chaque jeu** (`client/KnoxVisitor/KV_ConvoyRampsClient.lua`) :
+
+- menu radial à 5 cases au plus du pied des rampes, jamais depuis un siège ;
+- marche jusqu'à la zone `TruckBed`, puis l'action (1,5 s par rampe qui bouge) ;
+- animation et sons à partir de l'état reçu : chaque jeu joue le mouvement une fois, un jeu qui arrive ensuite
+  voit la pose finale, sans son ;
+- sons : `TableLegChainDetach` et `MetalGateOpen` à la charnière, puis `MetalBarDrop` au bout de la rampe ; pour
+  relever, `MetalGateClose` puis `TableLegChainAttach` ;
+- le serveur fait un bruit de 8 cases à chaque rampe posée au sol ;
+- conducteur : « Rampes baissées : relevez-les avant de rouler. » à partir de 1 km/h, puis « Les rampes raclent la
+  route ! » à partir de 3 km/h, au moins 2 s plus tard ;
+- raclement : `GarageDoorOpen` toutes les 2,5 s dans chaque jeu proche ; le serveur fait un bruit de 10 cases chaque
+  seconde.
+
+**Le coffre.** La zone `TruckBed` (le coffre `TrailerTrunk`) est au pied des rampes (centre x 0, z −10). On n'y a
+accès que si une rampe est baissée (`canAccessContainer`). Deux règles du jeu ont demandé du code :
+
+- **Capacité** : le jeu recalcule la capacité d'une pièce nommée `TrailerTrunk` à chaque changement d'état ou
+  d'objet. Il lui donne l'état de la pièce, borné entre 80 et 100, quelle que soit la capacité du script, l'objet
+  ou `conditionAffectsCapacity`. Mesuré au banc le 16/12/2026 : notre remorque et la remorque du jeu
+  (`Base.Trailer`) donnent 100 → 100, 99 → 99, 80 → 80, 70…0 → 80, alors que le `TruckBed` d'un StepVan garde 160.
+  `R.keepCapacity` remet `2 ×` cette valeur, soit 200, ou 160 pour une pièce très abîmée. Il tourne sur le serveur
+  (contrôle de chaque seconde) et dans chaque jeu (boucle des essieux, `RC.tick`, environ 6 fois par seconde), et rien ne passe par le
+  réseau.
+- **Fenêtre du butin** : `ISInventoryPage:refreshBackpacks` ne cherche les véhicules que sur les 3 × 3 cases autour
+  du joueur (`getVehicleContainer()`), et le pied des rampes est à environ 2 cases de la carrosserie. La remorque n'y
+  apparaissait donc jamais. Le mod ajoute le bouton du coffre à l'étape `beforeFloor` de
+  `OnRefreshInventoryWindowContainers` (avec les sacs qu'il contient), et il redessine les fenêtres
+  (`ISInventoryPage.dirtyUI()`) à chaque mouvement de rampe. `setForceSelectedContainer` n'est lu que pendant ce
+  rafraîchissement : le mod le demande pour 1 s, puis lance `refreshBackpacks`.
+
+**Pose d'un convoi** : `S.clearRampFoot` enlève les épaves du jeu sur les 5 × 5 cases du pied des rampes, à 10 cases
+derrière l'origine de la remorque. Au banc, une épave brûlée posée par le jeu bloquait le pied.
+
+Bancs hors jeu : `dev/test_rampes.lua`, 13 cas, 93 mutations attrapées sur 93 (capacité, butin, refus, ordre des
+contrôles…). `dev/test_site.lua`, 55 cas, y compris une épave au pied des rampes.
+
+Essai au banc pz-modkit (16/12/2026) :
+
+- ✅ **dédié** (bob, alice) : 1,5 s par rampe, une animation et une suite de sons par jeu ; coffre dans le butin puis
+  retiré ; capacité 200 (160 à 70 %) ; refus ; messages au conducteur seul ; raclement dans les deux jeux et bruit à
+  partir de 3 km/h. Un zombie à 8,4 cases vient au pied des rampes ; le témoin, sans bruit, ne bouge pas. État gardé
+  après un redémarrage du serveur.
+- ✅ **hébergé** (hôte, alice) : vieux convois relevés, 160 à 10 % ; les mouvements de l'un se voient dans le butin
+  de l'autre ; refus « Les rampes bougent encore. ».
+- ✅ **solo** : 4 épaves enlevées à la pose ; abaisser et relever ; coffre ; messages et raclement en roulant.
+- ⏳ sons écoutés par le joueur, fenêtre de mécanique regardée, images par seconde.
+- Pas expliqué : une demande d'alice pendant un roulage est restée sans réponse ni texte, une fois. Chaque chemin
+  vérifié à part répond bien.
+
 <!-- ajout refonte README 2026-12-04 -->
 ## Le convoi en jeu
 
