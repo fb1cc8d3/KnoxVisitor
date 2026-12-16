@@ -2,7 +2,7 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
-## 0.5.12 — en préparation, pas publiée (le Cœur du Visiteur ne fume plus du tout)
+## 0.5.12 — 16/12/2026 (le Cœur du Visiteur ne fume plus du tout)
 
 Un joueur l'a signalé sur le Workshop (14/12/2026) : par moments, le Cœur du Visiteur fumait. L'icône de la fumée
 apparaissait un instant, et en dormant à côté, son personnage est mort.
@@ -32,7 +32,7 @@ resté à côté du Cœur perdait 11,9 points au torse à chaque heure pleine (t
   partagé : dans une image, le jeu fait générateur, `OnPlayerUpdate`, blessure, puis `OnTick`).
 - Mesures et témoins du 15/12/2026 (jeu 42.23.0) : `docs/coeur.md`.
 - `dev/test_core.lua` : 20 cas (4 nouveaux) et 88 mutations ; `dev/test_site.lua` : 51 cas. Lint de pz-modkit
-  0.5.93 : aucune erreur.
+  0.5.94 : aucune erreur, aucun avertissement.
 
 ### Tests en jeu
 
@@ -47,6 +47,22 @@ mode dieu, temps accéléré (×40) :
   rien les 4 heures suivantes.
 - ✅ **Solo** : 7,7 h de sommeil à côté du Cœur, réveil à l'heure prévue, santé intacte, jamais de fumée. Témoin
   (comportement de la 0.5.11 remis à chaud) : le drapeau revient à chaque heure pleine pendant le sommeil.
+- Aucune erreur Lua dans les trois modes.
+
+Essai refait le 16/12/2026 avec Knox Ray Generator 0.2.5 (même correction) : trois maisons voisines, l'une avec le
+Cœur, l'autre avec un générateur à rayons, la troisième avec un générateur à essence (témoin), tous allumés par
+l'action du jeu, sans mode dieu, temps accéléré (×40) :
+
+- ✅ **Serveur dédié** (Muldraugh) : 10 heures de jeu, puis une nuit (bob 7,7 h de sommeil à côté du Cœur, alice
+  6,3 h à côté du générateur à rayons, réveils à l'heure prévue). Santé vue par le serveur toujours à 100 ; maisons
+  du Cœur et des rayons jamais toxiques (0 tick) ; chaque jeu n'a reçu pour elles qu'un « toxique » suivi d'un
+  « sain » 0,1 s plus tard, à l'allumage, puis plus rien. Témoin : la maison à essence est restée toxique (un
+  paquet par heure pleine) ; alice, envoyée dedans, a perdu 11,7 au torse à chaque tick, jusqu'à 0,2.
+- ✅ **Partie hébergée** (Rosewood) : 9 heures, puis une nuit (admin et alice, 7,7 h de sommeil chacun), même
+  résultat ; témoin : alice à 0,2 au torse dans la maison à essence.
+- ✅ **Solo** (Muldraugh) : deux sommeils de 6,3 h, l'un à côté du Cœur, l'autre à côté du générateur à rayons,
+  réveils à l'heure prévue, 0 mise à jour en maison toxique, santé intacte ; témoin : 100 → 56 au torse en une heure
+  dans la maison à essence.
 - Aucune erreur Lua dans les trois modes.
 
 ## 0.5.11 — 13/12/2026 (le fusil du camp a son chargeur et ses munitions)
