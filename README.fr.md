@@ -334,11 +334,13 @@ Le convoi en détail : [docs/convoi.md](docs/convoi.md#le-convoi-en-jeu).
 Dans les bois, à 250 à 500 cases du site, la balise d'un aviateur de l'armée disparu bipe sur **243,0 MHz**.
 
 1. **Une radio qui va jusqu'à 243,0 MHz**, allumée : Talkie-Walkie tactique, Talkie-Walkie de l'Armée américaine,
-   Talkie-Walkie Premium Technologies, Poste radio nomade de l'Armée américaine, ou un radioamateur posé. Les petits
-   talkie-walkies, les radios FM et les télés ne la captent pas.
+   Talkie-Walkie Premium Technologies, Poste radio nomade de l'Armée américaine, un radioamateur posé, ou le
+   radioamateur du tracteur du convoi (et des voitures de police). Les petits talkie-walkies, les radios FM et les
+   télés ne la captent pas.
 2. **Réglez-la** : dans sa fenêtre, « Ajouter un préréglage » à 243,0. La chaîne s'appelle « Balise de détresse ».
-3. **Chaud et froid** : radio allumée sur vous ou posée à 3 cases, un bip s'affiche au-dessus de votre personnage, de
-   « ...bip... » au loin à « BIP-BIP-BIP » tout près. **Pas de direction** : marchez, et voyez s'il monte ou descend.
+3. **Chaud et froid** : radio allumée sur vous, posée à 3 cases ou dans le véhicule où vous êtes assis, un bip
+   s'affiche au-dessus de votre personnage, de « ...bip... » au loin à « BIP-BIP-BIP » tout près. **Pas de
+   direction** : marchez, et voyez s'il monte ou descend.
 4. **Au bout** : ce que l'aviateur a laissé. Emporter la balise arrête le signal pour tous.
 
 <details><summary>Spoiler : ce que l'aviateur a laissé</summary>

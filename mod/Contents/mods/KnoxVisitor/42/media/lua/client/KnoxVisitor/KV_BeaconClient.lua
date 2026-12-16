@@ -2,12 +2,13 @@
 -- shared/KnoxVisitor/KV_Beacon.lua ; le serveur : server/KnoxVisitor/KV_BeaconServer.lua.
 --
 -- Un joueur dont une radio est allumée et réglée sur 243,0 MHz (dans son inventaire ou en main : objets « Radio » ; ou
--- une radio posée à 3 cases au plus : objets IsoWaveSignal, sauf les télés) voit un bip au-dessus de sa tête
--- (IsoGameCharacter.addLineChatElement(texte, r, v, b) -> ChatElement.addChatLine : affichage local, rien n'est envoyé)
--- et entend un petit bip pour lui seul (émetteur libre du monde, playSoundImpl(nom, false, nil) : la méthode du
--- bourdonnement de la Lame, KV_BladeClient.lua, vérifiée en jeu). Plus il est près de la balise, plus le bip est
--- serré, clair et fort (KnoxVisitor.Beacon.LEVELS). Pas de direction, seulement la force. Un bip par période (3,5 à
--- 6 secondes réelles selon la distance) et par joueur : jamais plus.
+-- une radio posée à 3 cases au plus : objets IsoWaveSignal, sauf les télés ; ou, depuis la 0.6.1, la radio de bord du
+-- véhicule où il est assis : pièce « Radio », comme la radio amateur du tracteur du convoi) voit un bip au-dessus de sa
+-- tête (IsoGameCharacter.addLineChatElement(texte, r, v, b) -> ChatElement.addChatLine : affichage local, rien n'est
+-- envoyé) et entend un petit bip pour lui seul (émetteur libre du monde, playSoundImpl(nom, false, nil) : la méthode du
+-- bourdonnement de la Lame, KV_BladeClient.lua, vérifiée en jeu). Plus il est près de la balise, plus le bip est serré,
+-- clair et fort (KnoxVisitor.Beacon.LEVELS). Pas de direction, seulement la force. Un bip par période (3,5 à 6 secondes
+-- réelles selon la distance) et par joueur : jamais plus.
 --
 -- La place de la balise vient du serveur : en multijoueur, la commande « beaconState » (à chaque changement, et en
 -- réponse à « beaconHello », envoyé à l'arrivée puis toutes les 30 secondes tant que rien n'est reçu) ; en solo, le
@@ -26,6 +27,7 @@ B.client = C
 C.TICK_MS = 1000           -- un contrôle par seconde réelle au plus
 C.HELLO_MS = 30000         -- multijoueur : nouvelle demande tant que le serveur n'a rien répondu
 C.RANGE = 3                -- radios posées : 3 cases autour du joueur, à son étage
+C.VEHICLE_PART = "Radio"   -- 0.6.1 : la pièce radio d'un véhicule (gabarits Radio et Radio_HAM du jeu)
 C.SOUND = "KV_BeaconBeep"  -- media/scripts/KnoxVisitor/KV_BeaconSounds.txt
 C.MODULE = KV.MODULE or "KnoxVisitor"
 
@@ -59,6 +61,14 @@ function C.listening(player)
             local it = items:get(i)
             if instanceof(it, "Radio") and C.tuned(it:getDeviceData()) then return true end
         end
+    end
+    -- 0.6.1 : la radio de bord du véhicule où le joueur est assis (conducteur ou passager), si elle est posée ; le jeu
+    -- envoie son réglage à tous les jeux (DeviceData.transmitDeviceDataState). Radio amateur du tracteur du convoi
+    -- (shared/KnoxVisitor/KV_ConvoyHam.lua), ou de tout véhicule qui en a une (police, pompiers, garde forestier).
+    local veh = player:getVehicle()
+    if veh ~= nil then
+        local part = veh:getPartById(C.VEHICLE_PART)
+        if part ~= nil and part:getInventoryItem() ~= nil and C.tuned(part:getDeviceData()) then return true end
     end
     local cell = getCell()
     local px, py, pz = math.floor(player:getX()), math.floor(player:getY()), math.floor(player:getZ())

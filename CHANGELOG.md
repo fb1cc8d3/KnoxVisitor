@@ -2,7 +2,7 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
-## 0.6.1 — en préparation (rampes de la M1000, coffre de 200 qu'on peut vider en multijoueur, roue de secours, cheminée, générateur visible)
+## 0.6.1 — en préparation (rampes de la M1000, coffre de 200 en multijoueur, roue de secours, cheminée, générateur, radio amateur)
 
 Pas encore une version : branche locale `v0.6.1/convoi`, ni poussée ni envoyée sur le Workshop.
 
@@ -42,6 +42,12 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   0.6.1 reçoit la sienne une seule fois. Elle ne se gonfle pas en place : le jeu ne sait gonfler qu'un pneu de roue.
 - **Cheminée** : la cheminée derrière la cabine est le modèle du pot d'échappement ; démonté, il n'en reste que le
   tronçon du bas. Ses couleurs sont les mêmes dans les trois livrées (plus sombre que la caisse en sable).
+- **Radio amateur** : la radio de bord du tracteur est une radio amateur (Radioamateur Premium Technologies, 10 à
+  500 MHz, portée 7 500 cases), et non plus un poste FM. Allumée et réglée sur 243,0 MHz, elle fait entendre la balise
+  du copilote : le « chaud et froid » s'affiche au conducteur comme au passager, et la fenêtre de discussion montre
+  l'émission. La radio de bord de tout véhicule qui en a une (police, pompiers) compte aussi. Un tracteur posé avec la
+  0.6.0 reçoit la radio amateur à la place de son poste FM, une fois ; une radio enlevée par un joueur n'est pas
+  rendue.
 - **Rouler rampes baissées** : le conducteur lit « Rampes baissées : relevez-les avant de rouler. ». À partir de
   3 km/h, il lit aussi « Les rampes raclent la route ! ». Le raclement s'entend, et il attire les zombies à 10 cases.
 - **Refus**, écrits au-dessus du personnage : « Arrêtez d'abord le convoi. », « Les rampes bougent encore. »,
@@ -74,6 +80,14 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
 - `shared/KnoxVisitor/KV_ConvoySpare.lua` et `client/KnoxVisitor/KV_ConvoySpareClient.lua` (nouveaux) : la roue de
   secours donnée une fois aux vieux tracteurs (marque `KV_spare`), et les choix Gonfler / Dégonfler retirés de son
   menu (`setTireInflation(-1)` lève une exception du jeu).
+- Radio amateur : le tracteur prend le gabarit `Radio_HAM` du jeu (`KV_Convoy.txt`, pièce `Radio` reprise avec `create`,
+  `init` et `update`). `shared/KnoxVisitor/KV_ConvoyHam.lua` (nouveau) : au chargement, sur le serveur ou en solo, un
+  objet que la pièce refuse (le poste FM de la 0.6.0) est remplacé par une `HamRadio1`, comme le jeu pose une radio
+  (`setInventoryItem`, puis `Vehicles.InstallComplete.Radio`, qui règle l'appareil et envoie l'objet) ; sans marque, car
+  une pièce vide ou une radio amateur ne sont pas touchées. `KV_SiteServer.lua`, `giveState` : le vieux poste FM d'un
+  tracteur d'avant la 0.6.0 n'est plus recopié sur le neuf. `client/KnoxVisitor/KV_BeaconClient.lua`, `C.listening` : la
+  radio de bord du véhicule où le joueur est assis compte (pièce `Radio`, objet posé, appareil allumé sur 243,0) ; le
+  jeu envoie lui-même son réglage à tous les jeux.
 - `server/KnoxVisitor/KV_SiteServer.lua` : `S.clearRampFoot` enlève les épaves sur les 5 × 5 cases du pied des rampes
   à la pose d'un convoi.
 - `scripts/KnoxVisitor/KV_Convoy.txt` :
@@ -85,11 +99,14 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
 - Modèles : `dev/blender/rampes_anim.py` (nouveau) fabrique les deux rampes animées, retirées du modèle de la
   remorque ; `m1070.py` et `convoi.py` font le support C de la roue de secours dans la caisse et la cheminée à part
   (44 triangles), la caisse garde un tronçon de 16 triangles.
-- Bancs hors jeu : `dev/test_rampes.lua` passe 13 cas et attrape 96 mutations sur 96, dont la zone du coffre à plus
-  de 4,7 cases du centre, sur une roue, ou les rampes manœuvrées depuis le coffre. `dev/test_secours.lua` (nouveau)
-  passe 13 cas. `dev/test_site.lua` passe 55 cas et vérifie les épaves du pied des rampes. Les autres bancs restent
-  verts, `dev/check_vehicles.py` et `dev/blender/convoi_mesures.py` aussi, et le lint de pz-modkit ne trouve
-  aucune erreur.
+- Bancs hors jeu : `dev/test_rampes.lua` passe 13 cas et attrape 96 mutations sur 96, dont la zone du coffre à plus de
+  4,7 cases du centre, sur une roue, ou les rampes manœuvrées depuis le coffre. `dev/test_secours.lua` (nouveau) passe
+  13 cas. `dev/test_radio.lua` (nouveau) passe 12 cas et attrape 15 mutations sur 15 (poste FM remplacé une fois, radio
+  enlevée pas rendue, `giveState`, script, radio du jeu jusqu'à 243,0 MHz) ; `dev/test_balise.lua` vérifie la radio de
+  bord (allumée, éteinte, autre fréquence, enlevée, sans appareil, autre pièce, joueur descendu) : 1 436 contrôles et 95
+  mutations sur 95. `dev/test_site.lua` passe 55 cas et vérifie les épaves du pied des rampes. Les autres bancs restent
+  verts, `dev/check_vehicles.py` et `dev/blender/convoi_mesures.py` aussi, et le lint de pz-modkit ne trouve aucune
+  erreur.
 
 ### Tests en jeu (banc pz-modkit, 16 et 17/12/2026)
 
@@ -109,6 +126,10 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   - menu des rampes : rien depuis le flanc du coffre ; près de l'arrière, « Abaisser » mène au pied des rampes et
     baisse la rampe droite ;
   - cheminée : cachée quand le serveur retire le pot d'échappement, revenue quand il le remet ;
+  - radio amateur (17/12) : au chargement, le serveur remplace le poste FM des 4 tracteurs de la 0.6.0 par une
+    HamRadio1, vue par les deux jeux (10 à 500 MHz, portée 7 500) ; bob au volant la règle sur 243,0 : alice, passagère,
+    voit l'émission dans sa fenêtre de discussion, et tous deux « écoutent » la balise ; réglée sur 98,0 par alice
+    (vu par le serveur et par bob), plus personne ; de retour sur 243,0, de nouveau ;
   - aucune erreur du mod.
 - ✅ **Partie hébergée** (hôte et alice) :
   - vieux convois relevés, capacité 160 pour une pièce à 10 % ;
@@ -118,6 +139,8 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
     revenu ; avec le vrai modèle, rouge sur le plateau sable, rampes baissées, plateau propre une fois pris ;
   - roue de secours : alice la démonte (clé en croix, Mécanique 1 ; air gardé, 31/35), l'hôte voit le support
     peint ; elle la remonte, la roue est dessinée à sa place chez l'hôte ;
+  - radio amateur (17/12) : poste FM des 2 tracteurs remplacé au chargement de l'hôte ; alice au volant règle 243,0,
+    l'hôte passager écoute aussi ; l'hôte l'éteint, plus personne ;
   - aucune erreur.
 - ✅ **Solo** :
   - convoi neuf posé : quatre épaves enlevées au pied des rampes, capacité 160 pour une pièce à 61 % ;
@@ -126,6 +149,8 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   - coffre sur le flanc, générateur caché puis revenu, menu des rampes depuis le pied (17/12) ; vrai modèle vu sur
     le plateau sable, rampe gauche baissée, puis plateau vide une fois pris ;
   - roue de secours démontée puis remontée, support visible sans elle (livrée OTAN) ; pot d'échappement retiré ;
+  - radio amateur (17/12) : convoi neuf, le tracteur naît avec la HamRadio1 (rien de remplacé) ; au volant, réglée
+    sur 243,0 : l'émission et le « chaud et froid » (« bip. bip. bip. », balise à 260 cases) au-dessus du conducteur ;
   - aucune erreur du mod.
   - Le refus « convoi en marche » ne peut pas arriver en solo : le seul joueur conduit, et le menu n'est pas
     proposé depuis un siège.

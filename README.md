@@ -328,10 +328,12 @@ The convoy in detail (in French): [docs/convoi.md](docs/convoi.md#le-convoi-en-j
 In the woods, 250 to 500 squares from the site, the beacon of a missing Army airman beeps on **243.0 MHz**.
 
 1. **A radio that reaches 243.0 MHz**, turned on: Tactical Walkie Talkie, US Army Walkie Talkie, Premium Tech. Walkie
-   Talkie, US ARMY COMM. Manpack Radio, or a placed ham radio. Small walkie-talkies, FM radios and TVs can't pick it up.
+   Talkie, US ARMY COMM. Manpack Radio, a placed ham radio, or the ham radio of the convoy's tractor (and of police
+   cars). Small walkie-talkies, FM radios and TVs can't pick it up.
 2. **Tune it**: in its window, "Add preset" at 243.0. The channel is called "Distress beacon".
-3. **Hot and cold**: with the radio on you or placed within 3 squares, a beep shows above your character, from
-   "...beep..." far away to "BEEP-BEEP-BEEP" up close. **No direction**: walk, and see whether it rises or falls.
+3. **Hot and cold**: with the radio on you, placed within 3 squares, or in the vehicle you sit in, a beep shows above
+   your character, from "...beep..." far away to "BEEP-BEEP-BEEP" up close. **No direction**: walk, and see whether
+   it rises or falls.
 4. **At the end**: what the airman left behind. Carrying the beacon away stops the signal for everyone.
 
 <details><summary>Spoiler: what the airman left behind</summary>

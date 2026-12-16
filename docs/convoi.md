@@ -718,7 +718,7 @@ Essai au banc (16/12/2026, deux convois OTAN et sable) :
   secondes d'écart, de face et de dos) ;
 - ✅ aucune erreur du mod.
 
-### Les rampes animées, le coffre de 200, la roue de secours, la cheminée et le générateur visible (0.6.1, en préparation)
+### Les rampes animées, le coffre de 200, la roue de secours, la cheminée, le générateur visible et la radio amateur (0.6.1, en préparation)
 
 Choix du joueur (16/12/2026) : mouvement **B** (gauche puis droite, 1,5 s chacune ; relevées dans l'ordre inverse),
 menu « Abaisser les rampes » / « Relever les rampes », icône de porte du jeu (`media/ui/vehicles/vehicle_exit.png`),
@@ -809,11 +809,28 @@ des pièces de droite (sinon les essieux de droite seraient décalés de 2,08). 
 `Muffler` du gabarit, à `offset = -1.06 2.30 0.40` ; la caisse garde un tronçon de 16 triangles. Ces deux modèles
 sont cachés par le jeu quand leur pièce n'a plus d'objet.
 
+**La radio amateur.** Choix du joueur (Q12 = B) : la radio amateur civile du jeu, `HamRadio1` (10 à 500 MHz, portée
+7 500 cases, deux sens), à la place du poste FM. Le tracteur prend le gabarit `Radio_HAM` du jeu, comme les voitures
+de police et de pompiers ; sa pièce `Radio` est reprise dans `KV_Convoy.txt` avec `create = Vehicles.Create.Radio_HAM`
+(le jeu pose une `HamRadio1` ; la `HamRadio2` seulement pour un véhicule dont le script contient « Police »),
+`init = KnoxVisitor.ConvoyHam.init` et `update = Vehicles.Update.Radio` (batterie moteur arrêté, réglages de l'appareil
+repris de l'objet). Un tracteur de la 0.6.0 garde son poste FM installé (l'objet d'une pièce est sauvegardé) :
+`shared/KnoxVisitor/KV_ConvoyHam.lua` le remplace au chargement, sur le serveur ou en solo, comme le jeu pose une radio
+(`ISInstallVehiclePart:complete` : `setInventoryItem`, puis `Vehicles.InstallComplete.Radio`, qui règle l'appareil
+d'après l'objet et appelle `transmitPartItem`). Seul un objet que la pièce refuse est remplacé ; un joueur ne peut y
+poser qu'une radio amateur : le remplacement n'a lieu qu'une fois, sans marque, et une pièce vide reste vide. Le
+remplacement d'un tracteur d'avant la 0.6.0 (`giveState`) ne recopie plus son poste FM. Côté balise,
+`KV_BeaconClient.lua` (`C.listening`) compte la radio de bord du véhicule où le joueur est assis, au volant ou non :
+pièce `Radio`, objet posé, appareil allumé sur 243,0 MHz. Le réglage fait par l'un passe chez tous : le jeu l'envoie
+(`DeviceData.transmitDeviceDataState`), vu au banc (alice règle 98,0 depuis la place du passager, le serveur et bob le
+lisent). Banc : `dev/test_radio.lua`, et la section 5 de `dev/test_balise.lua`.
+
 **Pose d'un convoi** : `S.clearRampFoot` enlève les épaves du jeu sur les 5 × 5 cases du pied des rampes, à 10 cases
 derrière l'origine de la remorque. Au banc, une épave brûlée posée par le jeu bloquait le pied.
 
 Bancs hors jeu : `dev/test_rampes.lua`, 13 cas, 96 mutations attrapées sur 96 (capacité, butin, refus, ordre des
-contrôles, portée du coffre…). `dev/test_secours.lua`, 13 cas. `dev/test_site.lua`, 55 cas, y compris une épave au pied des rampes.
+contrôles, portée du coffre…). `dev/test_secours.lua`, 13 cas. `dev/test_radio.lua`, 12 cas, 15 mutations sur 15.
+`dev/test_site.lua`, 55 cas, y compris une épave au pied des rampes.
 
 Essai au banc pz-modkit (16/12/2026) :
 
@@ -828,7 +845,12 @@ Essai au banc pz-modkit (16/12/2026) :
   avant, depuis le pied des rampes), générateur caché puis revenu chez chaque joueur, menu des rampes depuis leur
   pied seulement ; roue de secours démontée par alice en hébergé (support vu chez l'hôte) puis remontée ; cheminée
   cachée sans pot d'échappement (dédié) ; aucune erreur du mod.
-- ⏳ sons écoutés par le joueur, fenêtre de mécanique regardée, images par seconde, vrai modèle du générateur.
+- Le 17/12/2026, le vrai générateur (rouge sur les livrées OTAN et sable, rampes relevées ou baissées) : vu sur le
+  plateau, caché chez chaque joueur une fois pris, plateau propre, revenu ; dans les trois modes.
+- Le 17/12/2026, la radio amateur : poste FM des tracteurs de la 0.6.0 remplacé au chargement (dédié : 4, hébergé :
+  2), tracteur neuf né avec elle (solo) ; réglée sur 243,0 par le conducteur ou le passager, les deux écoutent la
+  balise et l'émission s'affiche ; sur 98,0 ou éteinte, plus personne ; aucune erreur du mod.
+- ⏳ sons écoutés par le joueur, fenêtre de mécanique regardée, images par seconde, générateur vu de près.
 - Pas expliqué : une demande d'alice pendant un roulage est restée sans réponse ni texte, une fois. Chaque chemin
   vérifié à part répond bien.
 

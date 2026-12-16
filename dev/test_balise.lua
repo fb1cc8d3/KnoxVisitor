@@ -154,6 +154,14 @@ function Player.methods:getInventory() return self._inv end
 function Player.methods:getUsername() return self._user end
 function Player.methods:getOnlineID() return self._id end
 function Player.methods:isDead() return self._dead == true end
+-- 0.6.1 : le véhicule où le joueur est assis, ou nil (IsoGameCharacter.getVehicle) ; sa pièce « Radio »
+-- (BaseVehicle.getPartById, VehiclePart.getInventoryItem, VehiclePart.getDeviceData : vérifiés, zombie.vehicles)
+function Player.methods:getVehicle() return self._vehicle end
+local Vehicle = Class("BaseVehicle")
+function Vehicle.methods:getPartById(id) return self._parts[id] end
+local VehiclePart = Class("VehiclePart")
+function VehiclePart.methods:getInventoryItem() return self._item end
+function VehiclePart.methods:getDeviceData() return self._dd end
 function Player.methods:addLineChatElement(text, r, g, b, ...)
     local ok = select("#", ...) == 0 and type(text) == "string"
     for _, c in ipairs({ r, g, b }) do ok = ok and type(c) == "number" and c >= 0 and c <= 1 end
@@ -1230,6 +1238,28 @@ local function run_all()
         check(#linesAt(50, 8) >= 1, "radio posée à 3 cases : bip")
         near._dd._on = false
         tvw._dd._on, far._dd._on = false, false
+        -- 0.6.1 : la radio de bord du véhicule où le joueur est assis (le tracteur du convoi, une voiture de police)
+        local function hamPart(on, channel)
+            return VehiclePart.make({ _dd = DeviceData.make({ _on = on, _channel = channel }),
+                                      _item = Item.make({ _t = "Base.HamRadio1" }) })
+        end
+        local veh = Vehicle.make({ _parts = { Radio = hamPart(true, 243000) } })
+        pl._vehicle = veh
+        check(#linesAt(50, 8) >= 1, "radio de bord sur 243,0 : bip")
+        veh._parts.Radio._dd._on = false
+        check(#linesAt(50, 8) == 0, "radio de bord éteinte : rien")
+        veh._parts.Radio = hamPart(true, 98000)
+        check(#linesAt(50, 8) == 0, "radio de bord sur 98,0 : rien")
+        veh._parts.Radio = hamPart(true, 243000)
+        veh._parts.Radio._item = nil
+        check(#linesAt(50, 8) == 0, "radio de bord enlevée : rien")
+        veh._parts.Radio = VehiclePart.make({ _item = Item.make({ _t = "Base.HamRadio1" }) })
+        check(#linesAt(50, 8) == 0, "pièce radio sans appareil : rien")
+        veh._parts = { KV_SpareTire = hamPart(true, 243000) }
+        check(#linesAt(50, 8) == 0, "véhicule sans pièce « Radio » : rien")
+        veh._parts = { Radio = hamPart(true, 243000) }
+        pl._vehicle = nil
+        check(#linesAt(50, 8) == 0, "descendu du véhicule : rien")
         table.insert(pl._inv._items, radio)
         pl._dead = true
         check(#linesAt(50, 8) == 0, "joueur mort : rien")
@@ -1693,6 +1723,9 @@ local MUTATIONS = {
     { "client", { { "dd ~= nil and dd:getIsTurnedOn() and", "dd ~= nil and" } }, "radio éteinte acceptée" },
     { "client", { { "if instanceof(o, \"IsoWaveSignal\") and C.tuned(o:getDeviceData()) then return true end", "" } }, "radios posées ignorées" },
     { "client", { { "C.RANGE = 3 ", "C.RANGE = 4 " } }, "radios posées à 4 cases" },
+    { "client", { { "if part ~= nil and part:getInventoryItem() ~= nil and C.tuned(part:getDeviceData()) then return true end", "" } }, "radio de bord ignorée" },
+    { "client", { { "part:getInventoryItem() ~= nil and ", "" } }, "radio de bord enlevée acceptée" },
+    { "client", { { "C.VEHICLE_PART = \"Radio\"", "C.VEHICLE_PART = \"KV_SpareTire\"" } }, "autre pièce du véhicule" },
     { "client", { { "    if due and now < due then return nil end\n", "" } }, "un bip à chaque contrôle" },
     { "client", { { "C.nextBeep[num] = now + L.period", "C.nextBeep[num] = now + C.TICK_MS" } }, "période fixe" },
     { "client", { { "    if id and id ~= 0 then e:setVolume(id, volume) end\n", "" } }, "volume fixe" },

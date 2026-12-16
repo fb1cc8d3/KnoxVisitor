@@ -477,7 +477,7 @@ module Base
         template = Tire,
         template = Brake,
         template = Suspension,
-        template = Radio,
+        template = Radio_HAM,
         template = Headlight,
 
         part DoorFrontLeft
@@ -580,6 +580,22 @@ module Base
                 file = KV_ArmyTractorMuffler,
                 offset = -1.06 2.30 0.40,
                 rotate = 0.0 0.0 0.0,
+            }
+        }
+        /* 0.6.1 (choix du joueur Q12 = B, 16/12/2026) : la radio de bord est une radio amateur (gabarit Radio_HAM du
+           jeu, au lieu de Radio : poste FM). Le jeu y pose une HamRadio1 (10 à 500 MHz, portée 7 500 cases, deux sens ;
+           HamRadio2 seulement pour un véhicule « Police », Vehicles.lua) : réglée sur 243,0 MHz, elle donne le « chaud
+           et froid » de la balise au conducteur et au passager (client/KnoxVisitor/KV_BeaconClient.lua). Un tracteur
+           posé avec la 0.6.0 a encore le poste FM : init le remplace au chargement (shared/KnoxVisitor/KV_ConvoyHam.lua ;
+           une radio enlevée n'est pas rendue). Les trois fonctions sont écrites, comme le jeu le fait quand il reprend
+           une pièce de gabarit (vehicle_car_racecar_template.txt, part Radio*). */
+        part Radio
+        {
+            lua
+            {
+                create = Vehicles.Create.Radio_HAM,
+                init = KnoxVisitor.ConvoyHam.init,
+                update = Vehicles.Update.Radio,
             }
         }
         /* 0.6.1 (choix du joueur du 16/12/2026) : la roue de secours du flanc droit, démontable (clé en croix, sans cric,

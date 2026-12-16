@@ -299,14 +299,16 @@ détresse** du copilote de WHIPPOORWILL 2 bipe sur **243,0 MHz**. Le cahier de l
    | Talkie-Walkie de l'Armée américaine (`WalkieTalkie5`) | 0,2 à 1 000 MHz | oui |
    | Poste radio nomade de l'Armée américaine (`ManPackRadio`) | 0,2 à 1 000 MHz | oui |
    | Radioamateur Premium Technologies, de l'Armée américaine, artisanale (`HamRadio1`, `HamRadio2`, `HamRadioMakeShift`), posée | 10 à 500, 0,2 à 1 000, 10 à 500 MHz | oui |
+   | Radio de bord d'un véhicule à radioamateur : le tracteur du convoi (0.6.1, `HamRadio1`), voitures de police, pompiers, garde forestier | 10 à 500 ou 0,2 à 1 000 MHz | oui, assis dans le véhicule |
+   | Radio de bord ordinaire (poste FM d'une voiture) | 88 à 108 MHz | non |
    | Talkie-walkies Toys-R-Mine, ValuTech, artisanal ; radios FM (ValuTech, Premium Technologies, artisanale) | 50 à 200 MHz au plus | non |
    | Télés | 0,2 à 1 000 MHz | non : une chaîne de radio ne va pas aux télés |
 
 2. **Se régler sur 243,0 MHz** : clic droit sur la radio > ouvrir sa fenêtre > « Ajouter un préréglage » à 243,0
    (le curseur avance de 0,2 MHz), puis s'y régler. La chaîne s'appelle « Balise de détresse » ; elle affiche
    « bip... ... bip... ... bip... ».
-3. **Chaud et froid** : tant que la radio est allumée sur 243,0 dans votre inventaire (ou en main), ou posée à 3 cases
-   au plus, un bip s'affiche au-dessus de votre personnage toutes les 3,5 à 6 secondes, avec un petit bip sonore que
+3. **Chaud et froid** : tant que la radio est allumée sur 243,0 dans votre inventaire (ou en main), posée à 3 cases
+   au plus, ou que c'est la radio de bord du véhicule où vous êtes assis (conducteur ou passager), un bip s'affiche au-dessus de votre personnage toutes les 3,5 à 6 secondes, avec un petit bip sonore que
    vous seul entendez. Plus vous approchez, plus il est clair, fort et serré :
 
    | Distance de la balise | Bip |

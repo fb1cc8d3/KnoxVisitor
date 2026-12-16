@@ -1593,6 +1593,10 @@ local function giveState(v, st)
     local moved = 0
     for _, e in ipairs(st.parts) do
         local part = v:getPartById(e.id)
+        local ham = KV.ConvoyHam
+        if part ~= nil and ham ~= nil and e.id == ham.PART and e.item ~= nil and not ham.accepts(part, e.item) then
+            part = nil                            -- 0.6.1 : le vieux poste FM ne va pas sur la radio amateur du neuf
+        end                                       -- (shared/KnoxVisitor/KV_ConvoyHam.lua) : le neuf garde la sienne
         if part ~= nil then
             part:setInventoryItem(e.item)         -- nil : pièce enlevée par un joueur, enlevée aussi
             if e.item ~= nil then

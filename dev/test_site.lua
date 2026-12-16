@@ -624,6 +624,9 @@ function VPart.methods:setContainerContentAmount(n)
 end
 function VPart.methods:getDoor() return self._door end
 function VPart.methods:getItemContainer() return self._container end      -- 0.6.0 : coffre de la remorque
+-- 0.6.1 : VehiclePart.getItemType (liste itemType du script) et InventoryItem.getFullType : la radio amateur du
+-- tracteur (KV_ConvoyHam.lua, lue par giveState ; ses cas : dev/test_radio.lua)
+function VPart.methods:getItemType() return list(self._itemTypes or {}) end
 function VPart.methods:setInventoryItem(item)       -- 15/12/2026 : objet repris de l'ancien tracteur, ou nil
     check(item == nil or instanceOf(item, "DrainableComboItem"), "VehiclePart:setInventoryItem(objet de pièce ou nil)")
     self._item = item
@@ -634,6 +637,7 @@ function VDoor.methods:setLockBroken(b) self._broken = b == true end
 function VDoor.methods:isLocked() return self._locked end
 function PartItem.methods:setUsedDelta(d) check(type(d) == "number" and d >= 0 and d <= 1, "setUsedDelta(0 à 1)"); self._delta = d end
 function PartItem.methods:getUsedDelta() return self._delta end
+function PartItem.methods:getFullType() return self._fullType end
 
 -- Pièces d'un véhicule du convoi à sa création (briques vanilla de KV_Convoy.txt) ; addVehicleDebug les met en bon
 -- état (setGeneralPartCondition(1.3, 10)), essence et batterie au hasard, portes verrouillées une fois sur deux
@@ -654,6 +658,11 @@ local function makeParts(proc, full)
         for _, id in ipairs({ "Engine", "Muffler", "EngineDoor", "Heater", "GloveBox", "SeatFrontLeft", "SeatFrontRight",
                               "Windshield", "WindowFrontLeft", "WindowFrontRight", "Radio", "HeadlightLeft", "HeadlightRight",
                               "HeadlightRearLeft", "HeadlightRearRight", "TruckBed" }) do add(id) end
+        -- 0.6.1 : la radio amateur (gabarit Radio_HAM, Vehicles.Create.Radio_HAM : HamRadio1)
+        local radio = nil
+        for _, part in ipairs(parts) do if part._id == "Radio" then radio = part end end
+        radio._itemTypes = { "Base.HamRadio1", "Base.HamRadio2", "Base.HamRadioMakeShift" }
+        radio._item = PartItem.make({ _delta = 1, _fullType = "Base.HamRadio1" })
         add("GasTank", { _capacity = 100, _amount = proc:rand(100) })
         add("Battery", { _item = PartItem.make({ _delta = proc:rand(100) / 100 }) })
         local locked = true      -- le pire cas de Vehicles.Create.Door : verrouillées
