@@ -49,5 +49,6 @@
     "IGUI_KV_RampsRolling": "Pare o comboio primeiro.",
     "IGUI_KV_RampsTooFar": "Aproxime-se da traseira do reboque.",
     "IGUI_VehiclePartKV_RampLeft": "Rampa esquerda",
-    "IGUI_VehiclePartKV_RampRight": "Rampa direita"
+    "IGUI_VehiclePartKV_RampRight": "Rampa direita",
+    "IGUI_VehiclePartKV_SpareTire": "Estepe"
 }

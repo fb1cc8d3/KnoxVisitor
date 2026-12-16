@@ -49,5 +49,6 @@
     "IGUI_KV_RampsRolling": "Stop the convoy first.",
     "IGUI_KV_RampsTooFar": "Get closer to the back of the trailer.",
     "IGUI_VehiclePartKV_RampLeft": "Left Ramp",
-    "IGUI_VehiclePartKV_RampRight": "Right Ramp"
+    "IGUI_VehiclePartKV_RampRight": "Right Ramp",
+    "IGUI_VehiclePartKV_SpareTire": "Spare Tire"
 }

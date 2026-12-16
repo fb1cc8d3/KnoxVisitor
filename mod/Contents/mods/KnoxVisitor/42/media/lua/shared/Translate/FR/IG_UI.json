@@ -49,5 +49,6 @@
     "IGUI_KV_RampsRolling": "Arrêtez d'abord le convoi.",
     "IGUI_KV_RampsTooFar": "Approchez-vous de l'arrière de la remorque.",
     "IGUI_VehiclePartKV_RampLeft": "Rampe gauche",
-    "IGUI_VehiclePartKV_RampRight": "Rampe droite"
+    "IGUI_VehiclePartKV_RampRight": "Rampe droite",
+    "IGUI_VehiclePartKV_SpareTire": "Roue de secours"
 }

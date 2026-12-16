@@ -49,5 +49,6 @@
     "IGUI_KV_RampsRolling": "先把车停下。",
     "IGUI_KV_RampsTooFar": "靠近拖车尾部。",
     "IGUI_VehiclePartKV_RampLeft": "左爬梯",
-    "IGUI_VehiclePartKV_RampRight": "右爬梯"
+    "IGUI_VehiclePartKV_RampRight": "右爬梯",
+    "IGUI_VehiclePartKV_SpareTire": "备胎"
 }

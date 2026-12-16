@@ -397,6 +397,11 @@ module Base
         {
             xywh = -1.65 -3.88 0.70 0.90,
         }
+        /* 0.6.1 : la roue de secours, debout au flanc droit, derrière la porte (centre z 0,55) */
+        area KV_SpareTire
+        {
+            xywh = -1.65 0.55 0.70 0.80,
+        }
 
         template = PassengerSeat2,
         passenger FrontLeft
@@ -540,6 +545,69 @@ module Base
         /* nos modèles de roue ; même id que vanilla (InflatedTirePlusWheel) : caché quand le pneu est crevé ou
            démonté (Vehicles.lua) ; une pièce ou un modèle de même id est repris et complété, pas doublé
            (VehicleScript.LoadPart, LoadModel) */
+        /* 0.6.1 (choix du joueur du 16/12/2026) : la roue de secours du flanc droit, démontable (clé en croix, sans cric,
+           Mécanique 1 ; 400 comme un pneu du jeu). Son id ne commence pas par « Tire » : le bloc « part Tire* » du gabarit
+           Tire lui donnerait Init.Tire et les complete des pneus, qui demandent une roue (indice -1 ici). Pas de update
+           ni de checkOperate : ils lisent la roue. Le modèle est la roue du tracteur (statique, vehiclewheel) : dessiné
+           à son offset sur une pièce sans roue, caché quand la pièce n'a plus d'objet (banc du 16/12/2026). Un tracteur
+           posé avant la 0.6.1 reçoit la roue une seule fois (init, shared/KnoxVisitor/KV_ConvoySpare.lua, marque
+           KV_spare dans le ModData du tracteur). */
+        part KV_SpareTire
+        {
+            category = tire,
+            area = KV_SpareTire,
+            mechanicArea = Right,
+            itemType = Base.OldTire;Base.NormalTire;Base.ModernTire,
+            durability = 2,
+            container
+            {
+                test = Vehicles.ContainerAccess.Tire,
+                contentType = Air,
+            }
+            table install
+            {
+                items
+                {
+                    1
+                    {
+                        tags = base:lugwrench,
+                        count = 1,
+                        keep = true,
+                        equip = primary,
+                    }
+                }
+                time = 400,
+                skills = Mechanics:1,
+                test = Vehicles.InstallTest.Default,
+            }
+            table uninstall
+            {
+                items
+                {
+                    1
+                    {
+                        tags = base:lugwrench,
+                        count = 1,
+                        keep = true,
+                        equip = primary,
+                    }
+                }
+                time = 400,
+                skills = Mechanics:1,
+                test = Vehicles.UninstallTest.Default,
+            }
+            lua
+            {
+                create = Vehicles.Create.Tire,
+                init = KnoxVisitor.ConvoySpare.init,
+            }
+            model Default
+            {
+                file = KV_ArmyTractorWheel,
+                offset = -1.02 0.92 0.55,
+                rotate = 0.0 180.0 0.0,
+            }
+        }
         part TireFrontLeft
         {
             model InflatedTirePlusWheel

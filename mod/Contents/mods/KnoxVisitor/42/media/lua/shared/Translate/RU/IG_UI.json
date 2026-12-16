@@ -49,5 +49,6 @@
     "IGUI_KV_RampsRolling": "Сначала остановите колонну.",
     "IGUI_KV_RampsTooFar": "Подойдите к задней части прицепа.",
     "IGUI_VehiclePartKV_RampLeft": "Левая аппарель",
-    "IGUI_VehiclePartKV_RampRight": "Правая аппарель"
+    "IGUI_VehiclePartKV_RampRight": "Правая аппарель",
+    "IGUI_VehiclePartKV_SpareTire": "Запасное колесо"
 }
