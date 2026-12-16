@@ -6,7 +6,7 @@ L'historique des essais, version par version et avec les journaux, est dans le [
 page reprend la liste « Essais en jeu » de l'ancien README et le tableau des bancs d'essai hors jeu, mis à jour pour la
 0.5.6. Le README n'en garde qu'une ligne (section « Multijoueur »).
 
-## Essai du convoi de la 0.6.0 (2026-12-14, en préparation, pas encore publiée)
+## Essai du convoi de la 0.6.0 (2026-12-14 au 16, publiée sur GitHub le 16/12/2026)
 
 Banc multijoueur local de pz-modkit, sans zombies : serveur dédié à deux joueurs, partie hébergée, solo ; aucune
 erreur dans les journaux à la fin. La conduite passe par une sonde (régulateur de vitesse, poussée pour la marche

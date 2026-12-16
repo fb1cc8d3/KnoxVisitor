@@ -1,6 +1,6 @@
 # Le convoi de l'armée qui roule (Knox Visitor 0.2.0, refait en 0.6.0)
 
-> **0.6.0, en préparation (pas encore publiée).** Le convoi est refait : le tracteur est un **M1070** et la remorque une
+> **0.6.0 (publiée sur GitHub le 16/12/2026, pas encore sur le Workshop).** Le convoi est refait : le tracteur est un **M1070** et la remorque une
 > semi-remorque porte-char **M1000**. Le convoi d'aujourd'hui : [Le convoi en jeu](#le-convoi-en-jeu) ; la refonte et
 > ses essais : [La refonte de la 0.6.0](#la-refonte-de-la-060). Les autres sections décrivent le convoi de la 0.2.0 à la
 > 0.5.11 (tracteur « M-994 » et remorque « M-377 », inventés) et sont gardées comme historique : leurs mesures ne
@@ -495,7 +495,7 @@ porte, du plus grand au plus petit**.
 
 ## La refonte de la 0.6.0
 
-*En préparation, pas encore publiée (branche locale du 14/12/2026).* Demande du joueur : un camion et une remorque qui
+*Publiée sur GitHub le 16/12/2026 (commencée le 14/12/2026).* Demande du joueur : un camion et une remorque qui
 ressemblent au vrai porte-char de l'armée américaine. Le travail a été fait par une équipe (designer, mécanicien,
 modélisateur 3D, routier), d'après des photos et les cotes publiques des deux véhicules ; aucun modèle d'un jeu ou d'un
 mod n'est repris. Mesures et plan de départ : [het.md](het.md).
@@ -724,7 +724,7 @@ Essai au banc (16/12/2026, deux convois OTAN et sable) :
 Texte joueur de l'ancienne section « Le convoi de l'armée » du README (0.5.1), avec l'historique des essais ; la
 version courte est dans le README, le fonctionnement dans [technique.md](technique.md#le-convoi-de-larmée).
 
-**Depuis la 0.6.0** (en préparation, pas encore publiée). Au poste d'écoute (site L), à sa place près de la route,
+**Depuis la 0.6.0** (GitHub, 16/12/2026 ; pas encore sur le Workshop). Au poste d'écoute (site L), à sa place près de la route,
 l'avant tourné vers elle, attelés :
 
 - **le tracteur M1070** (« Tracteur de l'armée M1070 ») : le tracteur porte-char de l'armée américaine, en service

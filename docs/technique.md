@@ -372,7 +372,7 @@ moitié B sanglée sur le plateau) reste dans les mondes commencés en 0.1.0 et 
 
 Détails et preuves dans [convoi.md](convoi.md) (et, pour le joueur, [le convoi en jeu](convoi.md#le-convoi-en-jeu)).
 
-**0.6.0 (en préparation, pas encore publiée) : le convoi est refait** en M1070 + M1000, avec les mêmes noms de script
+**0.6.0 (16/12/2026) : le convoi est refait** en M1070 + M1000, avec les mêmes noms de script
 (un monde déjà commencé prend les nouveaux modèles). Ce qui change ici, détaillé dans
 [La refonte de la 0.6.0](convoi.md#la-refonte-de-la-060) :
 - trois peintures (`skin` 0 à 2 : camouflage OTAN, vert armée, sable), tirées par le serveur pour tout le convoi

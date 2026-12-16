@@ -2,7 +2,9 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
-## 0.6.0 — en préparation, pas publiée (le convoi refait : un vrai M1070 et sa semi-remorque M1000)
+## 0.6.0 — 16/12/2026 (le convoi refait : un vrai M1070 et sa semi-remorque M1000)
+
+Publiée sur GitHub le 16/12/2026 ; pas encore envoyée sur le Workshop, qui reste en 0.5.12.
 
 L'ancien convoi (« M-994 » et « M-377 ») était inventé. Il est remplacé par le tracteur porte-char de l'armée
 américaine en 1993, l'Oshkosh **M1070**, attelé à sa semi-remorque porte-char **M1000**. Les deux sont modelés d'après
