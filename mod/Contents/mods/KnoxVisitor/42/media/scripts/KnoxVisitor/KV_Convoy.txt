@@ -207,6 +207,19 @@ module Base
         scale = 1.0,
     }
 
+    /* 0.6.1 (16/12/2026) : le générateur rouge du plateau de la M1000, modèle statique de la pièce cachée
+       KV_CargoGenerator (dev/blender/m1000.py, generateur : 216 triangles, fait de zéro). Shader des roues : il ne lit
+       que la texture 0 ; ses îles gardent les couleurs de la livrée 0 dans les trois planches de la remorque (comme
+       les roues et la cheminée du M1070), deux couches d'uv égales (règle 8 de dev/check_vehicles.py). Origine du
+       FBX : le milieu du pied du générateur. */
+    model KV_ConvoyGenerator
+    {
+        mesh = vehicles/KV_ConvoyGenerator,
+        texture = Vehicles/KV_ArmyLowboyTrailer,
+        shader = vehiclewheel,
+        scale = 1.0,
+    }
+
     /* ---------- le tracteur M1070A0 ---------- */
     vehicle KV_ArmyTractor
     {
@@ -1158,7 +1171,10 @@ module Base
            Le vrai générateur reste un objet du coffre TrailerTrunk ; cette pièce cachée porte seulement le modèle
            (objet KnoxVisitor.ConvoyCargoView posé à la création ou au chargement, comme les essieux), et chaque jeu le
            montre ou le cache d'après le coffre (client/KnoxVisitor/KV_ConvoyCargoView.lua). Sur le plateau (dessus
-           y 1,10), au milieu, entre les caisses et les rampes (z -6,85). */
+           y 1,10), au milieu, entre les caisses et les rampes : offset = milieu du pied du générateur (m1000.GEN),
+           z -6,90, à mi-chemin entre le dos des caisses (z -6,15) et l'avant des rampes relevées (z -7,65), 0,51 de
+           vide de chaque côté ; les rampes (x 0,90 à 1,52) ne passent jamais devant lui, relevées, baissées ou entre
+           les deux (m1000.controle_generateur). Repère du modèle du véhicule, comme la roue de secours du tracteur. */
         part KV_CargoGenerator
         {
             category = nodisplay,
@@ -1171,8 +1187,8 @@ module Base
             }
             model Default
             {
-                file = KV_ArmyLowboyTrailerWheel,
-                offset = 0.0 1.50 -6.85,
+                file = KV_ConvoyGenerator,
+                offset = 0.0 1.10 -6.90,
                 rotate = 0.0 0.0 0.0,
             }
         }

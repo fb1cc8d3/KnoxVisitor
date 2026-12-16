@@ -54,6 +54,8 @@ export FBX (réglages du calibrage : calibrage.py, docs/convoi.md), fichier .ble
 Écrit (media = mod/Contents/mods/KnoxVisitor/42/media) :
   media/models_X/vehicles/KV_ArmyTractor.fbx, KV_ArmyTractorWheel.fbx, KV_ArmyTractorAxle.fbx,
                           KV_ArmyTractorMidAxle.fbx et KV_ArmyLowboyTrailerLastAxle.fbx (animés, 14/12/2026),
+                          KV_ArmyTractorMuffler.fbx (statique, P3, 16/12/2026), KV_ConvoyGenerator.fbx (statique,
+                          0.6.1 : le générateur du plateau de la remorque),
                           KV_ArmyLowboyTrailer.fbx (avec la moitié B et, 14/12/2026, le chargement :
                           convoi_chargement.py), KV_ArmyLowboyTrailerWheel.fbx, ...Axle.fbx
   media/textures/Vehicles/KV_ArmyTractor.png (512 x 512), _mask.png, _lights.png,
@@ -95,6 +97,35 @@ export FBX (réglages du calibrage : calibrage.py, docs/convoi.md), fichier .ble
               rampes_anim.fermeture), contrôlées à l'écriture et relues (controle_rampe, relire_rampe). La caisse
               garde le tube de charnière, la barre de feux et les planches rayées. --rampes-fixes : les rampes
               restent dans la caisse, comme en 0.6.0 (plan B). m1000.RAMP_X : 1,210 (longeron 5 mm en deçà du flanc).
+    blender -b --factory-startup -P dev/blender/convoi.py -- remorque --livrees=otan,vert,sable --finition=B \
+              --sortie=<dossier> --cache=<dossier>
+16/12/2026, chantier P3 (pièces qui se démontent, m1070.P3) : la roue de secours du flanc droit n'est plus dans la
+              caisse : c'est le modèle KV_ArmyTractorWheel posé par la pièce KV_SpareTire (offset m1070.SECOURS, rotate
+              0) ; la caisse garde le support C du designer (poteau, berceau, joues peints ; plateau de moyeu en acier
+              nu et tête rouillée, zone calme de la couche d'uv 1), contrôlé (controle_secours : la roue du jeu à la
+              place de l'ancienne, plateau, tête et poteau cachés par la roue montée, rien derrière m1070.Z_BLOC). Le
+              haut de l'échappement (écran noir, tuyau jusqu'à Y_EXHAUST : faces « kv_piece ») est cuit avec la caisse
+              (écarté pendant l'occlusion : ecarter_portes), puis séparé avant le masque en un modèle statique au shader
+              vehiclewheel, KV_ArmyTractorMuffler.fbx (pièce Muffler, offset m1070.CHEMINEE), deux couches d'uv
+              identiques, contrôlé à l'écriture (controle_piece_statique : uv, sommets, matières FIXES) ; ses îles
+              sont recopiées de la livrée 0 dans les autres (wheel_islands). La caisse garde un tronçon du tuyau.
+              Écrit dans le mod (sans --sortie), le contrôle final de KV_Convoy.txt (convoi_mesures.controle) exige
+              aussi les blocs P3 : modèle KV_ArmyTractorMuffler, pièces KV_SpareTire et Muffler à ces offsets, rotate 0.
+              --pieces-fixes : la caisse d'avant (plan B ; un KV_ArmyTractorMuffler.fbx d'un build précédent est retiré).
+    blender -b --factory-startup -P dev/blender/convoi.py -- tracteur --livrees=otan,vert,sable --finition=B \
+              --sortie=<dossier> --cache=<dossier>
+16/12/2026, 0.6.1, le générateur rouge du plateau de la M1000 (m1000.generateur, choix du joueur : idée 9 B1 du
+              designer) : même recette que la cheminée. Ses faces (« kv_piece » 1 de la remorque) sont cuites avec la
+              caisse (îles au poids UV_GEN, écartées dans toutes les passes, PIECES_ECARTEES_PARTOUT : posé sur le
+              plateau, il y laissait son empreinte sombre), séparées avant le masque en un modèle
+              statique au shader vehiclewheel, KV_ConvoyGenerator.fbx (pièce cachée KV_CargoGenerator, offset
+              m1000.GEN, rotate 0), deux couches d'uv identiques, contrôlé à l'écriture (controle_piece_statique) ; ses
+              îles sont recopiées de la livrée 0 dans les autres (wheel_islands). Sa place est contrôlée à la
+              construction (m1000.controle_generateur : chargement, rampes relevées, baissées et entre les deux,
+              arrière). L'atlas de la remorque change : toutes ses planches et tous ses FBX ressortent ensemble.
+              Écrit dans le mod (sans --sortie), le contrôle final de KV_Convoy.txt exige aussi le modèle
+              KV_ConvoyGenerator et la pièce KV_CargoGenerator à cet offset (convoi_mesures.controle, gen).
+              --sans-generateur : la remorque d'avant (un KV_ConvoyGenerator.fbx d'un build précédent est retiré).
     blender -b --factory-startup -P dev/blender/convoi.py -- remorque --livrees=otan,vert,sable --finition=B \
               --sortie=<dossier> --cache=<dossier>
 0.4.0 : les FBX des roues et des essieux (shader vehiclewheel) ont deux couches d'uv identiques, sinon le jeu lit les
@@ -181,6 +212,48 @@ IMAGES_PORTE = 15                  # 0,5 s à 30 i/s, comme les portières du je
 RAMPES_ANIM = {1: ("KV_ArmyLowboyTrailerRampLeft", "RampLeft", "KV_RampLeft_closing"),
                2: ("KV_ArmyLowboyTrailerRampRight", "RampRight", "KV_RampRight_closing")}
 IMAGES_RAMPE = 45                  # 1,5 s à 30 i/s (rampes_anim.IMAGES_JEU)
+# 16/12/2026, chantier P3 (m1070.P3) : pièces dont le modèle est statique, au shader vehiclewheel (comme les roues ;
+# banc du 16/12/2026 : dessiné à l'offset de la pièce, absent sans objet). kv_piece -> (fichier et modèle, pièce du
+# jeu). Faces cuites avec la caisse (mêmes uv de l'atlas), séparées avant le masque, recentrées sur m1070.CHEMINEE (l'offset
+# de la pièce), deux couches d'uv identiques (vehiclewheel lit la 2e) ; leurs îles recopiées de la livrée 0 dans les
+# autres (wheel_islands) : le modèle lit toujours la texture 0. La roue de secours n'a pas de FBX : c'est
+# KV_ArmyTractorWheel posé par la pièce KV_SpareTire en m1070.SECOURS.
+PIECES_STAT = {1: ("KV_ArmyTractorMuffler", "Muffler")}
+# 0.6.1 (16/12/2026) : la même recette pour la remorque : le générateur rouge du plateau (m1000.generateur), modèle
+# statique de la pièce cachée KV_CargoGenerator, posé en m1000.GEN, ses îles recopiées de la livrée 0 de même
+PIECES_STAT_REMORQUE = {1: ("KV_ConvoyGenerator", "KV_CargoGenerator")}
+ECART_PIECES = Vector((-30.0, 0.0, 0.0))  # cheminée écartée pendant la cuisson de l'occlusion (pas d'ombre restée)
+# 0.6.1 (17/12/2026) : véhicules dont les pièces statiques sont écartées dans TOUTES les passes (couleur, arêtes,
+# position, couleur des livrées…), pas seulement l'occlusion. Le générateur pose ses patins et sa plaque sur le
+# plateau, plus près que l'extrusion de la cuisson (3,5 cm) : cuit en place, les rayons du plateau touchaient son pied
+# et le plateau gardait son empreinte sombre une fois le générateur pris (vue « plateau2_O » sans lui). Le tracteur
+# garde la règle de P3 : sa cheminée ne touche pas la cabine (rendu « sans cheminée » propre), ses sorties ne
+# changent pas.
+PIECES_ECARTEES_PARTOUT = ("remorque",)
+# matières permises dans un modèle au shader vehiclewheel (idée 6 du designer) : celles que convoi_livrees ne repeint
+# pas ; une matière peinte y garderait la teinte de la livrée 0 sur un camion vert ou sable. 0.6.1 : plus celles du
+# générateur (m1000.MATIERES_GEN), à teintes fixes
+FIXES = ("acier", "acier2", "noir", "chaine", "jante", "pneu", "trou",
+         "gen_rouge", "gen_cadre", "gen_moteur", "gen_panneau", "gen_pot")
+# 0.6.1 : poids des îles d'uv du générateur (convoi_commun.unwrap, weights) : un peu plus de texels que la caisse (1),
+# pour ses petites pièces (panneau, lanceur) ; mesuré à la construction (infos.json, remorque.generateur)
+UV_GEN = 1.25
+
+
+def pieces_stat(key):
+    """Pièces statiques d'un véhicule : {k : (fichier et modèle, pièce du jeu)} (P3 : la cheminée du tracteur ; 0.6.1 :
+    le générateur de la remorque)."""
+    return PIECES_STAT if key == "tracteur" else PIECES_STAT_REMORQUE
+
+
+def piece_offset(key):
+    """Offset (repère du script) des pièces statiques d'un véhicule : celui de leur pièce dans KV_Convoy.txt, où le
+    FBX a son origine (m1070.CHEMINEE ; m1000.GEN)."""
+    if key == "tracteur":
+        import m1070
+        return m1070.CHEMINEE
+    import m1000
+    return m1000.GEN
 
 
 def essieu_anime(key):
@@ -200,6 +273,20 @@ def portes_actives(key):
         return False
     import m1070
     return bool(m1070.PORTES)
+
+
+def pieces_actives(key):
+    """P3 : le M1070 a-t-il sa roue de secours et sa cheminée en pièces (m1070.P3 ; --pieces-fixes : non) ? 0.6.1 : la
+    M1000 a-t-elle le générateur du plateau (m1000.GENERATEUR ; --sans-generateur : non) ?"""
+    if key == "remorque":
+        if not RE.M1000:
+            return False
+        import m1000
+        return bool(m1000.GENERATEUR)
+    if key != "tracteur" or not TR.STYLE.startswith("M1070"):
+        return False
+    import m1070
+    return bool(m1070.P3)
 
 
 def rampes_actives(key):
@@ -231,31 +318,41 @@ def angle_porte(k):
     return -m1070.OUVERTURE if k == 1 else m1070.OUVERTURE
 
 
-def ecarter_portes(objs):
+def ecarter_portes(objs, portes=True):
     """P1 : ouvre les portes (faces « kv_porte ») des objets autour de leur charnière, à leur angle d'ouverture ; rend
     les sommets d'avant (refermer_portes). Sert à la cuisson de l'occlusion : portes fermées, l'encadrement, à 5 mm
-    du caisson, sortait noir."""
+    du caisson, sortait noir. P3 (16/12/2026) : écarte aussi les pièces statiques (faces « kv_piece » : la cheminée)
+    de ECART_PIECES : leur ombre ne reste pas peinte sur la caisse quand on les démonte. 0.6.1 : portes=False n'écarte
+    que les pièces (passes autres que l'occlusion, PIECES_ECARTEES_PARTOUT : les portes y restent fermées)."""
     sauve = []
     for ob in objs:
         me = ob.data
-        att = me.attributes.get("kv_porte")
-        if att is None:
+        att = me.attributes.get("kv_porte") if portes else None
+        attp = me.attributes.get("kv_piece")
+        if att is None and attp is None:
             continue
         co = np.empty(len(me.vertices) * 3)
         me.vertices.foreach_get("co", co)
         co = co.reshape(-1, 3)
         sauve.append((ob, co.copy()))
-        vals = np.empty(len(me.polygons), np.int32)
-        att.data.foreach_get("value", vals)
         new = co.copy()
-        for k in (1, 2):
-            idx = sorted({v for p in me.polygons if vals[p.index] == k for v in p.vertices})
-            if not idx:
-                continue
-            h = np.array(charniere_blender(k))
-            a = math.radians(angle_porte(k))
-            R = np.array([[math.cos(a), -math.sin(a), 0.0], [math.sin(a), math.cos(a), 0.0], [0.0, 0.0, 1.0]])
-            new[idx] = (co[idx] - h) @ R.T + h
+        if att is not None:
+            vals = np.empty(len(me.polygons), np.int32)
+            att.data.foreach_get("value", vals)
+            for k in (1, 2):
+                idx = sorted({v for p in me.polygons if vals[p.index] == k for v in p.vertices})
+                if not idx:
+                    continue
+                h = np.array(charniere_blender(k))
+                a = math.radians(angle_porte(k))
+                R = np.array([[math.cos(a), -math.sin(a), 0.0], [math.sin(a), math.cos(a), 0.0], [0.0, 0.0, 1.0]])
+                new[idx] = (co[idx] - h) @ R.T + h
+        if attp is not None:
+            vp = np.empty(len(me.polygons), np.int32)
+            attp.data.foreach_get("value", vp)
+            idx = sorted({v for p in me.polygons if vp[p.index] != 0 for v in p.vertices})
+            if idx:
+                new[idx] = co[idx] + np.array(ECART_PIECES)
         me.vertices.foreach_set("co", new.ravel())
         me.update()
     return sauve
@@ -673,7 +770,14 @@ def bake_vehicle(key, low, high, extra_occluders, opts, livrees=(), ztamb=None):
         sel = srcs + ([high["decals"]] if use_decals else [])
         # P1 : l'occlusion avec les portes ouvertes (le reste, couleur comprise, porte fermée : le camouflage continue
         # de la porte à la cabine)
-        ouvertes = ecarter_portes([target, high["body"]]) if ptype == "AO" and portes_actives(key) else None
+        # P3 : la cheminée écartée de même (ecarter_portes) ; 0.6.1 : le générateur de la remorque dans toutes les
+        # passes (PIECES_ECARTEES_PARTOUT : il touche le plateau)
+        if ptype == "AO" and (portes_actives(key) or pieces_actives(key)):
+            ouvertes = ecarter_portes([target, high["body"]])
+        elif key in PIECES_ECARTEES_PARTOUT and pieces_actives(key):
+            ouvertes = ecarter_portes([target, high["body"]], portes=False)
+        else:
+            ouvertes = None
         passes[pname] = C.bake(target, sel, ptype, img, samples)
         if ouvertes:
             refermer_portes(ouvertes)
@@ -684,7 +788,11 @@ def bake_vehicle(key, low, high, extra_occluders, opts, livrees=(), ztamb=None):
         peinture(key, lv)                      # teintes de la livrée : les matières relisent C.CATS
         C.set_pass(srcs + [high["decals"]], "albedo")
         img = C.new_float_image("passe_albedo_" + lv, BAKE, BAKE)
+        ecart = ecarter_portes([target, high["body"]], portes=False) if (
+            key in PIECES_ECARTEES_PARTOUT and pieces_actives(key)) else None      # 0.6.1 : le générateur
         passes["albedo_" + lv] = C.bake(target, srcs + [high["decals"]], "EMIT", img, 8)
+        if ecart:
+            refermer_portes(ecart)
         print("  %s : couleur de la livrée %s cuite (%.0f s)" % (key, lv, time.time() - t0))
     if livrees:
         peinture(key)
@@ -822,7 +930,8 @@ def assombrir_tambours(c, P):
 def wheel_islands(low, T, pad=3):
     """14/12/2026 : masque (T x T, ligne 0 = bas) des îles d'uv de la roue et de l'essieu, élargies de pad px (la marge
     cuite autour) : les modèles de roue lisent toujours la texture 0 (le jeu ne change de skin que la caisse) ; ces
-    pixels sont recopiés de la livrée 0 dans les autres."""
+    pixels sont recopiés de la livrée 0 dans les autres. P3 (16/12/2026) : plus les îles des pièces statiques de la
+    caisse (faces « kv_piece » : la cheminée, modèle au shader vehiclewheel, texture 0 de même)."""
     tris = []
     for part in ("wheel", "axle"):
         me = low[part].data
@@ -830,7 +939,26 @@ def wheel_islands(low, T, pad=3):
         for p in me.polygons:
             L = [tuple(uv[i].uv) for i in p.loop_indices]
             tris += [(L[0], L[k], L[k + 1]) for k in range(1, len(L) - 1)]
+    tris += tris_piece(low["body"])
     return C.dilate(C.raster_uv(tris, T, T), pad)
+
+
+def tris_piece(ob, k=None):
+    """P3 : triangles uv (couche active) des faces « kv_piece » d'un objet (k : celles de la pièce k ; sinon toutes)."""
+    me = ob.data
+    att = me.attributes.get("kv_piece")
+    if att is None:
+        return []
+    vals = np.empty(len(me.polygons), np.int32)
+    att.data.foreach_get("value", vals)
+    uv = me.uv_layers.active.data
+    tris = []
+    for p in me.polygons:
+        if vals[p.index] == 0 or (k is not None and vals[p.index] != k):
+            continue
+        L = [tuple(uv[i].uv) for i in p.loop_indices]
+        tris += [(L[0], L[j], L[j + 1]) for j in range(1, len(L) - 1)]
+    return tris
 
 
 def export_essieu_anime(key, src, path):
@@ -1022,7 +1150,7 @@ def separer_faces(body, col, attr, anim):
     sommets, mêmes uv, mêmes matières (donc mêmes zones du masque)."""
     import bmesh
     out = {}
-    for k in (1, 2):
+    for k in sorted(anim):                    # 1 et 2 (portes, rampes) ; 1 (P3 : la cheminée)
         me = body.data.copy()
         bm = bmesh.new(); bm.from_mesh(me)
         lay = bm.faces.layers.int.get(attr)
@@ -1049,6 +1177,189 @@ def separer_rampes(body, col):
     """0.6.1 : sépare les rampes de la caisse cuite (faces « kv_rampe » : 1 gauche, 2 droite) ; rend {k: objet}. Le
     tube de charnière, la barre de feux et les planches rayées ne portent pas « rampe » : ils restent dans la caisse."""
     return separer_faces(body, col, "kv_rampe", RAMPES_ANIM)
+
+
+def separer_pieces(body, col, key="tracteur"):
+    """P3 : sépare de la caisse cuite les pièces statiques (faces « kv_piece » : 1 la cheminée ; 0.6.1, remorque : 1 le
+    générateur) ; rend {k: objet}. Le tronçon de l'échappement ne porte pas « piece » : il reste dans la caisse."""
+    return separer_faces(body, col, "kv_piece", pieces_stat(key))
+
+
+def _fbx_couches_uv(path):
+    """Couches d'uv de chaque géométrie d'un FBX binaire (lecteur de Blender) : [[[(u, v) par coin], ...], ...]."""
+    from io_scene_fbx import parse_fbx
+    root, _ = parse_fbx.parse(path)
+    out = []
+    for e in root.elems:
+        if e.id != b"Objects":
+            continue
+        for o in e.elems:
+            if o.id != b"Geometry":
+                continue
+            couches = []
+            for x in o.elems:
+                if x.id != b"LayerElementUV":
+                    continue
+                f = {y.id: y.props[0] for y in x.elems if y.props}
+                uv, idx = f.get(b"UV", ()), f.get(b"UVIndex")
+                ids = idx if idx is not None else range(len(uv) // 2)
+                couches.append([(uv[2 * i], uv[2 * i + 1]) for i in ids])
+            out.append(couches)
+    return out
+
+
+def export_piece_statique(k, ob, path, base, key="tracteur"):
+    """P3 : FBX statique de la pièce k (PIECES_STAT : la cheminée ; 0.6.1, remorque : PIECES_STAT_REMORQUE, le
+    générateur) : son maillage (cuit, séparé de la caisse), recentré sur l'offset de la pièce (piece_offset :
+    m1070.CHEMINEE, m1000.GEN ; repère du script), une matière, deux couches d'uv identiques (convoi_commun.export_fbx,
+    uv_sets=2 : shader vehiclewheel, comme les roues). Contrôlé (controle_piece_statique) ; arrête la cuisson s'il
+    manque quelque chose. Après l'export, l'objet reste dans le .blend, posé à sa place."""
+    name, part = pieces_stat(key)[k]
+    off = piece_offset(key)
+    me = ob.data
+    cats = sorted({str(me.materials[p.material_index].get("cat")) for p in me.polygons
+                   if p.material_index < len(me.materials)})
+    h = np.array(C.to_mesh(off))
+    co = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3) - h
+    me.vertices.foreach_set("co", co.ravel())
+    me.update()
+    ob.name = me.name = name
+    ob.location = (0.0, 0.0, 0.0)
+    C.export_fbx(ob, path, base, uv_sets=2)
+    ob.location = Vector(h)
+    out = controle_piece_statique(path, cats, co)
+    out.update(piece=part, offset_script=list(off), rotate=[0.0, 0.0, 0.0])
+    print("  %s : %s.fbx (pièce %s) : %d triangles, %d couches d'uv (la 2e = la 1re : %s), matières %s ; "
+          "boîte du fichier %s" % (key, name, part, out["triangles"], out["couches_uv"], out["uv_identiques"],
+                                   ", ".join(cats), out["boite_fichier"]))
+    if out["ecarts"]:
+        sys.exit("convoi.py : %s.fbx ne va pas : %s" % (name, "; ".join(out["ecarts"])))
+    return out
+
+
+def controle_piece_statique(path, cats, attendu):
+    """P3 : relit le FBX statique d'une pièce : une géométrie, des triangles, deux couches d'uv égales et dans [0, 1]
+    (vehiclewheel lit la 2e), les sommets attendus (repère de Blender, recentrés) dans le repère du fichier
+    (x, z, -y de Blender : export axis_forward -Z, axis_up Y), aucun os ni animation ; les matières dans FIXES."""
+    F = _fbx_lire(path)
+    ecarts = []
+    if len(F["geo"]) != 1:
+        ecarts.append("%d géométries (attendu 1)" % len(F["geo"]))
+    v, ntri, nuv = F["geo"][0]
+    if F["objets"].get(("Model", "LimbNode")) or F["courbes"]:
+        ecarts.append("os ou animation dans un modèle statique")
+    couches = _fbx_couches_uv(path)[0]
+    egales = len(couches) == 2 and all(abs(a[0] - b[0]) < 1e-7 and abs(a[1] - b[1]) < 1e-7
+                                       for a, b in zip(couches[0], couches[1]))
+    if len(couches) != 2 or not egales:
+        ecarts.append("%d couches d'uv, la 2e égale à la 1re : %s (vehiclewheel lit la 2e)" % (len(couches), egales))
+    hors = sum(1 for c in couches for u, w in c if not (0.0 <= u <= 1.0 and 0.0 <= w <= 1.0))
+    if hors:
+        ecarts.append("%d coins d'uv hors de [0, 1]" % hors)
+    att = np.stack([attendu[:, 0], attendu[:, 2], -attendu[:, 1]], axis=1)
+    if len(v) != len(att):
+        ecarts.append("%d sommets dans le fichier, %d attendus" % (len(v), len(att)))
+    else:
+        d = np.abs(np.sort(v, axis=0) - np.sort(att, axis=0)).max()
+        if d > 1e-4:
+            ecarts.append("sommets décalés de %.4f (repère du fichier)" % d)
+    mauvaises = [c for c in cats if c not in FIXES]
+    if mauvaises:
+        ecarts.append("matières repeintes par la livrée dans un modèle vehiclewheel : %s" % mauvaises)
+    return {"fichier": os.path.basename(path), "triangles": int(ntri), "couches_uv": len(couches),
+            "uv_identiques": bool(egales), "matieres": cats,
+            "boite_fichier": [[round(float(x), 3) for x in v.min(0)], [round(float(x), 3) for x in v.max(0)]],
+            "version_fbx": F["version"], "ecarts": ecarts}
+
+
+def controle_secours():
+    """P3 : la roue de secours du jeu (KV_ArmyTractorWheel, m1070.roue_secours : posée en m1070.SECOURS, rotate 0)
+    contre celle de la caisse d'avant (m1070.tanks sans P3), et le support C : plateau, tête et poteau cachés par la
+    roue montée (dans le 22-gone de la roue, rayon inscrit, ou dans le berceau) ; berceau et joues en partie dessous
+    (visibles, ils la portent). Pièces P3 (roue, support, cheminée, tronçon) devant m1070.Z_BLOC. Repère du script ;
+    points pris sur les faces (grille de 7 x 7), pas seulement aux sommets. Rend {..., ecarts}."""
+    import m1070
+    x0, y0, z0 = m1070.SECOURS
+    ecarts = []
+
+    def faces(g, pred=lambda P: True):
+        return [f[0] for P in g.parts if pred(P) for f in P["faces"]]
+
+    def boite(fs):
+        p = np.array([q for f in fs for q in f])
+        return p.min(0), p.max(0)
+    garde = m1070.P3
+    try:
+        m1070.P3 = False
+        g_old = C.Geo(False)
+        m1070.tanks(g_old)
+    finally:
+        m1070.P3 = garde
+    old = faces(g_old, lambda P: any(f[1] == "pneu" for f in P["faces"]))
+    g_new = C.Geo(False)
+    m1070.roue_secours(g_new)
+    new = faces(g_new)
+    (a0, a1), (b0, b1) = boite(old), boite(new)
+
+    def rayon(fs):
+        p = np.array([q for f in fs for q in f])
+        return float(np.hypot(p[:, 1] - y0, p[:, 2] - z0).max())
+    roue = {"centre_avant": [round(float(v), 4) for v in (a0 + a1) / 2],
+            "centre_jeu": [round(float(v), 4) for v in (b0 + b1) / 2],
+            "rayon_avant": round(rayon(old), 4), "rayon_jeu": round(rayon(new), 4),
+            "largeur_avant": round(float(a1[0] - a0[0]), 4), "largeur_jeu": round(float(b1[0] - b0[0]), 4),
+            "x_avant": [round(float(a0[0]), 4), round(float(a1[0]), 4)],
+            "x_jeu": [round(float(b0[0]), 4), round(float(b1[0]), 4)],
+            "faces_avant": len(old), "faces_jeu": len(new)}
+    d = np.abs((a0 + a1) / 2 - (b0 + b1) / 2).max()
+    if d > 1e-3 or abs(roue["rayon_avant"] - roue["rayon_jeu"]) > 1e-3:
+        ecarts.append("la roue du jeu n'est pas à la place de l'ancienne (%.4f)" % d)
+    # support : chaque pièce, points pris sur ses faces
+    g_s = C.Geo(False)
+    m1070.support_secours(g_s)
+    noms = ("plateau", "tete", "poteau", "berceau", "joue_avant", "joue_arriere")
+    w = m1070.TW / 2
+    r_in = m1070.R * math.cos(math.pi / 22)
+    br = g_s.parts[3]
+    bmin, bmax = boite(faces(g_s, lambda P: P is br))
+
+    def points(fs, n=7):
+        out = []
+        for f in fs:
+            f = np.array(f)
+            for i in range(n):
+                for j in range(n):
+                    s, t = i / (n - 1), j / (n - 1)
+                    if len(f) == 4:
+                        out.append((1 - s) * (1 - t) * f[0] + s * (1 - t) * f[1] + s * t * f[2] + (1 - s) * t * f[3])
+                    else:
+                        c = f.mean(0)
+                        out.append(c + (f[int(s * (len(f) - 1))] - c) * t)
+        return np.array(out)
+    sup = {}
+    for nom, P in zip(noms, g_s.parts):
+        p = points([f[0] for f in P["faces"]])
+        dans_roue = (np.abs(p[:, 0] - x0) <= w + 1e-6) & (np.hypot(p[:, 1] - y0, p[:, 2] - z0) <= r_in + 1e-6)
+        dans_berceau = np.all((p >= bmin - 1e-6) & (p <= bmax + 1e-6), axis=1) if nom != "berceau" else \
+            np.zeros(len(p), bool)
+        cache = dans_roue | dans_berceau
+        sup[nom] = {"points": int(len(p)), "caches_roue_montee": round(float(cache.mean()), 3)}
+        if nom in ("plateau", "tete", "poteau") and not cache.all():
+            ecarts.append("%s : %d points visibles roue montée" % (nom, int((~cache).sum())))
+    # rien derrière Z_BLOC (le col de la M1000 en virage), rien qui dépasse le flanc de la caisse (HALF)
+    g_c = C.Geo(False)
+    m1070.cheminee(g_c)
+    tout = faces(g_s) + new + faces(g_c)
+    zmin = min(q[2] for f in tout for q in f)
+    xmin = min(q[0] for f in tout for q in f)
+    if zmin <= m1070.Z_BLOC:
+        ecarts.append("pièce P3 derrière Z_BLOC (z %.3f)" % zmin)
+    if xmin < -m1070.HALF:
+        ecarts.append("pièce P3 hors du flanc (x %.3f < -%.3f)" % (xmin, m1070.HALF))
+    return {"roue": roue, "support": sup, "z_min_pieces": round(zmin, 3), "z_bloc": m1070.Z_BLOC,
+            "x_min_pieces": round(xmin, 3), "demi_largeur": m1070.HALF, "ecarts": ecarts}
 
 
 def export_porte(k, ob, path, base):
@@ -1583,6 +1894,49 @@ def make_vehicle(key, opts, info):
                        "triangles": dict(m1070.BILAN, caisse_d_avant=g0.tris(), caisse_sans_portes=sans,
                                          caisse_ajoutes=sans - g0.tris())}
         print("  %s : portes et intérieur %s (%s) : %s" % (key, v, m1070.INTERIEURS[v], I["portes"]["triangles"]))
+    if pieces_actives(key) and key == "remorque":
+        # 0.6.1 : le générateur du plateau (pièce KV_CargoGenerator) : triangles, place contre le chargement, les
+        # rampes (relevées, baissées et entre les deux) et l'arrière (m1000.controle_generateur)
+        import m1000
+        place = m1000.controle_generateur()
+        I["triangles"]["dont_generateur"] = m1000.BILAN_GEN.get("total")
+        I["generateur"] = {"piece": PIECES_STAT_REMORQUE[1][1], "modele": PIECES_STAT_REMORQUE[1][0],
+                           "offset_script": list(m1000.GEN), "rotate": [0.0, 0.0, 0.0], "poids_uv": UV_GEN,
+                           "triangles": dict(m1000.BILAN_GEN), "place": place}
+        print("  %s : générateur %s ; offset %s ; hors tout %s ; chargement %s ; rampes %s ; arrière %s" % (
+            key, m1000.BILAN_GEN, list(m1000.GEN), place["dimensions_hors_tout"],
+            {k: place["chargement"].get(k) for k in ("ecart_min", "dos_du_chargement_z", "vide_en_z")},
+            {k: (v["ecart_min"], v["a_l_angle"], v["vide_en_z_relevees"], v["vide_en_x"])
+             for k, v in place["rampes"].items()},
+            {k: v["ecart_min"] for k, v in place["arriere_fixe"].items()}))
+        if place["ecarts"]:
+            sys.exit("convoi.py : générateur du plateau : %s" % "; ".join(place["ecarts"]))
+    if pieces_actives(key) and key == "tracteur":
+        # P3 : roue de secours (modèle de la pièce KV_SpareTire) et cheminée (pièce Muffler) ; la caisse d'avant pour
+        # les triangles, puis les contrôles (roue à la place de l'ancienne, support caché, Z_BLOC)
+        import m1070
+        bilan = dict(m1070.BILAN_P3)
+        m1070.P3 = False
+        g0 = C.Geo(False)
+        m1070.build_body(g0)
+        m1070.P3 = True
+        g1 = C.Geo(False)
+        m1070.build_body(g1)                   # remplit de nouveau BILAN_P3 (mêmes valeurs)
+        pt = sum(len(f[0]) - 2 for P in g1.parts if P.get("piece") for f in P["faces"])
+        I["p3"] = {"triangles": dict(bilan, caisse_d_avant=g0.tris(), caisse_avec_cheminee=g1.tris(),
+                                     caisse_sans_cheminee=g1.tris() - pt, roue_de_secours_jeu=tris["wheel"]),
+                   "secours": dict(controle_secours(), piece="KV_SpareTire", modele="KV_ArmyTractorWheel",
+                                   offset_script=list(m1070.SECOURS), rotate=[0.0, 0.0, 0.0]),
+                   "cheminee": {"piece": "Muffler", "modele": PIECES_STAT[1][0], "offset_script": list(m1070.CHEMINEE),
+                                "rotate": [0.0, 0.0, 0.0]}}
+        s = I["p3"]["secours"]
+        print("  %s : P3 : triangles %s ; roue du jeu centre %s r %.3f (avant : %s r %.3f) ; support caché roue "
+              "montée %s ; z min %.3f (Z_BLOC %.2f)" % (
+                  key, I["p3"]["triangles"], s["roue"]["centre_jeu"], s["roue"]["rayon_jeu"],
+                  s["roue"]["centre_avant"], s["roue"]["rayon_avant"],
+                  {k: v["caches_roue_montee"] for k, v in s["support"].items()}, s["z_min_pieces"], s["z_bloc"]))
+        if s["ecarts"]:
+            sys.exit("convoi.py : P3, roue de secours : %s" % "; ".join(s["ecarts"]))
     # 0.6.0 (16/12/2026) : moyeux sombres (cachés par les roues montées) et rampes V2 de la M1000
     mod = None
     if key == "tracteur" and TR.STYLE.startswith("M1070"):
@@ -1613,6 +1967,9 @@ def make_vehicle(key, opts, info):
         import convoi_chargement as CH
         # 14/12/2026 : pneus et jantes (jumelées : les jantes du dedans ne se voient pas) un peu moins de texels
         w = dict({m: UV_CHARGEMENT for m in CH.MATIERES}, pneu=0.9, jante=0.8, _dessous=DESSOUS)
+        if pieces_actives(key):
+            import m1000                         # 0.6.1 : les îles du générateur (UV_GEN)
+            w.update({m: UV_GEN for m in m1000.MATIERES_GEN})
         blk = C.unwrap(lows, weights=w, reserve=CARRE)
         I["atlas"] = {"taille": [TEX, TEX], "carre_moitie_B": list(CARRE)}
     else:
@@ -1688,6 +2045,43 @@ def make_vehicle(key, opts, info):
             autres[lv] = cl
         I["livrees"] = {lv: {"nom": LV.LIVREES[lv], "texture": nom_texture(V["name"], lv) + ".png"}
                         for lv in (LIVREE,) + tuple(EN_PLUS)}
+    if pieces_actives(key) and key == "remorque":
+        # 0.6.1 : couleurs du générateur mesurées dans la texture finale de chaque livrée (îles recopiées de la
+        # livrée 0 : écart nul attendu), densité de ses texels
+        import m1000
+        T_ = c.shape[0]
+        zg = C.raster_uv(tris_piece(low["body"]), T_, T_)
+        mesures = {}
+        for lv, img in ((LIVREE or "0", c),) + tuple(autres.items()):
+            m_ = {"ecart_max_avec_livree_0": int(np.abs(img[zg].astype(int) - c[zg].astype(int)).max())}
+            for cat in m1000.MATIERES_GEN:
+                z_ = C.raster_uv(tris_cat(low["body"], (cat,)), T_, T_)
+                m_[cat] = [round(float(v)) for v in img[z_].mean(0)] if z_.any() else None
+            mesures[lv] = m_
+        I["generateur"]["couleurs"] = mesures
+        I["generateur"]["iles_px"] = int(zg.sum())
+        I["generateur"]["densite_px_par_case"] = round(texel_density_mats(low["body"], BAKE // 2,
+                                                                          cats=m1000.MATIERES_GEN), 1)
+        print("  %s : générateur, %d px, %.1f px par case ; couleurs par livrée : %s" % (
+            key, I["generateur"]["iles_px"], I["generateur"]["densite_px_par_case"], mesures))
+        if any(v["ecart_max_avec_livree_0"] for v in mesures.values()):
+            sys.exit("convoi.py : les îles du générateur diffèrent d'une livrée à l'autre")
+    if pieces_actives(key) and key == "tracteur":
+        # P3 : couleurs mesurées dans la texture finale de chaque livrée : îles de la cheminée (recopiées de la
+        # livrée 0 : écart nul attendu), plateau de moyeu en acier nu et tête rouillée (le point clair), support peint
+        T_ = c.shape[0]
+        zch = C.raster_uv(tris_piece(low["body"]), T_, T_)
+        mesures = {}
+        for lv, img in ((LIVREE or "0", c),) + tuple(autres.items()):
+            m_ = {"cheminee_ecart_max_avec_livree_0": int(np.abs(img[zch].astype(int) - c[zch].astype(int)).max())}
+            for cat in ("acier_nu", "rouille", "jambe"):
+                z_ = C.raster_uv(tris_cat(low["body"], (cat,)), T_, T_)
+                m_[cat] = [round(float(v)) for v in img[z_].mean(0)] if z_.any() else None
+            mesures[lv] = m_
+        I["p3"]["couleurs"] = mesures
+        print("  %s : P3, couleurs par livrée : %s" % (key, mesures))
+        if any(v["cheminee_ecart_max_avec_livree_0"] for v in mesures.values()):
+            sys.exit("convoi.py : P3 : les îles de la cheminée diffèrent d'une livrée à l'autre")
     if blk:
         c, nf, nr = C.dark_block(c, blk[low["body"].name]["coins"], sup)
         I["bloc_bequilles"]["fond_sombre_px"] = [nf, nr]
@@ -1715,6 +2109,9 @@ def make_vehicle(key, opts, info):
         C.select_only([body, hbo], active=body)
         bpy.ops.object.join()
         body = bpy.context.view_layer.objects.active
+    # P3 : la cheminée quitte la caisse cuite avant le masque : ses îles restent au fond du masque, comme celles des
+    # roues (vehiclewheel.frag ne lit que la texture) ; exportée à part, plus bas
+    pieces = separer_pieces(body, coll("jeu"), key) if pieces_actives(key) else {}     # 0.6.1 : le générateur aussi
     if UV1:
         # P2 (16/12/2026, banc) : zones du masque des panneaux peints (ailes, capot, coffre), sinon le jeu n'y met ni
         # sang ni bosses (noir = « Roof ») ; avant la séparation des portes (le côté gauche se vérifie sur door_L)
@@ -1778,10 +2175,35 @@ def make_vehicle(key, opts, info):
         for nm, _, _ in RAMPES_ANIM.values():   # plan B (--rampes-fixes) : les rampes sont dans la caisse, pas de pièce
             if os.path.exists(os.path.join(MODELS, nm + ".fbx")):
                 os.remove(os.path.join(MODELS, nm + ".fbx"))
+    if pieces and key == "remorque":
+        # 0.6.1 : le générateur, FBX statique contrôlé (export_piece_statique, comme la cheminée du tracteur)
+        I["generateur"]["fbx"] = {}
+        for k, ob in pieces.items():
+            pname = PIECES_STAT_REMORQUE[k][0]
+            out = export_piece_statique(k, ob, os.path.join(MODELS, pname + ".fbx"), base, key)
+            exp[pname] = out["triangles"]
+            I["generateur"]["fbx"][pname] = out
+    elif pieces:
+        # P3 : la cheminée, FBX statique contrôlé (export_piece_statique)
+        I["p3"]["cheminee"]["fbx"] = {}
+        for k, ob in pieces.items():
+            pname = PIECES_STAT[k][0]
+            out = export_piece_statique(k, ob, os.path.join(MODELS, pname + ".fbx"), base)
+            exp[pname] = out["triangles"]
+            I["p3"]["cheminee"]["fbx"][pname] = out
+        I["p3"]["triangles_exportes"] = {"caisse": exp[base], "cheminee": exp[PIECES_STAT[1][0]],
+                                         "roue_de_secours": exp[base + "Wheel"]}
+    elif key in ("tracteur", "remorque"):
+        # plan B (--pieces-fixes : tout est dans la caisse du tracteur ; --sans-generateur : la remorque sans le
+        # générateur) : pas de pièce, un FBX d'un build précédent est retiré
+        for nm, _ in pieces_stat(key).values():
+            if os.path.exists(os.path.join(MODELS, nm + ".fbx")):
+                os.remove(os.path.join(MODELS, nm + ".fbx"))
     I["triangles_exportes"] = exp
     # .blend : modèles du jeu avec leur texture, modèles détaillés
     vm = viewer_material(base, os.path.join(TEXTURES, base + ".png"))
-    for ob in (body, low["wheel"], low["axle"]) + tuple(portes.values()) + tuple(rampes.values()):
+    for ob in (body, low["wheel"], low["axle"]) + tuple(portes.values()) + tuple(rampes.values()) + \
+            tuple(pieces.values()):
         ob.data.materials.clear(); ob.data.materials.append(vm)
     C.set_pass([high["body"], high["wheel"], high["axle"], high["decals"]], "albedo")
     # aperçu : une copie liée de la roue ou de l'essieu à chaque roue physique (le jeu fait pareil)
@@ -1790,6 +2212,11 @@ def make_vehicle(key, opts, info):
         src = low[model]
         o = bpy.data.objects.new("%s_roue_%d" % (key, i), src.data)
         o.location = pos
+        ap.objects.link(o)
+    if pieces_actives(key) and key == "tracteur":
+        import m1070                           # P3 : la roue de secours, posée par sa pièce (rotate 0)
+        o = bpy.data.objects.new("%s_roue_de_secours" % key, low["wheel"].data)
+        o.location = Vector(C.to_mesh(m1070.SECOURS))
         ap.objects.link(o)
     bpy.context.scene.render.engine = "CYCLES"
     for img in [i for i in bpy.data.images if i.name.startswith("passe_")]:
@@ -1836,6 +2263,15 @@ def main():
         # 0.6.1, plan B : les rampes de la M1000 restent dans la caisse, relevées, comme en 0.6.0 (pas de pièce)
         import m1000
         m1000.RAMPES = False
+    if style.startswith("M1070"):
+        # 16/12/2026, P3 : matières du support de la roue de secours (acier nu, rouille), arêtes fines ; --pieces-fixes
+        # (plan B) : roue de secours et échappement entiers dans la caisse, comme en 0.6.1 (ni cheminée ni support)
+        import m1070
+        CATS0.update(m1070.CATS_P3)
+        C.CATS.update(m1070.CATS_P3)
+        C.EDGE_R.update(m1070.EDGE_P3)
+        if "--pieces-fixes" in opts:
+            m1070.P3 = False
     # 15/12/2026 : le joueur a choisi C « En mission » : c'est la version par défaut du M1070 ; --portes=non refait
     # la cabine fermée d'avant
     portes = opt(opts, "--portes", "C" if style.startswith("M1070") else None)
@@ -1860,6 +2296,13 @@ def main():
         ch = opt(opts, "--chargement", "A")
         m1000.configure(m10, "--travers" in opts, None if ch == "non" else ch)
         _R.M1000 = m10   # 0.5.0 : version B « Peinture d'époque », choisie par le joueur le 03/12/2026
+        # 0.6.1 : matières du générateur du plateau (teintes fixes), arêtes fines ; --sans-generateur : la remorque
+        # sans lui (ni pièce ni FBX), comme avant
+        CATS0.update(m1000.CATS_GEN)
+        C.CATS.update(m1000.CATS_GEN)
+        C.EDGE_R.update(m1000.EDGE_GEN)
+        if "--sans-generateur" in opts:
+            m1000.GENERATEUR = False
     seule = cmds == ["remorque"]        # --peinture : celle de la remorque quand on ne fait qu'elle
     PEINT["tracteur"] = None if seule else opt(opts, "--peinture")
     # 0.5.0 : « Tout en OTAN », choisie par le joueur le 04/12/2026 ; « actuel » refait la remorque de la 0.4.0
@@ -1913,7 +2356,8 @@ def main():
     if "tout" in cmds or "rendus" in cmds:
         import rendus
         rendus.main(opts)
-    ok = CM.controle()
+    # P3 : les blocs des pièces KV_SpareTire et Muffler ; 0.6.1 : ceux du générateur (KV_ConvoyGenerator)
+    ok = CM.controle(p3=pieces_actives("tracteur"), gen=pieces_actives("remorque"))
     if not ok:
         sys.exit(1)
 

@@ -202,8 +202,10 @@ def controle_sources(quiet=False):
     return ok
 
 
-def controle(script=SCRIPT, quiet=False):
-    """KV_Convoy.txt dit-il la même chose que ces mesures (roues, attaches, décalages des essieux, noms) ?"""
+def controle(script=SCRIPT, quiet=False, p3=None, gen=None):
+    """KV_Convoy.txt dit-il la même chose que ces mesures (roues, attaches, décalages des essieux, noms) ?
+    p3 : le tracteur a-t-il sa roue de secours et sa cheminée en pièces (None : m1070.P3 lu dans m1070.py) ?
+    gen (0.6.1) : la remorque a-t-elle le générateur du plateau (None : m1000.GENERATEUR lu dans m1000.py) ?"""
     say = (lambda *a: None) if quiet else print
     if not os.path.exists(script):
         say("  contrôle : KV_Convoy.txt absent")
@@ -263,6 +265,58 @@ def controle(script=SCRIPT, quiet=False):
                 % (vname, part, fm and fm.group(1), o, mname, r, z)); ok = False
         if not re.search(r"anim\s*=\s*%s\s*," % act, pb):
             say("  ❌ %s pièce %s : aucune animation ne joue %s" % (vname, part, act)); ok = False
+    # P3 (16/12/2026) : la caisse du M1070 n'a plus ni la roue de secours ni la cheminée (m1070.P3) ; elles sont les
+    # modèles statiques des pièces KV_SpareTire (le modèle de roue) et Muffler (KV_ArmyTractorMuffler), posés aux
+    # offsets m1070.SECOURS et m1070.CHEMINEE (repère du modèle du véhicule, banc du 16/12/2026), rotate 0 : la roue
+    # est symétrique, et une rotation tournerait aussi l'offset si le jeu la posait avant lui (non mesuré). Sans ces
+    # blocs, la roue et la cheminée disparaîtraient du jeu.
+    if p3 is None:
+        p3 = bool(_consts("m1070.py").get("P3", False))
+    if p3:
+        t = _consts("m1070.py")
+        mm = _block(src, "model", "KV_ArmyTractorMuffler") or ""
+        if not (re.search(r"mesh\s*=\s*vehicles/KV_ArmyTractorMuffler\s*,", mm) and re.search(r"shader\s*=\s*vehiclewheel\s*,", mm)
+                and re.search(r"texture\s*=\s*Vehicles/KV_ArmyTractor\s*,", mm)):
+            say("  ❌ P3 : modèle KV_ArmyTractorMuffler absent ou incomplet (mesh, texture Vehicles/KV_ArmyTractor, "
+                "shader vehiclewheel)"); ok = False
+        vb = _block(src, "vehicle", "KV_ArmyTractor") or ""
+        for part, fichier, want in (("KV_SpareTire", "KV_ArmyTractorWheel", t.get("SECOURS")),
+                                    ("Muffler", "KV_ArmyTractorMuffler", t.get("CHEMINEE"))):
+            mb = _block(_block(vb, "part", part) or "", "model", "Default") or ""
+            fm = re.search(r"file\s*=\s*(\w+)", mb)
+            om = re.search(r"offset\s*=\s*([-\d. ]+),", mb)
+            rm = re.search(r"rotate\s*=\s*([-\d. ]+),", mb)
+            o = _nums(om.group(1)) if om else None
+            r = _nums(rm.group(1)) if rm else [0.0, 0.0, 0.0]
+            if (not fm or fm.group(1) != fichier or o is None or want is None
+                    or any(abs(a - b) > 1e-6 for a, b in zip(o, want)) or any(abs(a) > 1e-6 for a in r)):
+                say("  ❌ P3 : %s, model Default : %s en %s rotate %s, attendu %s en %s rotate 0 0 0"
+                    % (part, fm and fm.group(1), o, r, fichier, want)); ok = False
+    # 0.6.1 (16/12/2026) : le générateur rouge du plateau de la M1000 (m1000.generateur) est le modèle statique
+    # KV_ConvoyGenerator (texture de la remorque : ses îles sont dans son atlas ; shader vehiclewheel, comme la
+    # cheminée), posé par la pièce cachée KV_CargoGenerator à m1000.GEN (milieu du pied, sur le plateau), rotate 0.
+    # Sans ces blocs, la pièce dessinerait encore le modèle provisoire (la roue de la remorque).
+    if gen is None:
+        gen = bool(_consts("m1000.py").get("GENERATEUR", False))
+    if gen:
+        want = _consts("m1000.py").get("GEN")
+        mm = _block(src, "model", "KV_ConvoyGenerator") or ""
+        if not (re.search(r"mesh\s*=\s*vehicles/KV_ConvoyGenerator\s*,", mm)
+                and re.search(r"shader\s*=\s*vehiclewheel\s*,", mm)
+                and re.search(r"texture\s*=\s*Vehicles/KV_ArmyLowboyTrailer\s*,", mm)):
+            say("  ❌ 0.6.1 : modèle KV_ConvoyGenerator absent ou incomplet (mesh vehicles/KV_ConvoyGenerator, texture "
+                "Vehicles/KV_ArmyLowboyTrailer, shader vehiclewheel)"); ok = False
+        vb = _block(src, "vehicle", "KV_ArmyLowboyTrailer") or ""
+        mb = _block(_block(vb, "part", "KV_CargoGenerator") or "", "model", "Default") or ""
+        fm = re.search(r"file\s*=\s*(\w+)", mb)
+        om = re.search(r"offset\s*=\s*([-\d. ]+),", mb)
+        rm = re.search(r"rotate\s*=\s*([-\d. ]+),", mb)
+        o = _nums(om.group(1)) if om else None
+        r = _nums(rm.group(1)) if rm else [0.0, 0.0, 0.0]
+        if (not fm or fm.group(1) != "KV_ConvoyGenerator" or o is None or want is None
+                or any(abs(a - b) > 1e-6 for a, b in zip(o, want)) or any(abs(a) > 1e-6 for a in r)):
+            say("  ❌ 0.6.1 : KV_CargoGenerator, model Default : %s en %s rotate %s, attendu KV_ConvoyGenerator en %s "
+                "rotate 0 0 0" % (fm and fm.group(1), o, r, want)); ok = False
     # les modèles : mesh = vehicles/<nom> (le jeu cherche le fichier par son nom, sans extension)
     for m in MODELES:
         found = re.search(r"mesh\s*=\s*vehicles/%s\s*," % re.escape(m), src)

@@ -142,6 +142,39 @@ ESSIEU_R = 0.05                         # corps d'essieu (modèle de la ligne : 
 MOYEUX = {}                             # triangles du modèle du jeu (rempli par moyeux)
 UVK_T = (45, 25)                        # poids (%) des îles d'uv : tambours ; corps d'essieu (m1070.UVK_T)
 RULE_Y, RULE_R = 1.42, 3.15             # règle de virage : rien sous y 1,42 à moins de 3,15 m du pivot (en rayon)
+# 0.6.1 (choix du joueur du 16/12/2026, idée 9 B1 du designer) : le générateur rouge du plateau, la seule tache rouge
+# du convoi, qui dit de loin « le butin est encore là ». C'est le modèle statique de la pièce cachée KV_CargoGenerator
+# (KV_ConvoyGenerator.fbx, shader vehiclewheel, texture 0 de la remorque), montré ou caché par chaque jeu selon qu'un
+# générateur est dans le coffre (client/KnoxVisitor/KV_ConvoyCargoView.lua). Même recette que la cheminée du M1070
+# (m1070.cheminee) : ses faces portent « piece » = 1, sont cuites avec la caisse (mêmes uv de l'atlas), écartées
+# pendant l'occlusion (aucune ombre ne reste sur le plateau quand il est pris), puis séparées et exportées à part
+# (convoi.py, PIECES_STAT). Groupe électrogène de chantier des années 1980-90, modélisé ici de zéro (aucun modèle ni
+# texture du jeu) : cadre tubulaire noir, réservoir rouge dessus et son bouchon, moteur gris (lanceur rouge, filtre,
+# pot), alternateur rouge, panneau de commande sombre tourné vers les rampes (-z), là où l'on ouvre le coffre.
+GENERATEUR = True                       # False (convoi.py --sans-generateur) : la remorque d'avant, sans le générateur
+# Place (controle_generateur, mesurée le 16/12/2026) : au milieu du plateau (x 0), long côté en travers, à mi-chemin
+# entre le dos des caisses du chargement A (z -6,152 : poignées du rang arrière, anneau -5,69) et l'avant des rampes
+# relevées (z -7,650 : haut des longerons, x 0,89 à 1,52) ; les rampes baissées partent vers l'arrière.
+Z_GEN = -6.90
+GEN = (0.0, DECK_Y, Z_GEN)              # offset de la pièce KV_CargoGenerator : milieu du pied, dessus du plateau
+GEN_DIM = (0.72, 0.66, 0.48)            # x (en travers), hauteur, z (en long) : cadre compris
+# matières (convoi.py les ajoute à convoi_commun.CATS) : teintes fixes, jamais repeintes par la livrée (le modèle lit
+# la texture 0 : convoi.FIXES) ; id 29 = celui du générateur du chargement (ni rouille, ni éclats, ni boue, ni
+# poussière : CARGO_IDS), 6 = caoutchouc et pièces noires, 5 = acier sombre. Les trois dernières n'existent que dans le
+# modèle détaillé (cuites dans la texture).
+CATS_GEN = {
+    "gen_rouge":   (29, (170, 46, 36), True),    # réservoir, alternateur, lanceur : rouge vif (plus franc que gen_r)
+    "gen_cadre":   (6, (34, 34, 32), False),     # cadre tubulaire, plaque de fond, bouchon, filtre : noir
+    "gen_moteur":  (29, (116, 116, 110), True),  # bloc moteur et culasse : gris
+    "gen_panneau": (6, (50, 50, 47), False),     # boîtier du panneau de commande : sombre
+    "gen_pot":     (5, (62, 60, 56), False),     # pot d'échappement : acier sombre
+    "gen_cadran":  (29, (192, 186, 164), True),  # détaillé : voltmètre, jauge, étiquette sans texte (crème)
+    "gen_prise":   (29, (146, 144, 136), True),  # détaillé : prises de courant (gris clair)
+}
+EDGE_GEN = {"gen_rouge": 0.010, "gen_cadre": 0.004, "gen_moteur": 0.008, "gen_panneau": 0.006, "gen_pot": 0.006,
+            "gen_cadran": 0.003, "gen_prise": 0.003}
+MATIERES_GEN = ("gen_rouge", "gen_cadre", "gen_moteur", "gen_panneau", "gen_pot")   # celles du modèle du jeu
+BILAN_GEN = {}                          # triangles du modèle du jeu, par morceau (rempli par generateur)
 
 
 def configure(v, travers=False, chargement=False):
@@ -515,6 +548,253 @@ def cargo(g):
         CH.build(g, CHARGEMENT, deck_y=DECK_Y, half=HALF, col=col_T())
 
 
+# ------------------------------------------------------------------ générateur du plateau (0.6.1)
+def generateur(g):
+    """0.6.1 : le générateur rouge du plateau (voir GENERATEUR), dans le repère de la remorque, le milieu de son pied
+    en GEN. Long côté en travers (x) ; moteur à droite (-x) avec son lanceur au bout, alternateur à gauche (+x), panneau
+    de commande vers les rampes (-z), pot d'échappement vers les caisses (+z), réservoir sur le dessus.
+    Modèle du jeu (environ 216 triangles) : tubes carrés de demi-côtés différents (montants 0,017, patins et longerons
+    du haut 0,019, traverses 0,015) : aucune face de l'un dans le plan d'une face de l'autre (pas de scintillement aux
+    coins) ; ni dessous ni faces cachées contre une autre pièce ; le pied des patins à y = DECK_Y (leur dessous n'est
+    pas fait : rien dans le plan du plateau). Détaillé (pour la cuisson) : tubes ronds, bord serti du réservoir, jauge,
+    étiquette sans texte, bouchon à col, ailettes de culasse et bougie, lanceur à bossage, ouïes et poignée, filtre à
+    nervures, pot ajouré, ouïes et tirants de l'alternateur, prises, voltmètre, disjoncteur, interrupteur, borne de
+    terre. Toutes ses pièces portent « piece » = 1 (convoi.py les sépare de la caisse après la cuisson)."""
+    ox, oy, oz = GEN
+
+    def T(p):
+        return (ox + p[0], oy + p[1], oz + p[2])
+    hi = g.hi
+    n0, t0 = len(g.parts), g.tris()
+    SX, SZ, H = 0.342, 0.222, GEN_DIM[1]        # axes des montants ; hauteur hors tout
+    TP, TR, TZ = 0.017, 0.019, 0.015            # demi-côtés : montants, patins et longerons, traverses
+    bil = {}
+    t = g.tris()
+    # cadre tubulaire noir : deux patins, deux longerons du haut (les poignées), quatre montants, deux traverses
+    if not hi:
+        for s in (1, -1):
+            g.box(T((0, TR, s * SZ)), (SX + TR, TR, TR), "gen_cadre", skip=("-y",))
+            g.box(T((0, H - TR, s * SZ)), (SX + TR, TR, TR), "gen_cadre", skip=("-y",))
+            for sx in (1, -1):
+                g.box(T((sx * SX, H / 2, s * SZ)), (TP, H / 2 - 2 * TR, TP), "gen_cadre", skip=("+y", "-y"))
+            g.box(T((s * SX, H - TR, 0)), (TZ, TZ, SZ - TR), "gen_cadre", skip=("-y", "+z", "-z"))
+    else:
+        for s in (1, -1):
+            for y in (TR, H - TR):
+                g.cyl(T((-(SX + TR), y, s * SZ)), T((SX + TR, y, s * SZ)), 0.0175, "gen_cadre", n=16)
+            for sx in (1, -1):
+                g.cyl(T((sx * SX, TR, s * SZ)), T((sx * SX, H - TR, s * SZ)), 0.0165, "gen_cadre", n=16,
+                      caps=(False, False))
+            g.cyl(T((s * SX, H - TR, -SZ)), T((s * SX, H - TR, SZ)), 0.0145, "gen_cadre", n=16, caps=(False, False))
+    bil["cadre"] = g.tris() - t
+    # plaque de fond entre les patins (le moteur et l'alternateur y sont boulonnés) : son dessus seulement
+    t = g.tris()
+    g.box(T((0, 0.026, 0)), (SX - TP, 0.004, SZ - TR + 0.002), "gen_cadre", skip=("-y", "+x", "-x", "+z", "-z"),
+          bevel=0.0)
+    bil["plaque"] = g.tris() - t
+    # réservoir rouge : prisme en travers, arêtes du dessus chanfreinées
+    t = g.tris()
+    tk = [(-0.185, 0.455), (0.185, 0.455), (0.185, 0.565), (0.145, 0.612), (-0.145, 0.612), (-0.185, 0.565)]
+    g.prism_x([(oz + z, oy + y) for z, y in tk], ox - 0.29, ox + 0.29, "gen_rouge", skip_edges=(0,), bevel=0.015)
+    if hi:
+        g.prism_x([(oz + z, oy + y) for z, y in ((-0.19, 0.455), (0.19, 0.455), (0.19, 0.469), (-0.19, 0.469))],
+                  ox - 0.295, ox + 0.295, "gen_rouge", skip_edges=(0,), bevel=0.003)            # bord serti
+        g.cyl(T((0.10, 0.606, -0.05)), T((0.10, 0.617, -0.05)), 0.034, "gen_cadre", n=24)       # jauge : bague
+        g.cyl(T((0.10, 0.617, -0.05)), T((0.10, 0.619, -0.05)), 0.026, "gen_cadran", n=24)      # cadran
+        g.box(T((0.10, 0.6195, -0.042)), (0.003, 0.0008, 0.014), "gen_rouge", bevel=0.0)          # aiguille
+        g.box(T((0.03, 0.515, -0.1865)), (0.090, 0.030, 0.0015), "gen_cadran", bevel=0.0)          # étiquette
+        g.box(T((0.03, 0.536, -0.1869)), (0.090, 0.009, 0.0019), "gen_cadre", bevel=0.0)          # son bandeau
+    bil["reservoir"] = g.tris() - t
+    # bouchon du réservoir (au-dessus du moteur)
+    t = g.tris()
+    if not hi:
+        g.cyl(T((-0.14, 0.612, 0.03)), T((-0.14, 0.648, 0.03)), 0.042, "gen_cadre", n=6, caps=(False, True))
+    else:
+        g.cyl(T((-0.14, 0.604, 0.03)), T((-0.14, 0.618, 0.03)), 0.047, "gen_cadre", n=24)       # col
+        g.cyl(T((-0.14, 0.618, 0.03)), T((-0.14, 0.646, 0.03)), 0.039, "gen_cadre", n=24, bevel=0.006)
+    bil["bouchon"] = g.tris() - t
+    # moteur gris : carter, culasse (à ailettes), lanceur rouge au bout, filtre à air noir (arrière), pot (avant)
+    t = g.tris()
+    g.box(T((-0.155, 0.150, 0.0)), (0.130, 0.120, 0.135), "gen_moteur", skip=("-y",), bevel=0.012)
+    if not hi:
+        g.box(T((-0.150, 0.335, -0.01)), (0.080, 0.065, 0.095), "gen_moteur", skip=("-y",))
+        g.cyl(T((-0.285, 0.165, 0.0)), T((-0.312, 0.165, 0.0)), 0.105, "gen_rouge", n=8, caps=(False, True))
+    else:
+        g.box(T((-0.150, 0.335, -0.01)), (0.055, 0.065, 0.070), "gen_moteur", skip=("-y",), bevel=0.006)
+        for k in range(6):                                                                      # ailettes
+            g.box(T((-0.150, 0.282 + k * 0.022, -0.01)), (0.078, 0.004, 0.093), "gen_moteur", bevel=0.002)
+        g.cyl(T((-0.150, 0.398, 0.04)), T((-0.150, 0.428, 0.065)), 0.012, "gen_cadre", n=12)    # bougie, capuchon
+        g.cyl(T((-0.285, 0.165, 0.0)), T((-0.307, 0.165, 0.0)), 0.100, "gen_rouge", n=32, bevel=0.006)
+        g.cyl(T((-0.307, 0.165, 0.0)), T((-0.313, 0.165, 0.0)), 0.058, "gen_rouge", n=24, bevel=0.003)
+        for k in range(12):                                                                     # ouïes
+            a = 2 * math.pi * (k + 0.5) / 12
+            g.box(T((-0.3075, 0.165 + 0.080 * math.cos(a), 0.080 * math.sin(a))), (0.0008, 0.007, 0.007), "trou",
+                  bevel=0.0)
+        g.box(T((-0.318, 0.165, 0.0)), (0.005, 0.012, 0.050), "gen_cadre", bevel=0.004)          # poignée en T
+    g.box(T((-0.150, 0.330, -0.140)), (0.065, 0.055, 0.035), "gen_cadre", skip=("-y", "+z"), bevel=0.008)
+    g.box(T((-0.150, 0.330, 0.125)), (0.075, 0.045, 0.040), "gen_pot", skip=("-y", "-z"), bevel=0.008)
+    if hi:
+        for k in range(3):                                                                      # nervures du filtre
+            g.box(T((-0.150, 0.305 + k * 0.025, -0.1755)), (0.060, 0.004, 0.0012), "gen_cadre", bevel=0.0)
+        for i in range(4):                                                                      # pot ajouré
+            for j in range(2):
+                g.box(T((-0.204 + i * 0.036, 0.315 + j * 0.030, 0.1655)), (0.008, 0.006, 0.0008), "trou", bevel=0.0)
+        g.cyl(T((-0.20, 0.300, 0.165)), T((-0.20, 0.300, 0.190)), 0.012, "gen_pot", n=12)      # sortie du pot
+    bil["moteur"] = g.tris() - t
+    # alternateur rouge (cylindre en travers, contre le carter), fermé aux deux bouts
+    t = g.tris()
+    if not hi:
+        g.cyl(T((-0.030, 0.175, 0.0)), T((0.275, 0.175, 0.0)), 0.140, "gen_rouge", n=8)
+    else:
+        g.cyl(T((-0.030, 0.175, 0.0)), T((0.262, 0.175, 0.0)), 0.135, "gen_rouge", n=32, bevel=0.0)
+        g.cyl(T((0.262, 0.175, 0.0)), T((0.275, 0.175, 0.0)), 0.127, "gen_rouge", n=32, bevel=0.004)  # flasque
+        for k in range(10):                                                                     # ouïes du flasque
+            a = 2 * math.pi * (k + 0.5) / 10
+            g.box(T((0.2755, 0.175 + 0.075 * math.cos(a), 0.075 * math.sin(a))), (0.0008, 0.010, 0.010), "trou",
+                  bevel=0.0)
+        for k in range(4):                                                                      # tirants
+            a = 2 * math.pi * (k + 0.5) / 4
+            g.cyl(T((0.270, 0.175 + 0.108 * math.cos(a), 0.108 * math.sin(a))),
+                  T((0.281, 0.175 + 0.108 * math.cos(a), 0.108 * math.sin(a))), 0.008, "acier", n=8)
+    bil["alternateur"] = g.tris() - t
+    # panneau de commande : boîtier sombre contre l'alternateur, sa face tournée vers les rampes (-z)
+    t = g.tris()
+    g.box(T((0.140, 0.265, -0.155)), (0.115, 0.125, 0.040), "gen_panneau", skip=("-y",), bevel=0.006)
+    if hi:
+        zf = -0.195
+        for x in (0.075, 0.165):                                                                # deux prises
+            g.cyl(T((x, 0.200, zf)), T((x, 0.200, zf - 0.006)), 0.030, "gen_prise", n=20, bevel=0.002)
+            for dx in (-0.009, 0.009):
+                g.box(T((x + dx, 0.204, zf - 0.0065)), (0.0018, 0.008, 0.0008), "trou", bevel=0.0)
+            g.box(T((x, 0.188, zf - 0.0065)), (0.003, 0.003, 0.0008), "trou", bevel=0.0)
+        g.cyl(T((0.200, 0.330, zf)), T((0.200, 0.330, zf - 0.005)), 0.031, "gen_cadre", n=20)   # voltmètre
+        g.cyl(T((0.200, 0.330, zf - 0.005)), T((0.200, 0.330, zf - 0.006)), 0.024, "gen_cadran", n=20)
+        g.box(T((0.205, 0.336, zf - 0.0065)), (0.010, 0.0012, 0.0005), "gen_rouge", bevel=0.0)    # aiguille
+        g.box(T((0.235, 0.200, zf - 0.006)), (0.012, 0.020, 0.006), "gen_cadre", bevel=0.002)      # disjoncteur
+        g.box(T((0.070, 0.330, zf - 0.006)), (0.013, 0.019, 0.006), "gen_rouge", bevel=0.002)      # interrupteur
+        g.cyl(T((0.125, 0.330, zf)), T((0.125, 0.330, zf - 0.010)), 0.008, "acier", n=10)        # borne de terre
+    bil["panneau"] = g.tris() - t
+    for P in g.parts[n0:]:
+        P["piece"] = 1
+    if not hi:
+        BILAN_GEN.clear()
+        BILAN_GEN.update(bil, total=g.tris() - t0)
+
+
+def generateur_boite(hi=False):
+    """Boîte du générateur (repère de la remorque) : [(min, max)] en x, y, z ; et sa Geo."""
+    g = C.Geo(hi)
+    generateur(g)
+    pts = [p for P in g.parts for f in P["faces"] for p in f[0]]
+    return [(min(p[i] for p in pts), max(p[i] for p in pts)) for i in range(3)], g
+
+
+def _points(parts, n=6):
+    """Sommets des faces et points d'une grille n x n sur chaque face (quadrilatères ; centre et rayons ailleurs)."""
+    import numpy as np
+    out = []
+    for P in parts:
+        for f in P["faces"]:
+            q = np.array(f[0], float)
+            out.append(q)
+            if len(q) == 4:
+                s = np.linspace(0, 1, n)
+                a, b = np.meshgrid(s, s)
+                a, b = a.ravel()[:, None], b.ravel()[:, None]
+                out.append((1 - a) * (1 - b) * q[0] + a * (1 - b) * q[1] + a * b * q[2] + (1 - a) * b * q[3])
+            else:
+                c = q.mean(0)
+                out.append(c[None] + (q - c[None]) * 0.5)
+                out.append(c[None])
+    return np.concatenate(out) if out else np.zeros((0, 3))
+
+
+def _ecart(pts, box):
+    """Distance de chaque point à la boîte (0 dedans)."""
+    import numpy as np
+    lo = np.array([b[0] for b in box]); hi = np.array([b[1] for b in box])
+    return np.linalg.norm(np.maximum(np.maximum(lo - pts, 0.0), pts - hi), axis=1)
+
+
+def controle_generateur(pas=1.0, marge=0.10):
+    """0.6.1 : place du générateur (GEN) contre ce qui l'entoure sur le plateau, modèle du jeu et détaillé : posé sur le
+    dessus du plateau, dans ses bords ; écart au chargement (CHARGEMENT : objets, chaînes, tendeurs) ; écart aux rampes
+    relevées, baissées et à chaque pose entre les deux (rampes_anim.tourner, de 0 à ANGLE_JEU par pas degrés : les
+    deux rampes, longerons, plaques, ressorts) ; écart aux pièces fixes de l'arrière (tubes de charnière, barre de
+    feux, plaque, planches rayées). Points pris sur les faces (grille), distance à la boîte du générateur. Rend
+    {boite_jeu, boite_detail, chargement, rampes, arriere_fixe, ecarts} ; un écart sous marge est noté."""
+    import numpy as np
+    import rampes_anim as RA
+    out, ecarts = {}, []
+    boxes = {}
+    for hi in (False, True):
+        box, _ = generateur_boite(hi)
+        boxes[hi] = box
+        out["boite_detail" if hi else "boite_jeu"] = [[round(a, 4), round(b, 4)] for a, b in box]
+    bj, bd = boxes[False], boxes[True]
+    if abs(bj[1][0] - DECK_Y) > 1e-6:
+        ecarts.append("pied du générateur à y %.4f, pas sur le plateau (%.2f)" % (bj[1][0], DECK_Y))
+    if bd[1][0] < DECK_Y - 1e-6:
+        ecarts.append("détaillé sous le dessus du plateau (y %.4f)" % bd[1][0])
+    tout = [(min(bj[i][0], bd[i][0]), max(bj[i][1], bd[i][1])) for i in range(3)]
+    if tout[0][0] < -HALF or tout[0][1] > HALF or tout[2][0] < Z_REAR or tout[2][1] > Z_DECK0:
+        ecarts.append("générateur hors du plateau : %s" % tout)
+    dims = [round(tout[i][1] - tout[i][0], 3) for i in range(3)]
+    out["dimensions_hors_tout"] = dims
+    # chargement : modèle du jeu et détaillé (poignées, coins), chaînes par-dessus
+    ch = {}
+    if CHARGEMENT:
+        import convoi_chargement as CH
+        pts = []
+        for hi in (False, True):
+            gc = C.Geo(hi)
+            CH.build(gc, CHARGEMENT, DECK_Y, HALF, col=None)
+            pts.append(_points(gc.parts))
+        pts = np.concatenate(pts)
+        d = _ecart(pts, tout)
+        k = int(d.argmin())
+        dos = float(pts[:, 2].min())
+        ch = {"chargement": CHARGEMENT, "ecart_min": round(float(d.min()), 3),
+              "point_le_plus_proche": [round(float(v), 3) for v in pts[k]], "dos_du_chargement_z": round(dos, 3),
+              "vide_en_z": round(dos - tout[2][1], 3)}
+        if d.min() < marge:
+            ecarts.append("chargement à %.3f du générateur" % d.min())
+    out["chargement"] = ch
+    # rampes : relevées (0°), baissées (ANGLE_JEU), et chaque pose de l'animation entre les deux
+    for hi in (False, True):
+        gr = C.Geo(hi)
+        rear(gr)
+        ram = _points([P for P in gr.parts if P.get("rampe")])
+        fix = _points([P for P in gr.parts if not P.get("rampe")])
+        h = charniere_rampes()
+        best = (9.0, 0.0, None)
+        for a in list(np.arange(0.0, RA.ANGLE_JEU, pas)) + [RA.ANGLE_JEU]:
+            p = np.array([RA.tourner(q, a, h) for q in ram])
+            d = _ecart(p, tout)
+            if d.min() < best[0]:
+                best = (float(d.min()), float(a), p[int(d.argmin())])
+        relev = ram
+        cle = "detail" if hi else "jeu"
+        out.setdefault("rampes", {})[cle] = {
+            "ecart_min": round(best[0], 3), "a_l_angle": round(best[1], 2),
+            "point_le_plus_proche": [round(float(v), 3) for v in best[2]],
+            "relevees_z_avant": round(float(relev[:, 2].max()), 3),
+            "x_interieur": round(float(np.abs(relev[:, 0]).min()), 3),
+            "vide_en_z_relevees": round(tout[2][0] - float(relev[:, 2].max()), 3),
+            "vide_en_x": round(float(np.abs(relev[:, 0]).min()) - max(abs(tout[0][0]), abs(tout[0][1])), 3)}
+        dfix = _ecart(fix, tout)
+        out.setdefault("arriere_fixe", {})[cle] = {"ecart_min": round(float(dfix.min()), 3),
+                                                    "point_le_plus_proche": [round(float(v), 3)
+                                                                             for v in fix[int(dfix.argmin())]]}
+        if best[0] < marge:
+            ecarts.append("rampe (%s) à %.3f du générateur à %.1f°" % (cle, best[0], best[1]))
+        if dfix.min() < marge:
+            ecarts.append("arrière fixe (%s) à %.3f du générateur" % (cle, dfix.min()))
+    out["offset"] = list(GEN)
+    out["ecarts"] = ecarts
+    return out
+
+
 def build_body(g, hb=None):
     neck(g)
     garde_corps(g)
@@ -525,6 +805,8 @@ def build_body(g, hb=None):
         hb = half_b()
     chains(g, hb)
     cargo(g)
+    if GENERATEUR:
+        generateur(g)         # 0.6.1 : le générateur rouge (faces « piece » : pièce KV_CargoGenerator)
 
 
 def build_decals(g):
@@ -570,7 +852,8 @@ def _neck_solids():
 def _tractor_points(spacing=0.06, y_min=0.9, reach=5.0):
     """Points du M1070 (caisse et trois essieux arrière, sans le dessus graissé de la sellette) à spacing les uns des
     autres sur chaque face, au-dessus de y_min et à moins de reach de la sellette. 14/12/2026 : l'essieu du milieu
-    (pièce animée, hors de la caisse) est ajouté ici comme les deux autres."""
+    (pièce animée, hors de la caisse) est ajouté ici comme les deux autres ; 16/12/2026 (P3) : la roue de secours
+    aussi (la cheminée est dans build_body, marquée « piece »)."""
     import numpy as np
     import m1070
     keep = m1070.VARIANT
@@ -579,6 +862,8 @@ def _tractor_points(spacing=0.06, y_min=0.9, reach=5.0):
     m1070.build_body(g)
     for z in (m1070.Z_AXLES[1], m1070.Z_AXLES[3]) + ((m1070.Z_ANIME,) if m1070.ANIME else ()):
         m1070.build_axle(g, m1070.R, z)
+    if m1070.P3:
+        m1070.roue_secours(g)        # 16/12/2026 (P3) : la roue de secours, modèle de pièce hors de la caisse
     m1070.configure(keep)
     out = []
     for P in g.parts:

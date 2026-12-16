@@ -72,7 +72,9 @@ VITRES = ("pare_brise", "vitre", "lunette")
 # tôle ; zone calme ici et noir du masque : ni sang, ni bosses, ni rouille du jeu)
 CATS_CALMES = {"pneu", "noir", "caoutchouc", "moyeu", "bois", "cale", "bois_c", "graisse", "trou", "caisse_v",
                "caisse_g", "gen_r", "fut", "int_cab", "int_sol", "planche", "siege", "volant", "tapis", "radio",
-               "casque", "carte", "carte_v", "gourde", "sac", "tambour"}
+               "casque", "carte", "carte_v", "gourde", "sac", "tambour", "acier_nu", "rouille"}
+# 16/12/2026 (P3) : « acier_nu » et « rouille », le plateau de moyeu et sa tête au support de la roue de secours
+# (m1070.support_secours) : le point clair de la version C ne prend ni la rouille ni les bosses du jeu
 ZONES_VITRE = {"windshield": "pare_brise", "win_L": "vitre", "win_R": "vitre"}
 
 

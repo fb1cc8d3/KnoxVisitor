@@ -35,7 +35,7 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   on peut enfin en sortir les objets (voir plus haut).
 - **Le générateur se voit sur le plateau** tant qu'il est dans le coffre (entre les caisses et les rampes) ; quand un
   joueur l'a pris, il disparaît pour tout le monde, et il revient si quelqu'un remet un générateur dans le coffre.
-  Le modèle est encore provisoire (une roue de la remorque) : le vrai générateur rouge est en préparation.
+  C'est un petit groupe électrogène rouge dans un cadre noir, le même dans les trois livrées.
 - **Roue de secours** : le tracteur porte une vraie roue de secours sur son flanc droit (même pneu que les roues),
   qu'on démonte avec une clé en croix et Mécanique 1, puis qu'on remonte ou qu'on met sur une roue. Démontée, il
   reste son support peint, avec le plateau d'acier clair et la tête rouillée (version C). Un tracteur posé avant la
@@ -68,6 +68,9 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   cachée `KV_CargoGenerator` selon qu'un générateur est dans le coffre ; appelé par la boucle des essieux
   (`KV_ConvoyAxle.lua`). Objet `KnoxVisitor.ConvoyCargoView` (`KV_Items.txt`, nommé dans les 9 langues), posé par
   init comme les essieux : le jeu ne dessine le modèle d'une pièce que si un objet y est installé.
+- Modèle `KV_ConvoyGenerator` (nouveau, 216 triangles, fait de zéro dans `dev/blender/m1000.py`) : posé à mi-chemin
+  entre le dos des caisses et l'avant des rampes relevées, jamais touché par elles pendant leur mouvement. Il est
+  peint dans l'atlas de la remorque, que tout son jeu de fichiers suit (6 FBX et 5 planches refaits ensemble).
 - `shared/KnoxVisitor/KV_ConvoySpare.lua` et `client/KnoxVisitor/KV_ConvoySpareClient.lua` (nouveaux) : la roue de
   secours donnée une fois aux vieux tracteurs (marque `KV_spare`), et les choix Gonfler / Dégonfler retirés de son
   menu (`setTireInflation(-1)` lève une exception du jeu).
@@ -102,6 +105,7 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   - coffre (17/12) : depuis le pied des rampes, tout transfert refusé (le défaut) ; sur le flanc gauche, bob sort
     une boîte de munitions (le serveur passe de 3 à 2 objets) et pose le générateur au sol ;
   - générateur visible : caché chez bob et alice quand il quitte le coffre, revenu quand un générateur y est remis ;
+    avec le vrai modèle (17/12), rouge sur le plateau OTAN, plateau propre une fois pris ;
   - menu des rampes : rien depuis le flanc du coffre ; près de l'arrière, « Abaisser » mène au pied des rampes et
     baisse la rampe droite ;
   - cheminée : cachée quand le serveur retire le pot d'échappement, revenue quand il le remet ;
@@ -111,7 +115,7 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   - l'hôte abaisse, alice relève : le coffre apparaît puis disparaît dans le butin de l'hôte ;
   - alice lit « Les rampes bougent encore. » ;
   - coffre (17/12) : alice sort une boîte de munitions et pose le générateur, caché chez l'hôte et chez elle, puis
-    revenu ;
+    revenu ; avec le vrai modèle, rouge sur le plateau sable, rampes baissées, plateau propre une fois pris ;
   - roue de secours : alice la démonte (clé en croix, Mécanique 1 ; air gardé, 31/35), l'hôte voit le support
     peint ; elle la remonte, la roue est dessinée à sa place chez l'hôte ;
   - aucune erreur.
@@ -119,13 +123,14 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   - convoi neuf posé : quatre épaves enlevées au pied des rampes, capacité 160 pour une pièce à 61 % ;
   - abaisser la droite, tout relever (3 s), tout abaisser ; coffre dans le butin ;
   - les deux messages en roulant, raclement toutes les 2,5 s ;
-  - coffre sur le flanc, générateur caché puis revenu, menu des rampes depuis le pied (17/12) ;
+  - coffre sur le flanc, générateur caché puis revenu, menu des rampes depuis le pied (17/12) ; vrai modèle vu sur
+    le plateau sable, rampe gauche baissée, puis plateau vide une fois pris ;
   - roue de secours démontée puis remontée, support visible sans elle (livrée OTAN) ; pot d'échappement retiré ;
   - aucune erreur du mod.
   - Le refus « convoi en marche » ne peut pas arriver en solo : le seul joueur conduit, et le menu n'est pas
     proposé depuis un siège.
 - ⏳ À écouter et regarder par le joueur : les sons des rampes et du raclement ; l'aspect de la fenêtre de mécanique ;
-  les images par seconde près du convoi ; le vrai modèle du générateur.
+  les images par seconde près du convoi ; le générateur vu de près (scintillement aux coins du cadre).
 
 ## 0.6.0 — 16/12/2026 (le convoi refait : un vrai M1070 et sa semi-remorque M1000)
 

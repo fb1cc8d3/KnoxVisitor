@@ -43,6 +43,11 @@ avec son encadrement et a un intérieur (parois tournées vers le dedans) en tro
   C « En mission »  B + casques, carte pliée (sans texte), gourde, sac, posés et rangés.
 Sans --portes (PORTES = None), la caisse est celle d'avant, au point près.
 
+16/12/2026, chantier P3 (pièces qui se démontent, voir P3 plus bas) : la roue de secours debout du flanc droit quitte
+la caisse (modèle de la pièce KV_SpareTire : la roue du tracteur) et laisse le support C du designer (support peint et
+point clair) ; le haut de l'échappement (écran noir et tuyau) devient le modèle de la pièce Muffler, la caisse garde un
+tronçon. convoi.py --pieces-fixes refait la caisse d'avant.
+
 Repère du script : mètres, +X à gauche (côté conducteur), +Y en haut, +Z vers l'avant, origine au sol au milieu.
 
     blender -b --factory-startup -P dev/blender/m1070.py      construit A, B et C, imprime triangles et boîtes
@@ -166,6 +171,37 @@ CATS_INTERIEUR = {
 EDGE_INTERIEUR = {"siege": 0.012, "volant": 0.004, "tapis": 0.004, "radio": 0.008, "casque": 0.008,
                   "carte": 0.003, "carte_v": 0.003, "gourde": 0.006, "sac": 0.01}
 BILAN = {}              # triangles du modèle du jeu, par bloc (rempli par build_body)
+
+# ------------------------------------------------------------------ pièces qui se démontent (P3, 16/12/2026)
+# Roue de secours et cheminée : leur modèle est celui d'une pièce du véhicule, dessiné seulement quand un objet y est
+# installé (banc du 16/12/2026 : un modèle statique au shader vehiclewheel, sur une pièce qui n'est pas une roue, est
+# dessiné à son offset et disparaît sans objet). Ces modèles lisent toujours la texture 0 (vehiclewheel.frag : la seule
+# ligne « texture » du modèle) : rien qu'en couleurs fixes (pneu, jante, acier, noir), que convoi_livrees ne repeint pas.
+#   - roue de secours (pièce KV_SpareTire) : le modèle de roue du tracteur (KV_ArmyTractorWheel, aucun FBX de plus),
+#     posé en SECOURS, axe x comme les roues (rotate 0) ; la caisse garde le support C du designer (« support peint et
+#     point clair », choix du joueur) : poteau, berceau et joues peints (« jambe » : la teinte « od » de la livrée,
+#     arêtes fines), plateau de moyeu en acier nu et tête rouillée au centre (zone calme de la couche d'uv 1 : le point
+#     clair ne prend pas la rouille du jeu). Plateau, tête et poteau sont dans le volume de la roue montée (cachés) ;
+#     berceau et joues dépassent dessous, comme un vrai berceau. La roue n'est pas dans la cuisson : aucune ombre d'elle
+#     ne reste peinte sur la caisse quand on la démonte.
+#   - cheminée (pièce Muffler du jeu, déjà sur le tracteur) : l'écran noir ajouré et le tuyau de CHEMINEE[1] à
+#     Y_EXHAUST (faces « piece » 1) cuits avec la caisse (mêmes uv de l'atlas), puis séparés (convoi.py) en un modèle
+#     statique au shader vehiclewheel, KV_ArmyTractorMuffler.fbx, recentré sur CHEMINEE (l'offset de la pièce) ; leurs
+#     îles sont recopiées de la livrée 0 dans les autres. La caisse garde un tronçon du tuyau (1,55 à CHEMINEE[1]), bouché
+#     d'un disque sombre (« trou »). À la cuisson de l'occlusion, la cheminée est écartée (convoi.ecarter_portes) : son
+#     ombre ne reste pas sur le dos de la cabine.
+# P3 = False (convoi.py --pieces-fixes) : la caisse d'avant, roue debout et échappement entier dedans (plan B).
+P3 = True
+SECOURS = (-1.02, 0.92, 0.55)       # centre de la roue de secours (r06.jpg : flanc droit, sous l'arrière de la cabine)
+CHEMINEE = (-1.06, 2.30, 0.40)      # axe de l'échappement au pied de la cheminée (haut du tronçon) : offset de Muffler
+Y_ECRAN = (2.50, 3.40)              # écran noir ajouré (rayon 0,15)
+# matières du support (convoi.py les ajoute à convoi_commun.CATS) : id 4 = acier (traitement du métal nu), teintes fixes
+CATS_P3 = {
+    "acier_nu": (4, (146, 143, 132), False),     # plateau de moyeu : acier nu, le point clair (designer, version C)
+    "rouille":  (4, (128, 78, 50), False),       # tête du plateau : rouille
+}
+EDGE_P3 = {"acier_nu": 0.006, "rouille": 0.004}
+BILAN_P3 = {}           # triangles du modèle du jeu (rempli par support_secours et cheminee)
 
 
 def configure(v):
@@ -704,11 +740,68 @@ def tanks(g):
     g.box((-0.98, 0.98, 1.60), (0.24, 0.26, 0.28), "od", bevel=0.02)                            # coffre à batteries
     if g.hi:
         g.box((-1.225, 1.10, 1.60), (0.006, 0.05, 0.10), "acier2", bevel=0.003)                 # loquet
+    if P3:
+        support_secours(g)          # 16/12/2026 : la roue est le modèle de la pièce KV_SpareTire
+        return
 
     def side(p):           # pneu d'axe X, centré sur le flanc droit, sous l'arrière de la cabine
         return (p[0] - 1.02, p[1] + 0.92, p[2] + 0.55)
     wheel_tire(g, 0.0, (-1,), n_lo=18, M=side, w=TW * 0.95)
     g.box((-0.70, 0.92, 0.55), (0.10, 0.10, 0.10), "od2")                                       # support
+
+
+def roue_secours(g):
+    """P3 : la roue de secours telle que le jeu la dessine (le modèle KV_ArmyTractorWheel, build_wheel, posé en
+    SECOURS, rotate 0) : pour les contrôles (col de la M1000, support caché) et les aperçus, jamais dans la caisse."""
+    x, y, z = SECOURS
+    wheel_tire(g, 0.0, (1, -1), M=lambda p: (p[0] + x, p[1] + y, p[2] + z))
+
+
+def support_secours(g):
+    """P3, version C du designer (« support peint et point clair », choix du joueur du 16/12/2026) : ce qui reste au
+    flanc droit quand on démonte la roue de secours. Cotes du designer (brainstorm, idée 5) :
+      plateau de moyeu   disque de rayon 0,20, x -0,84 à -0,91, centré sur la roue : acier nu (146, 143, 132) ;
+      tête du plateau    rayon 0,07, x -0,91 à -0,97 : rouille ;
+      poteau             0,07 x 1,04 x 0,07 en x -0,86, y 0,28 à 1,32 : peint ;
+      berceau du bas     0,40 x 0,06 x 0,68 en y 0,30 (le pneu y repose) : peint ;
+      deux joues         0,40 x 0,20 x 0,05 en z 0,25 et 0,85 : peintes.
+    Faces jamais vues ôtées : dedans du plateau (il regarde le châssis), dessus et dessous du poteau (sous le plateau
+    arrière ; dans le berceau), dessous du berceau et des joues."""
+    t0 = g.tris()
+    _, y, z = SECOURS
+    g.cyl((-0.84, y, z), (-0.91, y, z), 0.20, "acier_nu", n=24 if g.hi else 8, caps=(False, True))
+    g.cyl((-0.91, y, z), (-0.97, y, z), 0.07, "rouille", n=12 if g.hi else 6, caps=(False, True))
+    if g.hi:                                                                  # goujons rouillés autour de la tête
+        for k in range(6):
+            a = 2 * math.pi * (k + 0.5) / 6
+            c = (y + 0.12 * math.sin(a), z + 0.12 * math.cos(a))
+            g.cyl((-0.91, c[0], c[1]), (-0.935, c[0], c[1]), 0.016, "rouille", n=6, caps=(False, True))
+    g.box((-0.86, 0.80, z), (0.035, 0.52, 0.035), "jambe", skip=("+y", "-y"))          # poteau, y 0,28 à 1,32
+    g.box((SECOURS[0], 0.30, z), (0.20, 0.03, 0.34), "jambe", skip=("-y",))            # berceau
+    for dz in (-0.30, 0.30):                                                           # joues du berceau
+        g.box((SECOURS[0], 0.40, z + dz), (0.20, 0.10, 0.025), "jambe", skip=("-y",))
+    if not g.hi:
+        BILAN_P3["support"] = g.tris() - t0
+
+
+def cheminee(g):
+    """P3 : l'échappement vertical (coin droit, contre le dos de la cabine). Caisse : le tronçon, du pied (1,55) à
+    CHEMINEE[1], bouché d'un disque sombre (l'intérieur du tuyau, vu cheminée démontée). Pièce Muffler (faces
+    « piece » 1, séparées par convoi.py après la cuisson) : le tuyau de CHEMINEE[1] à Y_EXHAUST et l'écran noir ajouré.
+    Mêmes côtés et même phase pour le tronçon et le tuyau : ils se raccordent sans marche."""
+    x, yc, z = CHEMINEE
+    n = 12 if g.hi else 6
+    t0 = g.tris()
+    g.cyl((x, 1.55, z), (x, yc, z), 0.07, "acier2", n=n, caps=(False, True), cap_mat="trou")
+    t1 = g.tris()
+    n0 = len(g.parts)
+    g.cyl((x, yc, z), (x, Y_EXHAUST, z), 0.07, "acier2", n=n, caps=(False, True))
+    g.cyl((x, Y_ECRAN[0], z), (x, Y_ECRAN[1], z), 0.15, "noir", n=12 if g.hi else 8)
+    for P in g.parts[n0:]:
+        P["piece"] = 1
+    if not g.hi:
+        BILAN_P3["troncon"] = t1 - t0
+        BILAN_P3["cheminee"] = g.tris() - t1
 
 
 def behind_cab(g):
@@ -735,8 +828,11 @@ def behind_cab(g):
         for y in (2.60, 2.17):
             g.cyl((x, y, 0.16 + 0.025), (x, y, -0.74 - 0.025), 0.025, "od2", n=8 if g.hi else 4)
     # échappement vertical (coin droit) et son écran noir ajouré ; filtre à air (coin gauche), contre la cabine
-    g.cyl((-1.06, 1.55, 0.40), (-1.06, Y_EXHAUST, 0.40), 0.07, "acier2", n=12 if g.hi else 6, caps=(False, True))
-    g.cyl((-1.06, 2.50, 0.40), (-1.06, 3.40, 0.40), 0.15, "noir", n=12 if g.hi else 8)
+    if P3:
+        cheminee(g)             # 16/12/2026 : le haut est le modèle de la pièce Muffler, la caisse garde un tronçon
+    else:
+        g.cyl((-1.06, 1.55, 0.40), (-1.06, Y_EXHAUST, 0.40), 0.07, "acier2", n=12 if g.hi else 6, caps=(False, True))
+        g.cyl((-1.06, 2.50, 0.40), (-1.06, 3.40, 0.40), 0.15, "noir", n=12 if g.hi else 8)
     g.cyl((1.02, 1.45, 0.36), (1.02, 2.62, 0.36), 0.17, "od2", n=16 if g.hi else 8)
     g.cyl((1.02, 2.62, 0.36), (1.02, 2.70, 0.36), 0.12, "od2", n=16 if g.hi else 8)
 
@@ -804,6 +900,8 @@ def moyeux(g):
 def build_body(g):
     if PORTES and not g.hi:
         BILAN.clear()
+    if P3 and not g.hi:
+        BILAN_P3.clear()
     chassis(g)
     bumper(g)
     nose(g)

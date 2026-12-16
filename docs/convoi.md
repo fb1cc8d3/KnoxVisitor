@@ -791,7 +791,14 @@ porte l'objet `KnoxVisitor.ConvoyCargoView` (posé par init, comme les essieux) 
 `client/KnoxVisitor/KV_ConvoyCargoView.lua` lit le coffre dans chaque jeu, depuis la boucle des essieux, et appelle
 `part:setModelVisible("Default", …)` seulement quand l'état change. Rien n'est envoyé ni sauvegardé : le serveur
 envoie déjà le contenu du coffre. Un générateur posé au sol depuis le coffre devient un générateur du monde
-(`IsoGenerator`), comme dans le jeu. Modèle provisoire : la roue de la remorque, en attendant le générateur rouge.
+(`IsoGenerator`), comme dans le jeu. Le modèle `KV_ConvoyGenerator` (216 triangles, `m1000.generateur`) : réservoir
+rouge, cadre tubulaire noir, moteur gris, alternateur rouge, panneau de prises tourné vers les rampes ; shader
+`vehiclewheel` et mêmes couleurs dans les trois planches, comme les roues. Origine au milieu de son pied ;
+`offset = 0.0 1.10 -6.90` (dessus du plateau, à mi-chemin entre le dos des caisses, z −6,15, et l'avant des rampes
+relevées, z −7,65) ; `m1000.controle_generateur` vérifie qu'aucune position des rampes ne le touche (0,88 au plus
+près). Les pièces de la remorque sont écartées pendant toutes les passes de cuisson (`PIECES_ECARTEES_PARTOUT` dans
+`convoi.py`) : sinon les patins du générateur, à moins de 3,5 cm du plateau, y laissaient une tache sombre visible
+une fois le générateur pris.
 
 **La roue de secours et la cheminée (P3).** Choix du joueur : roue de secours démontable et cheminée, version C
 pour la roue absente (support peint, plateau d'acier clair, tête rouillée). La roue est la pièce `KV_SpareTire`

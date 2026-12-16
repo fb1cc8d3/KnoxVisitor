@@ -39,6 +39,23 @@ Roues et essieux (shader vehiclewheel) : la texture 0, sans rouille.
   vues en plus : arriere_N, arriere_O (l'arrière de la remorque, zoom 1), arriere2_N, arriere2_O (zoom 2),
           charniere_O, charniere_N (charnière de la rampe du côté vu, zoom 4), rampes_bas_profil (profil à hauteur
           d'œil, côté gauche, zoom 2).
+P3 (16/12/2026, pièces qui se démontent) : si le dossier du tracteur a KV_ArmyTractorMuffler.fbx, le tracteur est celui
+  du chantier P3 : la cheminée est ce modèle statique (texture 0, comme les roues) posé à l'offset de la pièce Muffler
+  (m1070.CHEMINEE), et la roue de secours le modèle de roue posé à celui de KV_SpareTire (m1070.SECOURS, rotate 0) ;
+  --sans=tracteur:KV_SpareTire,tracteur:Muffler : pièce démontée (le jeu ne dessine pas le modèle d'une pièce sans
+          objet) ;
+  --remorque=<dossier>|mod : fichiers de la remorque pris ailleurs que dans <dossier> (le tracteur seul refait) ;
+  vues en plus (trois quarts arrière droit : de l'avant, la cabine cache la roue de secours) : secours (la roue de
+          secours, zoom 2), secours_z1 (le flanc droit au zoom 1), secours_profil (la roue de secours de profil, à
+          hauteur d'œil, zoom 2), cheminee (le dos de la cabine et la cheminée, zoom 2).
+0.6.1 (16/12/2026, le générateur du plateau) : si le dossier de la remorque a KV_ConvoyGenerator.fbx, le générateur
+  est ce modèle statique (texture 0 de la remorque, comme les roues) posé à l'offset de la pièce KV_CargoGenerator
+  (m1000.GEN, rotate 0) ;
+  --sans=remorque:KV_CargoGenerator : générateur pris (le jeu cache le modèle : KV_ConvoyCargoView.lua) ;
+  vues en plus : plateau_O, plateau_N (l'arrière du plateau, trois quarts arrière gauche et droit, zoom 1),
+          plateau2_O (zoom 2), generateur_O, generateur_N (le générateur seul, zoom 5), generateur_profil (de
+          l'arrière, à hauteur d'œil, zoom 4 : le panneau de commande) ;
+  --pleine : textures entières (pas réduites à 512 comme dans le jeu), pour les vues rapprochées.
 """
 import math, os, sys
 import bpy
@@ -70,13 +87,22 @@ skin = opt("--skin")
 VUES = opt("--vues").split(",") if opt("--vues") else None
 SANS = set(opt("--sans").split(",")) if opt("--sans") else set()
 BRAQ = float(opt("--braquage", "0"))
+# 0.6.1 : --pleine : textures entières (1 024 px), pour voir le modèle de près ; sans : réduites à 512 comme le jeu
+# (maxVehicleTextureSize)
+TAILLE = 4096 if "--pleine" in argv else 512
 FORCED = (0.17, 0.5, 0.45)                      # forcedColor des deux véhicules (KV_Convoy.txt)
-if src == "mod":
-    src = RD.TEXTURES.replace(os.path.join("textures", "Vehicles"), "")
-    models = os.path.join(src, "models_X", "vehicles")
-    textures = os.path.join(src, "textures", "Vehicles")
-else:
-    models = textures = src
+def dossiers(s):
+    """(modèles, textures) d'une source : « mod » (les fichiers du mod) ou un dossier de sortie de convoi.py."""
+    if s == "mod":
+        s = RD.TEXTURES.replace(os.path.join("textures", "Vehicles"), "")
+        return os.path.join(s, "models_X", "vehicles"), os.path.join(s, "textures", "Vehicles")
+    return s, s
+
+
+models, textures = dossiers(src)
+# P3 : la remorque peut venir d'ailleurs (--remorque) ; base -> (modèles, textures)
+DOSSIERS = {"KV_ArmyTractor": (models, textures),
+            "KV_ArmyLowboyTrailer": dossiers(opt("--remorque")) if opt("--remorque") else (models, textures)}
 VEH = os.path.join(RD.GAME, "textures", "Vehicles")
 os.makedirs(out, exist_ok=True)
 TMP = os.path.join(out, "_textures_" + pre)
@@ -98,7 +124,8 @@ def load_np(path):
     return a
 
 
-def box_down(a, size=512):
+def box_down(a, size=None):
+    size = size or TAILLE
     h, w = a.shape[:2]
     k = max(1, max(h, w) // size)
     if k == 1:
@@ -108,6 +135,7 @@ def box_down(a, size=512):
 
 def textures_jeu(base):
     """(caisse réduite à 512, roues : texture 0 réduite, masque des vitres, masque vitres + feux) : chemins PNG."""
+    textures = DOSSIERS[base][1]
     a = box_down(load_np(os.path.join(textures, base + ("_" + skin.capitalize() if skin else "") + ".png")))
     a0 = box_down(load_np(os.path.join(textures, base + ".png"))) if skin else a
     m = load_np(os.path.join(textures, base + "_mask.png"))
@@ -275,6 +303,7 @@ sol.data.materials.append(gm)
 
 BILAN = {}
 for base, phys, r, dz in (("KV_ArmyTractor", T.PHYS, T.R, 0.0), ("KV_ArmyLowboyTrailer", M.PHYS, M.R, DZ)):
+    models = DOSSIERS[base][0]
     P = textures_jeu(base)
     neufs = import_fbx(os.path.join(models, base + ".fbx"))
     body = next(o for o in neufs if o.type == "MESH")
@@ -325,7 +354,46 @@ for base, phys, r, dz in (("KV_ArmyTractor", T.PHYS, T.R, 0.0), ("KV_ArmyLowboyT
             if arm:
                 tenir_fermee(arm)
             BILAN[base]["portes"] = BILAN[base].get("portes", 0) + 1
+        # P3 : roue de secours (modèle de roue, pièce KV_SpareTire) et cheminée (pièce Muffler), modèles statiques
+        # au shader vehiclewheel (texture 0), posés à l'offset de leur pièce, rotate 0 ; absents si démontés (--sans)
+        chem = os.path.join(models, "KV_ArmyTractorMuffler.fbx")
+        if os.path.exists(chem):
+            BILAN[base]["p3"] = {}
+            if "tracteur:KV_SpareTire" in SANS:
+                BILAN[base]["p3"]["KV_SpareTire"] = "démontée"
+            else:
+                o = RD.instance(parts["wheel"], base + "_KV_SpareTire")
+                o.hide_render = False
+                o.location = Vector(C.to_blender(T.SECOURS))
+                BILAN[base]["p3"]["KV_SpareTire"] = [round(v, 3) for v in o.location]
+            if "tracteur:Muffler" in SANS:
+                BILAN[base]["p3"]["Muffler"] = "démontée"
+            else:
+                mo = next(x for x in import_fbx(chem) if x.type == "MESH")
+                mo.data.materials.clear(); mo.data.materials.append(mw)
+                mo.location = Vector(C.to_blender(T.CHEMINEE))
+                bpy.context.view_layer.update()
+                bb = [mo.matrix_world @ v.co for v in mo.data.vertices]
+                BILAN[base]["p3"]["Muffler"] = {"rotation": [round(v, 4) for v in mo.rotation_euler],
+                                                "z_blender": [round(min(p.z for p in bb), 3), round(max(p.z for p in bb), 3)]}
     if base == "KV_ArmyLowboyTrailer":
+        # 0.6.1 : le générateur du plateau (pièce KV_CargoGenerator), modèle statique au shader vehiclewheel
+        # (texture 0), posé à l'offset de sa pièce, rotate 0 ; absent si un joueur l'a pris (--sans)
+        gen = os.path.join(models, "KV_ConvoyGenerator.fbx")
+        if os.path.exists(gen):
+            if "remorque:KV_CargoGenerator" in SANS:
+                BILAN[base]["generateur"] = "pris"
+            else:
+                mo = next(x for x in import_fbx(gen) if x.type == "MESH")
+                mo.data.materials.clear(); mo.data.materials.append(mw)
+                mo.location = Vector(C.to_blender((M.GEN[0], M.GEN[1], M.GEN[2] + dz)))
+                bpy.context.view_layer.update()
+                bb = [mo.matrix_world @ v.co for v in mo.data.vertices]
+                BILAN[base]["generateur"] = {
+                    "triangles": len(mo.data.polygons), "couches_uv": len(mo.data.uv_layers),
+                    "boite_script": [[round(min(-p.x for p in bb), 3), round(max(-p.x for p in bb), 3)],
+                                     [round(min(p.z for p in bb), 3), round(max(p.z for p in bb), 3)],
+                                     [round(min(p.y for p in bb) - dz, 3), round(max(p.y for p in bb) - dz, 3)]]}
         # 0.6.1 : rampes à part (pièces à squelette, shader vehicle), l'os sur l'axe des charnières à x 0
         for k, nom in RAMPES.items():
             path = os.path.join(models, nom + ".fbx")
@@ -396,4 +464,18 @@ game_shot("arriere2_O", (0.0, 1.25, za), (R2, -R2), 6.2, 5.2, zoom=2.0)
 game_shot("charniere_O", (M.RAMP_X, 1.0, zr - 0.15), (R2, -R2), 2.2, 1.7, zoom=4.0)
 game_shot("charniere_N", (-M.RAMP_X, 1.0, zr - 0.15), (-R2, -R2), 2.2, 1.7, zoom=4.0)
 game_shot("rampes_bas_profil", (0.0, 1.2, zr - 0.9), (1.0, 0.0), 4.6, 3.2, zoom=2.0, elev=0.0)
+# P3 : le flanc droit du tracteur derrière la cabine, trois quarts arrière droit (de l'avant, la cabine et son
+# marchepied cachent la roue de secours) : la roue de secours, puis le dos de la cabine et la cheminée
+game_shot("secours", (-1.0, 1.0, 0.5), (-R2, -R2), 3.6, 3.0, zoom=2.0)
+game_shot("secours_z1", (-0.8, 1.5, 0.0), (-R2, -R2), 8.0, 5.6)
+game_shot("secours_profil", (-1.0, 0.95, 0.55), (-1.0, 0.0), 2.6, 1.9, zoom=2.0, elev=0.0)
+game_shot("cheminee", (-0.95, 2.45, 0.3), (-R2, -R2), 3.6, 3.4, zoom=2.0)
+# 0.6.1 : l'arrière du plateau et le générateur (trois quarts arrière : de l'avant, les caisses le cachent)
+zg = DZ + M.Z_GEN
+game_shot("plateau_O", (0.0, 1.5, zg - 0.9), (R2, -R2), 7.6, 5.4)
+game_shot("plateau_N", (0.0, 1.5, zg - 0.9), (-R2, -R2), 7.6, 5.4)
+game_shot("plateau2_O", (0.0, 1.45, zg - 0.4), (R2, -R2), 5.0, 3.6, zoom=2.0)
+game_shot("generateur_O", (0.0, 1.43, zg), (R2, -R2), 1.45, 1.20, zoom=5.0)
+game_shot("generateur_N", (0.0, 1.43, zg), (-R2, -R2), 1.45, 1.20, zoom=5.0)
+game_shot("generateur_profil", (0.0, 1.43, zg), (0.0, -1.0), 1.30, 1.00, zoom=4.0, elev=8.0)
 print("RENDUS P2 OK", out, pre, BILAN)
