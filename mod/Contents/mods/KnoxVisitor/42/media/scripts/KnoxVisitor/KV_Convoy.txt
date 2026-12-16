@@ -970,7 +970,7 @@ module Base
         template = Tire,
         template = Suspension,
         /* 0.6.0 (14/12/2026) : le coffre des remorques du jeu (template_trunk.txt, part TrailerTrunk : zone TruckBed,
-           capacité 100 que l'état ne réduit pas, ouvert dès qu'on est dans la zone, Vehicles.ContainerAccess
+           capacité 100, ouvert dès qu'on est dans la zone, Vehicles.ContainerAccess
            .TruckBedOpen ; nommé « Remorque » par le jeu, IGUI_VehiclePartTrailerTrunk). Le serveur y met à la pose de
            vrais objets du jeu (KV_SiteServer.lua, S.fillConvoyCargo) : un générateur (40), des boîtes de munitions et
            une mallette. Un gabarit « X/part/Y » ne recopie pas la physique (règle 1 de dev/check_vehicles.py). */
@@ -981,11 +981,16 @@ module Base
            0.6.1 (choix du joueur du 16/12/2026) : capacité 200 au lieu de 100, et le coffre ne s'ouvre que si au
            moins une rampe est baissée (test KnoxVisitor.ConvoyRamps.containerAccess, KV_ConvoyRamps.lua). Un bloc
            container après le gabarit change ces clés et garde les autres, comme les voitures du jeu
-           (vehicle_car_small_template.txt, part TruckBed). */
+           (vehicle_car_small_template.txt, part TruckBed).
+           Mesuré au banc (16/12/2026) : le jeu redonne à une pièce nommée TrailerTrunk la capacité de son état, gardée
+           entre 80 et 100, à chaque changement d'état ou d'objet, quel que soit ce bloc (conditionAffectsCapacity
+           aussi) ; la remorque du jeu fait pareil. Le 200 tient parce que KnoxVisitor.ConvoyRamps.keepCapacity le
+           remet (2 × la valeur du jeu) sur le serveur et dans chaque jeu. */
         part TrailerTrunk
         {
             container
             {
+                /* pz-modkit: ignore vehicle-trailer-trunk-capacity -- remis par R.keepCapacity (KV_ConvoyRamps.lua) */
                 capacity = 200,
                 conditionAffectsCapacity = false,
                 test = KnoxVisitor.ConvoyRamps.containerAccess,
