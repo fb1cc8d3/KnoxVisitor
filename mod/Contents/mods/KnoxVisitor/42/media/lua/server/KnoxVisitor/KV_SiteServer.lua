@@ -1223,8 +1223,8 @@ S.CONVOY = {
     fuel = { 10, 25 },    -- essence du tracteur, en % du réservoir
     battery = { 55, 80 }, -- charge de la batterie, en %
     condition = { 55, 80 }, -- état des pièces, en %
-    -- rouille, en % (0.6.0 : 5 à 15 au lieu de 20 à 40 ; Veh_Rust du jeu tombe au hasard sur nos uv : à 40 %, 3 à 4 %
-    -- de l'atlas change de plus de 12/255, taches brunes sur la moitié B ; à 15 %, au plus 0,3 %)
+    -- rouille, en % (0.6.0 : 5 à 15 au lieu de 20 à 40, gardé par le joueur le 16/12/2026 ; depuis la 2e couche
+    -- d'uv des caisses, Veh_Rust du jeu tombe sur les bas de flancs et les arêtes, plus sur la moitié B ni le chargement)
     rust = { 5, 15 },
     -- 0.6.0 : les trois peintures (choix du joueur du 14/12/2026). Rang - 1 = index de skin (0, 1, 2) dans
     -- KV_Convoy.txt, même ordre pour les deux véhicules ; 0 = la texture d'avant (convois déjà posés).

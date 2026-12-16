@@ -1,0 +1,325 @@
+"""Images du chantier P2 (16/12/2026) : le convoi « comme le jeu », la rouille, les bosses et le sang lus comme le
+shader du jeu les lit (même caméra, même lumière, même sol que rendus_livrees.py).
+
+  blender -b --factory-startup -P dev/blender/rendus_p2.py -- <dossier> <sortie> <préfixe> [--rouille=0.10]
+          [--abime] [--sang=0.8] [--shader=auto|vehicle|multiuv|norandom] [--skin=vert|sable] [--vues=jeu,...] [--vite]
+
+<dossier> : sortie de convoi.py (KV_ArmyTractor{,Wheel,Axle,MidAxle,DoorFrontLeft,DoorFrontRight}.fbx,
+            KV_ArmyLowboyTrailer{,Wheel,Axle,LastAxle}.fbx, leurs textures et masques) ; « mod » : ceux du mod.
+Écrit dans <sortie> : <préfixe>_jeu.png (trois quarts avant gauche), <préfixe>_jeu_arriere.png (trois quarts arrière
+droit), <préfixe>_jeu_proche.png (cabine et col, zoom 2), <préfixe>_jeu_proche_remorque.png (avant de la remorque,
+zoom 2), comme rendus_livrees.py (caméra orthographique à 30°, échelle du jeu, texture de la caisse réduite à 512 px ;
+cadre des deux premières un peu plus large : tout le convoi y tient). Portes posées fermées à leur charnière.
+Caisses (shader du jeu imité dans les nœuds de Blender, d'après media/shaders/vehicle_multiuv.frag et vehicle.frag) :
+  --shader=multiuv  (défaut si le FBX a deux couches d'uv) : peinture, masque sur la couche 0 ; Veh_Rust,
+                    Veh_Damage1/2 (bosses), Veh_Blood_Mask/Hvy (sang) sur la couche 1 ; rouille :
+                    mix(couleur, rouille, rouille.a x --rouille) ; bosses : teinte de forcedColor (0,17 0,5 0,45 de
+                    KV_Convoy.txt), saturation et valeur décalées, mêlées à 0,75 x alpha (vitres et feux : la couleur de
+                    la planche) ; sang : addBlood (vehicle_common.frag : alpha^3, intensité), sous les bosses sur les
+                    vitres, dessus ailleurs ;
+  --shader=norandom (vehicle_norandom_multiuv) : pareil, la teinte des bosses prise à la peinture du véhicule ;
+  --shader=vehicle  (défaut avec une seule couche : le convoi d'avant) : tout sur la couche 0, comme vehicle.frag.
+--abime : bosses et sang visibles partout (toutes les zones du masque « endommagées », intensité du sang --sang) ; la
+          rouille vient de --rouille (0,6 pour une vue abîmée). Les portes (pièces à squelette, shader vehicle) lisent
+          tout sur leur couche 0, comme dans le jeu.
+Roues et essieux (shader vehiclewheel) : la texture 0, sans rouille.
+"""
+import math, os, sys
+import bpy
+import numpy as np
+from mathutils import Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import convoi_commun as C  # noqa: E402
+import rendus as RD  # noqa: E402
+import m1070 as T  # noqa: E402
+import m1000 as M  # noqa: E402
+import convoi_mesures as CM  # noqa: E402
+
+argv = sys.argv[sys.argv.index("--") + 1:]
+src, out, pre = argv[0], argv[1], argv[2]
+
+
+def opt(name, default=None):
+    return next((a.split("=", 1)[1] for a in argv if a.startswith(name + "=")), default)
+
+
+vite = "--vite" in argv
+ABIME = "--abime" in argv
+RUST = float(opt("--rouille", "0.10"))
+SANG = float(opt("--sang", "0.8"))
+SHADER = opt("--shader", "auto")
+skin = opt("--skin")
+VUES = opt("--vues").split(",") if opt("--vues") else None
+FORCED = (0.17, 0.5, 0.45)                      # forcedColor des deux véhicules (KV_Convoy.txt)
+if src == "mod":
+    src = RD.TEXTURES.replace(os.path.join("textures", "Vehicles"), "")
+    models = os.path.join(src, "models_X", "vehicles")
+    textures = os.path.join(src, "textures", "Vehicles")
+else:
+    models = textures = src
+VEH = os.path.join(RD.GAME, "textures", "Vehicles")
+os.makedirs(out, exist_ok=True)
+TMP = os.path.join(out, "_textures_" + pre)
+os.makedirs(TMP, exist_ok=True)
+DZ = T.FIFTH_Z - M.KINGPIN_Z
+ANIM = {"KV_ArmyTractor": CM.ANIM["tracteur"], "KV_ArmyLowboyTrailer": CM.ANIM["remorque"]}
+PORTES = {1: "KV_ArmyTractorDoorFrontLeft", 2: "KV_ArmyTractorDoorFrontRight"}
+# zones du masque (couleurs de convoi_commun.ZONES) : vitres, et vitres + feux (« noTintAlpha » du shader)
+VITRES = ("windshield", "win_L", "win_R")
+FEUX = ("head_L", "head_R", "tail_L", "tail_R", "stop_L", "stop_R")
+
+
+def load_np(path):
+    img = bpy.data.images.load(path)
+    a = C.img_to_np(img)[..., :3] * 255.0
+    bpy.data.images.remove(img)
+    return a
+
+
+def box_down(a, size=512):
+    h, w = a.shape[:2]
+    k = max(1, max(h, w) // size)
+    if k == 1:
+        return a
+    return a[:h - h % k, :w - w % k].reshape(h // k, k, w // k, k, -1).mean(axis=(1, 3))
+
+
+def textures_jeu(base):
+    """(caisse réduite à 512, roues : texture 0 réduite, masque des vitres, masque vitres + feux) : chemins PNG."""
+    a = box_down(load_np(os.path.join(textures, base + ("_" + skin.capitalize() if skin else "") + ".png")))
+    a0 = box_down(load_np(os.path.join(textures, base + ".png"))) if skin else a
+    m = load_np(os.path.join(textures, base + "_mask.png"))
+    vit = np.zeros(m.shape[:2], np.float32)
+    feu = np.zeros(m.shape[:2], np.float32)
+    for k, col in C.ZONES.items():
+        sel = np.all(np.abs(m - np.array(col, np.float32)) < 3, axis=-1)
+        if k in VITRES:
+            vit[sel] = 1.0
+        if k in FEUX:
+            feu[sel] = 1.0
+    P = {}
+    for nom, arr in (("caisse", a), ("roues", a0), ("vitres", np.repeat(vit[..., None] * 255, 3, 2)),
+                     ("sansteinte", np.repeat(np.maximum(vit, feu)[..., None] * 255, 3, 2))):
+        P[nom] = os.path.join(TMP, "%s_%s.png" % (base, nom))
+        C.save_png(arr, P[nom])
+    return P
+
+
+def _img(nt, path, uvname):
+    """Image lue comme le jeu : valeurs brutes (le shader du jeu calcule sur les valeurs sRGB), alpha à part."""
+    n = nt.nodes.new("ShaderNodeTexImage")
+    n.image = bpy.data.images.load(path, check_existing=True)
+    n.image.colorspace_settings.name = "Non-Color"
+    n.image.alpha_mode = "CHANNEL_PACKED"
+    n.interpolation = "Linear"
+    n.extension = "REPEAT"
+    uv = nt.nodes.new("ShaderNodeUVMap"); uv.uv_map = uvname
+    nt.links.new(uv.outputs[0], n.inputs["Vector"])
+    return n
+
+
+def _math(nt, op, a, b=None, clamp=False):
+    return C._math(nt, op, a, b, clamp)
+
+
+def _mix(nt, fac, c1, c2):
+    return C._mix(nt, fac, c1, c2)
+
+
+def _sep(nt, col, mode="RGB"):
+    n = nt.nodes.new("ShaderNodeSeparateColor"); n.mode = mode
+    nt.links.new(col, n.inputs[0])
+    return n.outputs
+
+
+def _comb_hsv(nt, h, s, v):
+    n = nt.nodes.new("ShaderNodeCombineColor"); n.mode = "HSV"
+    for i, x in enumerate((h, s, v)):
+        if isinstance(x, (int, float)):
+            n.inputs[i].default_value = x
+        else:
+            nt.links.new(x, n.inputs[i])
+    return n.outputs[0]
+
+
+def _teinte(nt, shell, paint):
+    """addDamage du jeu : la teinte de la peinture, la saturation et la valeur de la planche décalées de celles de la
+    peinture (- 0,5), bornées à [0 ; 0,9999]. paint : (h, s, v) en nombres ou en sorties de nœuds."""
+    h, s, v = _sep(nt, shell.outputs["Color"], "HSV")[:3]
+    s2 = _math(nt, "MAXIMUM", _math(nt, "MINIMUM", _math(nt, "ADD", s, _math(nt, "SUBTRACT", paint[1], 0.5)), 0.9999), 0.0)
+    v2 = _math(nt, "MAXIMUM", _math(nt, "MINIMUM", _math(nt, "ADD", v, _math(nt, "SUBTRACT", paint[2], 0.5)), 0.9999), 0.0)
+    return _comb_hsv(nt, paint[0], s2, v2)
+
+
+def _sang(nt, col, b2, bm, alpha2):
+    """addBlood (vehicle_common.frag.glsl) : b2 = Veh_Blood_Hvy (TextureDamage2Overlay), bm = Veh_Blood_Mask
+    (TextureDamage1Overlay) ; a = 1 - (1 - alpha)^3 pour chacune, fa = a x a', ramené à l'intensité, couleur x fa."""
+    if SANG < 1e-4:
+        return col
+    it = min(SANG, 1.0)
+    cube = lambda a: _math(nt, "SUBTRACT", 1.0, _math(nt, "POWER", _math(nt, "SUBTRACT", 1.0, a), 3.0))  # noqa: E731
+    fa = _math(nt, "MULTIPLY", cube(b2.outputs["Alpha"]), cube(bm.outputs["Alpha"]))
+    fa = _math(nt, "DIVIDE", _math(nt, "SUBTRACT", fa, 1.0 - it), it, clamp=True)
+    cb = nt.nodes.new("ShaderNodeVectorMath"); cb.operation = "SCALE"
+    nt.links.new(b2.outputs["Color"], cb.inputs[0]); nt.links.new(fa, cb.inputs["Scale"])
+    k = _math(nt, "MULTIPLY", _math(nt, "MULTIPLY", fa, b2.outputs["Alpha"]), alpha2)
+    return _mix(nt, k, col, cb.outputs[0])
+
+
+def matiere(name, P, ob, mode):
+    """Matière d'une caisse ou d'une porte : le shader du jeu imité (voir l'en-tête). P : textures_jeu ; ob : l'objet
+    (noms de ses couches d'uv) ; mode : multiuv, norandom ou vehicle."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree; nt.nodes.clear()
+    outn = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfDiffuse")
+    nt.links.new(bsdf.outputs[0], outn.inputs["Surface"])
+    uv0 = ob.data.uv_layers[0].name
+    uv1 = ob.data.uv_layers[1].name if (mode != "vehicle" and len(ob.data.uv_layers) > 1) else uv0
+    tex = _img(nt, P["caisse"], uv0)
+    col = tex.outputs["Color"]
+    rust = _img(nt, os.path.join(VEH, "Veh_Rust.png"), uv1)
+    col = _mix(nt, _math(nt, "MULTIPLY", rust.outputs["Alpha"], RUST), col, rust.outputs["Color"])
+    if ABIME:
+        b2 = _img(nt, os.path.join(VEH, "Veh_Blood_Hvy.png"), uv1)
+        bm = _img(nt, os.path.join(VEH, "Veh_Blood_Mask.png"), uv1)
+        d1 = _img(nt, os.path.join(VEH, "Veh_Damage1.png"), uv1)
+        d2 = _img(nt, os.path.join(VEH, "Veh_Damage2.png"), uv1)
+        if mode == "vehicle":
+            # vehicle.frag : chaque bosse teinte (alpha entier), puis sa planche « Overlay » par-dessus (alpha entier)
+            for sh, ov in ((d1, bm), (d2, b2)):
+                col = _mix(nt, sh.outputs["Alpha"], col, _teinte(nt, sh, FORCED))
+                col = _mix(nt, ov.outputs["Alpha"], col, ov.outputs["Color"])
+        else:
+            vit = _sep(nt, _img(nt, P["vitres"], uv0).outputs["Color"])[0]           # windowAlpha
+            nti = _sep(nt, _img(nt, P["sansteinte"], uv0).outputs["Color"])[0]       # noTintAlpha
+            paint = FORCED if mode == "multiuv" else _sep(nt, tex.outputs["Color"], "HSV")[:3]
+            col = _sang(nt, col, b2, bm, vit)
+            for sh in (d1, d2):
+                a = sh.outputs["Alpha"]
+                col = _mix(nt, _math(nt, "MULTIPLY", _math(nt, "MULTIPLY", a, 0.75), _math(nt, "SUBTRACT", 1.0, nti)),
+                           col, _teinte(nt, sh, paint))
+                col = _mix(nt, _math(nt, "MULTIPLY", a, nti), col, sh.outputs["Color"])
+            col = _sang(nt, col, b2, bm, _math(nt, "SUBTRACT", 1.0, vit))
+    # valeurs sRGB du jeu -> linéaire pour le rendu
+    g = nt.nodes.new("ShaderNodeGamma"); g.inputs["Gamma"].default_value = 2.2
+    nt.links.new(col, g.inputs["Color"])
+    nt.links.new(g.outputs[0], bsdf.inputs["Color"])
+    return m
+
+
+def matiere_roues(name, png):
+    m = RD.material(name, png)
+    for n in m.node_tree.nodes:
+        if n.type == "TEX_IMAGE":
+            n.interpolation = "Linear"
+    return m
+
+
+def import_fbx(path):
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=path)
+    neufs = [o for o in bpy.data.objects if o not in before]
+    return neufs
+
+
+def tenir_fermee(arm):
+    """Porte fermée à toutes les images : chaque courbe d'os prend la valeur de sa dernière clé (rendus_portes.py)."""
+    from bpy_extras import anim_utils
+    ad = arm.animation_data
+    if not ad or not ad.action:
+        return
+    cb = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)
+    for fc in cb.fcurves:
+        if fc.data_path.startswith("pose.bones"):
+            fin = fc.keyframe_points[-1].co[1]
+            for kp in fc.keyframe_points:
+                kp.co[1] = kp.handle_left[1] = kp.handle_right[1] = fin
+            fc.update()
+
+
+sc = RD.scene(transparent=False)
+sc.world.node_tree.nodes.get("Background").inputs["Color"].default_value = (0.74, 0.76, 0.78, 1)
+me = bpy.data.meshes.new("sol")
+me.from_pydata([(-80, -80, 0), (80, -80, 0), (80, 80, 0), (-80, 80, 0)], [], [(0, 1, 2, 3)])
+sol = bpy.data.objects.new("sol", me); sc.collection.objects.link(sol)
+gm = bpy.data.materials.new("sol"); gm.use_nodes = True
+pbsdf = gm.node_tree.nodes["Principled BSDF"]
+pbsdf.inputs["Base Color"].default_value = (0.090, 0.118, 0.036, 1)
+pbsdf.inputs["Roughness"].default_value = 0.95
+sol.data.materials.append(gm)
+
+BILAN = {}
+for base, phys, r, dz in (("KV_ArmyTractor", T.PHYS, T.R, 0.0), ("KV_ArmyLowboyTrailer", M.PHYS, M.R, DZ)):
+    P = textures_jeu(base)
+    neufs = import_fbx(os.path.join(models, base + ".fbx"))
+    body = next(o for o in neufs if o.type == "MESH")
+    mode = SHADER if SHADER != "auto" else ("multiuv" if len(body.data.uv_layers) > 1 else "vehicle")
+    BILAN[base] = {"couches_uv": len(body.data.uv_layers), "shader": mode}
+    body.data.materials.clear(); body.data.materials.append(matiere(base + "_caisse", P, body, mode))
+    body.location = Vector(C.to_blender((0.0, 0.0, dz)))
+    mw = matiere_roues(base + "_roues", P["roues"])
+    parts = {}
+    for k, suf in (("wheel", "Wheel"), ("axle", "Axle")):
+        o = next(x for x in import_fbx(os.path.join(models, base + suf + ".fbx")) if x.type == "MESH")
+        o.data.materials.clear(); o.data.materials.append(mw)
+        o.hide_render = True
+        parts[k] = o
+    for wname, (x, z, model, mx) in phys.items():
+        o = RD.instance(parts[model.lower()], base + "_" + wname)
+        o.location = Vector(C.to_blender((x + mx, r, z + dz)))
+    an = ANIM.get(base)
+    if an and os.path.exists(os.path.join(models, an[0] + ".fbx")):
+        o = RD.instance(parts["axle"], base + "_" + an[1])
+        o.location = Vector(C.to_blender((0.0, an[3], an[4] + dz)))
+    if base == "KV_ArmyTractor":
+        for k, nom in PORTES.items():
+            path = os.path.join(models, nom + ".fbx")
+            if not os.path.exists(path):
+                continue
+            neufs = import_fbx(path)
+            mo = next(o for o in neufs if o.type == "MESH")
+            arm = next((o for o in neufs if o.type == "ARMATURE"), None)
+            mo.data.materials.clear(); mo.data.materials.append(matiere(nom, P, mo, "vehicle"))
+            sg = 1.0 if k == 1 else -1.0
+            vide = bpy.data.objects.new("charniere_%d" % k, None)
+            sc.collection.objects.link(vide)
+            vide.location = Vector(C.to_blender((sg * T.CHARNIERE[0], T.CHARNIERE[1], T.CHARNIERE[2])))
+            for o in neufs:
+                if o.parent is None:
+                    o.parent = vide
+            if arm:
+                tenir_fermee(arm)
+            BILAN[base]["portes"] = BILAN[base].get("portes", 0) + 1
+sc.frame_set(1)
+
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+sc.collection.objects.link(cam); sc.camera = cam
+PX = 64 / (2 * math.cos(math.radians(45)))
+
+
+def game_shot(name, target, side, w_units, h_units, zoom=1.0, elev=30.0):
+    if VUES and name not in VUES:
+        return
+    c30, s30 = math.cos(math.radians(elev)), math.sin(math.radians(elev))
+    o = Vector(C.to_blender((side[0] * c30, s30, side[1] * c30)))
+    t = Vector(C.to_blender(target))
+    cam.location = t + o * 60.0
+    cam.rotation_euler = (-o).to_track_quat("-Z", "Y").to_euler()
+    cam.data.type = "ORTHO"; cam.data.ortho_scale = w_units
+    cam.data.clip_end = 200.0
+    sc.render.resolution_x = int(w_units * PX * zoom)
+    sc.render.resolution_y = int(h_units * PX * zoom)
+    sc.render.resolution_percentage = 100
+    RD.render(os.path.join(out, "%s_%s.png" % (pre, name)), samples=16 if vite else 48)
+
+
+R2 = math.sqrt(0.5)
+game_shot("jeu", (0.0, 1.4, DZ / 2 - 2.2), (R2, R2), 21.5, 13.0)
+game_shot("jeu_arriere", (0.0, 1.4, DZ / 2 - 2.2), (-R2, -R2), 21.5, 13.0)
+game_shot("jeu_proche", (0.0, 1.8, -1.6), (R2, R2), 8.0, 5.6, zoom=2.0)
+game_shot("jeu_proche_remorque", (0.0, 1.6, DZ + 1.5), (R2, R2), 9.0, 6.0, zoom=2.0)
+print("RENDUS P2 OK", out, pre, BILAN)

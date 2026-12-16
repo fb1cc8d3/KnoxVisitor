@@ -61,6 +61,20 @@ export FBX (réglages du calibrage : calibrage.py, docs/convoi.md), fichier .ble
                           à droite), _mask, _lights
   dev/blender/convoi_tracteur.blend, convoi_remorque.blend, dev/blender/infos.json ; rendus : rendus.py
   (docs/images/rendu_convoi.png, rendu_tracteur.png, dev/blender/rendus/*_rgba.png et leur note pz_style).
+16/12/2026, chantier P2 :
+    couche d'uv 1 des caisses (par défaut ; --sans-uv1 : une seule couche, comme avant) : KV_ArmyTractor.fbx et
+              KV_ArmyLowboyTrailer.fbx ont deux couches, l'atlas puis « UV_degats », où le shader vehicle_multiuv lit
+              la rouille, les bosses et le sang du jeu (Veh_Rust, Veh_Damage1/2, Veh_Blood_*) : chaque panneau vers
+              la zone des planches qui lui va (convoi_uv_degats.py, zones mesurées sur des véhicules du jeu) ; faite
+              après la cuisson et la séparation des portes (portes et essieux animés : une couche, shader vehicle) ;
+              contrôlée dans le FBX écrit (controle_uv1). Sans effet au shader vehicle (il ne lit que la 1re).
+    --finition=A|B|C (avec --livrees) : peinture fine, A « Nette », B « En service », C « En campagne »
+              (convoi_finitions.py : rivets, joints, pochoirs, saletés ; une passe « pos » de plus à la cuisson).
+              Les détails sont cuits : un cache fait avec une finition sert aux trois (--repeindre) ; sans --finition,
+              rien ne change.
+    blender -b --factory-startup -P dev/blender/convoi.py -- tout --livrees=otan,vert,sable --finition=A \
+              --sortie=<dossier A> --cache=<cache>   puis   ... --finition=B --sortie=<dossier B> --cache=<cache>
+              --repeindre   (de même C)
 0.4.0 : les FBX des roues et des essieux (shader vehiclewheel) ont deux couches d'uv identiques, sinon le jeu lit les
 uv du pneu dans un autre modèle (pneus camouflés en jeu, invisibles dans Blender : convoi_commun.export_fbx ;
 contrôle : dev/check_vehicles.py, règle 8). Petites pièces sombres de la caisse : règle en tête de convoi_remorque.py.
@@ -78,6 +92,8 @@ import convoi_tracteur as TR  # noqa: E402
 import convoi_remorque as RE  # noqa: E402
 import convoi_moitie_b as MB  # noqa: E402
 import convoi_livrees as LV  # noqa: E402
+import convoi_uv_degats as UVD  # noqa: E402
+import convoi_finitions as FI  # noqa: E402
 
 # 0.5 : matières d'origine (avant tout réglage d'une variante) ; chaque véhicule part de là et règle sa propre peinture
 # (avant, le réglage du tracteur B, global, passait aussi à la remorque : son camouflage devenait celui du tracteur B)
@@ -107,6 +123,9 @@ EN_PLUS = ()
 # de celle de la moitié B (mesuré à la cuisson, infos.json : moitié B 46 px par case à 1 024 ; chargement 15,4 avec
 # 0,30, d'où 0,36 pour environ 18) ; des faces unies, aux couleurs franches, n'ont pas besoin de plus
 UV_CHARGEMENT = 0.36
+# 16/12/2026, chantier P2 : 2e couche d'uv des caisses (rouille, bosses, sang du jeu : convoi_uv_degats.py) ; False
+# (--sans-uv1) : une seule couche, comme avant
+UV1 = True
 
 
 # 14/12/2026, essieux animés (« La roue du milieu ne fonctionne pas ») : le jeu ne prend que 4 roues physiques ;
@@ -295,7 +314,13 @@ def build(key, hi, col, hb=None):
         out[part + "_tris"] = g.tris()
     if hi:
         g = C.Geo(True)
-        M.build_decals(g)
+        if FI.FINITION:
+            # P2 : rivets, joints de tôle et pochoirs de la finition, placés d'après les faces du modèle du jeu
+            gl = C.Geo(False)
+            M.build_body(gl, hb) if key == "remorque" else M.build_body(gl)
+            out["details"] = FI.details(g, key, gl)
+        else:
+            M.build_decals(g)
         out["decals"] = C.make_object(g, "%s_pochoirs" % key, col, hi=True)
     return out
 
@@ -324,6 +349,9 @@ def halfb_object(hb, col, square=False):
     bm = bmesh.new(); bm.from_mesh(me)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
     bm.to_mesh(me); bm.free()
+    # P2 : ses faces gardent leur marque une fois jointes à la caisse (couche d'uv 1 : zone calme)
+    att = me.attributes.new("kv_moitie_b", "INT", "FACE")
+    att.data.foreach_set("value", np.ones(len(me.polygons), np.int32))
     ob = bpy.data.objects.new("moitie_B", me)
     col.objects.link(ob)
     C.set_sharp(ob, 50.0)
@@ -487,6 +515,8 @@ def bake_vehicle(key, low, high, extra_occluders, opts, livrees=()):
     if variante(key) or LIVREE:
         # 0.5 : creux fins (occlusion à 6 cm : joints, fentes, pieds des pièces), pour la peinture des variantes
         todo.append(("cav", "AO", 24 if "--vite" in opts else 96, False))
+    if FI.FINITION:
+        todo.append(("pos", "EMIT", 1, False))      # P2 : position (boue autour des roues, coulures)
     world = bpy.context.scene.world.light_settings
     for pname, ptype, samples, use_decals in todo:
         if ptype == "EMIT":
@@ -527,10 +557,10 @@ def finish_textures(key, passes, info=None, livree=None):
     V = VEH[key]
     if livree:
         peinture(key, livree)
-        c = LV.paint(dict(passes, albedo=passes["albedo_" + livree]), livree)
+        c = peindre(key, dict(passes, albedo=passes["albedo_" + livree]), livree)
         peinture(key)
     elif LIVREE:
-        c = LV.paint(passes, LIVREE)
+        c = peindre(key, passes, LIVREE)
         if info is not None:
             info["livree"] = {"livree": LIVREE, "nom": LV.LIVREES[LIVREE]}
             if LIVREE == "otan":
@@ -552,6 +582,21 @@ def finish_textures(key, passes, info=None, livree=None):
     m = C.snap_mask(passes["mask"][::2, ::2])          # le masque : sans mélange (valeurs exactes)
     lights = C.lights_from_mask(m)
     return c, m, lights
+
+
+def peindre(key, P, livree):
+    """Peinture d'une livrée : celle des livrées (convoi_livrees.paint), ou, avec --finition (P2), celle de la
+    finition (convoi_finitions.paint : roues et rayon pour la boue des passages de roues)."""
+    if not FI.FINITION:
+        return LV.paint(P, livree)
+    if key == "tracteur":
+        import m1070
+        r = m1070.R
+    else:
+        import m1000
+        r = m1000.R
+    roues = [(p.y, p.z) for _, p in wheel_places(key, anime=True)]
+    return FI.paint(P, livree, FI.FINITION, roues, r, remorque=(key == "remorque"))
 
 
 def wheel_islands(low, T, pad=3):
@@ -659,6 +704,34 @@ def _fbx_lire(path):
                             props[q.props[0].decode()] = q.props[4:]
                 out["modeles" if o.id == b"Model" else "piles"][nom] = props
     return out
+
+
+def controle_uv1(path):
+    """P2 : relit la caisse écrite (FBX) : deux couches d'uv, la 1re l'atlas, la 2e dans [0, 1] et dans les zones des
+    planches (convoi_uv_degats.controle_fbx) ; rend {couches, triangles, ecarts}."""
+    from io_scene_fbx import parse_fbx
+    root, _ = parse_fbx.parse(path)
+    ecarts, couches, tris = [], [], 0
+    for e in root.elems:
+        if e.id != b"Objects":
+            continue
+        for o in e.elems:
+            if o.id != b"Geometry":
+                continue
+            sous = {x.id: x for x in o.elems}
+            tris += len(sous[b"PolygonVertexIndex"].props[0]) // 3
+            for x in o.elems:
+                if x.id != b"LayerElementUV":
+                    continue
+                f = {y.id: y.props[0] for y in x.elems if y.props}
+                uv, idx = f.get(b"UV", ()), f.get(b"UVIndex")
+                ids = idx if idx is not None else range(len(uv) // 2)
+                couches.append([(uv[2 * i], uv[2 * i + 1]) for i in ids])
+    if len(couches) != 2:
+        ecarts.append("%d couches d'uv (attendu 2)" % len(couches))
+    else:
+        ecarts += UVD.controle_fbx(couches[1])
+    return {"couches_uv": len(couches), "triangles": tris, "ecarts": ecarts}
 
 
 def controle_essieu_anime(path, path_essieu, bone, act):
@@ -1160,6 +1233,9 @@ def make_vehicle(key, opts, info):
         passes = {k: z[k] for k in z.files if not k.startswith("hb_")}
         hbp = {k[3:]: z[k] for k in z.files if k.startswith("hb_")} or None
         manque = [lv for lv in EN_PLUS if "albedo_" + lv not in passes]
+        if FI.FINITION and "pos" not in passes:
+            sys.exit("convoi.py : %s n'a pas la passe « pos » ni les détails de la finition : cuire avec --finition, "
+                     "sans --repeindre" % cfile)
         if manque:
             sys.exit("convoi.py : %s n'a pas la couleur des livrées %s : cuire sans --repeindre" % (cfile, manque))
     else:
@@ -1214,13 +1290,36 @@ def make_vehicle(key, opts, info):
         C.select_only([body, hbo], active=body)
         bpy.ops.object.join()
         body = bpy.context.view_layer.objects.active
+    if UV1:
+        # P2 (16/12/2026, banc) : zones du masque des panneaux peints (ailes, capot, coffre), sinon le jeu n'y met ni
+        # sang ni bosses (noir = « Roof ») ; avant la séparation des portes (le côté gauche se vérifie sur door_L)
+        I["masque_panneaux"] = UVD.masque(body, key, m, C.ZONES, C.MASK_BG)
+        C.save_png(m, os.path.join(TEXTURES, base + "_mask.png"))
+        I["zones_px"] = {k: int(np.all(m == np.array(v, np.float32), axis=-1).sum()) for k, v in C.ZONES.items()}
+        print("  %s : masque des panneaux : %s" % (key, I["masque_panneaux"]))
     # P1 : les portes quittent la caisse cuite (mêmes uv, mêmes zones) ; exportées à part, plus bas
     portes = separer_portes(body, coll("jeu")) if portes_actives(key) else {}
+    if UV1:
+        # P2 : 2e couche d'uv de la caisse, après la séparation des portes (pièces à squelette, shader vehicle : une
+        # seule couche) ; contrôlée dans le FBX écrit (controle_uv1)
+        I["uv_degats"] = UVD.construire(body, key)
+        print("  %s : couche d'uv 1 : %s" % (key, {k: v["faces"] for k, v in I["uv_degats"]["zones"].items()}))
     exp = {}
     for ob, suffix in ((body, ""), (low["wheel"], "Wheel"), (low["axle"], "Axle")):
         path = os.path.join(MODELS, base + suffix + ".fbx")
-        # roue et essieu (shader vehiclewheel) : deux couches d'uv identiques (convoi_commun.export_fbx)
-        exp[base + suffix] = C.export_fbx(ob, path, base, uv_sets=2 if suffix else 1)
+        # roue et essieu (shader vehiclewheel) : deux couches d'uv identiques (convoi_commun.export_fbx) ; caisse :
+        # l'atlas, puis (P2) la couche des dégâts
+        exp[base + suffix] = C.export_fbx(ob, path, base, uv_sets=2 if suffix else 1,
+                                          uv1=UVD.NOM if (UV1 and not suffix) else None)
+    if UV1:
+        e = controle_uv1(os.path.join(MODELS, base + ".fbx"))
+        I["uv_degats"]["fbx"] = e
+        if e["ecarts"]:
+            sys.exit("convoi.py : %s.fbx, couche d'uv 1 : %s" % (base, "; ".join(e["ecarts"])))
+    if FI.FINITION:
+        I["finition"] = {"finition": FI.FINITION, "nom": FI.FINITIONS[FI.FINITION]}
+        if "details" in high:
+            I["finition"]["rivets"], I["finition"]["joints"] = high["details"]
     name = ANIMES[key][0]
     if essieu_anime(key):
         # 14/12/2026 : l'essieu animé, depuis l'essieu qui vient d'être exporté (triangulé, ses deux couches d'uv)
@@ -1336,6 +1435,15 @@ def main():
         sys.exit("convoi.py : livrée inconnue %s (livrées : %s)" % (LIVREE, ", ".join(LV.LIVREES)))
     if LIVREE and not (style.startswith("M1070") and m10):
         sys.exit("convoi.py : --livree va avec le convoi 0.6.0 (M1070 + M1000)")
+    # 16/12/2026, chantier P2 : couche d'uv 1 (par défaut) et peinture fine (--finition=A|B|C)
+    global UV1
+    UV1 = "--sans-uv1" not in opts
+    fin = opt(opts, "--finition")
+    if fin:
+        if not LIVREE:
+            sys.exit("convoi.py : --finition va avec les livrées (--livrees=otan,vert,sable)")
+        FI.configure(fin)
+        CATS0.update(FI.DECALS)
     sortie = opt(opts, "--sortie")
     if sortie:
         sortie = os.path.abspath(sortie)

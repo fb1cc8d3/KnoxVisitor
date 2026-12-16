@@ -198,6 +198,7 @@ s'étend sur environ 15 cases derrière (viser un terrain plat et dégagé). Mê
 ## Les modèles Blender
 
 ```sh
+blender -b --factory-startup -P dev/blender/convoi.py -- tout --livrees=otan,vert,sable --finition=B   # le convoi du mod (0.6.0)
 blender -b --factory-startup -P dev/blender/convoi.py -- tout          # tout : modèles, textures, .blend, rendus (~1 min)
 blender -b --factory-startup -P dev/blender/convoi.py -- tracteur      # un véhicule seul (ou : remorque, rendus)
 python3 -I -B dev/blender/convoi_mesures.py                            # contrôle : KV_Convoy.txt contre les mesures ★
@@ -481,7 +482,8 @@ porte, du plus grand au plus petit**.
   les poteaux.
 - ⏳ L'attelage automatique juste après la pose (saut si les deux points ne sont pas exactement l'un sur l'autre) ;
   repli prévu : dételés, alignés.
-- ⏳ Les calques de rouille et de dégâts du jeu sur nos uv ; la couleur des bosses (`forcedColor`).
+- ✅ 0.6.0 : les calques de rouille, de bosses et de sang du jeu sur une 2e couche d'uv, et les zones du masque
+  (voir [Rouille, bosses et sang](#rouille-bosses-et-sang-chantier-p2-16122026)) ; bosses à la teinte de la peinture.
 - Un pick-up pourrait atteler la remorque par son attache arrière (les deux s'appellent `trailer`) si on aligne les
   deux attaches à moins d'1 case (depuis la 0.5.0, l'attache de la remorque est à 0,40 au-dessus de son origine, à
   peu près la hauteur de l'attache d'un pick-up) : sans gravité.
@@ -618,6 +620,55 @@ vitesse et position deux fois par seconde ; la vitesse vraie est la distance par
 - la marche arrière ne se commande pas depuis le Lua (le régulateur ignore une vitesse négative) : pas remesurée
   avec 32 ; `maxSpeedReverse` n'en dépend pas (−10 km/h au volant avec 36 comme avec 50) ;
 - ✅ aucune erreur du mod, dans les trois modes.
+
+### Rouille, bosses et sang (chantier P2, 16/12/2026)
+
+Choix du joueur (16/12/2026) : finition B « En service », bosses à la teinte de la peinture, rouille de pose gardée à
+5–15 %. Les deux caisses passent au shader `vehicle_norandom_multiuv` ; portes et essieux animés (modèles à squelette)
+restent au shader `vehicle`, faute de vertex shader multiuv à squelette dans le jeu.
+
+- **2e couche d'uv** (`dev/blender/convoi_uv_degats.py`, appelée par `convoi.py`) : le shader lit peinture, masque et
+  feux sur la couche 0 (l'atlas) et `Veh_Rust`, `Veh_Damage1/2`, `Veh_Blood_Mask/Hvy` sur la couche 1. Ces planches du
+  jeu ne sont pas du bruit : chaque zone sert à une partie des voitures (flancs, capot, toit, calandre, coffre,
+  pare-chocs, pare-brise, vitres ; une zone vide). Zones mesurées sur la couche 1 de quatre véhicules du jeu. Chaque
+  panneau du convoi va dans sa zone ; la moitié B de la soucoupe, le chargement, le dessous, les pneus et l'intérieur
+  vont dans la zone vide. Densité 0,17 uv par case (voitures du jeu : 0,18 à 0,20) : à 0,08, le sang paraissait en
+  grands aplats rouge vif au banc (le shader assombrit les bords des taches : plus elles sont grandes, plus on voit
+  leur cœur). Les longues faces d'une pièce (longerons, tablier) sont écrasées dans leur longueur.
+- **Zones du masque** (`convoi_uv_degats.masque`) : le jeu ne met le sang et les bosses que sur les zones colorées du
+  masque ; le noir (« Roof ») n'en reçoit jamais. Au premier essai, seul le capot avait du sang et des bosses. Mesuré
+  sur deux pick-ups du jeu (sang d'un seul côté, une seule pièce abîmée, banc dédié 42.23.0) :
+
+  | Ce qui arrive | Zones touchées |
+  |---|---|
+  | sang « Left » / « Right » | portes et ailes (Guard) de ce côté |
+  | sang « Front » | capot, calandre, pare-chocs avant, pare-brise |
+  | sang « Rear » | arrière, pare-chocs arrière, lunette |
+  | capot (`EngineDoor`) abîmé | bosses sur le capot et les ailes avant (Guard ?H) |
+  | une porte abîmée | bosses sur cette porte seule |
+  | pièce démontée | toute sa zone en gris foncé (capot : la calandre du pick-up aussi) |
+
+  Règles du convoi : flancs devant le bas du pare-brise (tracteur) ou la charnière du col (remorque) → ailes avant
+  (Guard LH / RH), derrière → ailes arrière (Guard LT / RT) ; dessus du capot et calandre du nez → capot (sur le vrai
+  M1070, nez et ailes basculent ensemble) ; faces avant derrière le nez → aile arrière de leur côté ; pare-chocs avant
+  → « Head » (1, 0, 0), comme le pick-up ; arrière → coffre (« Boot » : sans pièce `TrunkDoor`, jamais gris) ; dessus,
+  dessous, vitres, zone vide : noir. Côté gauche contrôlé sur `door_L`.
+- **Finitions** (`dev/blender/convoi_finitions.py`, `convoi.py --finition=A|B|C`) : rivets, joints de tôle, pochoirs
+  inventés (« 07 », « USA », « U.S. ARMY », « X-9 », « HQ 7 », « NO STEP ») au lieu du « 3-69 » d'avant, qui reprenait
+  une vraie désignation de bataillon ; B ajoute poussière, crasse dans les creux, arêtes usées, éclats d'apprêt.
+  `dev/blender/rendus_p2.py` imite le shader dans Blender (toutes les zones allumées : plus de sang qu'en jeu).
+- **Contrôle** : règle 12 de `dev/check_vehicles.py` (un modèle `*multiuv*` sans 2e couche d'uv = erreur).
+
+Essai au banc (16/12/2026, deux convois OTAN et sable, pick-ups et taxi du jeu en témoins) :
+
+- ✅ dédié (bob, alice), hébergé (hôte, alice), solo : peinture B lisible à 512 px (« 07 », « U.S. ARMY »,
+  « OVERSIZE LOAD », rivets) ; rouille à 60 % sur les bas de caisse, le réservoir et les pare-chocs, rien sur la
+  moitié B ni le chargement ; pièces à 10 % : bosses sur le capot, les ailes avant, la calandre, le pare-chocs et les
+  portes, pare-brise fissuré ; sang d'un côté sur ce côté, à l'avant sur le capot, la calandre et le pare-chocs ;
+  à 60 % d'état, pas de bosses ; deux joueurs voient le même sang aux mêmes places ;
+- ✅ capot démonté : seul le nez devient gris ; phares démontés : le pare-chocs reste peint ; la remorque, sans
+  capot ni coffre à démonter, ne grise jamais ;
+- ✅ aucune erreur du mod (deux `Player.isConsistent` du banc en dédié).
 
 <!-- ajout refonte README 2026-12-04 -->
 ## Le convoi en jeu

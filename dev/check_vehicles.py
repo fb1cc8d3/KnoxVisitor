@@ -60,6 +60,14 @@ Règles (Knox Visitor 0.4.0, essais du 02/12/2026 ; recherche GitHub scratchpad 
      Base.FrontCarDoor, lu dans template_door.txt) ; sans « specificItem = false », l'objet suffixé doit exister dans
      le jeu ou le mod (Base.FrontCarDoor2 existe). Dossier des scripts du jeu : PZ_GAME_SCRIPTS ou l'emplacement de
      Steam ; jeu introuvable : ATTENTION.
+ 12. (P2, 16/12/2026) Un modèle au shader « vehicle_multiuv » (ou une variante : vehicle_norandom_multiuv,
+     *_noreflect) fait d'un FBX doit avoir deux couches d'uv : vehicle_multiuv_static.vert lit la 1re à l'attribut 2
+     (peinture, masque, feux) et la 2e à l'attribut 3, et vehicle_multiuv.frag y lit Veh_Rust, Veh_Damage1/2 et
+     Veh_Blood (zones des planches : dev/blender/convoi_uv_degats.py). Une seule couche : ERREUR (attribut 3 lu d'un
+     autre modèle, comme la règle 8) ; 2e couche égale à la 1re : ATTENTION (rouille et bosses posées sur l'atlas,
+     comme au shader vehicle) ; 2e couche hors de [0 ; 1] : ATTENTION. Modèle à squelette (« static = false ») : le
+     jeu n'a de .vert à squelette que pour les variantes *_noreflect ; ATTENTION pour les autres (non essayé).
+     Le shader « vehicle » ne lit que la 1re couche (vehicle.frag) : une 2e couche y est sans effet.
 Les véhicules « template! = X » (copies complètes d'un véhicule du jeu) ne sont contrôlés que s'ils ont leurs roues.
 """
 import math
@@ -711,6 +719,45 @@ def main():
                 rep.line("ATTENTION", mname, f"{mesh}.fbx : 2e couche d'uv différente de la 1re (le jeu peint la roue avec la 2e)")
             else:
                 rep.line("OK", mname, f"{mesh}.fbx : {len(geoms[0])} couches d'uv, la 2e = la 1re (lue par vehiclewheel)")
+    # 12. (P2) modèles au shader vehicle_multiuv faits d'un FBX : deux couches d'uv, la 2e pour les dégâts
+    print("- modèles au shader vehicle_multiuv")
+    shaders_dir = next((os.path.join(os.path.dirname(r), "shaders") for r in GAME_SCRIPTS if r and os.path.isdir(r)),
+                       None)
+    for f in sorted(files):
+        for mname, items in sorted(models_in(f).items()):
+            shader = (kv(items, "shader") or "").lower()
+            if "multiuv" not in shader:
+                continue
+            if (kv(items, "static") or "true").lower() == "false":
+                vert = os.path.join(shaders_dir, shader + ".vert") if shaders_dir else None
+                if not (vert and os.path.exists(vert)):
+                    rep.line("ATTENTION", mname, f"modèle à squelette au shader {shader} : le jeu n'a pas de {shader}.vert "
+                             "(seulement *_static.vert) ; non essayé, garder « shader = vehicle » pour les pièces animées")
+            mesh = kv(items, "mesh") or ""
+            path = os.path.join(models_x, *mesh.split("/")) + ".fbx"
+            if not os.path.exists(path):
+                rep.line("ATTENTION", mname, f"maillage {mesh} : pas de .fbx dans models_X, non contrôlé")
+                continue
+            geoms = fbx_uv_sets(path)
+            if not geoms:
+                rep.line("ATTENTION", mname, f"{mesh}.fbx : pas un FBX binaire lisible, non contrôlé")
+                continue
+            bad = [len(g) for g in geoms if len(g) < 2]
+            if bad:
+                rep.line("ERREUR", mname, f"{mesh}.fbx : {min(bad)} couche d'uv ; {shader} lit la 2e (attribut 3) pour la "
+                         "rouille, les bosses et le sang : lue d'un autre modèle en jeu")
+                continue
+            same = [g for g in geoms if len(g[0]) == len(g[1]) and all(
+                abs(a[0] - b[0]) <= 1e-6 and abs(a[1] - b[1]) <= 1e-6 for a, b in zip(g[0], g[1]))]
+            out01 = sum(1 for g in geoms for u, v in g[1] if not (-1e-4 <= u <= 1 + 1e-4 and -1e-4 <= v <= 1 + 1e-4))
+            if same:
+                rep.line("ATTENTION", mname, f"{mesh}.fbx : 2e couche d'uv égale à la 1re : rouille et bosses posées sur "
+                         "l'atlas, comme au shader vehicle")
+            elif out01:
+                rep.line("ATTENTION", mname, f"{mesh}.fbx : {out01} coin(s) de la 2e couche d'uv hors de [0 ; 1]")
+            else:
+                rep.line("OK", mname, f"{mesh}.fbx : {len(geoms[0])} couches d'uv, la 2e dans [0 ; 1] (rouille, bosses, "
+                         f"sang de {shader})")
     # 11. pièces animées : modèle à squelette, prises du FBX
     print("- pièces animées")
     game, mod_items = game_index(), item_names(root)

@@ -68,9 +68,28 @@ une seule fois. Les sites pas encore construits reçoivent le nouveau convoi.
   moteur, fils). Pas tant que quelqu'un est dans la cabine, que le moteur tourne, qu'une clé est sur le contact ou que
   la place devant est prise : nouvel essai au chargement suivant.
 - **Moins de rouille** à la pose : 5 à 15 % au lieu de 20 à 40 % (le jeu tachait le convoi et la soucoupe au hasard).
+- **Peinture « En service »** (finition B, choix du joueur le 16/12/2026) : rivets, joints de tôle, pochoirs (« 07 »,
+  « USA », « U.S. ARMY », codes de pare-chocs inventés à la place de l'ancien « 3-69 », qui reprenait une vraie
+  désignation de bataillon), poussière, crasse dans les creux et arêtes usées.
+- **Rouille, bosses et sang du jeu au bon endroit** : avant, la rouille tombait au hasard (la soucoupe comprise), et le
+  sang et les bosses n'allaient que sur le capot. Maintenant la rouille va sur les bas de caisse, les arêtes, le
+  réservoir et les pare-chocs ; le sang sur le côté touché (à l'avant : capot, calandre et pare-chocs ; sur les
+  flancs : ailes, portes, cabine, réservoir ; à l'arrière) ; les bosses sur le capot, les ailes avant, la calandre et
+  les portes quand ces pièces sont abîmées, et le pare-brise se fissure. Les bosses prennent la teinte de la peinture
+  (choix du joueur). La moitié B de la soucoupe et le chargement restent propres. Capot démonté, le nez devient gris
+  foncé, comme la calandre des voitures du jeu.
 
 ### Technique
 
+- Rouille, bosses et sang (chantier P2, 16/12/2026 ; détail : [docs/convoi.md](docs/convoi.md#rouille-bosses-et-sang-chantier-p2-16122026)) :
+  - les deux caisses au shader `vehicle_norandom_multiuv`, avec une 2e couche d'uv (nouveau
+    `dev/blender/convoi_uv_degats.py`) : chaque panneau va dans la zone des planches `Veh_Rust`, `Veh_Damage1/2` et
+    `Veh_Blood_*` qui lui correspond (zones mesurées sur des véhicules du jeu), à 0,17 uv par case ;
+  - zones du masque des panneaux (ailes avant et arrière, capot, « Head », coffre) : le jeu ne met le sang et les bosses
+    que sur les zones colorées ; ce que chaque zone reçoit a été mesuré au banc sur des pick-ups du jeu ;
+  - nouveau `dev/blender/convoi_finitions.py` (`convoi.py --finition=A|B|C`) et `dev/blender/rendus_p2.py` ;
+  - `dev/check_vehicles.py`, règle 12 : un modèle `*multiuv*` sans 2e couche d'uv est une erreur ;
+  - essai au banc en dédié, en hébergé et en solo : ✅, aucune erreur du mod.
 - `dev/blender/m1070.py`, `m1000.py` : refaits avec les cotes des manuels techniques.
   - Tracteur : 9,185 m, essieux à z 3,11 / −0,83 / −2,355 / −3,88, voie 2,08.
   - Remorque : col de 1,22 m de large, dessus de 2,05 à 2,60 m, charnière à 3,28 m du pivot.

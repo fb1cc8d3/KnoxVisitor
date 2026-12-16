@@ -22,9 +22,14 @@
         - 0,10 (tassement attendu), pour que la roue touche le sol du modèle ;
       - 4 roues physiques au plus (BaseVehicle : tableau de 4 WheelInfo) ; un essieu de plus se dessine avec le modèle
         « essieu entier » posé sur une roue physique, recentré par le décalage du modèle de la pièce ;
-      - shader vehicle (une seule couche d'uv, un seul maillage par fichier) ; peinture RVB opaque : pas de couleur au
-        hasard ; forcedColor (olive) pour la couleur des bosses (Veh_Damage1/2 sont reteintes avec la couleur du
-        véhicule, vehicle.frag) ;
+      - caisses au shader vehicle_norandom_multiuv (0.6.0, finition B « En service » choisie par le joueur le
+        16/12/2026) : un seul maillage par fichier, deux couches d'uv ; la 1re pour notre atlas (peinture, masque,
+        feux), la 2e pour les planches du jeu (Veh_Rust, Veh_Damage1/2, Veh_Blood_*), chaque panneau dans la zone de
+        la planche qui lui correspond (flancs, capot, calandre, pare-brise...), la moitié B de la soucoupe et le
+        chargement dans une zone vide (dev/blender/convoi_uv_degats.py ; règle 12 de dev/check_vehicles.py) ;
+        peinture RVB opaque : pas de couleur au hasard ; bosses à la teinte de la peinture (norandom, choix du joueur
+        du 16/12/2026) ; portes et essieux animés (modèles à squelette) restent au shader vehicle : le jeu n'a pas de
+        vertex shader multiuv à squelette ;
       - roues et essieux au shader vehiclewheel : leurs FBX ont deux couches d'uv identiques, car vehiclewheel lit la
         2e (attribut 3, vehiclewheel_static.vert) ; avec une seule, les pneus prenaient des rayures de l'atlas en jeu
         (0.4.0 ; dev/blender/convoi_commun.py, export_fbx ; contrôle : dev/check_vehicles.py) ;
@@ -67,7 +72,8 @@
     (client/KnoxVisitor/KV_ConvoyAxle.lua, BaseVehicle.playPartAnim). Rapport du mécanicien du 14/12/2026.
     Les nombres de roues, d'attaches et de décalages viennent des mesures des modèles (dev/blender/convoi_mesures.py) ;
     python3 -I -B dev/blender/convoi_mesures.py vérifie qu'ils disent la même chose.
-    Modèles et textures faits dans Blender 5.3 : blender -b --factory-startup -P dev/blender/convoi.py -- tout.
+    Modèles et textures faits dans Blender 5.3 : blender -b --factory-startup -P dev/blender/convoi.py -- tout
+    --livrees=otan,vert,sable --finition=B (0.6.0 : les trois peintures, finition « En service »).
 */
 module Base
 {
@@ -75,7 +81,7 @@ module Base
     model KV_ArmyTractorBody
     {
         mesh = vehicles/KV_ArmyTractor,
-        shader = vehicle,
+        shader = vehicle_norandom_multiuv,
         invertX = false,
         scale = 1.0,
     }
@@ -134,7 +140,7 @@ module Base
     model KV_ArmyLowboyTrailerBody
     {
         mesh = vehicles/KV_ArmyLowboyTrailer,
-        shader = vehicle,
+        shader = vehicle_norandom_multiuv,
         invertX = false,
         scale = 1.0,
     }

@@ -125,6 +125,11 @@ ZONES = {
     "win_L": (127, 0, 127), "win_R": (0, 127, 127),       # Window LH / RH (vitres avant)
     "windshield": (0, 127, 0),                            # Window H (pare-brise)
     "hood": (255, 0, 127),                                # Hoot (capot)
+    # 16/12/2026 (P2) : panneaux peints, pour que le sang et les bosses du jeu y tombent (convoi_uv_degats.masque)
+    "guard_LH": (192, 0, 192), "guard_RH": (0, 192, 192),  # Guard LH / RH (ailes avant)
+    "guard_LT": (0, 0, 192), "guard_RT": (192, 192, 0),    # Guard LT / RT (ailes arrière)
+    "boot": (0, 255, 127),                                # Boot (coffre, arrière)
+    "front": (255, 0, 0),                                 # Head (pare-chocs avant, comme le pick-up du jeu ; pas un feu)
 }
 MASK_BG = (0, 0, 0)       # « Roof », jamais utilisée par une pièce (comme vehicle_pickuptruck_mask.png)
 LIT = {"head": (242, 239, 216), "tail": (196, 44, 34), "stop": (236, 56, 42)}
@@ -1156,9 +1161,11 @@ EXPORT_ANIM = dict(EXPORT, object_types={"MESH", "ARMATURE"}, bake_anim=True, ba
                    secondary_bone_axis="X")
 
 
-def export_fbx(ob, path, matname, uv_sets=1):
+def export_fbx(ob, path, matname, uv_sets=1, uv1=None):
     """Un fichier = un maillage, une matière, triangulé ; une couche d'uv (caisse, shader vehicle) ou deux couches
     identiques (uv_sets=2 : roues et essieux, shader vehiclewheel).
+    uv1 (16/12/2026, chantier P2) : nom d'une couche d'uv de l'objet gardée comme 2e couche du fichier (caisses au
+    shader vehicle_multiuv : rouille, bosses et sang lus sur la couche 1, convoi_uv_degats.py) ; la 1re reste l'atlas.
 
     0.4.0, pneus camouflés en jeu (essai du 03/12/2026) : un FBX statique est chargé avec les attributs 0 position,
     1 normale, 2 + k couche d'uv k, sans tangente (ImportedStaticMesh.processAiScene @35-95, @276-339) ; le shader
@@ -1176,9 +1183,13 @@ def export_fbx(ob, path, matname, uv_sets=1):
     me.materials.clear(); me.materials.append(m)
     for p in me.polygons:
         p.material_index = 0
-    while len(me.uv_layers) > 1:
-        me.uv_layers.remove(me.uv_layers[-1])
+    if uv1 is not None and uv1 not in me.uv_layers:
+        raise SystemExit("export_fbx : %s n'a pas de couche d'uv %s" % (ob.name, uv1))
+    for nom in [l.name for l in me.uv_layers][1:]:
+        if nom != uv1:
+            me.uv_layers.remove(me.uv_layers[nom])
     me.uv_layers.active_index = 0
+    me.uv_layers[0].active_render = True
     if uv_sets == 2:
         me.uv_layers.new(name="UVMap_vehiclewheel", do_init=True)     # copie de la couche 0
         me.uv_layers.active_index = 0

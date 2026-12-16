@@ -39,7 +39,7 @@ Avant chaque version : `python3 -I dev/kahlua_limits.py mod` (doit finir sans �
 ```sh
 blender -b --factory-startup -P dev/blender/soucoupe.py -- tout   # soucoupe : sources, texture, .blend, rendu_cratere/soucoupe.png, ~3 min
 python3 -I -B dev/soucoupe/refaire.py --camion      # découpe soucoupe + camion (+ docs/images/*_controle.png), ~1 min
-blender -b --factory-startup -P dev/blender/convoi.py -- tout   # convoi (avec la moitié B) : FBX, textures, .blend, rendu_convoi/tracteur.png, ~1 min
+blender -b --factory-startup -P dev/blender/convoi.py -- tout --livrees=otan,vert,sable --finition=B   # convoi du mod (0.6.0) : FBX, textures, .blend, ~2 min
 python3 -I -B dev/blender/convoi_mesures.py         # convoi : KV_Convoy.txt contre les mesures des modèles
 python3 -I -B dev/coeur/fabrique_coeur.py           # le Cœur
 python3 -I -B dev/cartes/balise.py                  # les points du copilote (KV_BeaconSpots.lua), ~10 s ; --verifier
