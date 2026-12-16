@@ -99,10 +99,39 @@ HB_Y0 = DECK_Y + 0.14                   # dessus des cales
 HB_Z = -0.65                            # milieu de la moitié B en long (de z 2,40 à -3,70)
 HB_ZT = -1.05                           # milieu de la moitié B en travers
 RAMP_Z = Z_REAR + 0.12                  # charnière des rampes
-RAMP_X, RAMP_W, RAMP_H = 1.22, 0.62, 2.30   # rampes : centre en x, largeur (24 in), hauteur (dans leur boîte physique)
-RAMP_TILT = 7.0                         # inclinaison vers l'arrière (°)
-# boîte physique des rampes (KV_Convoy.txt : offset 0 2,25 -8,30, extents 3,05 2,30 0,60) : planches et fanions dedans
-RAMP_BOX = ((-HALF, HALF), (1.10, 3.40), (-8.60, -8.00))
+RAMP_X, RAMP_W, RAMP_H = 1.215, 0.62, 2.30  # rampes : centre en x, largeur (24 in), hauteur (dans leur boîte physique)
+                                        # 16/12/2026 : x 1,22 -> 1,215, le longeron extérieur au bord du tablier
+                                        # (HALF), dans la boîte physique (3,05 de large)
+# 16/12/2026 (0.6.0, choix « V2 plaque ajourée » du designer, r01.jpg, m14.jpg) : rampes pleines, penchées vers
+# l'AVANT (le haut vers la charge, comme sur la photo de profil m14.jpg ; jusque-là 7° vers l'arrière). Une rampe :
+# plaque de 0,46 x 2,30 x 0,07 entre deux longerons effilés (0,08 de large, 0,20 de profondeur au pied, 0,10 en haut),
+# colonne de 7 fentes de 0,11 x 0,20 au pas de 0,29 (cuites dans la texture : seule cette colonne se lit à 512 px),
+# ressort d'assistance derrière le longeron extérieur. Plus de fanion (il finissait au sol, rampes baissées) ni de
+# planche rayée sur la rampe : les planches rayées sont fixes, en bas du tablier, aux coins arrière (BANDES).
+RAMP_TILT = -7.0                        # inclinaison (°) : positive vers l'arrière, négative vers l'avant
+RAMP_D = (0.10, 0.05)                   # demi-profondeur des longerons : au pied, en haut
+RAMP_T = 0.035                          # demi-épaisseur de la plaque
+RAMP_SW = 0.04                          # demi-largeur d'un longeron
+FENTES = (7, 0.30, 0.29, 0.055, 0.10)   # fentes : nombre, hauteur du milieu de la 1re, pas, demi-largeur, demi-hauteur
+RESSORT = (0.06, 1.05, 0.072, 0.065)        # ressort : de u0 à u1 le long de la rampe, écart de son axe au dos du
+                                            # longeron (il le longe à 7 mm), rayon (acier sombre)
+BANDES = (1.225, 0.225, 0.95, 0.13, 0.010)  # planches rayées fixes : x du milieu, demi-largeur, y du milieu,
+                                            # demi-hauteur, demi-épaisseur (sur la face arrière du tablier, Z_REAR)
+# Boîte physique des rampes relevées (KV_Convoy.txt) : tout ce qui est marqué « rampe » doit y tenir (controle_rampes).
+# Jusqu'au 16/12/2026 : y 1,10 à 3,40, z -8,60 à -8,00 (rampes en échelle penchées vers l'arrière, fanions) ; rampes
+# penchées vers l'avant (mesuré : controle_rampes) : x ±1,525, y 1,088 à 3,389, z -8,198 (dos des ressorts ; -8,079
+# sans eux) à -7,650 (haut des longerons). Boîte : 1 cm autour en y et z.
+RAMP_BOX = ((-HALF, HALF), (1.08, 3.40), (-8.21, -7.64))
+# 16/12/2026 (0.6.0, « moyeux sombres », version B du designer) : une roue physique dessine sa ligne entière (modèle
+# « Axle ») ; un pneu démonté la cachait toute. La caisse garde à chaque ligne portée (LIGNES_PHYS) deux tambours
+# (rayon 0,24 : la jante en fait 0,264) et le corps d'essieu, cachés dans la paire jumelée et le tube du modèle quand
+# la ligne est montée (convoi.controle_moyeux). Matière « tambour » (comme m1070.MOYEU_AV). La ligne animée
+# (Z_ANIME) n'en a pas : sa pièce n'a pas de table uninstall, son modèle est toujours dessiné.
+MOYEU = (0.24, 1.20, 1.57)              # tambour : rayon, x intérieur, x extérieur (paire jumelée : 1,17 à 1,60)
+MOYEU_HUB = 0.015                       # saillie du moyeu (détaillé seulement : cuit sur le fond du tambour)
+ESSIEU_R = 0.05                         # corps d'essieu (modèle de la ligne : tube de 0,075, mêmes 6 côtés)
+MOYEUX = {}                             # triangles du modèle du jeu (rempli par moyeux)
+UVK_T = (45, 25)                        # poids (%) des îles d'uv : tambours ; corps d'essieu (m1070.UVK_T)
 RULE_Y, RULE_R = 1.42, 3.15             # règle de virage : rien sous y 1,42 à moins de 3,15 m du pivot (en rayon)
 
 
@@ -291,16 +320,72 @@ def deck(g):
 
 
 def ramp_M(p):
-    """Penche une rampe vers l'arrière de RAMP_TILT autour de sa charnière (y DECK_Y, z RAMP_Z)."""
+    """Penche une rampe construite debout (de y DECK_Y à DECK_Y + RAMP_H, son épaisseur le long de z) de RAMP_TILT
+    autour de sa charnière (y DECK_Y, z RAMP_Z ; axe x) : positif, le haut vers l'arrière ; négatif, vers l'avant.
+    16/12/2026 : une vraie rotation (avant, le terme en z de y avait le mauvais signe : rampes un peu cisaillées)."""
     t = math.radians(RAMP_TILT)
     dy, dz = p[1] - DECK_Y, p[2] - RAMP_Z
-    return (p[0], DECK_Y + dy * math.cos(t) - dz * math.sin(t), RAMP_Z + dz * math.cos(t) - dy * math.sin(t))
+    return (p[0], DECK_Y + dy * math.cos(t) + dz * math.sin(t), RAMP_Z + dz * math.cos(t) - dy * math.sin(t))
+
+
+def charniere_rampes():
+    """Axe des charnières des rampes (repère du script) : (y, z), axe x ; RAMP_TILT est l'angle des rampes relevées.
+    Pour le jour où les rampes deviendront des pièces animées (P4) : leurs faces portent « rampe » (1 gauche, 2 droite ;
+    convoi_commun.make_object : attribut de face « kv_rampe »), comme les portes du M1070 (« porte »)."""
+    return DECK_Y, RAMP_Z
+
+
+def _rampe(g, s):
+    """Une rampe relevée (côté s : 1 gauche, -1 droite), V2 « plaque ajourée » : plaque, deux longerons effilés,
+    ressort au dos du longeron extérieur ; détaillé : les fentes (cuites). Rend ses pièces."""
+    n0 = len(g.parts)
+    h, hw, sw = RAMP_H, RAMP_W / 2, RAMP_SW
+    x = s * RAMP_X
+    d0, d1 = RAMP_D
+    yb, yt = DECK_Y, DECK_Y + h
+    # plaque entre les longerons (ses chants de côté sont contre eux)
+    g.box((x, DECK_Y + h / 2, RAMP_Z), (hw - 2 * sw, h / 2, RAMP_T), "camo", skip=("+x", "-x"), M=ramp_M,
+          bevel=0.008)
+    # longerons effilés : profonds de 2 d0 au pied, de 2 d1 en haut, bouts fermés
+    for dx in (-(hw - sw), hw - sw):
+        xa, xb = x + dx - sw, x + dx + sw
+        Q = {"bas": [(xa, yb, RAMP_Z - d0), (xb, yb, RAMP_Z - d0), (xb, yb, RAMP_Z + d0), (xa, yb, RAMP_Z + d0)],
+             "haut": [(xa, yt, RAMP_Z - d1), (xb, yt, RAMP_Z - d1), (xb, yt, RAMP_Z + d1), (xa, yt, RAMP_Z + d1)]}
+        P = g.part(0.012)
+        B, T = [ramp_M(q) for q in Q["bas"]], [ramp_M(q) for q in Q["haut"]]
+        c = C.mul(C.add(C.add(B[0], B[2]), C.add(T[0], T[2])), 0.25)
+        for i in range(4):
+            j = (i + 1) % 4
+            q = [B[i], B[j], T[j], T[i]]
+            m = C.mul(C.add(C.add(q[0], q[1]), C.add(q[2], q[3])), 0.25)
+            g.face(P, q, C.sub(m, c), "camo")
+        g.face(P, B, C.sub(C.mul(C.add(B[0], B[2]), 0.5), c), "camo")
+        g.face(P, T, C.sub(C.mul(C.add(T[0], T[2]), 0.5), c), "camo")
+    # ressort d'assistance (m14.jpg) : tube d'acier sombre derrière le longeron extérieur, du pied à mi-hauteur ; son
+    # côté extérieur 5 mm en deçà de celui du longeron (il ne sort pas de la boîte physique, RAMP_BOX)
+    u0, u1, ec, rr = RESSORT
+    xo = x + s * (hw - rr - 0.005)
+
+    def axe(u):                                      # axe du ressort à la hauteur u, derrière le longeron
+        return ramp_M((xo, yb + u, RAMP_Z - (d0 + (d1 - d0) * u / h) - ec))
+    g.cyl(axe(u0), axe(u1), rr, "acier2", n=12 if g.hi else 6)
+    if g.hi:
+        # fentes : colonne au milieu de la plaque, des deux faces (cuites dans la texture : « trou », sombre)
+        nf, uc0, pas, fx, fy = FENTES
+        for k in range(nf):
+            yc = yb + uc0 + k * pas
+            for w, o in ((RAMP_T + 0.002, 1), (-(RAMP_T + 0.002), -1)):
+                q = [ramp_M((x + a, yc + b, RAMP_Z + w)) for a, b in ((-fx, -fy), (fx, -fy), (fx, fy), (-fx, fy))]
+                g.quad(q, C.sub(ramp_M((x, yc, RAMP_Z + 2 * w)), ramp_M((x, yc, RAMP_Z))), "trou")
+    for P in g.parts[n0:]:
+        P["rampe"] = 1 if s > 0 else 2
+    return g.parts[n0:]
 
 
 def rear(g):
-    """Barre de feux, plaque OVERSIZE LOAD, rampes relevées en échelle (R2 : 0,62 de large, deux longerons, 9 barreaux,
-    centres à x ±1,22, penchées de 7°), ressorts ; planches rayées rouge et blanc aux coins arrière et fanions rouges en
-    haut des rampes (D1 : le routier voit où finit la remorque), dans la boîte physique des rampes (RAMP_BOX)."""
+    """Barre de feux, plaque OVERSIZE LOAD, rampes relevées V2 « plaque ajourée » (16/12/2026, voir RAMP_TILT),
+    penchées de 7° vers l'avant, tubes de charnière (fixes), planches rayées rouge et blanc fixes en bas du tablier,
+    aux coins arrière (r01.jpg : elles marquent la fin de la remorque, rampes relevées ou baissées)."""
     e = E(1.0)
     g.box((0, 0.70, Z_REAR + 0.05), (1.60, 0.10, 0.05), "od2", bevel=0.015)
     for s in (1, -1):
@@ -308,28 +393,57 @@ def rear(g):
         g.box((s * 1.36, 0.70, Z_REAR - 0.004), (0.08 * e, 0.045 * e, 0.01), "feu", zones={"-z": "tail_" + side})
         g.box((s * 1.18, 0.70, Z_REAR - 0.004), (0.06 * e, 0.045 * e, 0.01), "feu", zones={"-z": "stop_" + side})
     g.box((0, 0.96, Z_REAR - 0.02), (0.62 * e, 0.09 * e, 0.012), "jaune", bevel=0.004)
-    h, hw, sw = RAMP_H, RAMP_W / 2, 0.04            # hauteur, demi-largeur, demi-épaisseur d'un longeron
+    hw = RAMP_W / 2
+    bx, bw, by, bh, bt = BANDES
     for s in (1, -1):
         x = s * RAMP_X
-        for dx in (-(hw - sw), hw - sw):                                  # deux longerons
-            g.box((x + dx, DECK_Y + h / 2, RAMP_Z), (sw, h / 2, 0.06), "camo", skip=("-y",), M=ramp_M, bevel=0.012)
-        for k in range(9):                                                # barreaux : rampe ajourée, en échelle
-            y = DECK_Y + 0.14 + k * (h - 0.25) / 8
-            g.box((x, y, RAMP_Z), (hw - sw + 0.005, 0.035, 0.045), "camo", skip=("+x", "-x"), M=ramp_M, bevel=0.008)
-        if g.hi:
-            g.cyl((x, DECK_Y + 0.02, RAMP_Z + 0.25), (x, DECK_Y + 0.95, RAMP_Z + 0.02), 0.035, "acier2", n=10)
+        _rampe(g, s)
+        # tube de charnière (fixe : il reste quand la rampe tourne)
         g.cyl((x - s * (hw + 0.03), DECK_Y, RAMP_Z), (x + s * (hw - 0.05), DECK_Y, RAMP_Z), 0.05, "od2",
               n=10 if g.hi else 5)
-        # fanion rouge : triangle pendu sous le barreau du haut, entre les longerons, des deux faces (sous 3,40)
-        yt = DECK_Y + 0.14 + (h - 0.25) - 0.04
-        tri = [(x - s * 0.24 * e, yt, RAMP_Z), (x + s * 0.24 * e, yt, RAMP_Z), (x, yt - 0.42 * e, RAMP_Z)]
-        for dz, o in ((-0.05, (0, 0, -1)), (0.05, (0, 0, 1))):
-            q = [ramp_M((p[0], p[1], p[2] + dz)) for p in tri]
-            g.quad(q, C.sub(ramp_M((x, yt, RAMP_Z + 2 * dz)), ramp_M((x, yt, RAMP_Z))), "rouge")
-        # planche rayée de 0,30 x 0,60 au coin arrière : au dos du pied de la rampe, côté extérieur (r01.jpg), penchée
-        # avec elle, face vers l'arrière
-        g.box((s * (HALF - 0.16), DECK_Y + 0.33, RAMP_Z - 0.077), (0.15, 0.30, 0.012), "bandes",
-              mats={"+x": "od2", "-x": "od2", "+y": "od2", "-y": "od2"}, M=ramp_M, bevel=0.004)
+        # planche rayée fixe sur la face arrière du tablier (bandes obliques de la matière « bandes »)
+        g.box((s * bx, by, Z_REAR - bt), (bw, bh, bt), "bandes", skip=("+z",),
+              mats={"+x": "od2", "-x": "od2", "+y": "od2", "-y": "od2"}, bevel=0.004)
+
+
+def controle_rampes():
+    """Boîte (repère du script) des pièces marquées « rampe » du modèle du jeu (rampes relevées) et écart à RAMP_BOX
+    (> 0 : dedans, d'au moins cela). Rend {boite, dans_RAMP_BOX, marge, triangles}."""
+    g = C.Geo(False)
+    rear(g)
+    pts = [p for P in g.parts if P.get("rampe") for f in P["faces"] for p in f[0]]
+    bb = [(min(p[i] for p in pts), max(p[i] for p in pts)) for i in range(3)]
+    marge = min(min(bb[i][0] - RAMP_BOX[i][0], RAMP_BOX[i][1] - bb[i][1]) for i in range(3))
+    sans_ressort = [p for P in g.parts if P.get("rampe") for f, mat, _ in P["faces"] if mat != "acier2" for p in f]
+    bz = (min(p[2] for p in sans_ressort), max(p[2] for p in sans_ressort))
+    return {"boite": [[round(a, 3), round(b, 3)] for a, b in bb], "z_sans_ressorts": [round(v, 3) for v in bz],
+            "dans_RAMP_BOX": marge >= -1e-6, "marge": round(marge, 3),
+            "triangles": sum(len(f[0]) - 2 for P in g.parts if P.get("rampe") for f in P["faces"]),
+            "triangles_arriere": g.tris()}
+
+
+def moyeux(g):
+    """Moyeux sombres (16/12/2026, voir MOYEU) : à chaque ligne portée par une roue physique (LIGNES_PHYS), deux
+    tambours (fermés côté roue ; détaillé : le moyeu en saillie, pour la cuisson) et le corps d'essieu à l'axe du tube
+    du modèle (mêmes 6 côtés, même phase). Chaque pièce porte « moyeu » = la roue physique qui la cache."""
+    t0 = g.tris()
+    r, x0, x1 = MOYEU
+    roues = {z: w for w, (_, z, _, _) in PHYS.items()}
+    for i in LIGNES_PHYS:
+        z = Z_AXLES[i]
+        roue = roues[z]
+        for s in (1, -1):
+            P = g.cyl((s * x0, R, z), (s * x1, R, z), r, "tambour", n=24 if g.hi else 8, caps=(False, True))
+            P["moyeu"], P["uvk"] = roue, UVK_T[0]
+            if g.hi:
+                P = g.cyl((s * x1, R, z), (s * (x1 + MOYEU_HUB), R, z), r * 0.5, "tambour", n=16)
+                P["moyeu"], P["uvk"] = roue, UVK_T[0]
+        P = g.cyl((-(x0 + 0.05), R, z), (x0 + 0.05, R, z), ESSIEU_R, "tambour", n=6, caps=(False, False))
+        P["moyeu"], P["uvk"] = roue, UVK_T[1]
+    if not g.hi:
+        MOYEUX.clear()
+        MOYEUX["remorque"] = g.tris() - t0
+        MOYEUX["pieces"] = [(q["moyeu"], [v for f in q["faces"] for v in f[0]]) for q in g.parts if "moyeu" in q]
 
 
 # ------------------------------------------------------------------ chargement
@@ -395,6 +509,7 @@ def build_body(g, hb=None):
     neck(g)
     garde_corps(g)
     deck(g)
+    moyeux(g)                 # 16/12/2026 : ce qui reste quand les pneus sont démontés (0.6.0)
     rear(g)
     if hb is None:
         hb = half_b()

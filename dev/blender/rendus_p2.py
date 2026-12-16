@@ -23,11 +23,20 @@ Caisses (shader du jeu imité dans les nœuds de Blender, d'après media/shaders
           rouille vient de --rouille (0,6 pour une vue abîmée). Les portes (pièces à squelette, shader vehicle) lisent
           tout sur leur couche 0, comme dans le jeu.
 Roues et essieux (shader vehiclewheel) : la texture 0, sans rouille.
+0.6.0 (16/12/2026, moyeux sombres et rampes V2) :
+  --sans=tracteur:FrontLeft,tracteur:RearLeft,remorque:RearLeft : roues physiques ôtées (pneu démonté : le jeu cache
+          le modèle de la roue, l'essieu entier pour un modèle d'essieu) ;
+  --braquage=<rad> : roues avant du tracteur braquées (autour de la verticale par leur centre ; > 0 : à gauche) ;
+  vues en plus (--vues) : cap_N, cap_E, cap_S, cap_O (le convoi dans les quatre directions, caméra du jeu fixe :
+          cap_S = « jeu », cap_N = « jeu_arriere ») ; rampes_N, rampes_O, rampes_profil (rampes relevées, zoom 2,
+          profil de côté à hauteur d'œil) ; moyeux_avant, moyeux_arriere, moyeux_remorque (zoom 2, côté gauche :
+          l'avant gauche du tracteur, ses essieux arrière, la ligne 3 de la remorque) ; braque_g, braque_d, braque_face
+          (roues avant du tracteur, zoom 2,5).
 """
 import math, os, sys
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -52,6 +61,8 @@ SANG = float(opt("--sang", "0.8"))
 SHADER = opt("--shader", "auto")
 skin = opt("--skin")
 VUES = opt("--vues").split(",") if opt("--vues") else None
+SANS = set(opt("--sans").split(",")) if opt("--sans") else set()
+BRAQ = float(opt("--braquage", "0"))
 FORCED = (0.17, 0.5, 0.45)                      # forcedColor des deux véhicules (KV_Convoy.txt)
 if src == "mod":
     src = RD.TEXTURES.replace(os.path.join("textures", "Vehicles"), "")
@@ -268,12 +279,22 @@ for base, phys, r, dz in (("KV_ArmyTractor", T.PHYS, T.R, 0.0), ("KV_ArmyLowboyT
         o.data.materials.clear(); o.data.materials.append(mw)
         o.hide_render = True
         parts[k] = o
+    veh = "tracteur" if base == "KV_ArmyTractor" else "remorque"
     for wname, (x, z, model, mx) in phys.items():
+        if "%s:%s" % (veh, wname) in SANS:
+            BILAN[base].setdefault("roues_otees", []).append(wname)
+            continue
         o = RD.instance(parts[model.lower()], base + "_" + wname)
+        o.hide_render = False             # 16/12/2026 : la copie gardait le hide_render de la source (roues absentes)
         o.location = Vector(C.to_blender((x + mx, r, z + dz)))
+        if BRAQ and veh == "tracteur" and wname.startswith("Front"):
+            c = o.location.copy()
+            rot = Matrix.Translation(c) @ Matrix.Rotation(BRAQ, 4, "Z") @ Matrix.Translation(-c)
+            o.matrix_basis = rot @ o.matrix_basis
     an = ANIM.get(base)
     if an and os.path.exists(os.path.join(models, an[0] + ".fbx")):
         o = RD.instance(parts["axle"], base + "_" + an[1])
+        o.hide_render = False
         o.location = Vector(C.to_blender((0.0, an[3], an[4] + dz)))
     if base == "KV_ArmyTractor":
         for k, nom in PORTES.items():
@@ -322,4 +343,17 @@ game_shot("jeu", (0.0, 1.4, DZ / 2 - 2.2), (R2, R2), 21.5, 13.0)
 game_shot("jeu_arriere", (0.0, 1.4, DZ / 2 - 2.2), (-R2, -R2), 21.5, 13.0)
 game_shot("jeu_proche", (0.0, 1.8, -1.6), (R2, R2), 8.0, 5.6, zoom=2.0)
 game_shot("jeu_proche_remorque", (0.0, 1.6, DZ + 1.5), (R2, R2), 9.0, 6.0, zoom=2.0)
+# 0.6.0 : quatre directions, rampes relevées, moyeux, roues braquées (voir l'en-tête)
+for k, sd in {"N": (-R2, -R2), "E": (-R2, R2), "S": (R2, R2), "O": (R2, -R2)}.items():
+    game_shot("cap_" + k, (0.0, 1.4, DZ / 2 - 2.2), sd, 21.5, 13.0)
+zr = DZ + M.RAMP_Z
+game_shot("rampes_N", (0.0, 1.9, zr), (-R2, -R2), 6.0, 4.6, zoom=2.0)
+game_shot("rampes_O", (0.0, 1.9, zr), (R2, -R2), 6.0, 4.6, zoom=2.0)
+game_shot("rampes_profil", (0.0, 1.9, zr + 0.3), (1.0, 0.0), 4.0, 3.4, zoom=2.0, elev=0.0)
+game_shot("moyeux_avant", (T.TRACK, 0.8, T.Z_AXLES[0]), (R2, R2), 5.0, 3.6, zoom=2.0)
+game_shot("moyeux_arriere", (T.TRACK, 0.8, (T.Z_AXLES[1] + T.Z_AXLES[3]) / 2), (R2, R2), 7.0, 4.4, zoom=2.0)
+game_shot("moyeux_remorque", (M.X_OUT, 0.7, DZ + M.Z_AXLES[2]), (R2, R2), 6.0, 4.0, zoom=2.0)
+game_shot("braque_g", (T.TRACK, 0.8, T.Z_AXLES[0]), (R2, R2), 4.0, 3.0, zoom=2.5)
+game_shot("braque_d", (-T.TRACK, 0.8, T.Z_AXLES[0]), (-R2, R2), 4.0, 3.0, zoom=2.5)
+game_shot("braque_face", (0.0, 0.9, T.Z_AXLES[0]), (0.0, 1.0), 4.4, 2.8, zoom=2.5)
 print("RENDUS P2 OK", out, pre, BILAN)

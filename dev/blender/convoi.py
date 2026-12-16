@@ -75,6 +75,17 @@ export FBX (réglages du calibrage : calibrage.py, docs/convoi.md), fichier .ble
     blender -b --factory-startup -P dev/blender/convoi.py -- tout --livrees=otan,vert,sable --finition=A \
               --sortie=<dossier A> --cache=<cache>   puis   ... --finition=B --sortie=<dossier B> --cache=<cache>
               --repeindre   (de même C)
+16/12/2026, 0.6.0 « moyeux sombres » et rampes V2 :
+    moyeux : à chaque roue physique, la caisse garde ce qui reste quand on démonte le pneu (le jeu cache alors le modèle
+              de la roue, la ligne entière pour un modèle d'essieu) : tambours, moyeux, tube et pont, matière
+              « tambour » (m1070.moyeux, m1000.moyeux ; rien derrière les essieux animés, toujours dessinés). Contrôlés
+              à la construction (controle_moyeux : cachés par la roue montée, roues avant braquées de -0,9 à +0,9 rad,
+              roue plus haute ou plus basse de 2 et 5 cm) ; occlusion recuite sans les roues (recuire_tambours),
+              peints sombres (assombrir_tambours). Le cache garde une signature de la géométrie et du dépliage : un
+              cache d'une autre géométrie ne se repeint plus (--repeindre refusé), il se recuit.
+    rampes V2 « plaque ajourée » de la M1000 (m1000.rear) : penchées de 7° vers l'avant, sans fanion, planches rayées
+              fixes en bas du tablier ; contrôlées dans m1000.RAMP_BOX, la boîte physique des rampes de
+              KV_Convoy.txt (m1000.controle_rampes ; arrêt si elles en sortent).
 0.4.0 : les FBX des roues et des essieux (shader vehiclewheel) ont deux couches d'uv identiques, sinon le jeu lit les
 uv du pneu dans un autre modèle (pneus camouflés en jeu, invisibles dans Blender : convoi_commun.export_fbx ;
 contrôle : dev/check_vehicles.py, règle 8). Petites pièces sombres de la caisse : règle en tête de convoi_remorque.py.
@@ -467,15 +478,116 @@ def texel_density_mats(objs, size, cats=None, exclure=False):
     return math.sqrt(auv * size * size / a3) if a3 else 0.0
 
 
+def _enveloppe_2d(pts):
+    """Enveloppe convexe (chaîne monotone) de points 2D, dans le sens direct."""
+    pts = sorted(set(pts))
+    if len(pts) < 3:
+        return pts
+    def cr(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lo, hi = [], []
+    for q in pts:
+        while len(lo) >= 2 and cr(lo[-2], lo[-1], q) <= 0:
+            lo.pop()
+        lo.append(q)
+    for q in reversed(pts):
+        while len(hi) >= 2 and cr(hi[-2], hi[-1], q) <= 0:
+            hi.pop()
+        hi.append(q)
+    return lo[:-1] + hi[:-1]
+
+
+def _morceaux(ob):
+    """Morceaux d'un modèle de roue ou d'essieu (léger), dans le repère du script, centrés sur la roue : pour chacun,
+    (x min, x max, enveloppe convexe de sa coupe (y, z)). Les pneus, tubes et ponts sont des prismes le long de x :
+    leur volume est dans ce cylindre-là (tout entier s'ils sont convexes)."""
+    me = ob.data
+    par = list(range(len(me.vertices)))
+    def f(i):
+        while par[i] != i:
+            par[i] = par[par[i]]; i = par[i]
+        return i
+    for e in me.edges:
+        a, b = f(e.vertices[0]), f(e.vertices[1])
+        if a != b:
+            par[a] = b
+    groupes = {}
+    for v in me.vertices:
+        groupes.setdefault(f(v.index), []).append((-v.co.x, v.co.z, v.co.y))      # Blender -> script
+    out = []
+    for pts in groupes.values():
+        xs = [p[0] for p in pts]
+        out.append((min(xs), max(xs), _enveloppe_2d([(round(p[1], 5), round(p[2], 5)) for p in pts])))
+    return out
+
+
+def _profondeur(p, morceau):
+    """Profondeur (m) du point p (script, centré sur la roue) dans un morceau : > 0 dedans, < 0 dehors."""
+    x0, x1, H = morceau
+    d = min(p[0] - x0, x1 - p[0])
+    for i in range(len(H)):
+        a, b = H[i], H[(i + 1) % len(H)]
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if L > 1e-9:
+            d = min(d, ((b[0] - a[0]) * (p[2] - a[1]) - (b[1] - a[1]) * (p[1] - a[0])) / L)
+    return d
+
+
+def controle_moyeux(key, low):
+    """0.6.0 (16/12/2026) : les tambours, tubes et ponts sombres de la caisse (m1070.moyeux, m1000.moyeux) doivent
+    être cachés par la roue montée : chaque sommet d'une pièce « moyeu » = <roue> doit être dans un morceau du modèle
+    léger de cette roue (pneu, tube, pont : prisme le long de x, enveloppe convexe de sa coupe), le modèle posé à sa
+    place (x + mx, R, z). Roues avant du tracteur : à tous les braquages, de -0,9 à +0,9 rad (steeringClampMax de
+    KV_Convoy.txt ; la roue tourne autour de l'axe vertical par son centre). Roue montée plus haut ou plus bas que
+    prévu (compression de la suspension mal estimée) : profondeur aussi donnée à ±2 et ±5 cm. Rend les profondeurs
+    minimales (m) ; sort en erreur si un sommet dépasse à la hauteur prévue."""
+    if key == "tracteur":
+        import m1070 as MOD
+        braq = [k * 0.15 for k in range(-6, 7)]
+    else:
+        import m1000 as MOD
+        braq = [0.0]
+    pieces = MOD.MOYEUX.get("pieces", [])
+    if not pieces:
+        return None
+    modeles = {"wheel": _morceaux(low["wheel"]), "axle": _morceaux(low["axle"])}
+    res = {}
+    for dy in (0.0, -0.02, 0.02, -0.05, 0.05):
+        pire = (9.0, None)
+        for roue, pts in pieces:
+            if roue == "visible":
+                continue
+            x, z, model, mx = MOD.PHYS[roue]
+            cx = x + mx
+            morc = modeles[model.lower()]
+            avant = roue.startswith("Front")
+            for a in (braq if avant else [0.0]):
+                ca, sa = math.cos(a), math.sin(a)
+                for v in pts:
+                    # repère de la roue (braquée de a autour de la verticale passant par son centre)
+                    px, py, pz = v[0] - x, v[1] - (MOD.R + dy), v[2] - z
+                    q = (px * ca - pz * sa, py, px * sa + pz * ca)
+                    q = (q[0] + x - cx, q[1], q[2])       # modèle d'essieu : centré sur l'essieu (mx)
+                    d = max(_profondeur(q, m) for m in morc)
+                    if d < pire[0]:
+                        pire = (d, (roue, round(a, 2), tuple(round(c, 3) for c in v)))
+        res["%+d_cm" % round(dy * 100)] = {"profondeur_min": round(pire[0], 4), "ou": pire[1]}
+    res["braquages_rad"] = [round(braq[0], 2), round(braq[-1], 2)] if key == "tracteur" else None
+    if res["+0_cm"]["profondeur_min"] < 0:
+        sys.exit("convoi.py : %s : un moyeu sort de sa roue montée (%s)" % (key, res["+0_cm"]))
+    return res
+
+
 def tri_count(ob):
     return sum(len(p.vertices) - 2 for p in ob.data.polygons)
 
 
 # ------------------------------------------------------------------ cuisson et peinture
-def bake_vehicle(key, low, high, extra_occluders, opts, livrees=()):
+def bake_vehicle(key, low, high, extra_occluders, opts, livrees=(), ztamb=None):
     """Cuisson de toutes les passes vers un objet de cuisson (caisse + roue + essieu joints, roues au loin).
     livrees (14/12/2026) : livrées en plus ; pour chacune, la seule passe de couleur, recuite avec ses teintes
-    (passes « albedo_<livrée> »)."""
+    (passes « albedo_<livrée> »). ztamb (0.6.0) : îles des moyeux sombres (zone_tambours), leur occlusion recuite
+    sans les roues (recuire_tambours)."""
     C.setup_cycles()
     # objet de cuisson : copies des légers, roues décalées
     tmp = []
@@ -531,6 +643,8 @@ def bake_vehicle(key, low, high, extra_occluders, opts, livrees=()):
         if ouvertes:
             refermer_portes(ouvertes)
         print("  %s : passe %-6s cuite (%.0f s)" % (key, pname, time.time() - t0))
+    if ztamb is not None:
+        recuire_tambours(key, target, srcs, occ, todo, passes, ztamb)
     for lv in livrees:
         peinture(key, lv)                      # teintes de la livrée : les matières relisent C.CATS
         C.set_pass(srcs + [high["decals"]], "albedo")
@@ -547,6 +661,58 @@ def bake_vehicle(key, low, high, extra_occluders, opts, livrees=()):
     high["wheel"].location = Vector(); high["axle"].location = Vector()
     bpy.data.objects.remove(target)
     return passes
+
+
+TAMBOUR_SOMBRE = 0.55        # 0.6.0 : lumière des tambours, occlusion nulle (assombrir_tambours)
+
+
+def tris_cat(ob, cats, exclure=False):
+    """Triangles uv (couche active) des faces dont la matière est d'une des catégories cats (exclure : des autres)."""
+    me = ob.data
+    uv = me.uv_layers.active.data
+    tris = []
+    for p in me.polygons:
+        m = me.materials[p.material_index] if p.material_index < len(me.materials) else None
+        if ((m.get("cat") if m else None) in cats) == exclure:
+            continue
+        L = [tuple(uv[i].uv) for i in p.loop_indices]
+        tris += [(L[0], L[k], L[k + 1]) for k in range(1, len(L) - 1)]
+    return tris
+
+
+def zone_tambours(low):
+    """0.6.0 (16/12/2026) : masque (BAKE x BAKE, ligne 0 = bas) des îles d'uv des tambours, moyeux et essieux sombres
+    (catégorie « tambour » : m1070.moyeux, m1000.moyeux), élargies de 3 px sans empiéter sur les autres îles ; None
+    sans tambours. À prendre après le dépliage, avant la cuisson (les matières portent encore leur catégorie)."""
+    tamb = tris_cat(low["body"], ("tambour",))
+    if not tamb:
+        return None
+    autres = tris_cat(low["body"], ("tambour",), exclure=True)
+    for part in ("wheel", "axle"):
+        autres += tris_cat(low[part], (), exclure=True)
+    return C.dilate(C.raster_uv(tamb, BAKE, BAKE), 3) & ~C.raster_uv(autres, BAKE, BAKE)
+
+
+def recuire_tambours(key, target, srcs, occ, todo, passes, zone):
+    """0.6.0 (16/12/2026) : les tambours sont dans les roues montées, et on ne les voit que roue ôtée. Cuite avec les
+    roues à leur place (occ), leur occlusion serait presque nulle (noir) : les passes d'occlusion (ao, cav) sont
+    recuites sans les roues, et seules leurs îles (zone : zone_tambours) prennent ces valeurs."""
+    world = bpy.context.scene.world.light_settings
+    for o in occ:
+        o.hide_render = True
+    t0 = time.time()
+    for pname, ptype, samples, _ in todo:
+        if ptype != "AO" or pname not in passes:
+            continue
+        world.distance = 0.06 if pname == "cav" else 0.6
+        img = C.new_float_image("passe_%s_tambours" % pname, BAKE, BAKE)
+        p2 = C.bake(target, srcs, "AO", img, samples)
+        passes[pname][zone] = p2[zone]
+        print("  %s : passe %-6s recuite sans les roues pour les tambours (%d px, %.0f s)"
+              % (key, pname, int(zone.sum()), time.time() - t0))
+    world.distance = 0.6
+    for o in occ:
+        o.hide_render = False
 
 
 def finish_textures(key, passes, info=None, livree=None):
@@ -588,7 +754,7 @@ def peindre(key, P, livree):
     """Peinture d'une livrée : celle des livrées (convoi_livrees.paint), ou, avec --finition (P2), celle de la
     finition (convoi_finitions.paint : roues et rayon pour la boue des passages de roues)."""
     if not FI.FINITION:
-        return LV.paint(P, livree)
+        return assombrir_tambours(LV.paint(P, livree), P)
     if key == "tracteur":
         import m1070
         r = m1070.R
@@ -596,7 +762,26 @@ def peindre(key, P, livree):
         import m1000
         r = m1000.R
     roues = [(p.y, p.z) for _, p in wheel_places(key, anime=True)]
-    return FI.paint(P, livree, FI.FINITION, roues, r, remorque=(key == "remorque"))
+    return assombrir_tambours(FI.paint(P, livree, FI.FINITION, roues, r, remorque=(key == "remorque")), P)
+
+
+def assombrir_tambours(c, P):
+    """0.6.0 (16/12/2026) : tambours, moyeux et essieux sombres (îles P["tambour"] : zone_tambours) : l'olive sombre
+    du châssis (couleur cuite : od2 à la teinte de la livrée), à l'ombre comme le dessous du tablier, sans la poussière
+    ni la boue que la peinture met en bas des faces verticales : tout en bas, les tambours sortaient beige clair, comme
+    des pièces posées (la version C refusée par le designer). Occlusion et creux (recuits sans les roues) gardés : le
+    moyeu en saillie se lit. c : peinture (h x w x 3, 0-255) ; rend c."""
+    t = P.get("tambour")
+    if t is None:
+        return c
+    sm = C.smooth
+    ao = np.clip(P["ao"][..., 0], 0, 1)
+    cav = np.clip(P["cav"][..., 0], 0, 1) if "cav" in P else np.ones_like(ao)
+    base = P["albedo"][..., :3] * 255.0 * (TAMBOUR_SOMBRE + 0.25 * ao ** 1.1)[..., None]
+    base = base * (1.0 - 0.40 * (1.0 - sm(0.40, 0.72, cav)))[..., None]
+    arete = sm(0.25, 0.55, P["edge"][..., 0] * sm(0.55, 0.9, ao)) * 0.25
+    base = C.mixc(base, np.clip(base * 1.3 + 6.0, 0, 255), arete)
+    return np.where(t[..., None], base, c)
 
 
 def wheel_islands(low, T, pad=3):
@@ -1189,6 +1374,24 @@ def make_vehicle(key, opts, info):
                        "triangles": dict(m1070.BILAN, caisse_d_avant=g0.tris(), caisse_sans_portes=sans,
                                          caisse_ajoutes=sans - g0.tris())}
         print("  %s : portes et intérieur %s (%s) : %s" % (key, v, m1070.INTERIEURS[v], I["portes"]["triangles"]))
+    # 0.6.0 (16/12/2026) : moyeux sombres (cachés par les roues montées) et rampes V2 de la M1000
+    mod = None
+    if key == "tracteur" and TR.STYLE.startswith("M1070"):
+        import m1070 as mod
+    elif key == "remorque" and RE.M1000:
+        import m1000 as mod
+    if mod is not None and mod.MOYEUX.get(key):
+        I["moyeux"] = {"triangles": mod.MOYEUX[key], "controle": controle_moyeux(key, low)}
+        print("  %s : moyeux %d triangles ; profondeur dans les roues montées (roue haute de +/- 2, 5 cm) %s" % (
+            key, mod.MOYEUX[key], I["moyeux"]["controle"]))
+    if key == "remorque" and RE.M1000:
+        import m1000
+        r = m1000.controle_rampes()
+        I["rampes"] = r
+        print("  %s : rampes relevées %s" % (key, r))
+        if not r["dans_RAMP_BOX"]:
+            sys.exit("convoi.py : les rampes relevées sortent de m1000.RAMP_BOX (%s) : corriger la boîte et la "
+                     "physics box des rampes de KV_Convoy.txt" % r)
     info[key] = I
     if "--apercu" in opts:
         return low, high, hbo
@@ -1206,6 +1409,7 @@ def make_vehicle(key, opts, info):
     else:
         blk = C.unwrap(lows, block=BLOCK if key == "remorque" else None)
     I["densite_px_par_case"] = round(texel_density(lows, BAKE // 2), 1)
+    ztamb = zone_tambours(low)            # 0.6.0 : îles des moyeux sombres (cuisson, peinture)
     # 14/12/2026 : la caisse peinte seule (camouflage et tôle), ce que la caméra du jeu montre le plus
     I["densite_peinte_px_par_case"] = round(texel_density_mats(lows, BAKE // 2, cats=("camo", "tole")), 1)
     if key == "remorque" and RE.M1000:
@@ -1228,9 +1432,18 @@ def make_vehicle(key, opts, info):
     cache = next((o.split("=", 1)[1] for o in opts if o.startswith("--cache=")), None)
     cfile = os.path.join(cache, "passes_%s.npz" % key) if cache else None
     hbp, baked = None, False
+    # 0.6.0 (16/12/2026) : signature de la géométrie et du dépliage, gardée dans le cache : un cache cuit pour une
+    # autre géométrie (les passes suivent les îles d'uv) ne se repeint pas, il se recuit
+    uvs = np.empty(len(low["body"].data.loops) * 2, np.float32)
+    low["body"].data.uv_layers.active.data.foreach_get("uv", uvs)
+    signature = np.array([tri_count(low["body"]), round(float(uvs.astype(np.float64).sum()), 2)])
     if cfile and "--repeindre" in opts and os.path.exists(cfile):
         z = np.load(cfile)
-        passes = {k: z[k] for k in z.files if not k.startswith("hb_")}
+        if "sig_geometrie" not in z.files or not np.allclose(z["sig_geometrie"], signature):
+            sys.exit("convoi.py : %s a été cuit pour une autre géométrie (signature %s, attendue %s) : cuire sans "
+                     "--repeindre" % (cfile, z["sig_geometrie"] if "sig_geometrie" in z.files else "absente",
+                                      signature))
+        passes = {k: z[k] for k in z.files if not k.startswith(("hb_", "sig_"))}
         hbp = {k[3:]: z[k] for k in z.files if k.startswith("hb_")} or None
         manque = [lv for lv in EN_PLUS if "albedo_" + lv not in passes]
         if FI.FINITION and "pos" not in passes:
@@ -1239,7 +1452,7 @@ def make_vehicle(key, opts, info):
         if manque:
             sys.exit("convoi.py : %s n'a pas la couleur des livrées %s : cuire sans --repeindre" % (cfile, manque))
     else:
-        passes = bake_vehicle(key, low, high, occ, opts, EN_PLUS)
+        passes = bake_vehicle(key, low, high, occ, opts, EN_PLUS, ztamb)
         baked = True
     if hbo and hbp is None:
         # 0.4.0 : passes de la moitié B (normale, hauteur, position, occlusion avec la caisse), pour la salir
@@ -1250,7 +1463,10 @@ def make_vehicle(key, opts, info):
         baked = True
     if cfile and baked:
         os.makedirs(cache, exist_ok=True)
-        np.savez_compressed(cfile, **passes, **{"hb_" + k: v for k, v in (hbp or {}).items()})
+        np.savez_compressed(cfile, **passes, **{"hb_" + k: v for k, v in (hbp or {}).items()},
+                            sig_geometrie=signature)
+    if ztamb is not None:
+        passes["tambour"] = ztamb        # pas dans le cache : refait du dépliage à chaque fois
     c, m, lights = finish_textures(key, passes, I)
     # 14/12/2026 : les livrées en plus (skins 1, 2) : peintes des mêmes passes, roues et essieux de la livrée 0
     autres = {}

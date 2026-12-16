@@ -298,7 +298,8 @@ les deux véhicules : camouflage OTAN, vert armée ou sable.
   environ 20 cases de long et 3,3 de large : attention aux arbres et aux rues étroites. Le site lui laisse une sortie :
   les arbres et les épaves brûlées du jeu sont enlevés de son passage (une voiture en état reste où elle est).
 - **Roues** : tous les essieux tournent, ceux du milieu aussi, en avant comme en arrière, et chaque joueur les voit
-  tourner.
+  tourner. Le troisième essieu du tracteur et le dernier de la remorque sont une pièce à part,
+  l'**Essieu de l'armée (convoi)**, qu'on ne peut pas démonter.
 - **Cabine** : les deux portes avant s'ouvrent sur une cabine aménagée (sièges, planche de bord, radios de l'armée,
   banquette de l'équipage, casques, carte).
 - **Virages serrés, marche arrière** : comme toute remorque du jeu, la M1000 se décroche après un choc dans
@@ -310,6 +311,13 @@ les deux véhicules : camouflage OTAN, vert armée ou sable.
   personnage va jusqu'à la sellette. Pour atteler, reculez la sellette sous le col de cygne. Dételée, la remorque reste
   à plat sur ses roues. Garez le convoi sur un sol plat et dégagé : une remorque posée de travers sur un sol encombré
   peut se décrocher dès que le conducteur démarre.
+- **Le chargement** : la remorque ne porte que son propre chargement ; le jeu ne sait pas poser un véhicule sur un autre.
+- **L'essence** : le convoi consomme plus qu'un pick-up et arrive presque vide. Le générateur du coffre de la remorque
+  peut faire marcher une pompe à essence : posez-le près de la pompe, remplissez-le et branchez-le (Électricité 3 ou la
+  revue, comme tout générateur), puis arrêtez le tracteur la pompe contre son flanc gauche, à hauteur de la portière
+  du conducteur.
+- **Sur un serveur** : une fois démarré aux fils, le tracteur démarre pour n'importe qui. Pour le garder, retirez sa
+  batterie quand vous le quittez (un tournevis, depuis la fenêtre de mécanique) et remettez-la pour repartir.
 
 <details><summary>Le tracteur de près</summary>
 

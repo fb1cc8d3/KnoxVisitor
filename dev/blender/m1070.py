@@ -102,6 +102,26 @@ PHYS = {
     "RearLeft": (TRACK, Z_AXLES[1], "Axle", -TRACK),
     "RearRight": (-TRACK, Z_AXLES[3], "Axle", TRACK),
 }
+# 16/12/2026 (0.6.0, « moyeux sombres », version B du designer) : ce qui reste d'un essieu quand on a pris ses pneus.
+# Le jeu cache le modèle de la roue d'un pneu démonté (InflatedTirePlusWheel) ; RearLeft et RearRight dessinent leur
+# essieu entier (deux pneus, tube, pont) : sans un pneu, tout l'essieu disparaissait et le camion flottait. La caisse
+# garde donc, à chaque roue physique, ce qui reste sur un vrai camion : tambours (moyeu cuit dans la texture depuis le
+# modèle détaillé), tube et pont des essieux 2 et 4, essieu avant. Tout est plus petit que le modèle de la roue et en
+# retrait de ses flancs : caché quand la roue est montée (convoi.controle_moyeux). Matière « tambour » : peinte comme le
+# châssis, zone calme de la 2e couche d'uv et noir du masque (ni sang, ni bosses, ni rouille du jeu : ce n'est pas de la
+# tôle). Avant : la roue braque (0,9 radian au plus, à l'arrêt) autour de la verticale de son centre ; le tambour est
+# centré sur la roue et racine(rayon² + demi-largeur²) = 0,210 < 0,22 (demi-largeur du pneu) : il reste dans le pneu
+# sous tous les angles. L'essieu animé (Z_ANIME) n'en a pas : sa pièce n'a pas de table uninstall, son modèle est
+# toujours dessiné ; un moyeu derrière lui serait toujours caché.
+MOYEU_AV = (0.20, 0.065)            # tambour avant : rayon, demi-largeur (centré sur la roue, x TRACK)
+MOYEU_AR = (0.26, 0.86, 1.22)       # tambour arrière : rayon, x intérieur, x extérieur (pneu : 0,82 à 1,26)
+MOYEU_HUB = 0.015                   # saillie du moyeu (détaillé seulement : cuit sur le fond du tambour)
+ESSIEU_R = 0.06                     # tube des essieux 2 et 4 (modèle de l'essieu : 0,085, mêmes 6 côtés)
+PONT = (0.15, 0.15)                 # pont : rayon, demi-largeur (modèle : 0,21 x 0,20, 8 côtés ; caché à ±5 cm)
+POUTRE_AV = 0.055                   # essieu avant : poutre carrée de 0,11 (toujours visible, sous le nez)
+MOYEUX = {}                         # triangles du modèle du jeu, par pièce (rempli par moyeux)
+UVK_T = (45, 25)                    # poids (%) de leurs îles d'uv : tambours ; tubes, ponts, poutre (cachés,
+                                    # sombres ; à 60 et 35 % : 46,8 -> 44,9 px par case peinte, mesuré)
 
 # ------------------------------------------------------------------ portes qui s'ouvrent, intérieur (P1, 14/12/2026)
 # None : la caisse d'avant (portes dessinées dedans, pas d'intérieur) ; "A" | "B" | "C" : portes à part + intérieur.
@@ -745,6 +765,42 @@ def rear(g):
         g.box((sg * 0.68, 1.00, Z_REAR - 0.004), (0.05, 0.045, 0.01), "feu", zones={"-z": "stop_" + side})
 
 
+def moyeux(g):
+    """Moyeux sombres (16/12/2026, voir MOYEU_AV) : ce qui reste à chaque roue physique quand son pneu est démonté.
+    Chaque pièce porte « moyeu » = la roue physique qui la cache (convoi.controle_moyeux), ou « visible » (la poutre
+    avant, sous le nez : elle n'est pas dans une roue). Modèle du jeu : tambours à 8 côtés fermés côté roue (le dedans
+    ne se voit pas : sous la caisse), tube et pont à l'axe du modèle de l'essieu (mêmes côtés, même phase) ; détaillé :
+    plus de côtés et le moyeu en saillie, pour la cuisson."""
+    t0 = g.tris()
+    n_t, n_h = (24, 16) if g.hi else (8, 6)
+    kt, ke = UVK_T
+
+    def P(part, roue, uvk):
+        part["moyeu"] = roue
+        part["uvk"] = uvk
+        return part
+    # avant : un tambour au centre de chaque roue (qui braque), la poutre de l'essieu entre les deux
+    z, (r, e) = Z_AXLES[0], MOYEU_AV
+    for s, roue in ((1, "FrontLeft"), (-1, "FrontRight")):
+        P(g.cyl((s * (TRACK - e), R, z), (s * (TRACK + e), R, z), r, "tambour", n=n_t, caps=(False, True)), roue, kt)
+        if g.hi:
+            P(g.cyl((s * (TRACK + e), R, z), (s * (TRACK + e + MOYEU_HUB), R, z), r * 0.5, "tambour", n=n_h), roue, kt)
+    P(g.box((0, R, z), (TRACK - 0.05, POUTRE_AV, POUTRE_AV), "tambour", skip=("+x", "-x")), "visible", ke)
+    # essieux 2 et 4 (dessinés par RearLeft et RearRight) : tambours, tube, pont
+    r, x0, x1 = MOYEU_AR
+    for z, roue in ((Z_AXLES[1], "RearLeft"), (Z_AXLES[3], "RearRight")):
+        for s in (1, -1):
+            P(g.cyl((s * x0, R, z), (s * x1, R, z), r, "tambour", n=n_t, caps=(False, True)), roue, kt)
+            if g.hi:
+                P(g.cyl((s * x1, R, z), (s * (x1 + MOYEU_HUB), R, z), r * 0.5, "tambour", n=n_h), roue, kt)
+        P(g.cyl((-(x0 + 0.04), R, z), (x0 + 0.04, R, z), ESSIEU_R, "tambour", n=6, caps=(False, False)), roue, ke)
+        P(g.cyl((-PONT[1], R, z), (PONT[1], R, z), PONT[0], "tambour", n=16 if g.hi else 8), roue, ke)
+    if not g.hi:
+        MOYEUX.clear()
+        MOYEUX["tracteur"] = g.tris() - t0
+        MOYEUX["pieces"] = [(q["moyeu"], [v for f in q["faces"] for v in f[0]]) for q in g.parts if "moyeu" in q]
+
+
 def build_body(g):
     if PORTES and not g.hi:
         BILAN.clear()
@@ -760,6 +816,7 @@ def build_body(g):
     # était dessiné dans la caisse, fixe. 14/12/2026 : c'est une pièce animée (ANIME) ; fixe seulement en plan B.
     if not ANIME:
         build_axle(g, R, Z_ANIME)
+    moyeux(g)                 # 16/12/2026 : ce qui reste quand les pneus sont démontés (0.6.0)
     if PORTES:
         interieur(g)          # P1 : l'intérieur de la cabine (les portes et le trou sont faits par cab)
 

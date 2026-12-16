@@ -294,7 +294,9 @@ green or desert sand.
 - **Driving**: a heavy truck, slower than a pickup (about 50 km/h at most), with a wide turning circle. The convoy is
   about 20 squares long and 3.3 wide: mind the trees and narrow streets. The site leaves it a way out: trees and the
   game's burnt-out wrecks are cleared from its path (a car that still runs is left where it is).
-- **Wheels**: every axle turns, the middle ones too, forward and in reverse, and every player sees them turn.
+- **Wheels**: every axle turns, the middle ones too, forward and in reverse, and every player sees them turn. The
+  tractor's third axle and the trailer's last one are a part of their own, the **Army Axle (convoy)**, which can't be
+  taken off.
 - **Cab**: the two front doors open on a furnished cab (seats, dashboard, Army radios, crew bench, helmets, a map).
 - **Tight turns, reversing**: like any trailer in the game, the M1000 comes off after a shock in the hitch. A message
   warns you above the tractor: "The trailer is about to come off: straighten up!" from 50°, or "Back up slowly: the
@@ -304,6 +306,12 @@ green or desert sand.
   up to the fifth wheel. To hitch, back the fifth wheel under the gooseneck. Unhitched, the trailer stays level on its
   wheels. Park the convoy on flat, clear ground: a trailer resting crooked on cluttered ground can come off as soon as
   the driver starts.
+- **The load**: the trailer carries its own load only; the game can't carry a vehicle on another one.
+- **Fuel**: the convoy uses more fuel than a pickup and arrives nearly empty. The generator in the trailer's trunk can
+  run a gas pump: place it by the pump, fuel it and connect it (Electrical 3 or the magazine, like any generator), then
+  stop the tractor with the pump beside its left side, by the driver's door.
+- **On a server**: once hotwired, the tractor starts for anyone. To keep it, take its battery out when you leave (a
+  screwdriver, from the mechanics window) and put it back to drive off.
 
 <details><summary>The tractor up close</summary>
 

@@ -87,7 +87,9 @@ def configure(livree, peintes=("camo",)):
     if livree not in LIVREES:
         raise SystemExit("livrée inconnue : %s (livrées : %s)" % (livree, ", ".join(LIVREES)))
     caisse, od, od2, tole = TEINTES[livree]
-    for k, col in (("camo", caisse), ("od", od), ("od2", od2), ("tole", tole), ("jambe", od), ("od_peint", caisse)):
+    # 16/12/2026 : « tambour » (moyeux sombres de la 0.6.0) prend la teinte du châssis (od2)
+    for k, col in (("camo", caisse), ("od", od), ("od2", od2), ("tole", tole), ("jambe", od), ("od_peint", caisse),
+                   ("tambour", od2)):
         C.CATS[k] = (C.CATS[k][0], col, C.CATS[k][2])
     C.CAMO_FN = otan_nodes if livree == "otan" else _uni_nodes(caisse)
     C.CAMO_CATS = set(peintes)

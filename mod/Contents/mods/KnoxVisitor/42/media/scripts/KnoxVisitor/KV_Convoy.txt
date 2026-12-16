@@ -834,7 +834,7 @@ module Base
         textureDamage2Shell = Vehicles/Veh_Damage2,
         textureRust = Vehicles/Veh_Rust,
 
-        /* 0.6.0 : 3,31 x 16,3 cases avec la moitié B (de z -8,61, rampes relevées, à +7,72, avant du col). La boîte
+        /* 0.6.0 : 3,31 x 15,9 cases avec la moitié B (de z -8,20, rampes V2 relevées, à +7,72, avant du col). La boîte
            de extents (centrée sur centerOfMassOffset) commence 2,75 cases derrière le pivot (z 4,20) : le col de
            cygne, posé sur l'arrière du tracteur (qui finit à z 4,44 de la remorque), n'y est pas, sinon le jeu
            croirait les deux véhicules l'un dans l'autre à la pose (IsoChunk.doSpawnedVehiclesInInvalidPosition).
@@ -1217,9 +1217,9 @@ module Base
         }
         physics box
         {
-            /* rampes relevées à l'arrière : y 1,10 à 3,40, z -8,60 à -8,00 */
-            offset = 0.0 2.25 -8.30,
-            extents = 3.05 2.30 0.60,
+            /* rampes relevées à l'arrière (V2, penchées de 7° vers l'avant) : y 1,08 à 3,40, z -8,21 à -7,64 */
+            offset = 0.0 2.24 -7.925,
+            extents = 3.05 2.32 0.57,
             rotate = 0.0 0.0 0.0,
         }
     }

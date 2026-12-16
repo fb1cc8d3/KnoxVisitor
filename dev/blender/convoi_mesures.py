@@ -118,8 +118,9 @@ BOX = {
     # longueur 9,185 du mécanicien, échappement à 3,58)
     "tracteur": ((-1.59, 1.59), (0.0, 3.58), (-4.844, 4.341)),
     # x : moitié B en long ; y : sol -> haut des rampes relevées ; z : rampes -> avant du col (14/12/2026 : col
-    # du mécanicien, avant à 7,51 ; rampes en échelle penchées de 7°)
-    "remorque": ((-1.655, 1.655), (0.0, 3.39), (-8.32, 7.53)),
+    # du mécanicien, avant à 7,51 ; rampes en échelle penchées de 7°) ; 16/12/2026 (0.6.0) : rampes V2 penchées de 7°
+    # vers l'avant, l'arrière (dos des ressorts) à z -8,20 au lieu de -8,32
+    "remorque": ((-1.655, 1.655), (0.0, 3.39), (-8.20, 7.53)),
 }
 BOX_TOL = 0.03
 # budgets de triangles du modèle du jeu (style du jeu : quelques milliers au plus pour un gros véhicule)

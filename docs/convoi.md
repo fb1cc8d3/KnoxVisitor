@@ -670,6 +670,54 @@ Essai au banc (16/12/2026, deux convois OTAN et sable, pick-ups et taxi du jeu e
   capot ni coffre à démonter, ne grise jamais ;
 - ✅ aucune erreur du mod (deux `Player.isConsistent` du banc en dédié).
 
+### Moyeux sombres et rampes V2 (16/12/2026)
+
+Choix du joueur dans le brainstorm du convoi (16/12/2026) : pour la 0.6.0, « moyeux nus + forme des rampes corrigée +
+README », roue démontée « moyeux sombres », rampes « V2, plaque ajourée ». Les rampes animées, la roue de secours, la
+cheminée et le coffre de 200 viennent après (0.6.1).
+
+- **Pourquoi des moyeux** : un véhicule du jeu a 4 roues physiques au plus. Sauf à l'avant du tracteur, où chaque roue
+  est dessinée seule (elle braque), une roue physique dessine toute une ligne de roues (la méthode des quatre roues en
+  alternance, et un essieu animé pour la ligne qui reste). Un pneu ôté fait disparaître sa ligne entière : il restait
+  un vide sous la caisse. `m1070.moyeux` et `m1000.moyeux` ajoutent à la caisse des tambours, tubes et ponts, cachés
+  dans les pneus tant qu'ils sont là. Rien aux essieux animés : leur objet est posé par le serveur, ils sont toujours
+  dessinés.
+- **Toujours dans la roue** : `convoi.controle_moyeux` pose le modèle léger de chaque roue à sa place et vérifie que
+  chaque sommet d'un moyeu est dans un morceau de sa roue (pneu, tube ou pont), roues avant braquées de −0,9 à
+  +0,9 rad (`steeringClampMax`), toutes les roues aussi 2 et 5 cm plus haut ou plus bas. Marge mesurée : 3,5 cm au
+  tracteur et 3,0 cm à la remorque, à la hauteur prévue ; 0,5 cm au pont de l'essieu 2 décalé de 5 cm.
+- **Sombres et propres** : catégorie `tambour`, rangée dans la zone calme de la 2e couche d'uv et en noir dans le
+  masque : le jeu n'y met ni sang, ni bosses, ni rouille. À la première construction, la poussière de la finition B les
+  rendait beige clair (92, 90, 71), comme des pièces posées : `assombrir_tambours` garde la teinte cuite à l'ombre, avec
+  l'occlusion et un liseré d'arête, sans poussière ni boue : (48, 53, 40), contre (66, 64, 50) pour la caisse.
+- **Rampes V2** (`m1000._rampe`) : plaque de 0,46 × 2,30 × 0,07 entre deux longerons effilés, 7 fentes cuites dans la
+  texture, ressort d'assistance derrière le longeron extérieur ; penchées de 7° vers l'avant (`RAMP_TILT = -7`).
+  `ramp_M` n'était pas une vraie rotation (signe du terme en z de y) : les anciennes rampes étaient un peu cisaillées.
+  Plus de fanion ni de planche sur la rampe : les planches rayées sont fixes aux coins du tablier. Les faces des
+  rampes portent l'attribut `kv_rampe` (1 à gauche, 2 à droite), et `charniere_rampes()` donne leur axe (y 1,10,
+  z −7,98) : elles sont prêtes à devenir des pièces animées.
+- **Boîte physique** (`KV_Convoy.txt`) : mesurée par `controle_rampes` sur le modèle du jeu, rampes relevées : y 1,08 à
+  3,40, z −8,21 à −7,64 (`offset = 0.0 2.24 -7.925`, `extents = 3.05 2.32 0.57`). L'arrière de la remorque est
+  maintenant à z −8,20 : la boîte du châssis (jusqu'à −8,62) laisse 41 cm de vide derrière les rampes ; la raccourcir
+  déplacerait `centerOfMassOffset`, donc la tenue de route : laissé tel quel.
+- **Construction** : le cache des passes porte une signature (nombre de triangles, somme des uv de la caisse) ; un cache
+  cuit pour une autre géométrie est refusé. `rendus_p2.py` : les rendus « comme le jeu » n'avaient pas de roues (la
+  copie gardait `hide_render`) ; options `--sans=véhicule:Roue` et `--braquage`.
+- **Chiffres** : tracteur 3 583 triangles (+220 pour les moyeux), remorque 3 642 (+224 pour les moyeux, −88 à
+  l'arrière) ; peinture du tracteur à 45,3 pixels par case (46,8 avant).
+
+Essai au banc (16/12/2026, deux convois OTAN et sable) :
+
+- ✅ dédié (bob, alice), hébergé (hôte, alice), solo : trois pneus ôtés comme le fait le jeu (`setInventoryItem(nil)`,
+  `uninstall.complete`, `transmitPartItem`) : même état partout ; moyeux sombres vus par chaque joueur, rien ne flotte
+  ni ne dépasse, propres sur un convoi couvert de sang (hébergé) ;
+- ✅ affaissement : un véhicule garé a sa physique endormie (`getUpVector` reste (0, 1, 0), pneus ôtés ou non ; une
+  poussée moteur coupé ne le bouge pas). Moteur démarré et régulateur : le tracteur penche de 3,8° et la remorque de
+  1,4° ; le tracteur repose sur le moyeu avant, qui n'entre pas dans la route ;
+- ✅ rampes : aucun scintillement entre la plaque et la charnière ni sur les planches rayées (deux captures à quelques
+  secondes d'écart, de face et de dos) ;
+- ✅ aucune erreur du mod.
+
 <!-- ajout refonte README 2026-12-04 -->
 ## Le convoi en jeu
 
@@ -684,7 +732,7 @@ l'avant tourné vers elle, attelés :
   deux treuils derrière la cabine, plaque « OVERSIZE LOAD », gros pneus ; un coffre contre la cabine (40 de capacité) ;
   deux portes avant qui s'ouvrent sur une cabine aménagée ;
 - **la semi-remorque porte-char M1000** (« Remorque surbaissée M1000 ») : col de cygne étroit avec marches et
-  rambarde, plateau sur 5 lignes de roues, rampes en échelle relevées, planches rayées et fanions à l'arrière. Elle
+  rambarde, plateau sur 5 lignes de roues, rampes relevées en plaque ajourée, planches rayées aux coins de l'arrière. Elle
   porte **la moitié B de la soucoupe, en long**, et **9 caisses de l'armée** en gradins : les deux font partie de la
   remorque, on ne peut pas les décharger. Son coffre (« Remorque », 100 de capacité) contient **un générateur**
   presque sans essence, **deux boîtes de munitions .308** et **une mallette militaire** (clé à molette et tournevis) ;

@@ -106,13 +106,18 @@ CATS = {
     "gen_r":       (29, (144, 68, 58), True),    # Generator, rouge (appliances_misc_01_0)
     "bois_c":      (30, (96, 70, 40), False),    # Crate en bois (carpentry_01_16)
     "fut":         (31, (100, 98, 82), True),    # fût vert clair (location_military_generic_01_6)
+    # 16/12/2026 (0.6.0, moyeux sombres : m1070.moyeux, m1000.moyeux) : tambours, moyeux et essieux laissés dans la
+    # caisse quand on démonte un pneu. Peints comme le châssis (même id que « od2 », teinte de la livrée :
+    # convoi_livrees.configure), sans rivets (convoi_finitions.RIVETES), zone calme de la 2e couche d'uv et noir du
+    # masque (convoi_uv_degats.CATS_CALMES) ; leur occlusion est cuite sans les roues (convoi.bake_vehicle).
+    "tambour":     (2, (66, 70, 54), True),
 }
 HOLE_ID, SOLID_ID, HUB_ID = 26, 27, 28
 SOLID_IDS = (SOLID_ID, HUB_ID)
 CARGO_IDS = (24, 25, 29, 30, 31)    # le chargement : ni rouille, ni éclats, ni boue
 # rayon du nœud Bevel de la passe « edge » (usure des arêtes) : 0,025 par défaut ; plus fin sur les petites pièces,
 # sinon toute la pièce passe pour une arête et s'éclaircit (la roue de support de la 0.4.0 paraissait beige en jeu)
-EDGE_R = {"jambe": 0.008, "jambe_acier": 0.006, "caoutchouc": 0.008, "moyeu": 0.004}
+EDGE_R = {"jambe": 0.008, "jambe_acier": 0.006, "caoutchouc": 0.008, "moyeu": 0.004, "tambour": 0.01}
 CAT_BY_ID = {v[0]: k for k, v in CATS.items()}
 PAINTED_IDS = {v[0] for v in CATS.values() if v[2]}
 
@@ -328,6 +333,10 @@ def make_object(geo, name, coll, hi=False, smooth_angle=35.0):
     # 14/12/2026 (P1, m1070.porte) : « kv_porte » (1 porte gauche, 2 porte droite, 0 le reste), si une pièce en a
     if any(p.get("porte") for p in geo.parts):
         flags.append(("porte", "kv_porte"))
+    # 16/12/2026 (0.6.0, m1000.rear) : « kv_rampe » (1 rampe gauche, 2 rampe droite, 0 le reste) : les faces des rampes,
+    # prêtes à quitter la caisse le jour où elles deviendront des pièces animées (comme les portes)
+    if any(p.get("rampe") for p in geo.parts):
+        flags.append(("rampe", "kv_rampe"))
     for _, a in flags:
         bm.faces.layers.int.new(a)
     for part in geo.parts:
@@ -352,7 +361,7 @@ def make_object(geo, name, coll, hi=False, smooth_angle=35.0):
                 keys.append(k)
             f.material_index = keys.index(k)
             for k, lay in lays:
-                f[lay] = int(part.get(k, 0)) if k in ("uvk", "porte") else (1 if part.get(k) else 0)
+                f[lay] = int(part.get(k, 0)) if k in ("uvk", "porte", "rampe") else (1 if part.get(k) else 0)
         bmesh.ops.remove_doubles(pb, verts=pb.verts, dist=1e-6)
         if hi and part["bevel"] > 0:
             edges = [e for e in pb.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(25)]

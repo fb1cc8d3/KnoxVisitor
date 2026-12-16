@@ -25,7 +25,8 @@ une seule fois. Les sites pas encore construits reçoivent le nouveau convoi.
 - **Une vraie M1000** :
   - col de cygne étroit qui monte vers l'arrière, avec marches et rambarde ;
   - plateau de 10,6 m sur 5 lignes de roues ;
-  - rampes en échelle relevées, planches rayées et fanions à l'arrière.
+  - rampes relevées en plaque ajourée (7 fentes, penchées vers l'avant, choix du joueur), planches rayées aux coins
+    de l'arrière.
 - **Tous les essieux tournent** : le troisième essieu du tracteur et la cinquième ligne de la remorque restaient
   immobiles (vidéo du joueur : « la roue du milieu ne fonctionne pas »). Ils tournent maintenant avec les autres, en
   avant comme en arrière, chez tous les joueurs qui les voient.
@@ -78,8 +79,37 @@ une seule fois. Les sites pas encore construits reçoivent le nouveau convoi.
   les portes quand ces pièces sont abîmées, et le pare-brise se fissure. Les bosses prennent la teinte de la peinture
   (choix du joueur). La moitié B de la soucoupe et le chargement restent propres. Capot démonté, le nez devient gris
   foncé, comme la calandre des voitures du jeu.
+- **Un pneu ôté ne laisse plus de trou** (choix du joueur, 16/12/2026) : sauf à l'avant du tracteur, le jeu dessine
+  toute une ligne de roues par roue du véhicule ; sans son pneu, la ligne entière disparaissait et laissait un vide
+  sous la caisse. On voit maintenant des moyeux sombres et le pont de l'essieu, jamais tachés de sang, cabossés ni
+  rouillés. Le camion repose sur le moyeu, comme une voiture du jeu sur sa jante. Les essieux animés (3e du tracteur,
+  5e ligne de la remorque) ne se démontent pas.
 
 ### Technique
+
+- Moyeux sombres et rampes V2 (16/12/2026, choix du joueur dans le brainstorm du convoi ; détail :
+  [docs/convoi.md](docs/convoi.md#moyeux-sombres-et-rampes-v2-16122026)) :
+  - `m1070.py`, `m1000.py`, `moyeux(g)` : tambours, tubes et ponts sous chaque roue qu'on peut démonter (rien aux
+    essieux animés, toujours dessinés) ; tambours avant de rayon 0,20, cachés dans la roue à tout braquage jusqu'à
+    0,9 rad ;
+  - nouvelle catégorie `tambour` (`convoi_commun.py`, `convoi_livrees.py`) : zone calme de la 2e couche d'uv et noir du
+    masque (`convoi_uv_degats.py`), donc ni sang, ni bosses, ni rouille du jeu ; teinte cuite sombre (48, 53, 40),
+    sans la poussière de la finition B (`convoi.py`, `assombrir_tambours`) ;
+  - `convoi.py`, `controle_moyeux` : chaque sommet d'un moyeu doit rester dans sa roue montée, braquée de −0,9 à
+    +0,9 rad, 2 et 5 cm plus haut ou plus bas ; sinon la construction s'arrête ;
+  - `m1000.py`, rampes V2 : plaque de 0,46 × 2,30 entre deux longerons, 7 fentes cuites, ressort d'assistance,
+    penchées de 7° vers l'avant (`RAMP_TILT`) ; `ramp_M` corrigée (pas une vraie rotation : les anciennes rampes
+    étaient un peu cisaillées) ; plus de fanion ; planches rayées fixes aux coins du tablier ; faces marquées
+    `kv_rampe` pour des rampes animées ; `controle_rampes` ;
+  - `KV_Convoy.txt` : boîte physique des rampes recalée (y 1,08 à 3,40, z −8,21 à −7,64) ;
+  - cache des passes signé (nombre de triangles et uv de la caisse) : un cache cuit pour une autre géométrie est
+    refusé ; `rendus_p2.py` : les rendus « comme le jeu » n'avaient aucune roue (`hide_render` copié), nouvelles
+    options `--sans` et `--braquage` ;
+  - tracteur 3 583 triangles (+220), remorque 3 642 (+136) ; peinture du tracteur à 45,3 pixels par case.
+- README (anglais et français, 16/12/2026) : trois lignes de plus sur le convoi : le chargement (le jeu ne porte pas un
+  véhicule sur un autre), l'essence (le générateur du coffre fait marcher une pompe) et le serveur (retirer la batterie
+  pour garder le tracteur démarré aux fils) ; l'objet des essieux animés est cité par son nom (« Essieu de l'armée
+  (convoi) »), comme le demande `check_readme` de pz-modkit.
 
 - Rouille, bosses et sang (chantier P2, 16/12/2026 ; détail : [docs/convoi.md](docs/convoi.md#rouille-bosses-et-sang-chantier-p2-16122026)) :
   - les deux caisses au shader `vehicle_norandom_multiuv`, avec une 2e couche d'uv (nouveau
@@ -246,6 +276,20 @@ pour la marche arrière, le régulateur n'acceptant pas de vitesse négative).
   - la marche arrière ne se commande pas depuis le Lua (le régulateur ignore une vitesse négative) : pas remesurée
     avec 32 ; `maxSpeedReverse` ne dépend pas de `maxSpeed` (−10 km/h au volant avec 36 comme avec 50) ;
   - aucune erreur du mod sur le serveur ni dans les jeux, dans les trois modes.
+- ✅ **Moyeux, rampes V2 et lignes du README** (16/12/2026, banc, modèles de la 0.6.0, serveur dédié à deux joueurs,
+  partie hébergée avec une invitée, solo) :
+  - trois pneus ôtés comme le fait le jeu (tracteur : avant gauche et dernier essieu ; remorque : ligne 3) : même état
+    sur le serveur et dans les jeux ; moyeux sombres vus par chaque joueur, rien ne flotte ni ne dépasse ; propres sur
+    un convoi couvert de sang ; physique réveillée (moteur et régulateur), le tracteur penche de 3,8° et repose sur le
+    moyeu avant, qui n'entre pas dans la route ; pneus remis ;
+  - rampes : rien ne scintille (deux captures à quelques secondes d'écart, de face et de dos) ;
+  - plein à une pompe alimentée par le générateur : dédié (3 → 37 L), hébergé (l'invitée, 3 → 55 L ; le serveur ne
+    compte l'essence qu'à la fin de l'action), solo (0 → 55 L, réseau coupé ; générateur éteint : plus de courant à la
+    pompe) ;
+  - batterie retirée au tournevis, tracteur démarré aux fils : dans l'inventaire du joueur, pièce vide sur le serveur
+    et dans les jeux, dans les trois modes ;
+  - aucune erreur du mod ; chez l'hôte, deux lignes du jeu (« player is not found », paquet `ObjectChange`) pendant que
+    l'invitée démontait la batterie : le mod n'envoie aucun paquet de ce genre.
 
 ## 0.5.12 — 16/12/2026 (le Cœur du Visiteur ne fume plus du tout)
 

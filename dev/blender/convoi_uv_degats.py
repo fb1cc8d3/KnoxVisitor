@@ -67,10 +67,12 @@ ZONES = {
     "calme": (0.328, 0.047, 0.438, 0.281),
 }
 VITRES = ("pare_brise", "vitre", "lunette")
-# matières sans rouille ni bosse (caoutchouc, bois, graisse, trous, chargement, intérieur de la cabine)
+# matières sans rouille ni bosse (caoutchouc, bois, graisse, trous, chargement, intérieur de la cabine) ; 16/12/2026 :
+# « tambour », les moyeux sombres de la 0.6.0 (tambours, essieux : vus seulement pneu démonté, ce n'est pas de la
+# tôle ; zone calme ici et noir du masque : ni sang, ni bosses, ni rouille du jeu)
 CATS_CALMES = {"pneu", "noir", "caoutchouc", "moyeu", "bois", "cale", "bois_c", "graisse", "trou", "caisse_v",
                "caisse_g", "gen_r", "fut", "int_cab", "int_sol", "planche", "siege", "volant", "tapis", "radio",
-               "casque", "carte", "carte_v", "gourde", "sac"}
+               "casque", "carte", "carte_v", "gourde", "sac", "tambour"}
 ZONES_VITRE = {"windshield": "pare_brise", "win_L": "vitre", "win_R": "vitre"}
 
 
