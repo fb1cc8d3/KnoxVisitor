@@ -190,6 +190,8 @@ function A.tick()
         A.update(e.v, e.info, now)
     end
     if RC ~= nil then RC.tick(A.list, now) end
+    local CV = KV.ConvoyCargoView         -- 0.6.1 : le générateur vu sur le plateau (KV_ConvoyCargoView.lua)
+    if CV ~= nil then CV.tick(A.list) end
 end
 
 if not A.installed then

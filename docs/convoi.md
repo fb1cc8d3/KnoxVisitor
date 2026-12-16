@@ -718,11 +718,12 @@ Essai au banc (16/12/2026, deux convois OTAN et sable) :
   secondes d'écart, de face et de dos) ;
 - ✅ aucune erreur du mod.
 
-### Les rampes animées et le coffre de 200 (0.6.1, en préparation)
+### Les rampes animées, le coffre de 200, la roue de secours, la cheminée et le générateur visible (0.6.1, en préparation)
 
 Choix du joueur (16/12/2026) : mouvement **B** (gauche puis droite, 1,5 s chacune ; relevées dans l'ordre inverse),
 menu « Abaisser les rampes » / « Relever les rampes », icône de porte du jeu (`media/ui/vehicles/vehicle_exit.png`),
-sons **C**, coffre au pied des rampes, capacité 200. Un convoi neuf arrive rampe gauche baissée ; un convoi déjà posé
+sons **C**, coffre au pied des rampes, capacité 200 (le coffre est finalement sur le flanc gauche : voir « Le
+coffre » plus bas). Un convoi neuf arrive rampe gauche baissée ; un convoi déjà posé
 garde ses deux rampes relevées.
 
 **Les pièces.** `KV_RampLeft` et `KV_RampRight` (`KV_Convoy.txt`) sont des pièces de carrosserie sans objet à
@@ -742,7 +743,7 @@ d'un autre joueur, `getCurrentSpeedKmHour()` d'un véhicule conduit par quelqu'u
 **Ce que fait chaque jeu** (`client/KnoxVisitor/KV_ConvoyRampsClient.lua`) :
 
 - menu radial à 5 cases au plus du pied des rampes, jamais depuis un siège ;
-- marche jusqu'à la zone `TruckBed`, puis l'action (1,5 s par rampe qui bouge) ;
+- marche jusqu'à la zone `KV_RampFoot` (le pied des rampes), puis l'action (1,5 s par rampe qui bouge) ;
 - animation et sons à partir de l'état reçu : chaque jeu joue le mouvement une fois, un jeu qui arrive ensuite
   voit la pose finale, sans son ;
 - sons : `TableLegChainDetach` et `MetalGateOpen` à la charnière, puis `MetalBarDrop` au bout de la rampe ; pour
@@ -753,8 +754,21 @@ d'un autre joueur, `getCurrentSpeedKmHour()` d'un véhicule conduit par quelqu'u
 - raclement : `GarageDoorOpen` toutes les 2,5 s dans chaque jeu proche ; le serveur fait un bruit de 10 cases chaque
   seconde.
 
-**Le coffre.** La zone `TruckBed` (le coffre `TrailerTrunk`) est au pied des rampes (centre x 0, z −10). On n'y a
-accès que si une rampe est baissée (`canAccessContainer`). Deux règles du jeu ont demandé du code :
+**Le coffre.** La zone `TruckBed` (le coffre `TrailerTrunk`) est sur le flanc gauche, à hauteur de la soucoupe
+(x 1,60 à 2,30, z −2,10 à 0,50). On n'y a accès que si une rampe est baissée (`canAccessContainer`). Trois règles du
+jeu ont demandé du code ou une place :
+
+- **Portée d'un transfert en multijoueur** : le jeu refuse tout transfert d'objet d'un conteneur de véhicule quand
+  le joueur est à plus de 5 cases du centre du véhicule (sa position, l'origine du modèle, z 0 ici). Mesuré au banc
+  le 17/12/2026 sur la remorque : 4,55 et 4,87 cases acceptés, 5,21, 5,57 et 6,3 refusés, chez le joueur
+  (`isItemTransactionConsistent`, appelé par `ISInventoryTransferAction:isValid`) comme sur le serveur. La classe
+  `zombie.core.TransactionManager` (méthode `isConsistent`) lit la position du véhicule parent du conteneur et
+  contient la constante 5.0. Le refus est muet : l'action ne démarre pas, ou démarre sans que rien ne bouge. Le
+  solo ne passe pas par là. Le pied des rampes est à 10 cases : le coffre qu'on y fouillait d'abord (choix du
+  16/12) ne rendait rien en multijoueur, et celui du flanc gauche de la 0.6.0 (x 1,95, z −4,60) allait de 4,2 à
+  5,8 cases. La nouvelle zone a son coin le plus loin à 3,11 cases ; `dev/test_rampes.lua` exige 4,7 au plus et
+  aucune zone de roue chevauchée. Le flanc vu par la caméra dépend du sens du convoi : le gauche pour un convoi qui
+  va vers le sud, le droit pour un convoi qui va vers le nord.
 
 - **Capacité** : le jeu recalcule la capacité d'une pièce nommée `TrailerTrunk` à chaque changement d'état ou
   d'objet. Il lui donne l'état de la pièce, borné entre 80 et 100, quelle que soit la capacité du script, l'objet
@@ -764,17 +778,35 @@ accès que si une rampe est baissée (`canAccessContainer`). Deux règles du jeu
   (contrôle de chaque seconde) et dans chaque jeu (boucle des essieux, `RC.tick`, environ 6 fois par seconde), et rien ne passe par le
   réseau.
 - **Fenêtre du butin** : `ISInventoryPage:refreshBackpacks` ne cherche les véhicules que sur les 3 × 3 cases autour
-  du joueur (`getVehicleContainer()`), et le pied des rampes est à environ 2 cases de la carrosserie. La remorque n'y
+  du joueur (`getVehicleContainer()`). Au pied des rampes, à environ 2 cases de la carrosserie, la remorque n'y
   apparaissait donc jamais. Le mod ajoute le bouton du coffre à l'étape `beforeFloor` de
-  `OnRefreshInventoryWindowContainers` (avec les sacs qu'il contient), et il redessine les fenêtres
-  (`ISInventoryPage.dirtyUI()`) à chaque mouvement de rampe. `setForceSelectedContainer` n'est lu que pendant ce
-  rafraîchissement : le mod le demande pour 1 s, puis lance `refreshBackpacks`.
+  `OnRefreshInventoryWindowContainers` (avec les sacs qu'il contient) si le jeu ne l'a pas mis, et il redessine les
+  fenêtres (`ISInventoryPage.dirtyUI()`) à chaque mouvement de rampe. Avec le coffre sur le flanc, le jeu le trouve
+  en principe lui-même ; le bouton reste en garde, sans doublon. La fenêtre du butin ne s'ouvre plus sur le coffre
+  à la fin d'un abaissement : le joueur est alors au pied des rampes, loin du coffre.
+
+**Le générateur visible.** Choix du joueur (idée 9, B1) : tant qu'un générateur (`Base.Generator*`) est dans le
+coffre, son modèle se voit sur le plateau, entre les caisses et les rampes. La pièce cachée `KV_CargoGenerator`
+porte l'objet `KnoxVisitor.ConvoyCargoView` (posé par init, comme les essieux) et le modèle ;
+`client/KnoxVisitor/KV_ConvoyCargoView.lua` lit le coffre dans chaque jeu, depuis la boucle des essieux, et appelle
+`part:setModelVisible("Default", …)` seulement quand l'état change. Rien n'est envoyé ni sauvegardé : le serveur
+envoie déjà le contenu du coffre. Un générateur posé au sol depuis le coffre devient un générateur du monde
+(`IsoGenerator`), comme dans le jeu. Modèle provisoire : la roue de la remorque, en attendant le générateur rouge.
+
+**La roue de secours et la cheminée (P3).** Choix du joueur : roue de secours démontable et cheminée, version C
+pour la roue absente (support peint, plateau d'acier clair, tête rouillée). La roue est la pièce `KV_SpareTire`
+(zone sur le flanc droit, centre x −1,65, z 0,55), avec le modèle statique `KV_ArmyTractorWheel` à
+`offset = -1.02 0.92 0.55`, `rotate = 0.0 0.0 0.0` : notre roue est symétrique, et le jeu ne tourne pas l'offset
+des pièces de droite (sinon les essieux de droite seraient décalés de 2,08). La cheminée est le modèle statique
+`KV_ArmyTractorMuffler` (44 triangles, shader `vehiclewheel`, mêmes couleurs dans les trois livrées) de la pièce
+`Muffler` du gabarit, à `offset = -1.06 2.30 0.40` ; la caisse garde un tronçon de 16 triangles. Ces deux modèles
+sont cachés par le jeu quand leur pièce n'a plus d'objet.
 
 **Pose d'un convoi** : `S.clearRampFoot` enlève les épaves du jeu sur les 5 × 5 cases du pied des rampes, à 10 cases
 derrière l'origine de la remorque. Au banc, une épave brûlée posée par le jeu bloquait le pied.
 
-Bancs hors jeu : `dev/test_rampes.lua`, 13 cas, 93 mutations attrapées sur 93 (capacité, butin, refus, ordre des
-contrôles…). `dev/test_site.lua`, 55 cas, y compris une épave au pied des rampes.
+Bancs hors jeu : `dev/test_rampes.lua`, 13 cas, 96 mutations attrapées sur 96 (capacité, butin, refus, ordre des
+contrôles, portée du coffre…). `dev/test_secours.lua`, 13 cas. `dev/test_site.lua`, 55 cas, y compris une épave au pied des rampes.
 
 Essai au banc pz-modkit (16/12/2026) :
 
@@ -785,7 +817,11 @@ Essai au banc pz-modkit (16/12/2026) :
 - ✅ **hébergé** (hôte, alice) : vieux convois relevés, 160 à 10 % ; les mouvements de l'un se voient dans le butin
   de l'autre ; refus « Les rampes bougent encore. ».
 - ✅ **solo** : 4 épaves enlevées à la pose ; abaisser et relever ; coffre ; messages et raclement en roulant.
-- ⏳ sons écoutés par le joueur, fenêtre de mécanique regardée, images par seconde.
+- Le 17/12/2026, après le passage du coffre sur le flanc, dans les trois modes : transferts sortis du coffre (refusés
+  avant, depuis le pied des rampes), générateur caché puis revenu chez chaque joueur, menu des rampes depuis leur
+  pied seulement ; roue de secours démontée par alice en hébergé (support vu chez l'hôte) puis remontée ; cheminée
+  cachée sans pot d'échappement (dédié) ; aucune erreur du mod.
+- ⏳ sons écoutés par le joueur, fenêtre de mécanique regardée, images par seconde, vrai modèle du générateur.
 - Pas expliqué : une demande d'alice pendant un roulage est restée sans réponse ni texte, une fois. Chaque chemin
   vérifié à part répond bien.
 

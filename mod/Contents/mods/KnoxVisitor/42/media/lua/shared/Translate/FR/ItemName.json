@@ -13,5 +13,6 @@
     "KnoxVisitor.RadioLog": "Cahier de l'opérateur radio",
     "KnoxVisitor.DistressBeacon": "Balise de détresse",
     "KnoxVisitor.ConvoyAxle": "Essieu de l'armée (convoi)",
-    "KnoxVisitor.ConvoyRamp": "Rampe de l'armée (convoi)"
+    "KnoxVisitor.ConvoyRamp": "Rampe de l'armée (convoi)",
+    "KnoxVisitor.ConvoyCargoView": "Générateur de l'armée (convoi)"
 }

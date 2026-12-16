@@ -1679,10 +1679,10 @@ function S.markNewRamps(trailer)
     if R ~= nil and type(R.markNew) == "function" then R.markNew(trailer) end
 end
 
--- 0.6.1 : le pied des rampes est la porte du coffre (zone TruckBed, 10 cases derrière l'origine de la remorque,
--- R.FOOT) ; il tombe au bout de la place réservée du convoi, voire juste derrière : une épave du jeu y resterait sous la
--- rampe baissée et fermerait le coffre (banc du 16/12/2026, convoi posé à la main dans l'embouteillage de la Dixie
--- Highway : deux épaves au pied des rampes). Les épaves des cases à 2 cases au plus du pied partent, comme celles de
+-- 0.6.1 : le pied des rampes (zone KV_RampFoot, 10 cases derrière l'origine de la remorque, R.FOOT), où on les
+-- manœuvre ; il tombe au bout de la place réservée du convoi, voire juste derrière : une épave du jeu y resterait sous
+-- la rampe baissée et en bloquerait l'accès (banc du 16/12/2026, convoi posé à la main dans l'embouteillage de la
+-- Dixie Highway : deux épaves au pied des rampes). Les épaves des cases à 2 cases au plus du pied partent, comme celles de
 -- la place (S.clearWreck : nos véhicules, marqués KV_site, restent).
 S.RAMP_FOOT_BACK = 10
 S.RAMP_FOOT_CLEAR = 2

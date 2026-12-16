@@ -13,5 +13,6 @@
     "KnoxVisitor.RadioLog": "无线电员日志",
     "KnoxVisitor.DistressBeacon": "遇险信标",
     "KnoxVisitor.ConvoyAxle": "军用车桥（车队）",
-    "KnoxVisitor.ConvoyRamp": "军用爬梯（车队）"
+    "KnoxVisitor.ConvoyRamp": "军用爬梯（车队）",
+    "KnoxVisitor.ConvoyCargoView": "军用发电机（车队）"
 }

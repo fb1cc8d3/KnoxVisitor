@@ -137,6 +137,12 @@ local function putAt(user, lx, lz)
 end
 
 local function putAtFoot(user)
+    local a = GEOM.areas.KV_RampFoot
+    putAt(user, a[1], a[2])
+end
+
+-- un joueur dans la zone du coffre (le flanc gauche)
+local function putAtTrunk(user)
     local a = GEOM.areas.TruckBed
     putAt(user, a[1], a[2])
 end
@@ -811,10 +817,22 @@ case("KV_Convoy.txt, KV_Items.txt, traductions : deux pièces animées, coffre 2
         end
     end
     local G = trailerGeom()
-    local a = G.areas.TruckBed
+    local a = G.areas.KV_RampFoot
     expect(a and a[2] <= -9.9 and a[2] - a[4] / 2 <= -10.03 and a[2] + a[4] / 2 > -10.03 and a[3] >= 3.04,
-        "area TruckBed : au pied des rampes (bouts à z -10,03, x -1,52 à 1,52)")
-    expect(G.partArea.KV_RampLeft == "TruckBed" and G.partArea.KV_RampRight == "TruckBed", "zone des rampes : TruckBed")
+        "area KV_RampFoot : au pied des rampes (bouts à z -10,03, x -1,52 à 1,52)")
+    expect(G.partArea.KV_RampLeft == "KV_RampFoot" and G.partArea.KV_RampRight == "KV_RampFoot", "zone des rampes : KV_RampFoot")
+    -- le coffre : tout point de sa zone à moins de 5 cases de l'origine (limite du jeu pour un transfert en
+    -- multijoueur, banc du 16/12/2026 : 4,87 accepté, 5,21 refusé), avec une marge de 0,3 case ; hors de la caisse
+    -- (demi-largeur 1,655) et sans chevaucher la zone d'une roue
+    local t = G.areas.TruckBed
+    local far = t and math.sqrt((math.abs(t[1]) + t[3] / 2) ^ 2 + (math.abs(t[2]) + t[4] / 2) ^ 2) or 99
+    expect(far <= 4.7, string.format("area TruckBed : coin le plus loin à %.2f cases de l'origine (5 au plus en multijoueur)", far))
+    expect(t and math.abs(t[1]) - t[3] / 2 >= 1.55 and math.abs(t[1]) + t[3] / 2 <= 2.6, "area TruckBed : le long du flanc, hors de la caisse")
+    for _, w in ipairs({ "TireFrontLeft", "TireFrontRight", "TireRearLeft", "TireRearRight" }) do
+        local r = G.areas[w]
+        local apart = math.abs(r[1] - t[1]) * 2 >= r[3] + t[3] or math.abs(r[2] - t[2]) * 2 >= r[4] + t[4]
+        expect(apart, "area TruckBed : ne chevauche pas " .. w)
+    end
     expect(G.trunkTest == "KnoxVisitor.ConvoyRamps.containerAccess", "coffre : test = KnoxVisitor.ConvoyRamps.containerAccess")
     local body = block(script, "vehicle%s+KV_ArmyLowboyTrailer%s*{")
     local cb = block(block(body, "part%s+TrailerTrunk%s*{"), "container%s*{")
@@ -826,7 +844,8 @@ case("KV_Convoy.txt, KV_Items.txt, traductions : deux pièces animées, coffre 2
     -- les constantes du Lua suivent le script
     newWorld()
     local S = newProc("solo", { "solo" })
-    expect(near(S.R.FOOT[1], a[1], 1e-6) and near(S.R.FOOT[2], a[2], 1e-6), "R.FOOT = centre de l'area TruckBed")
+    expect(near(S.R.FOOT[1], a[1], 1e-6) and near(S.R.FOOT[2], a[2], 1e-6), "R.FOOT = centre de l'area KV_RampFoot")
+    expect(S.R.FOOT_AREA == "KV_RampFoot" and S.R.AREA == "TruckBed" and S.R.TRANSFER_REACH == 5.0, "R.FOOT_AREA, R.AREA, R.TRANSFER_REACH")
     expect(S.R.MOVE_MS == 1500 and S.R.ITEM == "KnoxVisitor.ConvoyRamp", "R.MOVE_MS et R.ITEM")
     for _, lang in ipairs(LANGS) do
         local ig = readAll(MEDIA .. "/lua/shared/Translate/" .. lang .. "/IG_UI.json")
@@ -869,20 +888,22 @@ case("plan du mouvement B : gauche puis droite à l'abaissement, droite puis gau
     expect(R.anyDown({ KV_rampR = true }) and not R.anyDown({}) and not R.anyDown({ KV_rampL = false }), "anyDown")
 end)
 
-case("coffre : ouvert à pied dans sa zone si au moins une rampe est baissée, sinon fermé", function()
+case("coffre : ouvert à pied dans sa zone (flanc gauche) si au moins une rampe est baissée, sinon fermé", function()
     newWorld()
     local S = newProc("solo", { "solo" })
     local R, v, chr = S.R, S.trailer, S.playerObjs.solo
     local trunk = v:getPartById("TrailerTrunk")
-    putAtFoot("solo")
+    putAtTrunk("solo")
     expect(not v:canAccessContainer(trunk:getIndex(), chr), "rampes relevées : fermé")
     S.md.KV_rampL = true
     expect(v:canAccessContainer(trunk:getIndex(), chr), "rampe gauche baissée : ouvert")
     S.md.KV_rampL, S.md.KV_rampR = false, true
     expect(v:canAccessContainer(trunk:getIndex(), chr), "rampe droite baissée : ouvert")
-    putAt("solo", 1.95, -4.60)        -- l'ancienne zone, le long du flanc gauche
+    putAt("solo", 1.95, -4.60)        -- la zone de la 0.6.0, plus en arrière sur le flanc gauche
     expect(not v:canAccessContainer(trunk:getIndex(), chr), "hors de la zone : fermé")
     putAtFoot("solo")
+    expect(not v:canAccessContainer(trunk:getIndex(), chr), "au pied des rampes (à 10 cases, hors de portée du jeu) : fermé")
+    putAtTrunk("solo")
     W.players.solo.inTractor = true
     expect(not v:canAccessContainer(trunk:getIndex(), chr), "dans un véhicule : fermé")
     W.players.solo.inTractor = false
@@ -978,31 +999,28 @@ case("dédié : bob abaisse ; le serveur baisse la gauche puis la droite 1,5 s p
     local act = nil
     for _, a in ipairs({ bob.queue[1] }) do act = a end
     expect(act == nil, "action finie")
-    expect(bob.loot and bob.loot.shown == bob.container and bob.loot.visible, "fenêtre du butin ouverte sur le coffre chez bob")
-    expect(alice.loot == nil, "rien chez alice")
+    expect(bob.loot == nil and alice.loot == nil, "fenêtre du butin pas ouverte : le coffre se fouille sur le flanc")
     expect(bob.dirty == 2 and alice.dirty == 2, "fenêtres du butin relues à chaque rampe, chez chacun (" .. bob.dirty .. "/" ..
         alice.dirty .. ")")
-    expect(lootCount(bob, bob.container) == 1 and lootCount(bob, bob.bagInv) == 1 and bob.loot.backpacks[1].inventory == bob.container
-        and bob.loot.backpacks[1].name == "IGUI_VehiclePartTrailerTrunk" and bob.loot.backpacks[2].inventory == bob.bagInv,
-        "fenêtre de bob : le coffre (« Remorque »), puis le sac qu'il contient, avant le sol")
     expect(#bob.halos == 0 and #alice.halos == 0, "aucun texte")
 end)
 
-case("fenêtre du butin : le coffre listé au pied des rampes baissées, une fois, sorti au relevage ; ailleurs rien", function()
+case("fenêtre du butin : le coffre listé sur le flanc gauche, rampes baissées, une fois, sorti au relevage ; ailleurs rien", function()
     newWorld({ md = { KV_rampL = true, KV_rampR = true } })
     local S = newProc("server")
     local bob = newProc("client", { "bob" }, "bob")
     local alice = newProc("client", { "alice" }, "alice")
-    putAtFoot("bob")
-    putAt("alice", 4, -14)
+    putAtTrunk("bob")
+    putAtFoot("alice")
     run(500)
     bob.env.getPlayerLoot(0)
     alice.env.getPlayerLoot(0)
     bob.env.ISInventoryPage.dirtyUI()
     alice.env.ISInventoryPage.dirtyUI()
-    expect(lootCount(bob, bob.container) == 1 and lootCount(bob, bob.bagInv) == 1 and bob.loot.explored == 1,
-        "bob au pied des rampes baissées : coffre et sac listés, coffre exploré")
-    expect(lootCount(alice, alice.container) == 0, "alice hors de la zone : pas de coffre")
+    expect(lootCount(bob, bob.container) == 1 and lootCount(bob, bob.bagInv) == 1 and bob.loot.explored == 1
+        and bob.loot.backpacks[1].name == "IGUI_VehiclePartTrailerTrunk" and bob.loot.backpacks[2].inventory == bob.bagInv,
+        "bob sur le flanc gauche, rampes baissées : le coffre (« Remorque »), puis son sac, coffre exploré")
+    expect(lootCount(alice, alice.container) == 0, "alice au pied des rampes (hors de la zone du coffre) : pas de coffre")
     W.gameSeesTrailer = true
     bob.env.ISInventoryPage.dirtyUI()
     expect(lootCount(bob, bob.container) == 1, "le jeu a déjà mis le coffre : pas de second bouton (" .. lootCount(bob, bob.container) .. ")")
@@ -1011,9 +1029,10 @@ case("fenêtre du butin : le coffre listé au pied des rampes baissées, une foi
     bob.loot:refreshBackpacks()
     expect(lootCount(bob, bob.container) == 0, "fenêtre de l'inventaire du personnage : rien")
     bob.loot.onCharacter = false
-    choose(openMenu(bob, "bob"), "IGUI_KV_RampsRaise")
+    expect(#openMenu(bob, "bob") == 0, "sur le flanc du coffre (à 7 cases du pied) : pas de menu des rampes")
+    choose(openMenu(alice, "alice"), "IGUI_KV_RampsRaise")
     run(4000)
-    expect(lootCount(bob, bob.container) == 0 and lootCount(bob, bob.bagInv) == 0, "rampes relevées : le coffre sort de la fenêtre")
+    expect(lootCount(bob, bob.container) == 0 and lootCount(bob, bob.bagInv) == 0, "rampes relevées par alice : le coffre sort de la fenêtre de bob")
     noFaults()
 end)
 
@@ -1056,7 +1075,7 @@ case("relever : la droite puis la gauche ; une seule baissée : « Abaisser » b
     noFaults()
 end)
 
-case("solo : pas de double animation, action de 3 s (1,5 s pour une rampe), fenêtre du butin, rien d'envoyé", function()
+case("solo : pas de double animation, action de 3 s (1,5 s pour une rampe), rien d'envoyé", function()
     newWorld()
     local S = newProc("solo", { "solo" })
     putAt("solo", 0, -12)
@@ -1071,7 +1090,7 @@ case("solo : pas de double animation, action de 3 s (1,5 s pour une rampe), fen�
     expect(act._anim == "VehicleTrailer" and act._performCalled and not act._stopCalled, "action jouée jusqu'au bout")
     expect(near(act._doneAt - S.sent[1].t, 3000, 40), "action de 3 s pour deux rampes (" .. (act._doneAt - S.sent[1].t) .. ")")
     expect(S.transmits.md == 0 and S.transmits.item == 0, "rien d'envoyé en solo")
-    expect(S.loot and S.loot.shown == S.container and S.loot.visible, "fenêtre du butin")
+    expect(S.loot == nil, "fenêtre du butin pas ouverte (coffre sur le flanc)")
     expect(#S.noises == 2, "bruits des rampes au sol en solo")
     S.md.KV_rampR = false
     run(300)
@@ -1346,7 +1365,7 @@ case("menu radial : nos tranches seulement près du pied des rampes, à pied, po
     expect(#openMenu(bob, "bob") == 0, "dans un véhicule : rien")
     W.players.bob.inTractor = false
     choose(openMenu(bob, "bob"), "IGUI_KV_RampsLower")
-    expect(bob.queue[1]._path and bob.queue[1].area == "TruckBed" and bob.queue[2].KV_convoyRamps, "marche jusqu'à la zone TruckBed, puis l'action")
+    expect(bob.queue[1]._path and bob.queue[1].area == "KV_RampFoot" and bob.queue[2].KV_convoyRamps, "marche jusqu'au pied des rampes, puis l'action")
     noFaults()
 end)
 
@@ -1422,7 +1441,9 @@ local MUTATIONS = {
     { "menu : partout autour", "client", "    if not R.near(vehicle, playerObj, R.MENU_REACH) then return end\n", "" },
     { "menu : tous les véhicules", "client", "    if not R.isOurs(vehicle) or playerObj:getVehicle() ~= nil then return end\n", "    if playerObj:getVehicle() ~= nil then return end\n" },
     { "menu : enveloppé deux fois", "client", "    M.KV_convoyRamps = true\n", "" },
-    { "menu : sans la marche", "client", "    ISTimedActionQueue.add(ISPathFindAction:pathToVehicleArea(playerObj, vehicle, R.AREA))\n", "" },
+    { "menu : sans la marche", "client", "    ISTimedActionQueue.add(ISPathFindAction:pathToVehicleArea(playerObj, vehicle, R.FOOT_AREA))\n", "" },
+    { "menu : marche vers le coffre", "client", "pathToVehicleArea(playerObj, vehicle, R.FOOT_AREA)", "pathToVehicleArea(playerObj, vehicle, R.AREA)" },
+    { "rampes manœuvrées depuis le coffre", "shared", "    if vehicle:isInArea(R.FOOT_AREA, chr) then return true end\n", "    if vehicle:isInArea(R.AREA, chr) then return true end\n" },
     { "action : refus ignoré", "client", "        if self.refused then\n", "        if false then\n" },
     { "butin : coffre jamais ajouté", "client", "    if stage ~= \"beforeFloor\" or page == nil or page.onCharacter then return end\n", "    do return end\n" },
     { "butin : coffre ajouté sans le test d'accès", "client", "if cont ~= nil and v:canAccessContainer(part:getIndex(), chr) and not RC.listed(page, cont) then", "if cont ~= nil and not RC.listed(page, cont) then" },
@@ -1434,9 +1455,7 @@ local MUTATIONS = {
     { "serveur : trop loin avant le convoi qui roule", "server", "    local e = R.track(v)\n    if RS.rolling(v, e, now) then\n        RS.tell(player, R.MSG.rolling)\n        return \"rolling\"\n    end\n    if not R.near(v, player, R.REACH) then\n        RS.tell(player, R.MSG.far)\n        return \"far\"\n    end\n", "    if not R.near(v, player, R.REACH) then\n        RS.tell(player, R.MSG.far)\n        return \"far\"\n    end\n    local e = R.track(v)\n    if RS.rolling(v, e, now) then\n        RS.tell(player, R.MSG.rolling)\n        return \"rolling\"\n    end\n" },
     { "joueur : refus muet", "client", "            if why ~= \"bad\" then HaloTextHelper.addBadText(self.character, getText(why)) end\n", "" },
     { "joueur : trop loin avant le convoi qui roule", "client", "    if RC.speed(v) >= R.STILL_KMH then return R.MSG.rolling end\n    if not R.near(v, chr, R.REACH) then return R.MSG.far end\n", "    if not R.near(v, chr, R.REACH) then return R.MSG.far end\n    if RC.speed(v) >= R.STILL_KMH then return R.MSG.rolling end\n" },
-    { "butin : pas de relecture après le choix forcé", "client", "    if type(loot.refreshBackpacks) == \"function\" then loot:refreshBackpacks() end\n", "" },
     { "butin : pas relu au mouvement des rampes", "client", "                    RC.refreshLoot()\n", "" },
-    { "action : fenêtre du butin jamais ouverte", "client", "        if self.lower then RC.openLoot(self.character, self.vehicle) end\n", "" },
     { "action : toujours 1,5 s", "client", "        self.durationMs = math.max(total, R.MOVE_MS)\n", "        self.durationMs = R.MOVE_MS\n" },
     { "action : convoi qui roule permis chez le joueur", "client", "    if RC.speed(v) >= R.STILL_KMH then return R.MSG.rolling end\n", "" },
     { "action : distance pas vérifiée chez le joueur", "client", "    if not R.near(v, chr, R.REACH) then return R.MSG.far end\n", "" },
@@ -1445,7 +1464,10 @@ local MUTATIONS = {
     { "boucle : vitesse pas gardée", "axle", "    st.kmh = kmh", "    local _ = kmh" },
     { "script : coffre ouvert rampes relevées", "script", "test = KnoxVisitor.ConvoyRamps.containerAccess,", "test = Vehicles.ContainerAccess.TruckBedOpen," },
     { "script : capacité 100", "script", "capacity = 200,", "capacity = 100," },
-    { "script : zone sur le flanc", "script", "xywh = 0.0 -10.00 3.20 1.40,", "xywh = 1.95 -4.60 0.70 1.40," },
+    { "script : coffre au pied des rampes (hors de portée)", "script", "xywh = 1.95 -0.80 0.70 2.60,", "xywh = 0.0 -10.00 3.20 1.40," },
+    { "script : coffre sur le flanc de la 0.6.0 (à moitié hors de portée)", "script", "xywh = 1.95 -0.80 0.70 2.60,", "xywh = 1.95 -4.60 0.70 1.40," },
+    { "script : coffre sur une roue", "script", "xywh = 1.95 -0.80 0.70 2.60,", "xywh = 1.95 -1.60 0.70 2.60," },
+    { "script : rampes manœuvrées au coffre", "script", "            area = KV_RampFoot,", "            area = TruckBed," },
     { "script : rampe sans init", "script", "init = KnoxVisitor.ConvoyRamps.init,", "" },
     { "script : Open sans reverse", "script", "anim = KV_RampLeft_closing,\n                reverse = true,\n                rate = 1.0,", "anim = KV_RampLeft_closing,\n                rate = 1.0," },
     { "script : Opened = image relevée", "script", "anim = KV_RampRight_closing,\n                animate = false,", "anim = KV_RampRight_closing,\n                reverse = true,\n                animate = false," },

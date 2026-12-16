@@ -13,5 +13,6 @@
     "KnoxVisitor.RadioLog": "Radio Operator's Log",
     "KnoxVisitor.DistressBeacon": "Distress Beacon",
     "KnoxVisitor.ConvoyAxle": "Army Axle (convoy)",
-    "KnoxVisitor.ConvoyRamp": "Army Ramp (convoy)"
+    "KnoxVisitor.ConvoyRamp": "Army Ramp (convoy)",
+    "KnoxVisitor.ConvoyCargoView": "Army Generator (convoy)"
 }

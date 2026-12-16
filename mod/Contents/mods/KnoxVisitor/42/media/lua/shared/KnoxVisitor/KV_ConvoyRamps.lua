@@ -12,8 +12,10 @@
 --     rampe met 1,5 s (45 images à 30 i/s, rapport du modeleur) ; une seule rampe baissée : « Abaisser » baisse
 --     l'autre, « Relever » relève tout ;
 --   - les rampes sont la porte du chargement : le coffre TrailerTrunk (même id, capacité 200, tenue par
---     R.keepCapacity) ne s'ouvre que si au moins une rampe est baissée, et sa zone (area TruckBed) est au pied des
---     rampes ;
+--     R.keepCapacity) ne s'ouvre que si au moins une rampe est baissée ; on manœuvre les rampes à leur pied (area
+--     KV_RampFoot) et on fouille le coffre sur le flanc gauche (area TruckBed) : en multijoueur, le jeu refuse un
+--     transfert d'objet à plus de 5 cases du centre du véhicule (banc du 16/12/2026, KV_Convoy.txt), et le pied des
+--     rampes est à 10 cases ;
 --   - convoi neuf : la rampe gauche baissée, la droite relevée (R.markNew, à la pose) ; convoi déjà posé sans état :
 --     les deux relevées.
 -- Ce fichier : les constantes, l'état lu dans le ModData, le plan d'un mouvement (R.plan), le test d'accès au coffre
@@ -45,7 +47,9 @@ R.REPLY = "convoyRampsNo"                -- serveur -> joueur : refus, { key = c
 R.TRAILER = "Base.KV_ArmyLowboyTrailer"
 R.ITEM = "KnoxVisitor.ConvoyRamp"
 R.CARGO = "TrailerTrunk"                 -- le coffre (S.CONVOY.cargoPart de KV_SiteServer.lua)
-R.AREA = "TruckBed"                      -- sa zone, au pied des rampes (KV_Convoy.txt)
+R.AREA = "TruckBed"                      -- sa zone, sur le flanc gauche (KV_Convoy.txt)
+R.FOOT_AREA = "KV_RampFoot"              -- le pied des rampes, où on les manœuvre
+R.TRANSFER_REACH = 5.0                   -- jeu, multijoueur : transfert refusé au-delà (centre du véhicule, en cases)
 R.SIDES = { "L", "R" }
 R.PART = { L = "KV_RampLeft", R = "KV_RampRight" }
 R.KEY = { L = "KV_rampL", R = "KV_rampR" }      -- ModData de la remorque : true = baissée
@@ -56,7 +60,7 @@ R.MOVE_MS = 1500                         -- une rampe : 45 images à 30 i/s (rat
 -- charnière y 1,10 z -7,98 ; rampes x 0,90 à 1,52 (gauche) et -1,52 à -0,90 (droite) ; bout baissé z -10,03.
 R.HINGE = { L = { 1.21, 1.10, -7.98 }, R = { -1.21, 1.10, -7.98 } }
 R.TIP = { L = { 1.21, 0.0, -10.03 }, R = { -1.21, 0.0, -10.03 } }
-R.FOOT = { 0.0, -10.0 }                  -- centre de l'area TruckBed (x, z), vérifié par dev/test_rampes.lua
+R.FOOT = { 0.0, -10.0 }                  -- centre de l'area KV_RampFoot (x, z), vérifié par dev/test_rampes.lua
 R.REACH = 2.0                            -- serveur et action : dans la zone, ou à 2 cases au plus de son centre
 R.MENU_REACH = 5.0                       -- menu radial : à 5 cases au plus du pied des rampes
 R.STILL_KMH = 1.0                        -- convoi arrêté : moins de 1 km/h
@@ -109,10 +113,10 @@ function R.world(vehicle, p)
     return wp:x(), wp:y(), vehicle:getZ()
 end
 
--- Le joueur est-il au pied des rampes ? Dans la zone du coffre, ou à reach cases au plus de son centre.
+-- Le joueur est-il au pied des rampes ? Dans leur zone, ou à reach cases au plus de son centre.
 function R.near(vehicle, chr, reach)
     if vehicle == nil or chr == nil then return false end
-    if vehicle:isInArea(R.AREA, chr) then return true end
+    if vehicle:isInArea(R.FOOT_AREA, chr) then return true end
     local x, y = R.world(vehicle, { R.FOOT[1], 0, R.FOOT[2] })
     local dx, dy = chr:getX() - x, chr:getY() - y
     return dx * dx + dy * dy <= reach * reach

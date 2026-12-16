@@ -94,6 +94,17 @@ module Base
         scale = 1.0,
     }
 
+    /* 0.6.1 (P3, 16/12/2026) : la cheminée (écran noir ajouré et tuyau), modèle statique de la pièce Muffler. Shader
+       des roues : il ne lit que la texture 0 ; ses îles gardent les couleurs de la livrée 0 dans les trois planches
+       (comme les roues), deux couches d'uv égales (règle 8 de dev/check_vehicles.py). */
+    model KV_ArmyTractorMuffler
+    {
+        mesh = vehicles/KV_ArmyTractorMuffler,
+        texture = Vehicles/KV_ArmyTractor,
+        shader = vehiclewheel,
+        scale = 1.0,
+    }
+
     /* un essieu arrière entier : une roue de chaque côté (essieux 2 et 4, sur les roues physiques RearLeft et
        RearRight) */
     model KV_ArmyTractorAxle
@@ -545,6 +556,19 @@ module Base
         /* nos modèles de roue ; même id que vanilla (InflatedTirePlusWheel) : caché quand le pneu est crevé ou
            démonté (Vehicles.lua) ; une pièce ou un modèle de même id est repris et complété, pas doublé
            (VehicleScript.LoadPart, LoadModel) */
+        /* 0.6.1 (P3, 16/12/2026) : la cheminée derrière la cabine est le modèle de la pièce Muffler (gabarit du jeu,
+           complété ici : une pièce de même id est reprise, pas doublée) : dessinée à son offset tant qu'un pot
+           d'échappement est installé, cachée quand il est démonté ; le tronçon du bas (y 1,55 à 2,30) reste dans la
+           caisse. Repère du modèle du véhicule, comme la roue de secours : offset = pied de la cheminée. */
+        part Muffler
+        {
+            model Default
+            {
+                file = KV_ArmyTractorMuffler,
+                offset = -1.06 2.30 0.40,
+                rotate = 0.0 0.0 0.0,
+            }
+        }
         /* 0.6.1 (choix du joueur du 16/12/2026) : la roue de secours du flanc droit, démontable (clé en croix, sans cric,
            Mécanique 1 ; 400 comme un pneu du jeu). Son id ne commence pas par « Tire » : le bloc « part Tire* » du gabarit
            Tire lui donnerait Init.Tire et les complete des pneus, qui demandent une roue (indice -1 ici). Pas de update
@@ -605,7 +629,7 @@ module Base
             {
                 file = KV_ArmyTractorWheel,
                 offset = -1.02 0.92 0.55,
-                rotate = 0.0 180.0 0.0,
+                rotate = 0.0 0.0 0.0,
             }
         }
         part TireFrontLeft
@@ -1026,13 +1050,25 @@ module Base
         {
             xywh = -1.95 -4.40 0.70 0.80,
         }
-        /* 0.6.1 (choix du joueur du 16/12/2026) : les rampes sont la porte du chargement ; on l'ouvre debout au pied
-           des rampes baissées (bouts à z -10,03, 1,93 derrière le tablier) : de x -1,60 à 1,60 (les deux rampes, x
-           0,90 à 1,52 de chaque côté) et de z -10,70 à -9,30. Même centre que R.FOOT (KV_ConvoyRamps.lua). Avant :
-           le long du flanc gauche (xywh = 1.95 -4.60 0.70 1.40). */
-        area TruckBed
+        /* 0.6.1 (choix du joueur du 16/12/2026) : les rampes sont la porte du chargement ; on les baisse et on les
+           relève debout à leur pied (bouts à z -10,03, 1,93 derrière le tablier) : de x -1,60 à 1,60 (les deux rampes,
+           x 0,90 à 1,52 de chaque côté) et de z -10,70 à -9,30. Même centre que R.FOOT (KV_ConvoyRamps.lua). */
+        area KV_RampFoot
         {
             xywh = 0.0 -10.00 3.20 1.40,
+        }
+        /* La zone du coffre (TrailerTrunk). En multijoueur, le jeu refuse tout transfert d'objet d'un conteneur de
+           véhicule quand le joueur est à plus de 5 cases du centre du véhicule (son origine, ici z 0) : mesuré au banc
+           le 16/12/2026, 4,87 accepté, 5,21 refusé, client et serveur (TransactionManager.isConsistent, constante 5.0).
+           Le pied des rampes est à 10 cases : le coffre ne peut pas s'y fouiller. Il se fouille donc sur le flanc gauche
+           (celui de la 0.6.0, que la caméra montre quand le convoi va vers le sud, comme ceux des sites), à hauteur de la
+           soucoupe, entre les zones des roues TireFrontLeft et TireRearLeft : de x 1,60 à 2,30 et de z -2,10 à 0,50,
+           coin le plus loin à 3,11 cases. La règle des rampes reste : ouvert si au moins une rampe est baissée.
+           0.6.0 : plus en arrière sur ce flanc (xywh = 1.95 -4.60 0.70 1.40), de 4,2 à 5,8 cases : à moitié hors de
+           portée en multijoueur. Vérifié par dev/test_rampes.lua. */
+        area TruckBed
+        {
+            xywh = 1.95 -0.80 0.70 2.60,
         }
 
         template = Tire,
@@ -1115,6 +1151,29 @@ module Base
             {
                 file = KV_ArmyLowboyTrailerAxle,
                 offset = 1.385 0.0 0.0,
+            }
+        }
+        /* 0.6.1 (choix du joueur du 16/12/2026, idée 9 B1 du designer) : le générateur rouge qu'on voit sur le plateau
+           tant qu'il est dans le coffre : la seule tache rouge du convoi, qui dit de loin « le butin est encore là ».
+           Le vrai générateur reste un objet du coffre TrailerTrunk ; cette pièce cachée porte seulement le modèle
+           (objet KnoxVisitor.ConvoyCargoView posé à la création ou au chargement, comme les essieux), et chaque jeu le
+           montre ou le cache d'après le coffre (client/KnoxVisitor/KV_ConvoyCargoView.lua). Sur le plateau (dessus
+           y 1,10), au milieu, entre les caisses et les rampes (z -6,85). */
+        part KV_CargoGenerator
+        {
+            category = nodisplay,
+            itemType = KnoxVisitor.ConvoyCargoView,
+            specificItem = false,
+            lua
+            {
+                create = Vehicles.Create.Default,
+                init = KnoxVisitor.ConvoyAxlePart.init,
+            }
+            model Default
+            {
+                file = KV_ArmyLowboyTrailerWheel,
+                offset = 0.0 1.50 -6.85,
+                rotate = 0.0 0.0 0.0,
             }
         }
         /* 0.6.0 : la ligne 5 (z -6,20), sans roue physique : pièce animée comme l'essieu 3 du tracteur (voir sa
@@ -1295,7 +1354,7 @@ module Base
         part KV_RampLeft
         {
             category = bodywork,
-            area = TruckBed,
+            area = KV_RampFoot,
             mechanicArea = Back,
             mechanicRequireKey = false,
             itemType = KnoxVisitor.ConvoyRamp,
@@ -1337,7 +1396,7 @@ module Base
         part KV_RampRight
         {
             category = bodywork,
-            area = TruckBed,
+            area = KV_RampFoot,
             mechanicArea = Back,
             mechanicRequireKey = false,
             itemType = KnoxVisitor.ConvoyRamp,

@@ -2,16 +2,24 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
-## 0.6.1 — en préparation (les rampes de la M1000 s'abaissent, un coffre de 200 à leur pied)
+## 0.6.1 — en préparation (rampes de la M1000, coffre de 200 qu'on peut vider en multijoueur, roue de secours, cheminée, générateur visible)
 
-Pas encore une version : branche locale `v0.6.1/convoi`, ni poussée ni envoyée sur le Workshop. La roue de secours
-et la cheminée viendront dans la même version.
+Pas encore une version : branche locale `v0.6.1/convoi`, ni poussée ni envoyée sur le Workshop.
 
 Les rampes de la semi-remorque M1000 étaient dessinées relevées, sans pouvoir bouger. Elles s'abaissent maintenant
-une par une, et le coffre de la remorque s'ouvre à leur pied. Choix du joueur (16/12/2026) : mouvement B (la gauche,
-puis la droite, 1,5 s chacune), icône de porte, sons C, coffre au pied des rampes et de 200 de capacité. Un convoi
-neuf arrive avec la rampe gauche baissée. Un convoi déjà posé dans un monde garde ses deux rampes relevées : rien ne
-change pour lui avant qu'un joueur les abaisse.
+une par une, et le coffre de la remorque ne s'ouvre que si une rampe est baissée. Choix du joueur (16/12/2026) :
+mouvement B (la gauche, puis la droite, 1,5 s chacune), icône de porte, sons C, coffre de 200. Un convoi neuf arrive
+avec la rampe gauche baissée. Un convoi déjà posé dans un monde garde ses deux rampes relevées : rien ne change pour
+lui avant qu'un joueur les abaisse.
+
+**Coffre et multijoueur** (trouvé au banc le 16/12/2026, en essayant le générateur visible) : en multijoueur, le jeu
+refuse tout transfert d'objet d'un conteneur de véhicule quand le joueur est à plus de 5 cases du centre du
+véhicule. Mesuré : 4,87 cases accepté, 5,21 refusé, sur le serveur comme chez le joueur. Le refus est muet : l'objet
+ne bouge pas, sans message. Le pied des rampes est à 10 cases du centre de la remorque : le coffre qu'on devait y
+fouiller (choix du 16/12) ne pouvait rien rendre en multijoueur. En 0.6.0 déjà, le coffre du flanc gauche allait de
+4,2 à 5,8 cases : selon l'endroit où l'on se tenait, rien ne sortait. Le coffre se fouille donc sur le **flanc gauche,
+à hauteur de la soucoupe** (3,1 cases au plus) ; les rampes se manœuvrent toujours à leur pied ; la règle « coffre
+ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
 
 ### Ce qui change pour les joueurs
 
@@ -21,43 +29,66 @@ change pour lui avant qu'un joueur les abaisse.
   mouvement.
 - **Sons** : chaîne décrochée, grincement de la charnière, puis choc de la rampe au sol, qui attire les zombies à
   environ 8 cases. Pour relever : grincement, puis chaîne accrochée.
-- **Le coffre** (« Remorque ») s'ouvre seulement quand une rampe est baissée. Il apparaît alors dans la fenêtre du
-  butin, au pied des rampes, et disparaît quand elles sont relevées. Sa capacité passe de 100 à **200** (160 quand la
-  pièce est très abîmée).
+- **Le coffre** (« Remorque ») s'ouvre seulement quand une rampe est baissée. Il se fouille debout le long du flanc
+  gauche de la remorque, à hauteur de la soucoupe ; il apparaît alors dans la fenêtre du butin, et disparaît quand
+  les rampes sont relevées. Sa capacité passe de 100 à **200** (160 quand la pièce est très abîmée). En multijoueur,
+  on peut enfin en sortir les objets (voir plus haut).
+- **Le générateur se voit sur le plateau** tant qu'il est dans le coffre (entre les caisses et les rampes) ; quand un
+  joueur l'a pris, il disparaît pour tout le monde, et il revient si quelqu'un remet un générateur dans le coffre.
+  Le modèle est encore provisoire (une roue de la remorque) : le vrai générateur rouge est en préparation.
+- **Roue de secours** : le tracteur porte une vraie roue de secours sur son flanc droit (même pneu que les roues),
+  qu'on démonte avec une clé en croix et Mécanique 1, puis qu'on remonte ou qu'on met sur une roue. Démontée, il
+  reste son support peint, avec le plateau d'acier clair et la tête rouillée (version C). Un tracteur posé avant la
+  0.6.1 reçoit la sienne une seule fois. Elle ne se gonfle pas en place : le jeu ne sait gonfler qu'un pneu de roue.
+- **Cheminée** : la cheminée derrière la cabine est le modèle du pot d'échappement ; démonté, il n'en reste que le
+  tronçon du bas. Ses couleurs sont les mêmes dans les trois livrées (plus sombre que la caisse en sable).
 - **Rouler rampes baissées** : le conducteur lit « Rampes baissées : relevez-les avant de rouler. ». À partir de
   3 km/h, il lit aussi « Les rampes raclent la route ! ». Le raclement s'entend, et il attire les zombies à 10 cases.
 - **Refus**, écrits au-dessus du personnage : « Arrêtez d'abord le convoi. », « Les rampes bougent encore. »,
   « Approchez-vous de l'arrière de la remorque. ».
 - **Fenêtre de mécanique** : deux pièces de carrosserie, « Rampe gauche » et « Rampe droite », qu'on ne peut pas
-  démonter.
+  démonter ; la « Roue de secours » dans les pneus.
 - À la construction du site, les épaves que le jeu a posées au pied des rampes sont enlevées, comme celles de la sortie.
 
 ### Technique
 
 - `shared/KnoxVisitor/KV_ConvoyRamps.lua` (nouveau) : réglages, état des rampes dans le ModData de la remorque
-  (`KV_rampL`, `KV_rampR`), plan du mouvement, textes. Il contient aussi `R.keepCapacity`. Le jeu recalcule la
-  capacité d'une pièce nommée `TrailerTrunk` à chaque changement d'état ou d'objet : il la ramène à l'état de la
-  pièce, borné entre 80 et 100, quelle que soit la capacité du script. C'est mesuré au banc, et la remorque du jeu
-  fait pareil. Le mod remet donc le double de cette valeur, sur le serveur et dans chaque jeu, sans rien envoyer
-  sur le réseau.
+  (`KV_rampL`, `KV_rampR`), plan du mouvement, textes, test d'accès du coffre. Il contient aussi `R.keepCapacity`.
+  Le jeu recalcule la capacité d'une pièce nommée `TrailerTrunk` à chaque changement d'état ou d'objet : il la ramène
+  à l'état de la pièce, borné entre 80 et 100, quelle que soit la capacité du script. C'est mesuré au banc, et la
+  remorque du jeu fait pareil. Le mod remet donc le double de cette valeur, sur le serveur et dans chaque jeu, sans
+  rien envoyer sur le réseau.
 - `server/KnoxVisitor/KV_ConvoyRampsServer.lua` (nouveau) : le serveur décide de chaque demande, dans cet ordre :
   convoi en marche, puis distance, puis rampes qui bougent encore. Il tient la vitesse de chaque convoi, parce
   qu'un véhicule conduit par un autre joueur lit 0 km/h. Il fait aussi le bruit pour les zombies.
 - `client/KnoxVisitor/KV_ConvoyRampsClient.lua` (nouveau) : menu radial, action, animation et sons joués par chaque
   jeu, messages au conducteur. L'événement `OnRefreshInventoryWindowContainers` ajoute le coffre à la fenêtre du
-  butin : le jeu ne cherche les véhicules que sur les 3 × 3 cases autour du joueur, et le pied des rampes est à
-  environ 2 cases de la remorque.
+  butin si le jeu ne l'a pas mis lui-même (il ne cherche les véhicules que sur les 3 × 3 cases autour du joueur).
+- `client/KnoxVisitor/KV_ConvoyCargoView.lua` (nouveau) : montre ou cache, dans chaque jeu, le modèle de la pièce
+  cachée `KV_CargoGenerator` selon qu'un générateur est dans le coffre ; appelé par la boucle des essieux
+  (`KV_ConvoyAxle.lua`). Objet `KnoxVisitor.ConvoyCargoView` (`KV_Items.txt`, nommé dans les 9 langues), posé par
+  init comme les essieux : le jeu ne dessine le modèle d'une pièce que si un objet y est installé.
+- `shared/KnoxVisitor/KV_ConvoySpare.lua` et `client/KnoxVisitor/KV_ConvoySpareClient.lua` (nouveaux) : la roue de
+  secours donnée une fois aux vieux tracteurs (marque `KV_spare`), et les choix Gonfler / Dégonfler retirés de son
+  menu (`setTireInflation(-1)` lève une exception du jeu).
 - `server/KnoxVisitor/KV_SiteServer.lua` : `S.clearRampFoot` enlève les épaves sur les 5 × 5 cases du pied des rampes
   à la pose d'un convoi.
-- `scripts/KnoxVisitor/KV_Convoy.txt` : pièces `KV_RampLeft` et `KV_RampRight` animées (45 images, 30 i/s) ; zone
-  `TruckBed` du coffre au pied des rampes.
-- Modèles : `dev/blender/rampes_anim.py` (nouveau) fabrique les deux rampes animées ; elles sont retirées du modèle de
-  la remorque.
-- Bancs hors jeu : `dev/test_rampes.lua` (nouveau) passe 13 cas et attrape 93 mutations sur 93. `dev/test_site.lua`
-  passe 55 cas et vérifie les épaves du pied des rampes. Les autres bancs restent verts, et le lint de pz-modkit
-  ne trouve aucune erreur.
+- `scripts/KnoxVisitor/KV_Convoy.txt` :
+  - remorque : pièces `KV_RampLeft` et `KV_RampRight` animées (45 images, 30 i/s), manœuvrées dans la zone
+    `KV_RampFoot` ; zone `TruckBed` du coffre sur le flanc gauche (x 1,60 à 2,30, z -2,10 à 0,50) ; pièce cachée
+    `KV_CargoGenerator` ;
+  - tracteur : pièce `KV_SpareTire` (zone, modèle `KV_ArmyTractorWheel` statique, `rotate` 0) et modèle
+    `KV_ArmyTractorMuffler` de la pièce `Muffler`.
+- Modèles : `dev/blender/rampes_anim.py` (nouveau) fabrique les deux rampes animées, retirées du modèle de la
+  remorque ; `m1070.py` et `convoi.py` font le support C de la roue de secours dans la caisse et la cheminée à part
+  (44 triangles), la caisse garde un tronçon de 16 triangles.
+- Bancs hors jeu : `dev/test_rampes.lua` passe 13 cas et attrape 96 mutations sur 96, dont la zone du coffre à plus
+  de 4,7 cases du centre, sur une roue, ou les rampes manœuvrées depuis le coffre. `dev/test_secours.lua` (nouveau)
+  passe 13 cas. `dev/test_site.lua` passe 55 cas et vérifie les épaves du pied des rampes. Les autres bancs restent
+  verts, `dev/check_vehicles.py` et `dev/blender/convoi_mesures.py` aussi, et le lint de pz-modkit ne trouve
+  aucune erreur.
 
-### Tests en jeu (banc pz-modkit, 16/12/2026)
+### Tests en jeu (banc pz-modkit, 16 et 17/12/2026)
 
 - ✅ **Serveur dédié** (bob et alice) :
   - convoi neuf : rampe gauche baissée, sans son ;
@@ -68,21 +99,33 @@ change pour lui avant qu'un joueur les abaisse.
     2 km/h) ;
   - un zombie à 8,4 cases vient au pied des rampes ; le témoin, sans bruit, ne bouge pas ;
   - état gardé après un redémarrage du serveur ; vieux convoi relevé ;
+  - coffre (17/12) : depuis le pied des rampes, tout transfert refusé (le défaut) ; sur le flanc gauche, bob sort
+    une boîte de munitions (le serveur passe de 3 à 2 objets) et pose le générateur au sol ;
+  - générateur visible : caché chez bob et alice quand il quitte le coffre, revenu quand un générateur y est remis ;
+  - menu des rampes : rien depuis le flanc du coffre ; près de l'arrière, « Abaisser » mène au pied des rampes et
+    baisse la rampe droite ;
+  - cheminée : cachée quand le serveur retire le pot d'échappement, revenue quand il le remet ;
   - aucune erreur du mod.
 - ✅ **Partie hébergée** (hôte et alice) :
   - vieux convois relevés, capacité 160 pour une pièce à 10 % ;
   - l'hôte abaisse, alice relève : le coffre apparaît puis disparaît dans le butin de l'hôte ;
   - alice lit « Les rampes bougent encore. » ;
+  - coffre (17/12) : alice sort une boîte de munitions et pose le générateur, caché chez l'hôte et chez elle, puis
+    revenu ;
+  - roue de secours : alice la démonte (clé en croix, Mécanique 1 ; air gardé, 31/35), l'hôte voit le support
+    peint ; elle la remonte, la roue est dessinée à sa place chez l'hôte ;
   - aucune erreur.
 - ✅ **Solo** :
   - convoi neuf posé : quatre épaves enlevées au pied des rampes, capacité 160 pour une pièce à 61 % ;
   - abaisser la droite, tout relever (3 s), tout abaisser ; coffre dans le butin ;
   - les deux messages en roulant, raclement toutes les 2,5 s ;
-  - aucune erreur.
+  - coffre sur le flanc, générateur caché puis revenu, menu des rampes depuis le pied (17/12) ;
+  - roue de secours démontée puis remontée, support visible sans elle (livrée OTAN) ; pot d'échappement retiré ;
+  - aucune erreur du mod.
   - Le refus « convoi en marche » ne peut pas arriver en solo : le seul joueur conduit, et le menu n'est pas
     proposé depuis un siège.
 - ⏳ À écouter et regarder par le joueur : les sons des rampes et du raclement ; l'aspect de la fenêtre de mécanique ;
-  les images par seconde près du convoi.
+  les images par seconde près du convoi ; le vrai modèle du générateur.
 
 ## 0.6.0 — 16/12/2026 (le convoi refait : un vrai M1070 et sa semi-remorque M1000)
 

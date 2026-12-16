@@ -22,10 +22,11 @@
 --    KV_ConvoyWarn.lua). De nouveau après un arrêt.
 -- 4. Le menu radial du véhicule, dehors, près de l'arrière de la remorque : « Abaisser les rampes » (si une rampe est
 --    relevée) et « Relever les rampes » (si une rampe est baissée), avec l'icône des portières du jeu. Le joueur va au
---    pied des rampes (ISPathFindAction:pathToVehicleArea, zone TruckBed), puis une action de 1,5 à 3 s, le temps du
---    mouvement : elle demande au serveur au début, n'anime rien, et à la fin d'un abaissement ouvre le coffre dans la
---    fenêtre du butin. Un refus du serveur (convoi qui roule, rampes qui bougent, trop loin) affiche son texte et
---    arrête l'action.
+--    pied des rampes (ISPathFindAction:pathToVehicleArea, zone KV_RampFoot), puis une action de 1,5 à 3 s, le temps du
+--    mouvement : elle demande au serveur au début et n'anime rien. Un refus du serveur (convoi qui roule, rampes qui
+--    bougent, trop loin) affiche son texte et arrête l'action. Le coffre ne s'ouvre pas à la fin d'un abaissement : il
+--    se fouille sur le flanc gauche (zone TruckBed), à moins de 5 cases du centre de la remorque, la limite du jeu pour
+--    un transfert d'objet en multijoueur (banc du 16/12/2026, KV_Convoy.txt).
 --
 -- Preuves (jeu 42.23, media/lua) :
 --   - client/Vehicles/ISUI/ISVehicleMenu.lua : showRadialMenuOutside (l. 279-378) appelle
@@ -323,8 +324,9 @@ function RC.refreshLoot()
 end
 
 -- La fenêtre du butin ne cherche les véhicules que sur les 3 x 3 cases autour du joueur (ISInventoryPage:refreshBackpacks,
--- gs:getVehicleContainer()) : au pied des rampes, à 2 cases de la caisse, la remorque n'y est pas (banc du 16/12/2026 :
--- accès vrai, coffre absent de la liste). L'événement que le jeu donne aux mods (OnRefreshInventoryWindowContainers,
+-- gs:getVehicleContainer()) : au pied des rampes, à 2 cases de la caisse, la remorque n'y était pas (banc du 16/12/2026 :
+-- accès vrai, coffre absent de la liste ; le coffre s'y fouillait avant de passer sur le flanc). Sur le flanc, le jeu
+-- le trouve en principe lui-même ; ceci reste en garde, sans doublon (RC.listed). L'événement que le jeu donne aux mods (OnRefreshInventoryWindowContainers,
 -- étape « beforeFloor », juste avant le sol) y ajoute le coffre quand le test d'accès l'ouvre à ce joueur et que le jeu
 -- ne l'a pas déjà mis, avec les sacs qu'il contient, comme le jeu le fait pour un coffre (même fichier, l. 1766-1788).
 function RC.listed(page, cont)
@@ -359,26 +361,6 @@ function RC.addTrunkButton(page, stage)
             end
         end
     end
-end
-
--- Fin d'un abaissement : le coffre dans la fenêtre du butin, s'il est ouvert pour ce joueur. Le choix forcé n'est lu
--- qu'à la relecture des conteneurs (ISInventoryPage:refreshBackpacks) et seulement pendant le délai donné : 1 s, comme
--- le jeu (ISInventoryTransferAction), et une relecture tout de suite (banc du 16/12/2026 : avec 100 ms et sans
--- relecture, la fenêtre restait sur « Sol »).
-RC.LOOT_FORCE_MS = 1000
-function RC.openLoot(chr, v)
-    local part = v:getPartById(R.CARGO)
-    local cont = part ~= nil and part:getItemContainer() or nil
-    if cont == nil or not v:canAccessContainer(part:getIndex(), chr) then return end
-    local loot = getPlayerLoot(chr:getPlayerNum())
-    if loot == nil then return end
-    loot:setForceSelectedContainer(cont, RC.LOOT_FORCE_MS)
-    loot:setVisible(true)
-    if loot.isCollapsed and type(loot.clearMaxDrawHeight) == "function" then
-        loot.isCollapsed = false
-        loot:clearMaxDrawHeight()
-    end
-    if type(loot.refreshBackpacks) == "function" then loot:refreshBackpacks() end
 end
 
 -- L'action, faite à la première demande (ISBaseTimedAction est chargé avant les menus). Jouée dans ce jeu seulement
@@ -431,7 +413,6 @@ function RC.actionClass()
     end
 
     function Act:perform()
-        if self.lower then RC.openLoot(self.character, self.vehicle) end
         ISBaseTimedAction.perform(self)
     end
 
@@ -454,7 +435,7 @@ end
 function RC.onChoose(playerObj, vehicle, lower)
     local Act = RC.actionClass()
     if Act == nil or not R.isOurs(vehicle) then return end
-    ISTimedActionQueue.add(ISPathFindAction:pathToVehicleArea(playerObj, vehicle, R.AREA))
+    ISTimedActionQueue.add(ISPathFindAction:pathToVehicleArea(playerObj, vehicle, R.FOOT_AREA))
     ISTimedActionQueue.add(Act:new(playerObj, vehicle, lower))
 end
 

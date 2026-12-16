@@ -13,5 +13,6 @@
     "KnoxVisitor.RadioLog": "Журнал радиста",
     "KnoxVisitor.DistressBeacon": "Аварийный радиомаяк",
     "KnoxVisitor.ConvoyAxle": "Армейский мост (колонна)",
-    "KnoxVisitor.ConvoyRamp": "Армейская аппарель (колонна)"
+    "KnoxVisitor.ConvoyRamp": "Армейская аппарель (колонна)",
+    "KnoxVisitor.ConvoyCargoView": "Армейский генератор (колонна)"
 }

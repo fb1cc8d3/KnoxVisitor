@@ -134,4 +134,18 @@ module KnoxVisitor
         ConditionMax = 100,
         WorldStaticModel = MetalSheet,
     }
+
+    /* 0.6.1 : le générateur qu'on voit sur le plateau de la M1000 (pièce KV_CargoGenerator, KV_Convoy.txt ; idée 9 B1
+       du designer, choix du joueur du 16/12/2026). Le vrai générateur reste un objet du coffre : cet objet-ci ne sert
+       qu'à faire dessiner le modèle de la pièce (même raison que ConvoyAxle). Chaque jeu montre ou cache le modèle
+       d'après le coffre (client/KnoxVisitor/KV_ConvoyCargoView.lua). Pièce cachée, sans table uninstall : jamais dans
+       l'inventaire d'un joueur. Presque sans poids, pour ne pas compter deux fois les 40 kg du générateur. */
+    item ConvoyCargoView
+    {
+        DisplayCategory = VehicleMaintenance,
+        ItemType = base:normal,
+        Weight = 0.1,
+        Icon = Generator,
+        ConditionMax = 100,
+    }
 }
