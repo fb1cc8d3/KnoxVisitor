@@ -1332,6 +1332,9 @@ local KNOWN_EVENTS = {
     EveryTenMinutes = true, OnClientCommand = true, OnServerCommand = true, LoadGridsquare = true,
     -- 0.5.12 : masque horaire du Coeur (KV_VisitorCoreServer.lua ; vu en jeu 42.23.0)
     EveryHours = true,
+    -- 0.6.1 : le coffre de la remorque dans la fenêtre du butin (KV_ConvoyRampsClient.lua ; ISInventoryPage.lua
+    -- l. 1560-1909 du jeu 42.23, triggerEvent ; branché et vu au banc du 16/12/2026)
+    OnRefreshInventoryWindowContainers = true,
     -- autres lots (noms vérifiés par leurs bancs : test_blade.lua, test_core.lua, test_saucer.lua ; LuaEventManager)
     OnInitWorld = true, OnLoadedTileDefinitions = true, OnKeyPressed = true, OnPlayerUpdate = true,
     OnEquipSecondary = true, OnObjectAboutToBeRemoved = true, OnFillWorldObjectContextMenu = true,
@@ -4678,6 +4681,10 @@ local function convoyState(tag, T, R)
         tag .. " : même peinture pour les deux, envoyée (" .. tostring(T._skin) .. ", " .. tostring(R._skin) .. ")")
     check(T:getModData().KV_livery ~= nil and T:getModData().KV_livery == R:getModData().KV_livery,
         tag .. " : nom de la peinture noté")
+    -- 0.6.1 : convoi neuf, la rampe gauche baissée, la droite relevée (choix du joueur du 16/12/2026, KV_ConvoyRamps.lua),
+    -- dans le ModData de la remorque, au même tick que la création : rien n'est envoyé à part (le véhicule neuf part entier)
+    check(R:getModData().KV_rampL == true and R:getModData().KV_rampR == false and (R._transmits.vehicleModData or 0) == 0,
+        tag .. " : rampe gauche baissée, droite relevée, sans envoi à part")
     -- 0.6.0 : le chargement dans le coffre de la remorque (S.CONVOY.cargo), une seule fois
     local trunk = R:getPartById("TrailerTrunk")
     local got = {}
@@ -8312,6 +8319,21 @@ do
         end
         wreck(place, "Base.CarNormalBurnt")
         wreck(exits[1], "Base.VanSeatsBurnt")
+        -- 0.6.1 : une épave au pied des rampes (porte du coffre), sur une case hors de la place et de la sortie
+        local S = srvOf(solo)
+        local L = S.convoyLayout(cu.fx, cu.fy, cu.heading)
+        local footX = math.floor(L.trailer[1] - L.h[1] * 10)
+        local footY = math.floor(L.trailer[2] - L.h[2] * 10)
+        local foot
+        for d = 0, 2 do
+            for _, o in ipairs({ { d, 0 }, { -d, 0 }, { 0, d }, { 0, -d } }) do
+                local x, y = footX + o[1], footY + o[2]
+                local op = plan.squares[x .. "," .. y]
+                if foot == nil and not onPlace[x .. "," .. y] and not (op and op.exit) then foot = { x = x, y = y } end
+            end
+        end
+        check(foot ~= nil, "une case du pied des rampes hors de la place et de la sortie")
+        wreck(foot, "Base.SportsCarBurnt")
         local car = wreck(exits[2], "Base.CarNormal")
         loadPlan(solo, plan)
         solo:advance(12)
@@ -8319,6 +8341,7 @@ do
             "épave sur la place du convoi : enlevée une fois, avant la pose ; journal")
         check(removed["Base.VanSeatsBurnt"] == 1 and logged(solo, "exit: wreck Base.VanSeatsBurnt removed"),
             "épave sur une case de sortie : enlevée une fois ; journal")
+        check(removed["Base.SportsCarBurnt"] == 1, "épave au pied des rampes : enlevée à la pose du convoi")
         local still = false
         for _, v in ipairs(solo.vehicles) do if v == car then still = true end end
         local noted = 0
@@ -8330,7 +8353,7 @@ do
         local tr, tl = convoyOf(solo)
         check(#tr == 1 and #tl == 1, "le convoi est posé malgré l'épave sur sa place (" .. #tr .. " + " .. #tl .. ")")
         noErrorLogged(solo, "épaves")
-        ok("épaves (solo, G) : épave sur la place du convoi et sur la sortie enlevées avant la pose, une fois, journal ; " ..
+        ok("épaves (solo, G) : épave sur la place du convoi, sur la sortie et au pied des rampes enlevées, une fois, journal ; " ..
             "véhicule intact laissé et noté ; convoi posé")
     end)
 end
@@ -8406,6 +8429,11 @@ local MUTATIONS = {
     { "coffre d'avant la 0.6.0 jamais rempli", "shared/KnoxVisitor/KV_ConvoyCargoPart.lua", "    table.insert(P.pending, { v = vehicle, left = P.DELAY_TICKS })\n", "" },
     { "coffre rempli à chaque chargement", "shared/KnoxVisitor/KV_ConvoyCargoPart.lua", "    if md[P.MARK] then return end                  -- convoi neuf", "    if false then return end                  -- convoi neuf" },
     { "remorque pas marquée à la pose", "server/KnoxVisitor/KV_SiteServer.lua", "    trailer:getModData()[C.cargoMark] = true\n", "" },
+    -- 16/12/2026 : rampes d'un convoi neuf (KV_ConvoyRamps.lua, R.markNew)
+    { "rampes d'un convoi neuf pas marquées", "server/KnoxVisitor/KV_SiteServer.lua", "    S.markNewRamps(trailer)\n", "" },
+    { "pied des rampes pas dégagé", "server/KnoxVisitor/KV_SiteServer.lua", "    S.clearRampFoot(L.trailer, L.h, z)\n    local tractor", "    local tractor" },
+    { "pied des rampes : une case trop loin", "server/KnoxVisitor/KV_SiteServer.lua", "S.RAMP_FOOT_BACK = 10", "S.RAMP_FOOT_BACK = 14" },
+    { "convoi neuf : rampe gauche relevée", "shared/KnoxVisitor/KV_ConvoyRamps.lua", "    md[R.KEY.L] = true\n", "    md[R.KEY.L] = false\n" },
     { "objets du coffre pas envoyés aux joueurs", "server/KnoxVisitor/KV_SiteServer.lua", "                if send then sendAddItemToContainer(cont, item) end\n", "" },
     { "objets envoyés aussi pour une remorque neuve", "server/KnoxVisitor/KV_SiteServer.lua", "                if send then sendAddItemToContainer(cont, item) end\n", "                if true then sendAddItemToContainer(cont, item) end\n" },
     { "coffre déjà garni rempli quand même", "shared/KnoxVisitor/KV_ConvoyCargoPart.lua", "    if not cont:isEmpty() then", "    if false then" },

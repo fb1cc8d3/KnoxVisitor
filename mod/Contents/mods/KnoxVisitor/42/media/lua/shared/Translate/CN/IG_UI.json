@@ -40,5 +40,14 @@
     "IGUI_KV_BeaconBeep5": "嘀! 嘀! 嘀!",
     "IGUI_KV_BeaconBeep6": "嘀-嘀-嘀!!",
     "IGUI_KV_ConvoyTooTight": "拖车快要脱钩了：回正方向！",
-    "IGUI_KV_ConvoyReverse": "慢点倒车：拖车正在折叠！"
+    "IGUI_KV_ConvoyReverse": "慢点倒车：拖车正在折叠！",
+    "IGUI_KV_RampsLower": "放下爬梯",
+    "IGUI_KV_RampsRaise": "收起爬梯",
+    "IGUI_KV_RampsDown": "爬梯已放下：上路前先收起。",
+    "IGUI_KV_RampsScrape": "爬梯在刮擦路面！",
+    "IGUI_KV_RampsMoving": "爬梯仍在移动。",
+    "IGUI_KV_RampsRolling": "先把车停下。",
+    "IGUI_KV_RampsTooFar": "靠近拖车尾部。",
+    "IGUI_VehiclePartKV_RampLeft": "左爬梯",
+    "IGUI_VehiclePartKV_RampRight": "右爬梯"
 }

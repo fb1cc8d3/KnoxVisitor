@@ -32,6 +32,13 @@ Roues et essieux (shader vehiclewheel) : la texture 0, sans rouille.
           profil de côté à hauteur d'œil) ; moyeux_avant, moyeux_arriere, moyeux_remorque (zoom 2, côté gauche :
           l'avant gauche du tracteur, ses essieux arrière, la ligne 3 de la remorque) ; braque_g, braque_d, braque_face
           (roues avant du tracteur, zoom 2,5).
+0.6.1 (16/12/2026, rampes qui s'abaissent) : si le dossier a KV_ArmyLowboyTrailerRampLeft.fbx et ...RampRight.fbx,
+  les rampes sont ces pièces à squelette (shader vehicle, comme les portes), posées à leur charnière ;
+  --rampes=G,D : pose de chacune, « haut » (relevée, dernière image de l'action), « bas » (abaissée, image 0) ou un
+          numéro d'image (défaut : haut,haut) ;
+  vues en plus : arriere_N, arriere_O (l'arrière de la remorque, zoom 1), arriere2_N, arriere2_O (zoom 2),
+          charniere_O, charniere_N (charnière de la rampe du côté vu, zoom 4), rampes_bas_profil (profil à hauteur
+          d'œil, côté gauche, zoom 2).
 """
 import math, os, sys
 import bpy
@@ -77,6 +84,8 @@ os.makedirs(TMP, exist_ok=True)
 DZ = T.FIFTH_Z - M.KINGPIN_Z
 ANIM = {"KV_ArmyTractor": CM.ANIM["tracteur"], "KV_ArmyLowboyTrailer": CM.ANIM["remorque"]}
 PORTES = {1: "KV_ArmyTractorDoorFrontLeft", 2: "KV_ArmyTractorDoorFrontRight"}
+RAMPES = {1: "KV_ArmyLowboyTrailerRampLeft", 2: "KV_ArmyLowboyTrailerRampRight"}     # 0.6.1
+POSE_RAMPES = (opt("--rampes") or "haut,haut").split(",")
 # zones du masque (couleurs de convoi_commun.ZONES) : vitres, et vitres + feux (« noTintAlpha » du shader)
 VITRES = ("windshield", "win_L", "win_R")
 FEUX = ("head_L", "head_R", "tail_L", "tail_R", "stop_L", "stop_R")
@@ -237,8 +246,9 @@ def import_fbx(path):
     return neufs
 
 
-def tenir_fermee(arm):
-    """Porte fermée à toutes les images : chaque courbe d'os prend la valeur de sa dernière clé (rendus_portes.py)."""
+def tenir_fermee(arm, cle=-1):
+    """Porte fermée à toutes les images : chaque courbe d'os prend la valeur de sa dernière clé (rendus_portes.py).
+    cle (0.6.1, rampes) : la valeur d'une autre clé (0 : la première image de l'action, rampe abaissée)."""
     from bpy_extras import anim_utils
     ad = arm.animation_data
     if not ad or not ad.action:
@@ -246,7 +256,7 @@ def tenir_fermee(arm):
     cb = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)
     for fc in cb.fcurves:
         if fc.data_path.startswith("pose.bones"):
-            fin = fc.keyframe_points[-1].co[1]
+            fin = fc.keyframe_points[cle].co[1]
             for kp in fc.keyframe_points:
                 kp.co[1] = kp.handle_left[1] = kp.handle_right[1] = fin
             fc.update()
@@ -315,6 +325,27 @@ for base, phys, r, dz in (("KV_ArmyTractor", T.PHYS, T.R, 0.0), ("KV_ArmyLowboyT
             if arm:
                 tenir_fermee(arm)
             BILAN[base]["portes"] = BILAN[base].get("portes", 0) + 1
+    if base == "KV_ArmyLowboyTrailer":
+        # 0.6.1 : rampes à part (pièces à squelette, shader vehicle), l'os sur l'axe des charnières à x 0
+        for k, nom in RAMPES.items():
+            path = os.path.join(models, nom + ".fbx")
+            if not os.path.exists(path):
+                continue
+            neufs = import_fbx(path)
+            mo = next(o for o in neufs if o.type == "MESH")
+            arm = next((o for o in neufs if o.type == "ARMATURE"), None)
+            mo.data.materials.clear(); mo.data.materials.append(matiere(nom, P, mo, "vehicle"))
+            vide = bpy.data.objects.new("charniere_rampe_%d" % k, None)
+            sc.collection.objects.link(vide)
+            yh, zh = M.charniere_rampes()
+            vide.location = Vector(C.to_blender((0.0, yh, zh + dz)))
+            for o in neufs:
+                if o.parent is None:
+                    o.parent = vide
+            pose = POSE_RAMPES[k - 1]
+            if arm:
+                tenir_fermee(arm, {"haut": -1, "bas": 0}[pose] if pose in ("haut", "bas") else int(pose))
+            BILAN[base].setdefault("rampes", {})[nom] = pose
 sc.frame_set(1)
 
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
@@ -356,4 +387,13 @@ game_shot("moyeux_remorque", (M.X_OUT, 0.7, DZ + M.Z_AXLES[2]), (R2, R2), 6.0, 4
 game_shot("braque_g", (T.TRACK, 0.8, T.Z_AXLES[0]), (R2, R2), 4.0, 3.0, zoom=2.5)
 game_shot("braque_d", (-T.TRACK, 0.8, T.Z_AXLES[0]), (-R2, R2), 4.0, 3.0, zoom=2.5)
 game_shot("braque_face", (0.0, 0.9, T.Z_AXLES[0]), (0.0, 1.0), 4.4, 2.8, zoom=2.5)
+# 0.6.1 : l'arrière de la remorque, rampes relevées ou abaissées (--rampes)
+za = zr - 0.85
+game_shot("arriere_N", (0.0, 1.25, za), (-R2, -R2), 7.4, 5.6)
+game_shot("arriere_O", (0.0, 1.25, za), (R2, -R2), 7.4, 5.6)
+game_shot("arriere2_N", (0.0, 1.25, za), (-R2, -R2), 6.2, 5.2, zoom=2.0)
+game_shot("arriere2_O", (0.0, 1.25, za), (R2, -R2), 6.2, 5.2, zoom=2.0)
+game_shot("charniere_O", (M.RAMP_X, 1.0, zr - 0.15), (R2, -R2), 2.2, 1.7, zoom=4.0)
+game_shot("charniere_N", (-M.RAMP_X, 1.0, zr - 0.15), (-R2, -R2), 2.2, 1.7, zoom=4.0)
+game_shot("rampes_bas_profil", (0.0, 1.2, zr - 0.9), (1.0, 0.0), 4.6, 3.2, zoom=2.0, elev=0.0)
 print("RENDUS P2 OK", out, pre, BILAN)

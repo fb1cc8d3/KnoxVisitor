@@ -120,4 +120,18 @@ module KnoxVisitor
         ConditionMax = 100,
         WorldStaticModel = Suspension,
     }
+
+    /* 0.6.1 : une rampe de la semi-remorque M1000 (pièces KV_RampLeft et KV_RampRight, KV_Convoy.txt), même raison que
+       ConvoyAxle : sans objet installé, le modèle de la pièce n'est pas dessiné. Visible dans la fenêtre de mécanique
+       (catégorie carrosserie) mais jamais démontable (pas de table uninstall) : jamais dans l'inventaire d'un joueur.
+       12 kg chacune (deux : 24, ce que le mécanicien gardait pour des rampes de 20 à 25 kg). */
+    item ConvoyRamp
+    {
+        DisplayCategory = VehicleMaintenance,
+        ItemType = base:normal,
+        Weight = 12.0,
+        Icon = SheetMetal,
+        ConditionMax = 100,
+        WorldStaticModel = MetalSheet,
+    }
 }

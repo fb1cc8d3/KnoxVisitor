@@ -40,5 +40,14 @@
     "IGUI_KV_BeaconBeep5": "ПИК ПИК ПИК",
     "IGUI_KV_BeaconBeep6": "ПИК-ПИК-ПИК",
     "IGUI_KV_ConvoyTooTight": "Прицеп сейчас отцепится: выровняйте!",
-    "IGUI_KV_ConvoyReverse": "Сдавайте назад медленнее: прицеп складывается!"
+    "IGUI_KV_ConvoyReverse": "Сдавайте назад медленнее: прицеп складывается!",
+    "IGUI_KV_RampsLower": "Опустить аппарели",
+    "IGUI_KV_RampsRaise": "Поднять аппарели",
+    "IGUI_KV_RampsDown": "Аппарели опущены: поднимите их перед поездкой.",
+    "IGUI_KV_RampsScrape": "Аппарели скребут по дороге!",
+    "IGUI_KV_RampsMoving": "Аппарели ещё движутся.",
+    "IGUI_KV_RampsRolling": "Сначала остановите колонну.",
+    "IGUI_KV_RampsTooFar": "Подойдите к задней части прицепа.",
+    "IGUI_VehiclePartKV_RampLeft": "Левая аппарель",
+    "IGUI_VehiclePartKV_RampRight": "Правая аппарель"
 }

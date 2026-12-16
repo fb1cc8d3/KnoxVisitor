@@ -1,4 +1,5 @@
 -- Knox Visitor 0.6.0 : faire tourner l'essieu du milieu du tracteur M1070 et le dernier essieu de la remorque M1000.
+-- 0.6.1 : la même boucle fait aussi le guetteur des rampes de la remorque (A.tick, KV_ConvoyRampsClient.lua).
 --
 -- Vidéo de l'utilisateur du 14/12/2026 : « la roue du milieu ne fonctionne pas ». Le jeu fait tourner les roues
 -- physiques (4 au plus par véhicule) ; les autres essieux étaient dessinés dans la caisse, donc immobiles. Ils sont
@@ -114,6 +115,7 @@ function A.update(v, info, now)
     end
     if st.off then return end
     local kmh = A.speed(v, st, now)
+    st.kmh = kmh          -- 0.6.1 : lue par les rampes (raclement, KV_ConvoyRampsClient.lua)
     local id = A.choose(st.anim, kmh)
     local again = A.relaunch and st.anim == id and st.next ~= nil and now >= st.next
     if id == st.anim and not again then return end
@@ -174,8 +176,12 @@ end
 A.state = A.state or {}
 A.count = A.count or 0
 
+-- 0.6.1 : les rampes de la remorque (KV_ConvoyRampsClient.lua, chargé après ce fichier) suivent cette boucle au lieu
+-- d'en avoir une : leurs sons à chaque image, leur état à chaque contrôle, après les essieux (vitesse à jour).
 function A.tick()
     A.count = A.count + 1
+    local RC = KV.ConvoyRampsClient
+    if RC ~= nil then RC.frame() end
     if A.count % A.EVERY ~= 0 then return end
     local now = getTimestampMs()
     if A.list == nil or A.scanAt == nil or now - A.scanAt >= A.SCAN_MS then A.scan(now) end
@@ -183,6 +189,7 @@ function A.tick()
         local e = A.list[i]
         A.update(e.v, e.info, now)
     end
+    if RC ~= nil then RC.tick(A.list, now) end
 end
 
 if not A.installed then

@@ -40,5 +40,14 @@
     "IGUI_KV_BeaconBeep5": "BEEP BEEP BEEP",
     "IGUI_KV_BeaconBeep6": "BEEP-BEEP-BEEP",
     "IGUI_KV_ConvoyTooTight": "The trailer is about to come off: straighten up!",
-    "IGUI_KV_ConvoyReverse": "Back up slowly: the trailer is jackknifing!"
+    "IGUI_KV_ConvoyReverse": "Back up slowly: the trailer is jackknifing!",
+    "IGUI_KV_RampsLower": "Lower Ramps",
+    "IGUI_KV_RampsRaise": "Raise Ramps",
+    "IGUI_KV_RampsDown": "Ramps down: raise them before driving.",
+    "IGUI_KV_RampsScrape": "The ramps are scraping the road!",
+    "IGUI_KV_RampsMoving": "The ramps are still moving.",
+    "IGUI_KV_RampsRolling": "Stop the convoy first.",
+    "IGUI_KV_RampsTooFar": "Get closer to the back of the trailer.",
+    "IGUI_VehiclePartKV_RampLeft": "Left Ramp",
+    "IGUI_VehiclePartKV_RampRight": "Right Ramp"
 }

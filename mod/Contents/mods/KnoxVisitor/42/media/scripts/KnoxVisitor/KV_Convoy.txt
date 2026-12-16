@@ -175,6 +175,27 @@ module Base
         scale = 1.0,
     }
 
+    /* 0.6.1 : rampes de la M1000, pièces animées comme les portes du M1070 (static = false, shader = vehicle, pas de
+       texture : la rampe prend la peinture du véhicule, livrée comprise). Un os à la charnière, sur l'axe des deux
+       rampes (x 0, y 1,10, z -7,98 ; rotation autour de x), action KV_RampLeft_closing / KV_RampRight_closing :
+       45 images à 30 i/s (1,5 s, mouvement B : départ lent, arrivée amortie), image 0 abaissée à 125,46°, image 45
+       relevée (pose de repos, la rampe de la 0.6.0). dev/blender/convoi.py, export_rampe. */
+    model KV_ArmyLowboyTrailerRampLeft
+    {
+        mesh = vehicles/KV_ArmyLowboyTrailerRampLeft,
+        shader = vehicle,
+        static = false,
+        scale = 1.0,
+    }
+
+    model KV_ArmyLowboyTrailerRampRight
+    {
+        mesh = vehicles/KV_ArmyLowboyTrailerRampRight,
+        shader = vehicle,
+        static = false,
+        scale = 1.0,
+    }
+
     /* ---------- le tracteur M1070A0 ---------- */
     vehicle KV_ArmyTractor
     {
@@ -937,11 +958,13 @@ module Base
         {
             xywh = -1.95 -4.40 0.70 0.80,
         }
-        /* 0.6.0 (14/12/2026) : le chargement (générateur, caisses) sur le tablier, côté gauche, juste derrière la
-           moitié B (z -3,70) : on l'ouvre debout le long du flanc gauche, de z -5,30 à -3,90 */
+        /* 0.6.1 (choix du joueur du 16/12/2026) : les rampes sont la porte du chargement ; on l'ouvre debout au pied
+           des rampes baissées (bouts à z -10,03, 1,93 derrière le tablier) : de x -1,60 à 1,60 (les deux rampes, x
+           0,90 à 1,52 de chaque côté) et de z -10,70 à -9,30. Même centre que R.FOOT (KV_ConvoyRamps.lua). Avant :
+           le long du flanc gauche (xywh = 1.95 -4.60 0.70 1.40). */
         area TruckBed
         {
-            xywh = 1.95 -4.60 0.70 1.40,
+            xywh = 0.0 -10.00 3.20 1.40,
         }
 
         template = Tire,
@@ -954,9 +977,19 @@ module Base
         template = Trunk/part/TrailerTrunk,
         /* 15/12/2026 : une remorque posée avant la 0.6.0 reçoit cette pièce sans objet et le coffre vide : init pose
            l'objet et, une seule fois, le chargement (shared/KnoxVisitor/KV_ConvoyCargoPart.lua). create reste celui
-           du gabarit (une pièce de même id est complétée, pas remplacée). */
+           du gabarit (une pièce de même id est complétée, pas remplacée).
+           0.6.1 (choix du joueur du 16/12/2026) : capacité 200 au lieu de 100, et le coffre ne s'ouvre que si au
+           moins une rampe est baissée (test KnoxVisitor.ConvoyRamps.containerAccess, KV_ConvoyRamps.lua). Un bloc
+           container après le gabarit change ces clés et garde les autres, comme les voitures du jeu
+           (vehicle_car_small_template.txt, part TruckBed). */
         part TrailerTrunk
         {
+            container
+            {
+                capacity = 200,
+                conditionAffectsCapacity = false,
+                test = KnoxVisitor.ConvoyRamps.containerAccess,
+            }
             lua
             {
                 create = Vehicles.Create.Default,
@@ -1176,6 +1209,100 @@ module Base
                 reverse = true,
             }
         }
+        /* 0.6.1 : les rampes, pièces animées (modèles KV_ArmyLowboyTrailerRampLeft / Right, bloc du modeleur du
+           16/12/2026). Même offset pour les deux : l'os est sur l'axe des charnières, à x 0. Close relève la rampe
+           (1,5 s), Open l'abaisse (la même action jouée à l'envers : la courbe est symétrique), Closed et Opened sont
+           les poses figées. Pièces simples (choix du joueur du 16/12/2026) : ni bloc door, ni verrou, ni démontage
+           (pas de table uninstall). L'objet KnoxVisitor.ConvoyRamp (sans lui le modèle n'est pas dessiné) est posé à
+           la création (create) et au chargement d'un convoi d'avant la 0.6.1 (init, shared/KnoxVisitor/
+           KV_ConvoyRamps.lua) ; specificItem = false : pas de KnoxVisitor.ConvoyRamp2. L'état (baissée, relevée) est
+           dans le ModData de la remorque, tenu par le serveur (server/KnoxVisitor/KV_ConvoyRampsServer.lua) ; chaque
+           jeu joue l'animation (client/KnoxVisitor/KV_ConvoyRampsClient.lua). Noms dans la fenêtre de mécanique :
+           IGUI_VehiclePartKV_RampLeft / Right. */
+        part KV_RampLeft
+        {
+            category = bodywork,
+            area = TruckBed,
+            mechanicArea = Back,
+            mechanicRequireKey = false,
+            itemType = KnoxVisitor.ConvoyRamp,
+            specificItem = false,
+            lua
+            {
+                create = Vehicles.Create.Default,
+                init = KnoxVisitor.ConvoyRamps.init,
+            }
+            model Default
+            {
+                file = KV_ArmyLowboyTrailerRampLeft,
+                offset = 0.0 1.10 -7.98,
+                rotate = 0.0 0.0 0.0,
+            }
+            anim Close
+            {
+                anim = KV_RampLeft_closing,
+                rate = 1.0,
+            }
+            anim Open
+            {
+                anim = KV_RampLeft_closing,
+                reverse = true,
+                rate = 1.0,
+            }
+            anim Closed
+            {
+                anim = KV_RampLeft_closing,
+                reverse = true,
+                animate = false,
+            }
+            anim Opened
+            {
+                anim = KV_RampLeft_closing,
+                animate = false,
+            }
+        }
+        part KV_RampRight
+        {
+            category = bodywork,
+            area = TruckBed,
+            mechanicArea = Back,
+            mechanicRequireKey = false,
+            itemType = KnoxVisitor.ConvoyRamp,
+            specificItem = false,
+            lua
+            {
+                create = Vehicles.Create.Default,
+                init = KnoxVisitor.ConvoyRamps.init,
+            }
+            model Default
+            {
+                file = KV_ArmyLowboyTrailerRampRight,
+                offset = 0.0 1.10 -7.98,
+                rotate = 0.0 0.0 0.0,
+            }
+            anim Close
+            {
+                anim = KV_RampRight_closing,
+                rate = 1.0,
+            }
+            anim Open
+            {
+                anim = KV_RampRight_closing,
+                reverse = true,
+                rate = 1.0,
+            }
+            anim Closed
+            {
+                anim = KV_RampRight_closing,
+                reverse = true,
+                animate = false,
+            }
+            anim Opened
+            {
+                anim = KV_RampRight_closing,
+                animate = false,
+            }
+        }
 
         /* pivot sous le col de cygne : se pose sur la sellette du tracteur. 0.5.0 : y 0,40 et non plus 1,02 (le
            dessous du col dessiné) : 0,62 plus bas, comme l'attache du tracteur (voir sa sellette) ; attelés, le col
@@ -1217,7 +1344,9 @@ module Base
         }
         physics box
         {
-            /* rampes relevées à l'arrière (V2, penchées de 7° vers l'avant) : y 1,08 à 3,40, z -8,21 à -7,64 */
+            /* rampes relevées à l'arrière (V2, penchées de 7° vers l'avant) : y 1,08 à 3,40, z -8,21 à -7,64.
+               0.6.1 : une boîte ne suit pas l'animation : elle reste rampes baissées (au-dessus de la fin du tablier,
+               loin du pied des rampes) ; les rampes baissées n'ont pas de collision. */
             offset = 0.0 2.24 -7.925,
             extents = 3.05 2.32 0.57,
             rotate = 0.0 0.0 0.0,

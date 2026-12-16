@@ -99,9 +99,17 @@ HB_Y0 = DECK_Y + 0.14                   # dessus des cales
 HB_Z = -0.65                            # milieu de la moitié B en long (de z 2,40 à -3,70)
 HB_ZT = -1.05                           # milieu de la moitié B en travers
 RAMP_Z = Z_REAR + 0.12                  # charnière des rampes
-RAMP_X, RAMP_W, RAMP_H = 1.215, 0.62, 2.30  # rampes : centre en x, largeur (24 in), hauteur (dans leur boîte physique)
+RAMP_X, RAMP_W, RAMP_H = 1.210, 0.62, 2.30  # rampes : centre en x, largeur (24 in), hauteur (dans leur boîte physique)
                                         # 16/12/2026 : x 1,22 -> 1,215, le longeron extérieur au bord du tablier
-                                        # (HALF), dans la boîte physique (3,05 de large)
+                                        # (HALF), dans la boîte physique (3,05 de large) ; 0.6.1 : 1,215 -> 1,210, sa
+                                        # face extérieure 5 mm en deçà du flanc du tablier : au ras (x 1,525), le pied
+                                        # du longeron passait dans le coin du tablier en pivotant, deux faces dans le
+                                        # même plan (scintillement ; rendus des rampes animées, 16/12/2026)
+# 0.6.1 (mouvement B choisi le 16/12/2026) : les rampes sont deux pièces animées (convoi.py, RAMPES_ANIM) : leurs
+# faces (« rampe ») quittent la caisse cuite comme les portes du M1070 ; un os à la charnière (charniere_rampes), une
+# action de fermeture de la rampe abaissée à la rampe relevée (rampes_anim.fermeture). False (convoi.py
+# --rampes-fixes) : elles restent dans la caisse, comme en 0.6.0.
+RAMPES = True
 # 16/12/2026 (0.6.0, choix « V2 plaque ajourée » du designer, r01.jpg, m14.jpg) : rampes pleines, penchées vers
 # l'AVANT (le haut vers la charge, comme sur la photo de profil m14.jpg ; jusque-là 7° vers l'arrière). Une rampe :
 # plaque de 0,46 x 2,30 x 0,07 entre deux longerons effilés (0,08 de large, 0,20 de profondeur au pied, 0,10 en haut),
@@ -119,8 +127,9 @@ BANDES = (1.225, 0.225, 0.95, 0.13, 0.010)  # planches rayées fixes : x du mili
                                             # demi-hauteur, demi-épaisseur (sur la face arrière du tablier, Z_REAR)
 # Boîte physique des rampes relevées (KV_Convoy.txt) : tout ce qui est marqué « rampe » doit y tenir (controle_rampes).
 # Jusqu'au 16/12/2026 : y 1,10 à 3,40, z -8,60 à -8,00 (rampes en échelle penchées vers l'arrière, fanions) ; rampes
-# penchées vers l'avant (mesuré : controle_rampes) : x ±1,525, y 1,088 à 3,389, z -8,198 (dos des ressorts ; -8,079
-# sans eux) à -7,650 (haut des longerons). Boîte : 1 cm autour en y et z.
+# penchées vers l'avant (mesuré : controle_rampes) : x ±1,525 (0.6.1 : ±1,520), y 1,088 à 3,389, z -8,198 (dos des
+# ressorts ; -8,079 sans eux) à -7,650 (haut des longerons). Boîte : 1 cm autour en y et z. C'est la boîte des rampes
+# RELEVÉES : abaissées (0.6.1), elles n'y sont plus, et la boîte reste debout (KV_Convoy.txt).
 RAMP_BOX = ((-HALF, HALF), (1.08, 3.40), (-8.21, -7.64))
 # 16/12/2026 (0.6.0, « moyeux sombres », version B du designer) : une roue physique dessine sa ligne entière (modèle
 # « Axle ») ; un pneu démonté la cachait toute. La caisse garde à chaque ligne portée (LIGNES_PHYS) deux tambours
@@ -330,8 +339,9 @@ def ramp_M(p):
 
 def charniere_rampes():
     """Axe des charnières des rampes (repère du script) : (y, z), axe x ; RAMP_TILT est l'angle des rampes relevées.
-    Pour le jour où les rampes deviendront des pièces animées (P4) : leurs faces portent « rampe » (1 gauche, 2 droite ;
-    convoi_commun.make_object : attribut de face « kv_rampe »), comme les portes du M1070 (« porte »)."""
+    Leurs faces portent « rampe » (1 gauche, 2 droite ; convoi_commun.make_object : attribut de face « kv_rampe »),
+    comme les portes du M1070 (« porte ») ; 0.6.1 : l'os de chaque rampe est sur cet axe, à x 0 (convoi.export_rampe :
+    offset des deux pièces 0,0 1,10 -7,98, sans dépendre de RAMP_X)."""
     return DECK_Y, RAMP_Z
 
 

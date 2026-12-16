@@ -86,6 +86,17 @@ export FBX (réglages du calibrage : calibrage.py, docs/convoi.md), fichier .ble
     rampes V2 « plaque ajourée » de la M1000 (m1000.rear) : penchées de 7° vers l'avant, sans fanion, planches rayées
               fixes en bas du tablier ; contrôlées dans m1000.RAMP_BOX, la boîte physique des rampes de
               KV_Convoy.txt (m1000.controle_rampes ; arrêt si elles en sortent).
+16/12/2026, 0.6.1, rampes qui s'abaissent (mouvement B choisi par l'utilisateur : une rampe puis l'autre, 1,5 s
+              chacune, départ lent, arrivée amortie, pose abaissée à 125,46°) : les faces « kv_rampe » sortent de la
+              caisse de la remorque après la cuisson et le masque, avant la couche d'uv 1, comme les portes (mêmes
+              sommets, mêmes uv de l'atlas, mêmes zones du masque) : KV_ArmyLowboyTrailerRampLeft.fbx et
+              ...RampRight.fbx, un os à la charnière (axe x ; à x 0 : m1000.charniere_rampes), une action
+              « fermeture » de 45 images à 30 i/s, de la rampe abaissée à la rampe relevée (RAMPES_ANIM,
+              rampes_anim.fermeture), contrôlées à l'écriture et relues (controle_rampe, relire_rampe). La caisse
+              garde le tube de charnière, la barre de feux et les planches rayées. --rampes-fixes : les rampes
+              restent dans la caisse, comme en 0.6.0 (plan B). m1000.RAMP_X : 1,210 (longeron 5 mm en deçà du flanc).
+    blender -b --factory-startup -P dev/blender/convoi.py -- remorque --livrees=otan,vert,sable --finition=B \
+              --sortie=<dossier> --cache=<dossier>
 0.4.0 : les FBX des roues et des essieux (shader vehiclewheel) ont deux couches d'uv identiques, sinon le jeu lit les
 uv du pneu dans un autre modèle (pneus camouflés en jeu, invisibles dans Blender : convoi_commun.export_fbx ;
 contrôle : dev/check_vehicles.py, règle 8). Petites pièces sombres de la caisse : règle en tête de convoi_remorque.py.
@@ -162,6 +173,14 @@ FBX_SECONDE = 46186158000          # unités de temps FBX par seconde (KTime)
 PORTES_ANIM = {1: ("KV_ArmyTractorDoorFrontLeft", "DoorFrontLeft", "KV_DoorFrontLeft_closing"),
                2: ("KV_ArmyTractorDoorFrontRight", "DoorFrontRight", "KV_DoorFrontRight_closing")}
 IMAGES_PORTE = 15                  # 0,5 s à 30 i/s, comme les portières du jeu
+# 0.6.1 (mouvement B, choix du 16/12/2026) : les deux rampes de la M1000 (m1000.RAMPES) sont des pièces animées faites
+# comme les portes : les faces « kv_rampe » de la caisse cuite, recentrées sur la charnière (charniere_rampes_blender),
+# liées à un seul os à l'origine, debout (axe de rotation : son x, celui de Blender, l'axe de la charnière) ; l'action :
+# IMAGES_RAMPE images à IPS i/s, de la rampe abaissée (rampes_anim.ANGLE_JEU) à la rampe relevée (pose de repos =
+# la rampe telle qu'elle est dans la caisse), courbe rampes_anim.fermeture. kv_rampe -> (fichier et modèle, os, action).
+RAMPES_ANIM = {1: ("KV_ArmyLowboyTrailerRampLeft", "RampLeft", "KV_RampLeft_closing"),
+               2: ("KV_ArmyLowboyTrailerRampRight", "RampRight", "KV_RampRight_closing")}
+IMAGES_RAMPE = 45                  # 1,5 s à 30 i/s (rampes_anim.IMAGES_JEU)
 
 
 def essieu_anime(key):
@@ -181,6 +200,22 @@ def portes_actives(key):
         return False
     import m1070
     return bool(m1070.PORTES)
+
+
+def rampes_actives(key):
+    """0.6.1 : la remorque a-t-elle des rampes qui s'abaissent (la M1000, m1000.RAMPES ; --rampes-fixes : non) ?"""
+    if key != "remorque" or not RE.M1000:
+        return False
+    import m1000
+    return bool(m1000.RAMPES)
+
+
+def charniere_rampes_blender():
+    """0.6.1 : point de l'axe des charnières des rampes (m1000.charniere_rampes) à x 0, repère de Blender : l'os des
+    deux rampes. L'axe est x : à x 0, l'offset des deux pièces (0,0 1,10 -7,98) ne dépend pas de m1000.RAMP_X."""
+    import m1000
+    y, z = m1000.charniere_rampes()
+    return Vector(C.to_mesh((0.0, y, z)))
 
 
 def charniere_blender(k):
@@ -981,41 +1016,100 @@ def controle_essieu_anime(path, path_essieu, bone, act):
 
 
 # ------------------------------------------------------------------ P1 : portes qui s'ouvrent
-def separer_portes(body, col):
-    """P1 : sépare les portes de la caisse cuite (faces « kv_porte » : 1 gauche, 2 droite) ; rend {k: objet}, leurs
-    faces retirées de la caisse. Mêmes sommets, mêmes uv, mêmes matières (donc mêmes zones du masque)."""
+def separer_faces(body, col, attr, anim):
+    """Sépare de la caisse cuite les faces dont l'attribut attr vaut 1 ou 2 (P1 : « kv_porte » ; 0.6.1 :
+    « kv_rampe ») ; rend {k: objet} (objets nommés d'après anim[k][0]), leurs faces retirées de la caisse. Mêmes
+    sommets, mêmes uv, mêmes matières (donc mêmes zones du masque)."""
     import bmesh
     out = {}
     for k in (1, 2):
         me = body.data.copy()
         bm = bmesh.new(); bm.from_mesh(me)
-        lay = bm.faces.layers.int.get("kv_porte")
+        lay = bm.faces.layers.int.get(attr)
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[lay] != k], context="FACES")
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
         bm.to_mesh(me); bm.free()
-        ob = bpy.data.objects.new(PORTES_ANIM[k][0], me)
+        ob = bpy.data.objects.new(anim[k][0], me)
         col.objects.link(ob)
         out[k] = ob
     bm = bmesh.new(); bm.from_mesh(body.data)
-    lay = bm.faces.layers.int.get("kv_porte")
+    lay = bm.faces.layers.int.get(attr)
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[lay] != 0], context="FACES")
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     bm.to_mesh(body.data); bm.free()
     return out
 
 
+def separer_portes(body, col):
+    """P1 : sépare les portes de la caisse cuite (faces « kv_porte » : 1 gauche, 2 droite) ; rend {k: objet}."""
+    return separer_faces(body, col, "kv_porte", PORTES_ANIM)
+
+
+def separer_rampes(body, col):
+    """0.6.1 : sépare les rampes de la caisse cuite (faces « kv_rampe » : 1 gauche, 2 droite) ; rend {k: objet}. Le
+    tube de charnière, la barre de feux et les planches rayées ne portent pas « rampe » : ils restent dans la caisse."""
+    return separer_faces(body, col, "kv_rampe", RAMPES_ANIM)
+
+
 def export_porte(k, ob, path, base):
-    """P1 : FBX de la porte k (PORTES_ANIM) : son maillage (déjà cuit, séparé de la caisse), triangulé, une matière,
-    une couche d'uv (shader vehicle, comme la caisse), recentré sur la charnière ; tout pondéré sur un os à l'origine,
-    debout (vers +z de Blender, roulis 0 : son axe y est la verticale) ; l'action fait tourner l'os autour de son axe
-    y, de l'angle d'ouverture à 0, adoucie aux deux bouts (cosinus). Exporté comme les essieux animés (EXPORT_ANIM,
-    pile au nom de l'action), la scène à la dernière image (porte fermée) ; puis contrôlé (controle_porte) et relu par
-    le lecteur FBX de Blender (relire_porte) : arrête la cuisson s'il manque quelque chose. Après l'export, l'objet
-    reste dans le .blend, posé à sa charnière."""
-    import bmesh
+    """P1 : FBX de la porte k (PORTES_ANIM) : son maillage (déjà cuit, séparé de la caisse), recentré sur la
+    charnière, sur un os debout (export_piece_os) ; l'action fait tourner l'os autour de son axe y (la verticale), de
+    l'angle d'ouverture à 0, adoucie aux deux bouts (cosinus). Puis contrôlé (controle_porte) et relu par le lecteur
+    FBX de Blender (relire_porte) : arrête la cuisson s'il manque quelque chose."""
     name, bone, act = PORTES_ANIM[k]
-    sc = bpy.context.scene
     h = np.array(charniere_blender(k))
+    a0 = math.radians(angle_porte(k))
+    ferme = export_piece_os(ob, path, base, PORTES_ANIM[k], IMAGES_PORTE, h,
+                            lambda f: (0.0, a0 * 0.5 * (1.0 + math.cos(math.pi * f / IMAGES_PORTE)), 0.0))
+    out = controle_porte(path, k, ferme - h)
+    relu = relire_porte(path, k, ferme)
+    out["ecarts"] += relu.pop("ecarts")
+    out.update(relu)
+    print("  tracteur : %s.fbx : os %s, action %s, %d images, %d triangles ; relu : fermée à %.4f près, ouverte à "
+          "%.1f°, %d sommets dans la cabine en s'ouvrant"
+          % (name, bone, out["piles"], out["images"], out["triangles"], out["ecart_ferme"], out["angle_ouvert"],
+             out["sommets_dans_la_cabine"]))
+    if out["ecarts"]:
+        sys.exit("convoi.py : %s.fbx ne va pas : %s" % (name, "; ".join(out["ecarts"])))
+    return out
+
+
+def export_rampe(k, ob, path, base):
+    """0.6.1 : FBX de la rampe k (RAMPES_ANIM), fait comme les portes : son maillage (cuit, séparé de la caisse),
+    recentré sur la charnière à x 0 (charniere_rampes_blender), sur un os debout (export_piece_os : son axe x est
+    celui de Blender, l'axe de la charnière) ; l'action fait tourner l'os autour de son x, de rampes_anim.ANGLE_JEU
+    (rampe abaissée, image 0 ; positif autour de +X de Blender : le haut part vers l'arrière) à 0 (relevée, pose de
+    repos, image IMAGES_RAMPE), courbe du mouvement B (rampes_anim.fermeture). Puis contrôlé (controle_rampe) et relu
+    (relire_rampe) : arrête la cuisson s'il manque quelque chose."""
+    import rampes_anim as RA
+    name, bone, act = RAMPES_ANIM[k]
+    h = np.array(charniere_rampes_blender())
+    relevee = export_piece_os(ob, path, base, RAMPES_ANIM[k], IMAGES_RAMPE, h,
+                              lambda f: (math.radians(RA.fermeture(f, IMAGES_RAMPE)), 0.0, 0.0))
+    out = controle_rampe(path, k, relevee - h)
+    relu = relire_rampe(path, k, relevee)
+    out["ecarts"] += relu.pop("ecarts")
+    out.update(relu)
+    print("  remorque : %s.fbx : os %s, action %s, %d images, %d triangles ; relu : relevée à %.5f près, abaissée "
+          "à %.2f° (point le plus bas y %.3f), au plus bas y %.3f sur toute la course"
+          % (name, bone, out["piles"], out["images"], out["triangles"], out["ecart_relevee"], out["angle_abaissee"],
+             out["y_min_abaissee"], out["y_min_course"]))
+    if out["ecarts"]:
+        sys.exit("convoi.py : %s.fbx ne va pas : %s" % (name, "; ".join(out["ecarts"])))
+    return out
+
+
+def export_piece_os(ob, path, base, noms, images, h, pose):
+    """Pièce à un os (P1 : portes ; 0.6.1 : rampes) : le maillage de ob (déjà cuit, séparé de la caisse), triangulé,
+    une matière, une couche d'uv (shader vehicle, comme la caisse), recentré sur h (repère de Blender) ; tout pondéré
+    sur un os à l'origine, debout (vers +z de Blender, roulis 0 : ses axes x, y sont le x et le z de Blender) ;
+    l'action noms[2] : pose(f) (angles d'Euler XYZ de l'os, radians) aux images 0 à images, à IPS i/s. Exporté comme
+    les essieux animés (EXPORT_ANIM, pile au nom de l'action), la scène à la dernière image (pose de repos : le
+    maillage s'écrit sans déformation). Après l'export, l'objet reste dans le .blend, posé en h. Rend les sommets
+    d'avant (repère de Blender, à leur place dans la caisse)."""
+    import bmesh
+    name, bone, act = noms
+    sc = bpy.context.scene
     me = ob.data
     bm = bmesh.new(); bm.from_mesh(me)
     bmesh.ops.triangulate(bm, faces=bm.faces)
@@ -1053,15 +1147,14 @@ def export_porte(k, ob, path, base):
     arm.animation_data.action = bpy.data.actions.new(act)
     pb = arm.pose.bones[bone]
     pb.rotation_mode = "XYZ"
-    a0 = math.radians(angle_porte(k))
-    for f in range(IMAGES_PORTE + 1):
-        pb.rotation_euler = (0.0, a0 * 0.5 * (1.0 + math.cos(math.pi * f / IMAGES_PORTE)), 0.0)
+    for f in range(images + 1):
+        pb.rotation_euler = pose(f)
         pb.keyframe_insert("rotation_euler", frame=f)
     pref.keyframe_new_interpolation_type = interp
     keep = (sc.name, sc.frame_start, sc.frame_end, sc.render.fps, sc.render.fps_base)
-    sc.name, sc.frame_start, sc.frame_end = act, 0, IMAGES_PORTE
+    sc.name, sc.frame_start, sc.frame_end = act, 0, images
     sc.render.fps, sc.render.fps_base = IPS, 1.0
-    sc.frame_set(IMAGES_PORTE)
+    sc.frame_set(images)
     C.select_only([ob, arm], active=ob)
     bpy.ops.export_scene.fbx(filepath=path, **C.EXPORT_ANIM)
     sc.name, sc.frame_start, sc.frame_end, sc.render.fps, sc.render.fps_base = keep
@@ -1073,18 +1166,8 @@ def export_porte(k, ob, path, base):
     bpy.data.objects.remove(arm)
     bpy.data.armatures.remove(ad)
     bpy.data.actions.remove(acts)
-    ob.location = Vector(h)                 # dans le .blend : l'objet à sa charnière, la porte à sa place
-    out = controle_porte(path, k, ferme - h)
-    relu = relire_porte(path, k, ferme)
-    out["ecarts"] += relu.pop("ecarts")
-    out.update(relu)
-    print("  tracteur : %s.fbx : os %s, action %s, %d images, %d triangles ; relu : fermée à %.4f près, ouverte à "
-          "%.1f°, %d sommets dans la cabine en s'ouvrant"
-          % (name, bone, out["piles"], out["images"], out["triangles"], out["ecart_ferme"], out["angle_ouvert"],
-             out["sommets_dans_la_cabine"]))
-    if out["ecarts"]:
-        sys.exit("convoi.py : %s.fbx ne va pas : %s" % (name, "; ".join(out["ecarts"])))
-    return out
+    ob.location = Vector(h)                 # dans le .blend : l'objet à sa charnière, la pièce à sa place
+    return ferme
 
 
 def _fbx_courbes(path):
@@ -1116,13 +1199,29 @@ def _fbx_courbes(path):
 
 
 def controle_porte(path, k, attendu):
-    """P1 : contrôle du FBX d'une porte, relu tel qu'écrit : une pile nommée comme l'action, un os (et rien d'autre
-    comme os), une peau, une pose de liaison, IMAGES_PORTE images à IPS i/s ; racine et os sans translation ; une seule
-    courbe qui bouge, la rotation de l'os, de l'angle d'ouverture (± m1070.OUVERTURE) à sa valeur de repos, sans
-    revenir en arrière ; le maillage : les sommets attendus (attendu, repère de Blender, recentrés sur la charnière,
-    passés dans le repère du fichier), une couche d'uv. Rend {ecarts: [...], ...}."""
+    """P1 : contrôle du FBX d'une porte (controle_piece_os) : IMAGES_PORTE images, de l'angle d'ouverture
+    (± m1070.OUVERTURE) à la porte fermée."""
     import m1070
-    name, bone, act = PORTES_ANIM[k]
+    return controle_piece_os(path, PORTES_ANIM[k], IMAGES_PORTE, m1070.OUVERTURE, attendu, "la porte")
+
+
+def controle_rampe(path, k, attendu):
+    """0.6.1 : contrôle du FBX d'une rampe (controle_piece_os) : IMAGES_RAMPE images, de la rampe abaissée
+    (rampes_anim.ANGLE_JEU) à la rampe relevée, autour de l'axe x du fichier, image par image sur la courbe du
+    mouvement B (rampes_anim.fermeture)."""
+    import rampes_anim as RA
+    return controle_piece_os(path, RAMPES_ANIM[k], IMAGES_RAMPE, RA.ANGLE_JEU, attendu, "la rampe", axe_attendu="d|X",
+                             courbe=lambda f: RA.fermeture(f, IMAGES_RAMPE))
+
+
+def controle_piece_os(path, noms, n_images, amplitude, attendu, quoi, axe_attendu=None, courbe=None):
+    """P1 (portes), 0.6.1 (rampes) : contrôle du FBX d'une pièce à un os, relu tel qu'écrit : une pile nommée comme
+    l'action, un os (et rien d'autre comme os), une peau, une pose de liaison, n_images images à IPS i/s ; racine et
+    os sans translation ; une seule courbe qui bouge, la rotation de l'os (axe_attendu : sur cet axe du fichier), de
+    ± amplitude degrés à sa valeur de repos, sans revenir en arrière (courbe : écart à la valeur de repos image par
+    image, en degrés, au signe près) ; le maillage : les sommets attendus (attendu, repère de Blender, recentrés sur
+    la charnière, passés dans le repère du fichier), une couche d'uv. Rend {ecarts: [...], ...}."""
+    name, bone, act = noms
     F = _fbx_lire(path)
     ob = F["objets"]
     ecarts = []
@@ -1142,9 +1241,9 @@ def controle_porte(path, k, attendu):
     fin = pile.get("LocalStop", [0])[0]
     cles = max((int(t[-1]) for t, _ in F["courbes"] if len(t)), default=0)
     images = round(fin / FBX_SECONDE * IPS)
-    if images != IMAGES_PORTE or abs(fin - IMAGES_PORTE * FBX_SECONDE / IPS) > FBX_SECONDE / IPS / 100 or \
+    if images != n_images or abs(fin - n_images * FBX_SECONDE / IPS) > FBX_SECONDE / IPS / 100 or \
             abs(cles - fin) > FBX_SECONDE / IPS / 100:
-        ecarts.append("durée : pile %s, dernière clé %s (attendu %d images)" % (fin, cles, IMAGES_PORTE))
+        ecarts.append("durée : pile %s, dernière clé %s (attendu %d images)" % (fin, cles, n_images))
     lcl = F["modeles"].get(bone, {})
     rac = F["modeles"].get(next(iter(ob.get(("Model", "Null"), [""]))), {})
     for nom, mm in (("os", lcl), ("racine", rac)):
@@ -1153,7 +1252,7 @@ def controle_porte(path, k, attendu):
             ecarts.append("%s au repos : translation %s" % (nom, t_))
     courbes = _fbx_courbes(path)
     bouge = [c for c in courbes if np.ptp(c[3]) > 1e-3]
-    axe = None
+    axe, ecart_courbe = None, None
     if len(bouge) != 1 or bouge[0][0] != "Lcl Rotation" or bouge[0][1] != bone:
         ecarts.append("courbes qui bougent : %s (attendu 1 : rotation de l'os)" % [c[:3] for c in bouge])
     else:
@@ -1161,9 +1260,16 @@ def controle_porte(path, k, attendu):
         i = {"d|X": 0, "d|Y": 1, "d|Z": 2}.get(axe, 0)
         repos = lcl.get("Lcl Rotation", [0.0, 0.0, 0.0])[i]
         pas = np.diff(v)
-        if len(v) != IMAGES_PORTE + 1 or abs(v[-1] - repos) > 1e-3 or \
-                abs(abs(v[0] - v[-1]) - m1070.OUVERTURE) > 1e-2 or (np.any(pas > 1e-6) and np.any(pas < -1e-6)):
+        if len(v) != n_images + 1 or abs(v[-1] - repos) > 1e-3 or \
+                abs(abs(v[0] - v[-1]) - amplitude) > 1e-2 or (np.any(pas > 1e-6) and np.any(pas < -1e-6)):
             ecarts.append("courbe %s : %d clés, de %.3f à %.3f (repos %.3f)" % (axe, len(v), v[0], v[-1], repos))
+        if axe_attendu and axe != axe_attendu:
+            ecarts.append("rotation sur %s (attendu %s)" % (axe, axe_attendu))
+        if courbe is not None and len(v) == n_images + 1:
+            sg = 1.0 if v[0] >= v[-1] else -1.0
+            ecart_courbe = float(max(abs(sg * (v[f] - v[-1]) - courbe(f)) for f in range(n_images + 1)))
+            if ecart_courbe > 1e-3:
+                ecarts.append("courbe %s : écart de %.4f° à la courbe voulue" % (axe, ecart_courbe))
     va, ta, ua = F["geo"][0]
     att = np.stack([attendu[:, 0], attendu[:, 2], -attendu[:, 1]], axis=1)     # Blender -> fichier (-Z avant, Y haut)
     if ua != 1 or len(va) != len(att):
@@ -1171,11 +1277,14 @@ def controle_porte(path, k, attendu):
     else:
         d = np.abs(np.sort(va, axis=0) - np.sort(att, axis=0)).max()
         if d > 1e-4:
-            ecarts.append("sommets décalés de %.4f par rapport à la porte dans la caisse" % d)
-    return {"fichier": os.path.basename(path), "os": bone, "piles": piles, "images": images, "ips": IPS,
-            "courbe": axe, "rotation": [round(float(bouge[0][3][0]), 3), round(float(bouge[0][3][-1]), 3)]
-            if len(bouge) == 1 else None, "triangles": ta, "couches_uv": ua, "version_fbx": F["version"],
-            "ecarts": ecarts}
+            ecarts.append("sommets décalés de %.4f par rapport à %s dans la caisse" % (d, quoi))
+    out = {"fichier": os.path.basename(path), "os": bone, "piles": piles, "images": images, "ips": IPS,
+           "courbe": axe, "rotation": [round(float(bouge[0][3][0]), 3), round(float(bouge[0][3][-1]), 3)]
+           if len(bouge) == 1 else None, "triangles": ta, "couches_uv": ua, "version_fbx": F["version"],
+           "ecarts": ecarts}
+    if courbe is not None:
+        out["ecart_courbe_degres"] = round(ecart_courbe, 6) if ecart_courbe is not None else None
+    return out
 
 
 def relire_porte(path, k, ferme):
@@ -1237,6 +1346,106 @@ def relire_porte(path, k, ferme):
     ouverte_dans = int((np.abs(ouv[:, 0]) < m1070.CAB_X - 1e-3).sum())
     return {"ecarts": ecarts, "ecart_ferme": round(float(e), 5), "angle_ouvert": round(a, 2),
             "sommets_dans_la_cabine": dedans, "ouverte_sommets_en_dedans_de_la_peau": ouverte_dans,
+            "images_relues": len(poses)}
+
+
+def _poses_relues(path, h):
+    """Relit un FBX à squelette avec le lecteur FBX de Blender et rejoue son action : les sommets à chaque image
+    (repère de Blender, plus h : la pièce à sa place), puis enlève les objets lus. Rend une liste (vide sans action)."""
+    sc = bpy.context.scene
+    avant = {c: set(getattr(bpy.data, c)) for c in ("objects", "meshes", "armatures", "actions", "materials")}
+    bpy.ops.import_scene.fbx(filepath=path)
+    neufs = [o for o in bpy.data.objects if o not in avant["objects"]]
+    mo = next(o for o in neufs if o.type == "MESH")
+    arm = next(o for o in neufs if o.type == "ARMATURE")
+    act = arm.animation_data.action if arm.animation_data else None
+    poses = []
+    f0, f1 = (int(round(v)) for v in act.frame_range) if act else (0, -1)
+    for f in range(f0, f1 + 1):
+        sc.frame_set(f)
+        ev = mo.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        m = ev.to_mesh()
+        poses.append(np.array([tuple(ev.matrix_world @ v.co) for v in m.vertices]) + h)
+        ev.to_mesh_clear()
+    sc.frame_set(1)
+    for c in ("objects", "meshes", "armatures", "actions", "materials"):
+        coll = getattr(bpy.data, c)
+        for x in [x for x in coll if x not in avant[c]]:
+            coll.remove(x)
+    return poses
+
+
+def relire_rampe(path, k, relevee):
+    """0.6.1 : relit le FBX de la rampe avec le lecteur FBX de Blender (un autre code que l'écriture), rejoue l'action
+    image par image et contrôle, dans le repère du script :
+      - dernière image : la rampe retombe à sa place dans la caisse (relevee : ses sommets, repère de Blender), à
+        0,0001 près ;
+      - image 0 : la rampe relevée tournée de rampes_anim.ANGLE_JEU autour de la charnière (rampes_anim.tourner), à
+        0,001 près, et son point le plus bas à -rampes_anim.ENFONCEMENT (4 cm sous le sol), à 3 mm près ;
+      - à aucune image : un sommet sous y -0,05, sous le dessous du tablier devant sa face arrière (y < DECK_B,
+        z > Z_REAR : barre de feux, dessous), ou à moins de 4 mm des flancs du tablier (m1000.RAMP_X : 5 mm) ;
+      - relevée : sous le dessus du tablier, devant sa face arrière, rien d'autre que les coins avant du pied des
+        longerons, à moins de 1,5 cm (penchés de 7° autour de la charnière, comme dans la caisse de la 0.6.0 :
+        cachés par le tablier). Toute la course : la profondeur la plus grande sous le dessus du tablier (pour le
+        rapport : abaissée, le bout du ressort entre dans la face arrière, caché).
+    Rend {ecarts: [...], ...}."""
+    import m1000
+    import rampes_anim as RA
+    ecarts = []
+    h = np.array(charniere_rampes_blender())
+    poses = _poses_relues(path, h)
+    if len(poses) != IMAGES_RAMPE + 1:
+        ecarts.append("relu : %s images d'animation (attendu %d)" % (len(poses), IMAGES_RAMPE + 1))
+        return {"ecarts": ecarts, "ecart_relevee": -1.0, "angle_abaissee": 0.0, "y_min_abaissee": 0.0,
+                "y_min_course": 0.0}
+
+    def script(P):                       # Blender -> script (x : signe sans effet, la rotation est autour de x)
+        return np.stack([-P[:, 0], P[:, 2], P[:, 1]], axis=1)
+    yh, zh = m1000.charniere_rampes()
+    haut, bas = poses[-1], poses[0]
+    e = float(np.abs(haut - relevee).max()) if len(haut) == len(relevee) else 9.0
+    if e > 1e-4:
+        ecarts.append("relu, rampe relevée à %.5f de sa place dans la caisse" % e)
+    R = script(relevee)
+    attendu = np.array([RA.tourner(p, RA.ANGLE_JEU, (yh, zh)) for p in R])
+    S = [script(P) for P in poses]
+    e_bas = float(np.abs(S[0] - attendu).max()) if len(S[0]) == len(attendu) else 9.0
+    if e_bas > 1e-3:
+        ecarts.append("relu, rampe abaissée à %.4f de la pose voulue (%.2f°)" % (e_bas, RA.ANGLE_JEU))
+    i = int(np.argmax(np.hypot(R[:, 1] - yh, R[:, 2] - zh)))         # le sommet le plus loin de l'axe
+    phi = lambda p: math.atan2(p[2] - zh, p[1] - yh)                  # noqa: E731
+    a = (math.degrees(phi(R[i]) - phi(S[0][i])) + 180.0) % 360.0 - 180.0
+    if abs(a - RA.ANGLE_JEU) > 0.02:
+        ecarts.append("relu, rampe abaissée de %.3f° (attendu %.2f°)" % (a, RA.ANGLE_JEU))
+    y_bas = float(S[0][:, 1].min())
+    if abs(y_bas + RA.ENFONCEMENT) > 0.003:
+        ecarts.append("relu, abaissée : point le plus bas à y %.4f (attendu %.3f)" % (y_bas, -RA.ENFONCEMENT))
+    y_course = float(min(P[:, 1].min() for P in S))
+    if y_course < -0.05:
+        ecarts.append("relu : un sommet descend à y %.4f (au plus bas : -0,05)" % y_course)
+    marge = float(m1000.HALF - np.abs(R[:, 0]).max())
+    if marge < 0.004:
+        ecarts.append("relu : la rampe est à %.4f du flanc du tablier (au moins 0,004)" % marge)
+    sous = max(int(((np.abs(P[:, 0]) < m1000.HALF) & (P[:, 1] < m1000.DECK_B) & (P[:, 2] > m1000.Z_REAR)).sum())
+               for P in S)
+    if sous:
+        ecarts.append("relu : %d sommets sous le dessous du tablier, devant sa face arrière" % sous)
+
+    def dans(P):                         # sous le dessus du tablier, devant sa face arrière, entre ses flancs
+        return (np.abs(P[:, 0]) < m1000.HALF) & (P[:, 1] < m1000.DECK_Y - 1e-4) & (P[:, 2] > m1000.Z_REAR) & \
+            (P[:, 2] < m1000.Z_DECK0)
+    dh = dans(S[-1])
+    prof_haut = float((m1000.DECK_Y - S[-1][dh, 1]).max()) if dh.any() else 0.0
+    if prof_haut > 0.015:
+        ecarts.append("relu, relevée : %d sommets dans le tablier, jusqu'à %.3f sous son dessus" % (dh.sum(), prof_haut))
+    prof = [float((m1000.DECK_Y - P[dans(P), 1]).max()) if dans(P).any() else 0.0 for P in S]
+    j = int(np.argmax(prof))
+    return {"ecarts": ecarts, "ecart_relevee": round(e, 6), "ecart_abaissee": round(e_bas, 6), "angle_abaissee":
+            round(a, 3), "y_min_abaissee": round(y_bas, 4), "bout_z_abaissee": round(float(S[0][:, 2].min()), 3),
+            "y_min_course": round(y_course, 4), "marge_flanc": round(marge, 4),
+            "sous_le_tablier": sous, "relevee_dans_le_tablier": {"sommets": int(dh.sum()),
+                                                                 "profondeur_max": round(prof_haut, 4)},
+            "course_dans_le_tablier": {"profondeur_max": round(prof[j], 4), "image": j},
             "images_relues": len(poses)}
 
 
@@ -1515,6 +1724,9 @@ def make_vehicle(key, opts, info):
         print("  %s : masque des panneaux : %s" % (key, I["masque_panneaux"]))
     # P1 : les portes quittent la caisse cuite (mêmes uv, mêmes zones) ; exportées à part, plus bas
     portes = separer_portes(body, coll("jeu")) if portes_actives(key) else {}
+    # 0.6.1 : les rampes de la M1000 aussi (mouvement B), avant la couche d'uv 1 (pièces à squelette, shader vehicle)
+    tri_avant = tri_count(body)
+    rampes = separer_rampes(body, coll("jeu")) if rampes_actives(key) else {}
     if UV1:
         # P2 : 2e couche d'uv de la caisse, après la séparation des portes (pièces à squelette, shader vehicle : une
         # seule couche) ; contrôlée dans le FBX écrit (controle_uv1)
@@ -1551,10 +1763,25 @@ def make_vehicle(key, opts, info):
             out = export_porte(k, ob, os.path.join(MODELS, pname + ".fbx"), base)
             exp[pname] = out["triangles"]
             I["portes"]["fbx"][pname] = out
+    if rampes:
+        # 0.6.1 : les deux rampes, FBX à squelette contrôlés et relus (export_rampe)
+        I["rampes"]["fbx"] = {}
+        for k, ob in rampes.items():
+            pname = RAMPES_ANIM[k][0]
+            out = export_rampe(k, ob, os.path.join(MODELS, pname + ".fbx"), base)
+            exp[pname] = out["triangles"]
+            I["rampes"]["fbx"][pname] = out
+        I["rampes"]["triangles_caisse"] = {"avec_rampes": tri_avant, "sans_rampes": exp[base],
+                                           "rampes": [exp[RAMPES_ANIM[k][0]] for k in (1, 2)]}
+        print("  %s : caisse %d triangles avec les rampes, %d sans" % (key, tri_avant, exp[base]))
+    elif key == "remorque":
+        for nm, _, _ in RAMPES_ANIM.values():   # plan B (--rampes-fixes) : les rampes sont dans la caisse, pas de pièce
+            if os.path.exists(os.path.join(MODELS, nm + ".fbx")):
+                os.remove(os.path.join(MODELS, nm + ".fbx"))
     I["triangles_exportes"] = exp
     # .blend : modèles du jeu avec leur texture, modèles détaillés
     vm = viewer_material(base, os.path.join(TEXTURES, base + ".png"))
-    for ob in (body, low["wheel"], low["axle"]) + tuple(portes.values()):
+    for ob in (body, low["wheel"], low["axle"]) + tuple(portes.values()) + tuple(rampes.values()):
         ob.data.materials.clear(); ob.data.materials.append(vm)
     C.set_pass([high["body"], high["wheel"], high["axle"], high["decals"]], "albedo")
     # aperçu : une copie liée de la roue ou de l'essieu à chaque roue physique (le jeu fait pareil)
@@ -1605,6 +1832,10 @@ def main():
         import m1070
         import m1000
         m1070.ANIME = m1000.ANIME = False
+    if "--rampes-fixes" in opts:
+        # 0.6.1, plan B : les rampes de la M1000 restent dans la caisse, relevées, comme en 0.6.0 (pas de pièce)
+        import m1000
+        m1000.RAMPES = False
     # 15/12/2026 : le joueur a choisi C « En mission » : c'est la version par défaut du M1070 ; --portes=non refait
     # la cabine fermée d'avant
     portes = opt(opts, "--portes", "C" if style.startswith("M1070") else None)

@@ -40,5 +40,14 @@
     "IGUI_KV_BeaconBeep5": "BIP BIP BIP",
     "IGUI_KV_BeaconBeep6": "BIP-BIP-BIP",
     "IGUI_KV_ConvoyTooTight": "¡El remolque se va a soltar: enderece!",
-    "IGUI_KV_ConvoyReverse": "¡Retroceda despacio: el remolque se está cruzando!"
+    "IGUI_KV_ConvoyReverse": "¡Retroceda despacio: el remolque se está cruzando!",
+    "IGUI_KV_RampsLower": "Bajar las rampas",
+    "IGUI_KV_RampsRaise": "Subir las rampas",
+    "IGUI_KV_RampsDown": "Rampas bajadas: súbalas antes de conducir.",
+    "IGUI_KV_RampsScrape": "¡Las rampas raspan la carretera!",
+    "IGUI_KV_RampsMoving": "Las rampas todavía se mueven.",
+    "IGUI_KV_RampsRolling": "Detenga el convoy primero.",
+    "IGUI_KV_RampsTooFar": "Acérquese a la parte trasera del remolque.",
+    "IGUI_VehiclePartKV_RampLeft": "Rampa izquierda",
+    "IGUI_VehiclePartKV_RampRight": "Rampa derecha"
 }

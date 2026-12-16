@@ -12,5 +12,6 @@
     "KnoxVisitor.HazmatSuitArmy": "Traje NBQ del ejército",
     "KnoxVisitor.RadioLog": "Diario del operador de radio",
     "KnoxVisitor.DistressBeacon": "Baliza de socorro",
-    "KnoxVisitor.ConvoyAxle": "Eje del ejército (convoy)"
+    "KnoxVisitor.ConvoyAxle": "Eje del ejército (convoy)",
+    "KnoxVisitor.ConvoyRamp": "Rampa del ejército (convoy)"
 }

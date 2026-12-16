@@ -1230,7 +1230,7 @@ S.CONVOY = {
     -- KV_Convoy.txt, même ordre pour les deux véhicules ; 0 = la texture d'avant (convois déjà posés).
     liveries = { "otan", "vert", "sable" },
     -- 0.6.0 : le chargement, de vrais objets du jeu dans le coffre de la remorque (part TrailerTrunk de KV_Convoy.txt,
-    -- capacité 100) : { type, nombre, inside = { { type, nombre } } pour remplir un sac ou une boîte }. Poids environ
+    -- capacité 100 ; 200 depuis la 0.6.1, ouvert seulement rampes baissées, KV_ConvoyRamps.lua) : { type, nombre, inside = { { type, nombre } } pour remplir un sac ou une boîte }. Poids environ
     -- 46 : générateur 40, deux boîtes de munitions 2 x (1 + 0,6), mallette 1 + clé 1 + tournevis 0,5.
     cargoPart = "TrailerTrunk",
     -- ModData de la remorque : chargement mis (à la pose, ou une fois au premier chargement d'un convoi posé avant la
@@ -1672,6 +1672,34 @@ end
 -- ou "none" (pas les scripts).
 -- only (menu de debug, 0.4.0) : "tractor" ou "trailer" pour poser un seul des deux, à sa place dans le convoi (essai
 -- du tracteur seul : il démarrait mais ne bougeait pas, attelé, le 02/12/2026).
+-- 0.6.1 : convoi neuf, la rampe gauche baissée et la droite relevée (choix du joueur du 16/12/2026), dans le même tick
+-- que la création (shared/KnoxVisitor/KV_ConvoyRamps.lua, R.markNew). Sans ce fichier : rampes relevées.
+function S.markNewRamps(trailer)
+    local R = KV.ConvoyRamps
+    if R ~= nil and type(R.markNew) == "function" then R.markNew(trailer) end
+end
+
+-- 0.6.1 : le pied des rampes est la porte du coffre (zone TruckBed, 10 cases derrière l'origine de la remorque,
+-- R.FOOT) ; il tombe au bout de la place réservée du convoi, voire juste derrière : une épave du jeu y resterait sous la
+-- rampe baissée et fermerait le coffre (banc du 16/12/2026, convoi posé à la main dans l'embouteillage de la Dixie
+-- Highway : deux épaves au pied des rampes). Les épaves des cases à 2 cases au plus du pied partent, comme celles de
+-- la place (S.clearWreck : nos véhicules, marqués KV_site, restent).
+S.RAMP_FOOT_BACK = 10
+S.RAMP_FOOT_CLEAR = 2
+function S.clearRampFoot(trailerOrigin, h, z)
+    if trailerOrigin == nil or h == nil then return 0 end
+    local fx = math.floor(trailerOrigin[1] - h[1] * S.RAMP_FOOT_BACK)
+    local fy = math.floor(trailerOrigin[2] - h[2] * S.RAMP_FOOT_BACK)
+    local n = 0
+    for dx = -S.RAMP_FOOT_CLEAR, S.RAMP_FOOT_CLEAR do
+        for dy = -S.RAMP_FOOT_CLEAR, S.RAMP_FOOT_CLEAR do
+            local sq = getCell():getGridSquare(fx + dx, fy + dy, z or 0)
+            if sq ~= nil and S.clearWreck(sq) then n = n + 1 end
+        end
+    end
+    return n
+end
+
 function S.placeConvoy(fx, fy, z, heading, only)
     if S.convoyMode() ~= "vehicles" then return "none" end
     local trailerScript = S.CONVOY.trailer
@@ -1689,6 +1717,10 @@ function S.placeConvoy(fx, fy, z, heading, only)
         S.prepareConvoyVehicle(alone, only == "tractor")
         local aloneLivery = S.applyLivery(alone, S.pickLivery())
         local aloneCargo = only == "trailer" and S.fillConvoyCargo(alone) or 0
+        if only == "trailer" then
+            S.markNewRamps(alone)
+            S.clearRampFoot(L.trailer, L.h, z)
+        end
         if only == "tractor" then S.debugHotwire(alone) end
         S.stats.vehicles = (S.stats.vehicles or 0) + 1
         log(string.format("convoy: %s alone at %d,%d heading %s, livery %s, cargo %d", only, L[only][1], L[only][2],
@@ -1705,6 +1737,8 @@ function S.placeConvoy(fx, fy, z, heading, only)
     S.prepareConvoyVehicle(trailer, false)
     local liveryName = S.applyLivery(trailer, livery)
     local cargo = S.fillConvoyCargo(trailer)
+    S.markNewRamps(trailer)
+    S.clearRampFoot(L.trailer, L.h, z)
     local tractor = S.spawnConvoyVehicle(S.CONVOY.tractor, L.tractor[1], L.tractor[2], z, L.h)
     if not tractor then
         log("convoy: tractor not placed, the trailer stays alone")
