@@ -10,7 +10,7 @@
 --      treuil à 20 cases au plus du point d'attache le plus proche ; le câble se voit chez tous les joueurs ;
 --   2. aux commandes du treuil (flanc gauche du tracteur, derrière la cabine ; menu radial du tracteur) : « Treuil :
 --      tirer le véhicule », moteur du tracteur en marche ; le véhicule glisse vers le treuil,
---      5 cases au plus par traction, à 0,8 case par seconde, et s'arrête à 4 cases du treuil ou contre un obstacle ;
+--      5 cases au plus par traction, à 0,8 case par seconde, et s'arrête à 6 cases du treuil ou contre un obstacle ;
 --   3. « Décrocher le câble du treuil », à un bout ou à l'autre. Le câble se décroche seul quand le tracteur s'éloigne
 --      au-delà de sa longueur, quand le véhicule disparaît, ou quand la zone est rechargée (les ids des véhicules
 --      changent alors : banc pz-modkit).
@@ -74,7 +74,7 @@ W.ENDS = { "trailerfront", "trailer" }   -- points d'attache du véhicule tiré
 W.CABLE = 20.0                           -- longueur du câble : du treuil au crochet, en cases
 W.PULL = 5.0                             -- une traction : 5 cases au plus
 W.SPEED = 0.8                            -- cases par seconde
-W.CLOSE = 4.0                            -- le crochet s'arrête à 4 cases du treuil
+W.CLOSE = 6.0                            -- le crochet s'arrête à 6 cases du treuil (voir plus bas)
 W.REACH = 2.5                            -- joueur : à 2,5 cases au plus des commandes ou du crochet
 W.MENU_REACH = 6.0                       -- menu radial : à 6 cases au plus
 W.STILL_KMH = 1.0                        -- tracteur et véhicule arrêtés : moins de 1 km/h
@@ -90,6 +90,13 @@ W.SETTLE_MS = 800                        -- ... le jeu du joueur renvoie sa posi
                                          -- jeux restaient à 0,09 case du jeu qui tirait, vu au banc le 17/12/2026)
 W.NOISE = { 20, 20 }                     -- treuil qui tourne : bruit pour les zombies (rayon, volume)
 W.Z_LEVEL = 2.44949                      -- hauteur d'un étage, pour dessiner le câble en l'air
+-- W.CLOSE : le treuil est au milieu du tracteur (W.WINCH, 0,18 case derrière son centre) et l'arrière du tracteur à
+-- 4,28 cases de lui (getExtents du script : 2,60 x 8,91). Le jeu compte les cases du tracteur entières
+-- (getVehicleContainer : une case dont le centre est à 4,8 cases du centre, banc du 17/12/2026) et WC.blocked
+-- regarde W.AHEAD plus loin : un véhicule tiré par l'arrière bute contre le tracteur dès 5,4 cases du treuil.
+-- À 4 cases (0.6.1 avant l'essai du joueur du 17/12/2026), « tout près » n'arrivait jamais par l'arrière : chaque
+-- traction menée au bout finissait sur « Le véhicule bute ». À 6 cases, le crochet s'arrête à un peu plus d'une
+-- case de l'arrière du tracteur.
 W.KEY = {                                -- ModData du tracteur, recopié chez chaque joueur
     target = "KV_winchTarget",           -- id du véhicule accroché
     hookEnd = "KV_winchEnd",             -- trailer ou trailerfront
@@ -347,7 +354,7 @@ end
 
 -- Un pas de la traction : le crochet en (hx, hy), le treuil en (wx, wy), moved cases déjà tirées, dt secondes.
 -- Rend dx, dy (le déplacement du véhicule) ; ou nil, nil et la raison : "pulled" (5 cases faites) ou "close" (crochet
--- à 4 cases du treuil).
+-- à W.CLOSE cases du treuil).
 function W.step(hx, hy, wx, wy, moved, dt)
     local d = W.dist(hx, hy, wx, wy)
     local left = W.PULL - moved

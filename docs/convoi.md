@@ -907,7 +907,7 @@ jeu (brûlée, écrasée) comme un véhicule normal. Le geste du joueur :
 2. moteur du tracteur en marche, rien qui roule : menu radial du tracteur (ou de sa remorque) près des commandes
    (flanc gauche, derrière la cabine) : « Treuil : tirer le véhicule ». Un câble accroché se tire aussi depuis la
    remorque, si elle a été rattelée entre-temps : la demande est alors refusée (étape 0). Le véhicule glisse vers le treuil à 0,8 case
-   par seconde, sur 5 cases au plus ; il s'arrête à 4 cases du treuil (« Le véhicule est tout près : le treuil
+   par seconde, sur 5 cases au plus ; il s'arrête à 6 cases du treuil (« Le véhicule est tout près : le treuil
    s'arrête. ») ou contre un obstacle devant son bord qui avance : mur, objet plein, arbre, autre véhicule, personne
    (« Le véhicule bute : il ne passe pas. ») ; on recommence pour tirer plus loin ;
 3. « Décrocher le câble du treuil » aux commandes ou au bout du véhicule.
@@ -931,6 +931,18 @@ invisible n'est pas envoyé aux autres jeux, sa place paraît vide) s'est assise
 l'a tirée de 5 cases avec elle dedans. Le serveur arrête donc le treuil (`WS.stopEarly`), envoie `winchNo` et la
 raison au joueur qui tire (son jeu s'arrête même s'il ne voit rien), et laisse le véhicule à ce jeu 1 s, comme après
 `winchDone`, le temps que sa dernière position arrive (repris tout de suite, il restait 0,1 case plus loin chez bob).
+Pendant cette seconde, le même joueur peut retirer : `WS.pull` clôt l'ancienne traction sans rendre le véhicule, que
+son jeu tient encore. Avant (essai filmé du 17/12/2026), il lisait « Le treuil tourne déjà. », treuil arrêté. Une
+traction « n'avance plus » et celle d'un autre joueur gardent le refus.
+
+**Pourquoi 6 cases** (`W.CLOSE`, essai filmé du 17/12/2026). Le treuil est à 0,18 case derrière le centre du
+tracteur ; l'arrière du tracteur (8,91 cases de long dans le script) est à 4,28 cases du treuil. Le jeu
+(`getVehicleContainer`) compte une case comme celle du tracteur dès que son centre est à moins de la demi-longueur
+plus 0,35 case environ, et `WC.blocked` regarde 0,25 case devant le bord qui avance : une épave tirée par l'arrière
+touchait le tracteur vers 5,4 cases. Avec un arrêt à 4 cases, chaque traction menée au bout finissait sur « Le
+véhicule bute », contre le tracteur. À 6 cases, le bord du véhicule tiré s'arrête un peu plus d'une case derrière le
+tracteur. Les faux véhicules de `dev/test_treuil.lua` ont maintenant les dimensions des scripts (2,60 × 8,91) : avec
+les anciennes (2,9 × 10,4), le banc hors jeu ne pouvait pas voir le défaut.
 Un joueur déconnecté : la traction est close tout de suite (`WS.online`) ; au banc, le serveur a vu bob parti environ
 10 s après la fermeture de son jeu. `WS.close` arrête le treuil avant de rendre le véhicule, ne le rend pas s'il a un
 conducteur (le jeu le donne à celui qui conduit), et protège l'appel (`pcall`) : un joueur parti ne bloque plus le

@@ -112,7 +112,19 @@ function WS.pull(player, args, now)
     local tractor = W.vehicle(tonumber(args.tractor))
     local why, v = W.whyNotPull(player, tractor)
     if why == nil and v:getId() ~= tonumber(args.target) then why = "bad" end
-    if why == nil and WS.jobs[v:getId()] ~= nil then why = W.MSG.turning end
+    local old = why == nil and WS.jobs[v:getId()] or nil
+    if old ~= nil then
+        -- essai du joueur du 17/12/2026 : retiré 1 s après la fin, « Le treuil tourne déjà. » alors que le treuil était
+        -- arrêté (la traction d'avant attendait W.RELEASE_MS pour rendre le véhicule). Le même joueur : elle est close
+        -- ici, sans rendre le véhicule, que son jeu tient encore et va reprendre ; un autre joueur attend.
+        if old.endAt ~= nil and old.player == player and old.result ~= "stalled" then
+            WS.jobs[v:getId()] = nil
+            log(string.format("pull of %d ended (%s) at %.2f,%.2f, pulled again at once", v:getId(),
+                tostring(old.result), v:getX(), v:getY()))
+        else
+            why = W.MSG.turning
+        end
+    end
     if why ~= nil then
         WS.tell(player, why)
         return

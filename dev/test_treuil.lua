@@ -496,16 +496,19 @@ end
 -- ---------------------------------------------------------------- la scène du banc
 
 -- tracteur 250 vers le nord en 7654,10820 (treuil en 7654,00 ; 10820,18), épave 247 vers l'est en 7636,38 ; 10812
-local TRACTOR = { id = 250, script = "Base.KV_ArmyTractor", x = 7654, y = 10820, fx = 0, fy = -1, width = 2.9,
-    length = 10.4, engine = true }
+-- (largeur et longueur : getExtents du script, 2,60 x 8,91, lues au banc du 17/12/2026)
+local TRACTOR = { id = 250, script = "Base.KV_ArmyTractor", x = 7654, y = 10820, fx = 0, fy = -1, width = 2.6,
+    length = 8.91, engine = true }
 local TRAILER = { id = 249, script = "Base.KV_ArmyLowboyTrailer", x = 7654, y = 10829, fx = 0, fy = -1, width = 3,
     length = 12 }
 local WRECK = { id = 247, script = "Base.CarNormalBurnt", x = 7636.38, y = 10812, fx = 1, fy = 0, width = 1.46,
     length = 4.74 }
 
-local function scene(mode, extra)
+local function scene(mode, extra, without)
     local w = newWorld(mode)
-    for _, s in ipairs({ TRACTOR, TRAILER, WRECK }) do w:addVehicle(deepcopy(s)) end
+    for _, s in ipairs({ TRACTOR, TRAILER, WRECK }) do
+        if not (without and without[s.id]) then w:addVehicle(deepcopy(s)) end
+    end
     for _, s in ipairs(extra or {}) do w:addVehicle(deepcopy(s)) end
     w:addBody("bob", 7642.5, 10812.5)
     w:addBody("alice", 7656.5, 10820.5)
@@ -534,7 +537,7 @@ local function goControls(w, g)
     b.x, b.y = cx, cy
 end
 
-local function pull(w, g)
+local function pull(w, g, settle)
     goControls(w, g)
     local result
     local WC = g.WC
@@ -547,7 +550,7 @@ local function pull(w, g)
     WC.onPull(g:player(g.me), g.vehicles[250])
     w:waitIdle(g, 20000)
     Act.finish = finish
-    w:run(1600)               -- la remise au serveur (1 s) et ce qui reste du réseau
+    w:run(settle or 1600)     -- la remise au serveur (1 s) et ce qui reste du réseau
     return result
 end
 
@@ -562,8 +565,8 @@ local function hitch(w, on, games)
 end
 
 -- un deuxième tracteur, seul, plus loin de l'épave que le 250 (treuil à 18,2 cases du bout avant, contre 17,3)
-local TRACTOR2 = { id = 251, script = "Base.KV_ArmyTractor", x = 7656, y = 10806, fx = 0, fy = -1, width = 2.9,
-    length = 10.4, engine = true }
+local TRACTOR2 = { id = 251, script = "Base.KV_ArmyTractor", x = 7656, y = 10806, fx = 0, fy = -1, width = 2.6,
+    length = 8.91, engine = true }
 
 -- ---------------------------------------------------------------- les cas
 
@@ -594,7 +597,7 @@ case("Kahlua : ni next, ni math.huge ; getVehicles parcouru par un itérateur", 
     end
 end)
 
-case("W.step : 5 cases au plus, arrêt à 4 cases du treuil, la raison en 3e valeur", function()
+case("W.step : 5 cases au plus, arrêt à W.CLOSE cases du treuil, la raison en 3e valeur", function()
     local w, g = scene("solo")
     local W = g.W
     local dx, dy, why = W.step(0, 0, 10, 0, 0, 0.1)
@@ -604,10 +607,10 @@ case("W.step : 5 cases au plus, arrêt à 4 cases du treuil, la raison en 3e val
     dx, dy, why = W.step(0, 0, 10, 0, 5, 0.1)
     expect(dx == nil and dy == nil and why == "pulled", "5 cases faites : nil, nil, \"pulled\" (rendu : " ..
         tostring(dx) .. ", " .. tostring(dy) .. ", " .. tostring(why) .. ")")
-    dx, dy, why = W.step(0, 0, 4.005, 0, 0, 0.1)
-    expect(dx == nil and why == "close", "crochet à 4 cases : nil, nil, \"close\"")
-    dx = W.step(0, 0, 4.05, 0, 0, 0.1)
-    expect(near(dx, 0.05, 1e-9), "le pas s'arrête à 4 cases du treuil")
+    dx, dy, why = W.step(0, 0, W.CLOSE + 0.005, 0, 0, 0.1)
+    expect(dx == nil and why == "close", "crochet à W.CLOSE cases : nil, nil, \"close\"")
+    dx = W.step(0, 0, W.CLOSE + 0.05, 0, 0, 0.1)
+    expect(near(dx, 0.05, 1e-9), "le pas s'arrête à W.CLOSE cases du treuil")
 end)
 
 case("W.leadingPoints : le bord qui avance, coins et milieu", function()
@@ -687,13 +690,71 @@ case("solo : accrocher, tirer 5 cases, puis au bout du câble, décrocher", func
     repeat res = pull(w, g); n = n + 1 until res == "close" or n > 4
     expect(res == "close", "au bout du câble : " .. tostring(res))
     hx, hy = W.hookPos(g.vehicles[247], "trailerfront")
-    expect(near(W.dist(hx, hy, wx, wy), W.CLOSE, 0.02), "crochet à 4 cases du treuil")
+    expect(near(W.dist(hx, hy, wx, wy), W.CLOSE, 0.02), "crochet à W.CLOSE cases du treuil")
     local halo = g.halos[#g.halos]
     expect(halo == TEXTS[W.MSG.close], "message au joueur : " .. tostring(halo))
     g.WC.onUnhook(g:player("bob"), g.vehicles[250], nil, nil)
     w:waitIdle(g, 6000)
     expect(g.vehicles[250].md[W.KEY.target] == nil, "câble décroché")
     expect(w.noises > 0, "bruit du treuil pour les zombies")
+end)
+
+-- Essai du joueur du 17/12/2026 : l'épave tirée par l'arrière du tracteur s'arrêtait sur « Le véhicule bute » (le
+-- tracteur lui-même) ; avec W.CLOSE à 4 cases, « tout près » n'arrivait jamais par l'arrière.
+case("par l'arrière, dans l'axe du tracteur : fin « tout près », à plus d'une case de son arrière, jamais « bute »", function()
+    local behind = { id = 264, script = "Base.CarNormalBurnt", x = 7654, y = 10838, fx = 0, fy = -1, width = 1.46,
+        length = 4.74 }
+    for _, mode in ipairs({ "solo", "mp" }) do
+        local w, g = scene(mode, { behind }, { [247] = true, [249] = true })
+        local W = g.W
+        hook(w, g, 264)
+        expect(g.vehicles[250].md[W.KEY.target] == 264, mode .. " : câble accroché à l'épave de derrière")
+        local results, res = {}, nil
+        repeat
+            res = pull(w, g)
+            results[#results + 1] = tostring(res)
+        until res ~= "pulled" or #results > 5
+        expect(res == "close", mode .. " : fin des tractions : " .. table.concat(results, ", "))
+        local hx, hy = W.hookPos(g.vehicles[264], "trailerfront")
+        local wx, wy = W.winch(g.vehicles[250])
+        expect(near(W.dist(hx, hy, wx, wy), W.CLOSE, 0.02), mode .. " : crochet à W.CLOSE cases du treuil")
+        local rear = TRACTOR.y + TRACTOR.length / 2
+        expect(hy - rear >= 1.0, string.format("%s : %.2f case(s) entre l'épave et l'arrière du tracteur", mode, hy - rear))
+        expect(g.halos[#g.halos] == TEXTS[W.MSG.close], mode .. " : message au joueur : " .. tostring(g.halos[#g.halos]))
+    end
+end)
+
+-- Essai du joueur du 17/12/2026 : retiré 1 s après la fin d'une traction, « Le treuil tourne déjà. » (le serveur
+-- gardait la traction d'avant W.RELEASE_MS pour rendre le véhicule).
+case("retirer tout de suite après la fin : le même joueur tire, pas « tourne déjà » ; un autre joueur attend", function()
+    for _, mode in ipairs({ "solo", "mp" }) do
+        local w, g, s = scene(mode)
+        local W = g.W
+        hook(w, g, 247)
+        local res1 = pull(w, g, 0)
+        expect(res1 == "pulled", mode .. " : 1re traction : " .. tostring(res1))
+        local x1 = pos(s, 247)
+        if mode == "mp" then
+            -- alice aux commandes pendant que le véhicule est encore au jeu de bob : elle attend
+            local a = w.clients.alice
+            local cx, cy = a.W.controls(a.vehicles[250])
+            w.bodies.alice.x, w.bodies.alice.y = cx + 0.3, cy
+            a.WC.onPull(a:player("alice"), a.vehicles[250])
+            w:waitIdle(a, 6000)
+            expect(a.halos[#a.halos] == TEXTS[W.MSG.turning], "alice : " .. tostring(a.halos[#a.halos]))
+            w.bodies.alice.x, w.bodies.alice.y = 7656.5, 10820.5
+        end
+        local n = #g.halos
+        local res2 = pull(w, g)
+        for i = n + 1, #g.halos do
+            expect(g.halos[i] ~= TEXTS[W.MSG.turning], mode .. " : « " .. tostring(g.halos[i]) .. " » à la 2e traction")
+        end
+        expect(res2 == "pulled" or res2 == "close", mode .. " : 2e traction : " .. tostring(res2))
+        local x2 = pos(s, 247)
+        expect(x2 > x1 + 1, string.format("%s : l'épave a encore avancé (%.2f -> %.2f)", mode, x1, x2))
+        expect(s.WS.jobs[247] == nil, mode .. " : traction close")
+        expect(g.vehicles[250].md[W.KEY.pulling] == nil, mode .. " : treuil arrêté")
+    end
 end)
 
 case("dédié : le véhicule confié au jeu de bob, puis rendu 1 s après ; même position partout", function()
@@ -1220,6 +1281,13 @@ end)
 -- ---------------------------------------------------------------- mutations : chaque faute vue doit casser le banc
 
 local MUTATIONS = {
+    { "retirer tout de suite : refusé « tourne déjà » (essai du joueur du 17/12)", "server",
+        'if old.endAt ~= nil and old.player == player and old.result ~= "stalled" then', "if false then" },
+    { "retirer tout de suite : un autre joueur prend la traction d'avant", "server",
+        'if old.endAt ~= nil and old.player == player and old.result ~= "stalled" then',
+        'if old.endAt ~= nil and old.result ~= "stalled" then' },
+    { "arrêt à 4 cases du treuil (essai du joueur du 17/12 : par l'arrière, « bute » contre le tracteur)", "shared",
+        "W.CLOSE = 6.0 ", "W.CLOSE = 4.0 " },
     { "W.step rend la raison en 2e valeur (vu au banc : « stopped » au lieu de « pulled »)", "shared",
         'return nil, nil, "pulled"', 'return nil, "pulled"' },
     { "le serveur reprend le véhicule tout de suite (0,09 case d'écart au banc)", "server",

@@ -28,6 +28,13 @@ toujours. Le banc en jeu a trouvé deux défauts de plus, corrigés : un joueur 
 s'asseoir dans le véhicule tiré sans que la traction s'arrête, et un jeu qui ne tenait plus le véhicule le déplaçait
 encore chez lui seul (4 cases d'écart).
 
+**Essai filmé du 17/12/2026 au soir** (solo sur le banc, joué par des sondes comme un joueur : menus, marche, actions).
+Il a trouvé deux défauts du treuil, corrigés. Le premier est celui que le joueur avait vu en reculant vers une épave :
+le treuil devait s'arrêter à 4 cases de lui, mais l'arrière du tracteur est à 4,3 cases du treuil, et le jeu compte
+une case comme touchée dès que le tracteur en couvre une partie. Une traction menée jusqu'au bout finissait donc
+toujours sur « Le véhicule bute », contre le tracteur lui-même, et jamais sur « tout près ». Le second : retirer
+une seconde après la fin d'une traction était refusé avec « Le treuil tourne déjà. », treuil arrêté.
+
 ### Ce qui change pour les joueurs
 
 - **Abaisser les rampes / Relever les rampes** : deux choix du menu radial de la remorque, à 5 cases au plus de
@@ -81,11 +88,13 @@ encore chez lui seul (4 cases d'écart).
 - **Le treuil du tracteur** tire les véhicules hors de la route : les épaves comme les véhicules normaux. Menu radial
   d'un véhicule à moins de 20 cases du treuil : « Accrocher le câble du treuil » (le personnage va au bout du véhicule
   le plus proche du tracteur). Puis, moteur du tracteur en marche, près des commandes (flanc gauche, derrière la
-  cabine) : « Treuil : tirer le véhicule ». Le véhicule glisse vers le tracteur, 5 cases par traction à 0,8 case par
-  seconde, et s'arrête à 4 cases du treuil ou contre un obstacle (mur, arbre, autre véhicule, personne). « Décrocher le
-  câble du treuil » aux commandes ou au bout du véhicule. Le câble se voit chez tous les joueurs ; le treuil qui tourne
-  s'entend et attire les zombies à 20 cases. Le tracteur et la remorque ne se tirent pas. Un câble ne reste pas
-  accroché d'une partie à l'autre.
+  cabine) : « Treuil : tirer le véhicule ». Le véhicule glisse vers le tracteur, 5 cases par traction à 0,8 case
+  par seconde, et s'arrête à 6 cases du treuil (un peu plus d'une case derrière le tracteur) ou contre un obstacle
+  (mur, arbre, autre véhicule, personne). « Décrocher le câble du treuil » aux commandes ou au bout du véhicule. Le câble se voit chez tous
+  les joueurs ; le treuil qui tourne s'entend et attire les zombies à 20 cases. Le tracteur et la remorque ne se tirent
+  pas. Un câble ne reste pas accroché d'une partie à l'autre.
+- **Retirer tout de suite** : à la fin d'une traction, le même joueur peut tirer encore aussitôt. Un autre joueur
+  attend toujours la fin de la traction en cours (« Le treuil tourne déjà. »).
 - **Le treuil ne sert que tracteur seul** (choix du joueur du 17/12/2026 : attelé, le câble passerait par la
   remorque) : détachez d'abord la remorque M1000 (« Détacher » au menu radial du tracteur). Avec un tracteur attelé,
   « Accrocher » et « Tirer » restent au menu mais sont refusés avec « Détachez d'abord la remorque du tracteur. ».
@@ -122,6 +131,13 @@ encore chez lui seul (4 cases d'écart).
 
 ### Technique
 
+- Treuil, après l'essai filmé : `W.CLOSE` passe de 4 à 6 cases (`shared/KnoxVisitor/KV_ConvoyWinch.lua`, calcul
+  expliqué au-dessus de `W.KEY`). Le treuil est à 0,18 case derrière le centre du tracteur, son arrière à 4,28 cases
+  du treuil ; `getVehicleContainer` compte une case comme couverte par le tracteur quand son centre est à moins de la
+  demi-longueur plus 0,35 environ, et `WC.blocked` regarde 0,25 case plus loin : le contact venait vers 5,4 cases. Dans
+  `server/KnoxVisitor/KV_ConvoyWinchServer.lua`, `WS.pull` : une traction finie qui attend encore sa seconde de remise
+  (`endAt`) est close tout de suite quand le même joueur retire, sans rendre le véhicule que son jeu tient encore ; une
+  traction « n'avance plus » (`stalled`) ou celle d'un autre joueur garde le refus.
 - `dev/jdis.py` (lecteur du bytecode des méthodes du jeu, présent depuis la 0.1) est retiré du dépôt ; les mentions
   plus anciennes « lu avec `dev/jdis.py` » restent telles quelles (voir `docs/developper.md`).
 - `shared/KnoxVisitor/KV_ConvoyRamps.lua` (nouveau) : réglages, état des rampes dans le ModData de la remorque
@@ -291,7 +307,9 @@ encore chez lui seul (4 cases d'écart).
   sien, gabarits du jeu compris ; rien en double ni d'écrasé). `dev/test_convoi.lua` vérifie la rampe de feux du
   tracteur (gabarit, orange, `VehicleSiren`, rien sur la remorque) : 14 cas. `dev/test_treuil.lua` (nouveau) fait
   jouer un serveur et deux joueurs, ou un solo, avec le réseau du jeu (60 ms, positions au plus toutes les 100 ms) :
-  33 cas et 40 mutations attrapées sur 40, dont les fautes du banc, le tracteur attelé (refus du jeu et du serveur,
+  35 cas et 43 mutations attrapées sur 43, dont les fautes du banc, une épave tirée par l'arrière dans l'axe du
+  tracteur (fin « tout près », à plus d'une case de son arrière, jamais « bute » ; avec l'arrêt à 4 cases : « bute »),
+  le retrait tout de suite après la fin (même joueur accepté, autre joueur refusé), le tracteur attelé (refus du jeu et du serveur,
   menu, attelé en route, message dit une fois), un jeu qui allonge les petits pas de 15 % (5 cases réelles, en 6,0 à
   6,6 s), la traction protégée (conductrice ou passager montés en route, tracteur qui roule, joueur parti des
   commandes ou de la partie, véhicule coincé), un jeu qui ne voit pas la conductrice (le serveur le lui dit), un
@@ -452,6 +470,18 @@ encore chez lui seul (4 cases d'écart).
   - aucune erreur du mod.
   - Le refus « convoi en marche » ne peut pas arriver en solo : le seul joueur conduit, et le menu n'est pas
     proposé depuis un siège.
+- ✅ **Essai filmé** (17/12/2026 au soir, solo, banc ; treuil arrêté à 6 cases, la seconde correction est venue après) :
+  - treuil sur une épave : accroché, moteur démarré, tirée de 3,39 cases ; arrêt « Le véhicule est tout près : le
+    treuil s'arrête. » à 6,01 cases du treuil, dit une fois ; sons accroche, moteur du treuil, décroche ;
+  - treuil sur une voiture : moteur coupé, « Démarrez le moteur du tracteur… » une fois ; redémarré, tirée de
+    4,99 cases ; ❌ retirée une seconde après : « Le treuil tourne déjà. » (corrigé ensuite, hors jeu seulement) ;
+  - rampes : abaissées (3 sons, puis le côté du chargement), coffre et ses 4 objets dans la fenêtre du butin,
+    relevées ; rampes relevées, « Le chargement est fermé… » une fois en longeant le flanc ;
+  - capot : ouvert (son, fenêtre de mécanique), démonté à la clé à molette (Mécanique 3), remonté (état gardé),
+    fermé ;
+  - gyrophare : fenêtre du jeu, feux allumés, sirène qui sonne, tout éteint ;
+  - 119 à 120 images par seconde ; aucune erreur du mod.
+- ⏳ À revoir en jeu : le retrait tout de suite après la fin d'une traction (corrigé et vérifié hors jeu seulement).
 - ⏳ Pas fait au banc : un tracteur attelé pendant une traction (vérifié seulement par `dev/test_treuil.lua`) ;
   la dépose du capot par l'action du jeu (clé à molette, Mécanique 3) ; le capot a été enlevé
   puis remis par les mêmes appels du serveur (`setInventoryItem`, `transmitPartItem`), sans l'action.
