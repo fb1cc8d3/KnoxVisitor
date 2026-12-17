@@ -367,6 +367,16 @@ moitié B sanglée sur le plateau) reste dans les mondes commencés en 0.1.0 et 
   `forceForRooms`) : en pratique, seulement au poste de police de l'aéroport.
 - La marque de la carte passe par l'API des symboles de la carte du monde (`getSymbolsAPIv2`, symbole `Exclamation`).
   En multijoueur, le serveur ne donne l'endroit qu'à un joueur qui a le rapport dans son inventaire.
+- Marque de la 0.6.1 (version C, choisie le 17/12/2026 après la remarque d'un joueur : la marque verte disparaissait
+  dès qu'on dézoomait) : symbole et note rouges (0,72 ; 0,10 ; 0,10), à taille fixe à l'écran (`setApplyZoom(false)`),
+  au même point (symbole ancré en bas, note ancrée en haut). Le cercle est un marqueur de la carte du jeu
+  (`getMarkersAPI():addGridSquareMarker(x, y, 40, …)`, `setMinScreenRadius(36)`, `setBlink(false)`) : le jeu ne le
+  sauvegarde pas, le mod le repose à chaque ouverture de la carte (`ISWorldMap.ShowWorldMap` enveloppée, par où
+  passent la lecture de la carte et la touche M) autour de chaque note « Zone Juliette », et retire les siens avant.
+  Les marques vertes d'avant (note 14 cases sous le symbole, tailles qui suivent le zoom) sont refaites au premier
+  instant de la partie et à chaque ouverture de la carte ; une marque recolorée par le joueur, ou partagée par un
+  autre joueur qu'on ne peut pas modifier, est laissée ; une marque partagée refaite est envoyée au serveur
+  (`sendModifySymbol`, comme l'outil d'édition du jeu).
 
 ## Le convoi de l'armée
 

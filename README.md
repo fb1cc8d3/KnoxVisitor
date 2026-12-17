@@ -140,8 +140,8 @@ version: a copy taken from GitHub is not downloaded automatically.
 No recipe and no random loot for the three items: they are **at the crash site**, in the K-7 crate.
 
 1. Find the **Army Report: Zone Juliet** (see [Story papers in loot](#story-papers-in-loot)).
-2. Right-click it > **Inspect**: when you finish reading, a green "!" and the note "Zone Juliet" appear on the world
-   map (M key).
+2. Right-click it > **Inspect**: when you finish reading, a red "!" and the note "Zone Juliet" appear on the world
+   map (M key), inside a red circle around the camp. They keep the same size at every zoom.
 3. Go to the site: drive to the nearest road, then follow a dirt track guarded by a police and Army roadblock. Get past
    the zombies.
 4. Get within 3 squares of the K-7 crate.

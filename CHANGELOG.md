@@ -2,7 +2,7 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
-## 0.6.1 — en préparation (rampes de la M1000, coffre de 200 en multijoueur, roue de secours, cheminée, générateur, radio amateur, banquette à 4 places, fenêtre de mécanique, jerrycan, gyrophare, treuil, capot)
+## 0.6.1 — en préparation (rampes de la M1000, coffre de 200 en multijoueur, roue de secours, cheminée, générateur, radio amateur, banquette à 4 places, fenêtre de mécanique, jerrycan, gyrophare, treuil, capot, marque de la Zone Juliette sur la carte)
 
 Pas encore une version : branche locale `v0.6.1/convoi`, ni poussée ni envoyée sur le Workshop.
 
@@ -42,8 +42,17 @@ l'opérateur `%` du Lua du jeu (Kahlua) se trompe dès que le quotient dépasse 
 de tours. Le reste se calcule maintenant avec `math.floor`, sur une horloge ramenée à une minute, et la boucle est
 bornée.
 
+**La marque de la Zone Juliette sur la carte** : un joueur a trouvé qu'elle ne se voyait pas assez. Le « ! » vert
+rétrécissait avec le zoom et disparaissait dès qu'on dézoomait : à la carte du comté, il ne restait ni symbole ni
+note. Trois versions ont été essayées au banc (captures à trois zooms, zone visitée ou non) ; choix du joueur
+(17/12/2026) : C, sans clignotement, anciennes marques refaites.
+
 ### Ce qui change pour les joueurs
 
+- **Marque de la Zone Juliette** : un « ! » rouge et la note « Zone Juliette » en rouge, qui gardent la même taille
+  à tous les zooms, dans un cercle rouge de 40 cases autour du camp (jamais plus petit que 36 pixels, il ne clignote
+  pas). Les marques vertes déjà posées dans une partie sont refaites en rouge dès le chargement ; une marque que le
+  joueur a recolorée est laissée telle quelle. Effacer la note efface aussi le cercle.
 - **Abaisser les rampes / Relever les rampes** : deux choix du menu radial de la remorque, à 5 cases au plus de
   l'arrière. Le personnage marche jusqu'au pied des rampes. Les rampes bougent l'une après l'autre (gauche puis
   droite pour abaisser, droite puis gauche pour relever), 1,5 s chacune, et tous les joueurs proches voient le même
@@ -142,6 +151,16 @@ bornée.
   droite de la plaque OVERSIZE LOAD. Un tracteur déjà posé a son capot animé dès le chargement.
 
 ### Technique
+
+- Marque de la carte, version C : `client/KnoxVisitor/KV_SiteClient.lua`. `Site.markMap` pose le symbole et la note
+  en rouge (`Site.MAP_RED`), à taille fixe (`setApplyZoom(false)`), au même point (ancres en bas et en haut).
+  `Site.refreshRing` pose le cercle (`getMarkersAPI():addGridSquareMarker`, 40 cases, `setMinScreenRadius(36)`,
+  `setBlink(false)`) autour de chaque note « Zone Juliette », après avoir retiré les siens ; appelée par
+  `ISWorldMap.ShowWorldMap` (enveloppée une fois) : le jeu ne sauvegarde pas les marqueurs. `Site.upgradeMarks` refait
+  les marques d'avant (note `IGUI_KV_MapNote` qui suit le zoom, 14 cases sous un `Exclamation` vert à moins de 3 cases)
+  au premier `OnTick` après `OnGameStart`, à chaque ouverture de la carte et à la lecture du rapport ; multijoueur :
+  une marque partagée est refaite seulement si `canClientModify`, puis `sendModifySymbol`. `dev/test_site.lua` :
+  2 cas (58 en tout) et 20 mutations nouvelles.
 
 - Câble du treuil, version C : `client/KnoxVisitor/KV_ConvoyWinchClient.lua`, `WC.draw` avec `WC.strand` (points
   d'un brin à l'écran, flèche en parabole, butée à 3 cm du sol, ombre au sol), `WC.rope` (acier, puis un toron en biais
@@ -516,11 +535,27 @@ bornée.
   - conduite attelée au régulateur : 47,5 km/h à 12 s, pointe 51,9 km/h, 450 cases en 36 s ; rampes baissées puis
     « raclent la route » ; dételé et ratelé par les actions du jeu ;
   - 119 à 120 images par seconde ; aucune erreur du jeu ni du mod.
-- ⏳ À revoir en dédié et en partie hébergée, filmé : le câble C (chez le joueur qui tire et chez un autre joueur) et
-  le retrait tout de suite.
-- ⏳ Pas fait au banc : un tracteur attelé pendant une traction (vérifié seulement par `dev/test_treuil.lua`) ;
-  la dépose du capot par l'action du jeu (clé à molette, Mécanique 3) ; le capot a été enlevé
-  puis remis par les mêmes appels du serveur (`setInventoryItem`, `transmitPartItem`), sans l'action.
+- ✅ **Troisième essai filmé** (17/12/2026 au soir, banc : solo, serveur dédié, partie hébergée ; marque C de la carte,
+  câble C, retrait tout de suite, tracteur attelé pendant une traction, capot par l'action du jeu) :
+  - marque de la Zone Juliette (solo ; dédié, bob ; hébergé, l'hôte) : rapport lu, « Zone Juliette marquée sur la
+    carte » ; « ! » et note rouges à taille fixe, cercle rouge autour du camp ; aucun cercle avant la lecture, un seul à
+    l'ouverture de la carte (zooms 16,5 à 11) et un seul à la réouverture ; aucune marque en double ;
+  - marque de la 0.6.0 refaite : en solo, une marque verte posée comme le faisait la 0.6.0 devient rouge et de taille
+    fixe (échelle 2,0), sa note revient au point du « ! » (échelle 1,1), à la première ouverture de la carte ; en dédié
+    et en hébergé, chez alice : marque verte posée, carte sauvegardée, jeu fermé puis revenu dans la partie : marque
+    déjà rouge et de taille fixe avant toute ouverture de la carte (en hébergé, deux marques d'un essai précédent,
+    refaites toutes les deux) ;
+  - câble C en dédié et en hébergé : épave tirée de 3,39 cases, « tout près » à 6,00 cases du treuil ; retirée tout de
+    suite, « tout près » redit ; voiture : moteur coupé, refus ; tirée de 5 cases ; retirée aussitôt, acceptée, puis
+    « bute » contre l'épave restée devant (voulu) ; câble vu par alice pendant la traction de l'hôte ;
+  - tracteur attelé pendant une traction (dédié et hébergé) : bob (ou l'hôte) tire une voiture avec le tracteur du
+    convoi dételé ; alice rattelle la remorque par l'action du jeu pendant la traction : arrêt aussitôt, « Détachez
+    d'abord la remorque du tracteur. » chez celui qui tirait, voiture arrêtée 1,6 case après son départ, même place
+    2,5 s plus tard. En solo, ce cas ne peut pas arriver : le joueur qui tire ne peut pas atteler (sa file d'actions
+    attend la fin de la traction) ;
+  - capot (solo) : démonté par l'action du jeu (état 56 gardé, dans l'inventaire), remonté de même (56) ;
+  - aucune erreur du mod. Au premier passage en dédié, les sondes du banc n'avaient pas la clé des tracteurs : moteur
+    jamais parti, traction refusée à juste titre (« Démarrez le moteur du tracteur… »).
 - ⏳ À voir par le joueur dans une vraie partie : les messages du treuil et des rampes (un par arrêt, au bon
   moment), une traction arrêtée par un autre joueur qui monte dans le véhicule.
 - ⏳ À écouter et regarder par le joueur : la sirène et le bruit du capot ; le capot vu de près, ouvert et fermé ;

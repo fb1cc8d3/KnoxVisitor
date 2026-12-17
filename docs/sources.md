@@ -106,6 +106,7 @@ dépôt, pas dans le mod.
 | Papiers dans le butin | `ProceduralDistributions.lua`, `Distributions.lua` (`PoliceDesk` : `forceForRooms="policestorage"`, l. 12140 ; `PawnShopGunsSpecial` : `forceForTiles`, l. 12583) ; préréglage `Sandbox/Apocalypse.lua` |
 | Durée d'une journée des préréglages (1 h 30) | `Sandbox/Apocalypse.lua:8` (`DayLength = 4`, « 1 heure 30 minutes ») ; `SixMonthsLater.lua` : 1 h |
 | Marque « Zone Juliette » sur la carte | `UIWorldMap:getAPIv3():getSymbolsAPIv2()`, `WorldMapTextSymbol` ; `Definitions/MapSymbolDefinitions.lua` |
+| Marque C de la 0.6.1 (taille fixe, cercle, marques d'avant refaites) | noms des méthodes lus dans les classes `WorldMapSymbolsV2$WorldMapBaseSymbolV2` (`setApplyZoom`, `isShared`, `canClientModify`), `WorldMapMarkersV1` (`addGridSquareMarker`, `removeMarker`) et `WorldMapGridSquareMarkerV1` (`setMinScreenRadius`, `setBlink`) du jeu 42.23 ; `ISUI/Maps/ISWorldMap.lua` (`ShowWorldMap`, `initDataAndStyle` : `addGridSquareMarker`) ; `ISUI/Maps/ISWorldMapSymbols.lua` (`sendModifySymbol`, filtre `canClientModify`) |
 | Objets du site posés et envoyés, caisses sans butin au hasard | `IsoObject.new` + `AddTileObject` + `transmitCompleteItemToClients` (`MOCampfire.lua`) ; `setExplored` (`ISMoveableSpriteProps.lua`) ; `ContainerButtonIcons.lua:75` |
 | Droits du menu de debug | `Capability.UseBrushToolManager` (soucoupe), `Capability.AddItem` (Cœur, `ClientCommands.lua:354`) |
 | Sauvegarde du monde sur un serveur | `ServerOptions` : `SaveWorldEveryMinutes`, 0 par défaut |

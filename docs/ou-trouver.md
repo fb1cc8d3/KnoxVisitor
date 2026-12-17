@@ -18,8 +18,10 @@ caisse « pièces à conviction K-7 ». Le chemin du joueur :
 
 1. trouver le papier **« Rapport de l'armée : Zone Juliette »** dans le butin de l'armée ou de la police (voir
    [Les papiers dans le butin](#les-papiers-dans-le-butin)) ;
-2. clic droit dessus > **Inspecter** : à la fin de la lecture, un « ! » vert et la note « Zone Juliette » se posent
-   sur la carte du monde (touche M), avec le message « Zone Juliette marquée sur la carte » ;
+2. clic droit dessus > **Inspecter** : à la fin de la lecture, un « ! » rouge et la note « Zone Juliette » se posent
+   sur la carte du monde (touche M), dans un cercle rouge de 40 cases autour du camp, avec le message « Zone Juliette
+   marquée sur la carte ». Le « ! », la note et le cercle gardent une taille lisible à tous les zooms, jusqu'à la carte
+   du comté entier ;
 3. aller au site (en voiture jusqu'à la route la plus proche, puis par une piste de terre) et passer les zombies ;
 4. arriver à 3 cases de la caisse K-7.
 

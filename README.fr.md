@@ -142,8 +142,8 @@ toute seule.
 Ni recette ni butin au hasard pour les trois objets : ils sont **au site du crash**, dans la caisse K-7.
 
 1. Trouvez le **Rapport de l'armée : Zone Juliette** (voir [Les papiers dans le butin](#les-papiers-dans-le-butin)).
-2. Clic droit dessus > **Inspecter** : à la fin de la lecture, un « ! » vert et la note « Zone Juliette » se posent sur
-   la carte du monde (touche M).
+2. Clic droit dessus > **Inspecter** : à la fin de la lecture, un « ! » rouge et la note « Zone Juliette » se posent sur
+   la carte du monde (touche M), dans un cercle rouge autour du camp. Ils gardent la même taille à tous les zooms.
 3. Allez au site : en voiture jusqu'à la route la plus proche, puis par une piste de terre gardée par un barrage de la
    police et de l'armée. Passez les zombies.
 4. Arrivez à 3 cases de la caisse K-7.

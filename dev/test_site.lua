@@ -1165,6 +1165,26 @@ function SymbolC.methods:isTexture() return self._kind == "texture" end
 function SymbolC.methods:isText() return self._kind == "text" end
 function SymbolC.methods:getWorldX() return self._x end
 function SymbolC.methods:getWorldY() return self._y end
+-- 0.6.1 (marque C) : WorldMapBaseSymbolV2 / WorldMapTextureSymbolV2 / WorldMapTextSymbolV2 du jeu 42.23 (noms lus dans
+-- les classes) ; taille qui suit le zoom par défaut, blanc par défaut.
+function SymbolC.methods:setApplyZoom(b) check(type(b) == "boolean", "setApplyZoom(booléen)"); self._applyZoom = b end
+function SymbolC.methods:isApplyZoom() return self._applyZoom ~= false end
+function SymbolC.methods:getRed() return (self._rgba or { 1, 1, 1, 1 })[1] end
+function SymbolC.methods:getGreen() return (self._rgba or { 1, 1, 1, 1 })[2] end
+function SymbolC.methods:getBlue() return (self._rgba or { 1, 1, 1, 1 })[3] end
+function SymbolC.methods:getScale() return self._scale or 1 end
+function SymbolC.methods:setPosition(x, y) self._x, self._y = x, y end
+function SymbolC.methods:isShared() return self._shared == true end
+function SymbolC.methods:canClientModify() return self._canModify ~= false end
+function SymbolC.methods:getSymbolID()
+    check(self._kind == "texture", "getSymbolID sur une note : le jeu n'a cette méthode que sur les symboles")
+    return self._id
+end
+function SymbolC.methods:getUntranslatedText()
+    check(self._kind == "text", "getUntranslatedText sur un symbole : le jeu n'a cette méthode que sur les notes")
+    if self._translated then return nil end
+    return self._text
+end
 function UIWorldMapC.methods:getAPIv3() self._api = self._api or UIWorldMapV3C.make({ _ui = self }); return self._api end
 function UIWorldMapV3C.methods:setMapItem(mi) self._mi = mi end
 function UIWorldMapV3C.methods:getSymbolsAPIv2()
@@ -1197,6 +1217,30 @@ function SymbolC.methods:getTranslatedText()
 end
 function SymbolsV2.methods:getSymbolCount() return #self._list end
 function SymbolsV2.methods:getSymbolByIndex(i) return self._list[i + 1] end
+function SymbolsV2.methods:sendModifySymbol(sym)
+    check(sym._shared == true, "sendModifySymbol d'une marque qui n'est pas partagée")
+    check(sym._canModify ~= false, "sendModifySymbol d'une marque qu'on ne peut pas modifier")
+    sym._sent = (sym._sent or 0) + 1
+end
+-- Carte du monde ouverte (ISWorldMap_instance.mapAPI) : symboles du même MapItem, et ses marqueurs (WorldMapMarkersV1 :
+-- addGridSquareMarker, removeMarker ; WorldMapGridSquareMarkerV1 : setMinScreenRadius, setBlink), jamais sauvegardés.
+local MapUI = { Markers = Class("WorldMapMarkersV1"), Marker = Class("WorldMapGridSquareMarkerV1"),
+    Api = Class("UIWorldMapV1"), Window = Class("ISWorldMap") } -- une seule locale : le fichier est à la limite de 200
+function MapUI.Markers.methods:addGridSquareMarker(x, y, r, red, green, blue, a)
+    check(type(x) == "number" and type(y) == "number" and type(r) == "number" and type(a) == "number",
+        "addGridSquareMarker(x, y, rayon, r, g, b, a)")
+    local m = MapUI.Marker.make({ _x = x, _y = y, _r = r, _rgba = { red, green, blue, a } })
+    table.insert(self._list, m)
+    return m
+end
+function MapUI.Markers.methods:removeMarker(m)
+    for i, o in ipairs(self._list) do if o == m then table.remove(self._list, i); return end end
+end
+function MapUI.Marker.methods:setMinScreenRadius(px) self._minPx = px end
+function MapUI.Marker.methods:setBlink(b) check(type(b) == "boolean", "setBlink(booléen)"); self._blink = b end
+function MapUI.Api.methods:getSymbolsAPIv2() return SymbolsV2.make({ _list = self._mi._symbols }) end
+function MapUI.Api.methods:getMarkersAPI() return self._markers end
+function MapUI.Window.methods:isVisible() return self._visible == true end
 
 ---------------------------------------------------------------------------------------------------
 -- Infobulles du jeu (ObjectTooltip, sa mise en page) : ISToolTipInv:render appelle deux fois
@@ -1761,6 +1805,17 @@ function Process:makeEnv()
         env.HaloTextHelper = { addGoodText = function(player, text) table.insert(player._halo, text) end,
                                addText = function(player, text) table.insert(player._halo, text) end }
         env.ISWorldMap = { IsAllowed = function() return MAP_ALLOWED end }
+        -- ISWorldMap.ShowWorldMap du jeu : la carte n'est créée qu'à la première ouverture, puis gardée
+        -- (ISWorldMap_instance) ; refusée sans l'option « carte du monde ».
+        env.ISWorldMap.ShowWorldMap = function(playerNum)
+            if not MAP_ALLOWED then return end
+            if not env.ISWorldMap_instance then
+                env.ISWorldMap_instance = MapUI.Window.make({ mapAPI = MapUI.Api.make({ _mi = p.mapItem,
+                    _markers = MapUI.Markers.make({ _list = {} }) }) })
+            end
+            env.ISWorldMap_instance._visible = true
+            p.mapOpened = (p.mapOpened or 0) + 1
+        end
         env.ISMap = { SCALE = 0.666 }
         env.MapItem = { getSingleton = function() return p.mapItem end }
         env.UIWorldMap = { new = function(t)
@@ -3786,6 +3841,120 @@ scenario("solo : la marque sur la carte (centre du site)", function()
     check(#p2._said == 1 and p2._said[1]:find("IGUI_KV_SiteDesc_" .. siteOf(nomap).spot, 1, true), "sans carte : le personnage décrit l'endroit")
     ok("carte (solo) : symbole et note « Zone Juliette » au centre du site, sans doublon ; sans carte : description")
 end)
+
+do -- 0.6.1 : marque C (aides locales au bloc : le fichier est à la limite des 200 variables locales)
+-- 0.6.1 : marque C, choisie par le joueur le 17/12/2026 (remarque d'un joueur : l'ancienne marque verte, dont la taille
+-- suivait le zoom, disparaissait dès qu'on dézoomait).
+local function mapRed(sym) return math.abs(sym:getRed() - 0.72) < 0.01 and math.abs(sym:getGreen() - 0.10) < 0.01 end
+local OLD_GREEN = { 0.15, 0.55, 0.2 }
+-- Une marque telle que la posaient les versions d'avant la 0.6.1 (symbole au point, note 14 cases dessous, tailles qui
+-- suivent le zoom).
+local function oldMark(proc, x, y, rgb)
+    local api = proc.env.KnoxVisitor.Site.symbolsApi()
+    local a = api:addTexture("Exclamation", x, y)
+    a:setRGBA(rgb[1], rgb[2], rgb[3], 1.0); a:setAnchor(0.5, 0.5); a:setScale(0.666)
+    local b = api:addUntranslatedText("IGUI_KV_MapNote", "text-note", x, y + 14)
+    b:setRGBA(rgb[1], rgb[2], rgb[3], 1.0); b:setAnchor(0.5, 0.0); b:setScale(0.666)
+    return a, b
+end
+
+scenario("carte : marque rouge à taille fixe, cercle à chaque ouverture, marques vertes d'avant refaites", function()
+    resetWorld()
+    local solo = newProcess("solo", "solo"); forceSpot(solo, "D"); solo:boot()
+    local pl = newPlayer(solo, "solo", 100, 100, 0, 0)
+    solo.players = { pl }
+    solo.env.KnoxVisitor.Site.revealOnMap(pl)
+    local tex, txt
+    for _, sym in ipairs(solo.mapItem._symbols) do if sym._kind == "texture" then tex = sym else txt = sym end end
+    check(tex._id == "Exclamation" and mapRed(tex) and tex._applyZoom == false and tex._anchor[2] == 1.0
+        and tex._scale == 2.0, "symbole rouge, taille fixe à l'écran, posé au-dessus du point")
+    check(mapRed(txt) and txt._applyZoom == false and txt._anchor[2] == 0.0 and txt._x == tex._x and txt._y == tex._y,
+        "note rouge, taille fixe, sous le symbole, au même point")
+    -- le cercle : à l'ouverture de la carte, autour du site, sans clignoter, jamais en double
+    solo.env.ISWorldMap.ShowWorldMap(0)
+    local mk = solo.env.ISWorldMap_instance.mapAPI._markers._list
+    check(#mk == 1 and mk[1]._x == 6821 and mk[1]._y == 7360 and mk[1]._r == 40 and mk[1]._blink == false
+        and mk[1]._minPx == 36 and mk[1]._rgba[1] > 0.7, "un cercle rouge de 40 cases autour du site, 36 px au moins, fixe")
+    solo.env.ISWorldMap.ShowWorldMap(0); solo.env.ISWorldMap.ShowWorldMap(0)
+    check(#mk == 1, "trois ouvertures : un seul cercle (" .. #mk .. ")")
+    solo.env.KnoxVisitor.Site.revealOnMap(pl)
+    check(#mk == 1 and #solo.mapItem._symbols == 2, "rapport relu carte ouverte : ni cercle ni marque en double")
+    for i = #solo.mapItem._symbols, 1, -1 do
+        if solo.mapItem._symbols[i]._kind == "text" then table.remove(solo.mapItem._symbols, i) end
+    end
+    solo.env.ISWorldMap.ShowWorldMap(0)
+    check(#mk == 0, "note effacée par le joueur : plus de cercle")
+
+    -- une partie d'avant la 0.6.1 : la marque verte est refaite au début de la partie
+    resetWorld()
+    local old = newProcess("solo", "partie d'avant"); forceSpot(old, "D"); old:boot()
+    local a, b = oldMark(old, 6821, 7360, OLD_GREEN)
+    local api = old.env.KnoxVisitor.Site.symbolsApi()
+    local mine = api:addTexture("Target", 6822, 7360); mine:setRGBA(OLD_GREEN[1], OLD_GREEN[2], OLD_GREEN[3], 1.0)
+    local far = api:addTexture("Exclamation", 6900, 7360); far:setRGBA(OLD_GREEN[1], OLD_GREEN[2], OLD_GREEN[3], 1.0)
+    old:fire("OnGameStart")
+    check(not mapRed(a), "rien avant le premier instant de jeu")
+    old:advance(1)
+    check(mapRed(a) and a._applyZoom == false and a._anchor[2] == 1.0 and a._scale == 2.0,
+        "ancien symbole refait en rouge, taille fixe, au premier instant de la partie")
+    check(mapRed(b) and b._applyZoom == false and b._x == 6821 and b._y == 7360,
+        "ancienne note refaite et remontée au point du site")
+    check(not mapRed(mine) and mine:isApplyZoom() and not mapRed(far) and far:isApplyZoom(),
+        "symboles du joueur (autre symbole au site, Exclamation loin du site) laissés tels quels")
+    local pl2 = newPlayer(old, "solo", 100, 100, 0, 0); old.players = { pl2 }
+    old.env.KnoxVisitor.Site.revealOnMap(pl2)
+    check(#old.mapItem._symbols == 4, "rapport relu : pas de doublon (" .. #old.mapItem._symbols .. ")")
+    old.env.ISWorldMap.ShowWorldMap(0)
+    local mk2 = old.env.ISWorldMap_instance.mapAPI._markers._list
+    check(#mk2 == 1 and mk2[1]._x == 6821 and mk2[1]._y == 7360, "cercle autour du site")
+
+    -- marque d'avant recolorée par le joueur : laissée telle quelle, cercle quand même autour du site
+    resetWorld()
+    local blue = newProcess("solo", "marque recolorée"); forceSpot(blue, "D"); blue:boot()
+    local a3, b3 = oldMark(blue, 6821, 7360, { 0.1, 0.2, 0.9 })
+    blue.env.ISWorldMap.ShowWorldMap(0)
+    check(not mapRed(a3) and a3:isApplyZoom() and not mapRed(b3) and b3._y == 7374, "marque recolorée : laissée")
+    local mk3 = blue.env.ISWorldMap_instance.mapAPI._markers._list
+    check(#mk3 == 1 and mk3[1]._x == 6821 and mk3[1]._y == 7360, "cercle au site (note d'avant, 14 cases dessous)")
+
+    -- carte ouverte d'abord, marque d'avant refaite à l'ouverture (sans attendre le début de partie)
+    resetWorld()
+    local late = newProcess("solo", "carte d'abord"); forceSpot(late, "D"); late:boot()
+    local a4 = oldMark(late, 6821, 7360, OLD_GREEN)
+    late.env.ISWorldMap.ShowWorldMap(0)
+    check(mapRed(a4) and a4._applyZoom == false, "marque d'avant refaite à l'ouverture de la carte")
+
+    -- sans carte du monde (option du serveur) : la carte ne s'ouvre pas, aucun cercle, aucune erreur
+    resetWorld()
+    MAP_ALLOWED = false
+    local nomap = newProcess("solo", "sans carte"); forceSpot(nomap, "D"); nomap:boot()
+    nomap.env.ISWorldMap.ShowWorldMap(0)
+    check(nomap.env.ISWorldMap_instance == nil, "sans carte : rien")
+    MAP_ALLOWED = true
+    ok("carte : marque rouge à taille fixe (symbole au-dessus, note dessous), cercle de 40 cases reposé à chaque "
+        .. "ouverture sans doublon ni clignotement, marques vertes d'avant refaites (début de partie, ouverture), "
+        .. "celles du joueur laissées")
+end)
+
+scenario("carte en multijoueur : marque partagée refaite seulement si ce joueur peut la modifier, puis envoyée", function()
+    resetWorld()
+    local srv = newProcess("server", "serveur"); SERVER = srv; srv:boot()
+    local c = newProcess("client", "joueur A"); c.user = "alice"; CLIENTS = { c }; c:boot()
+    local a1, b1 = oldMark(c, 6821, 7360, OLD_GREEN)   -- partagée par ce joueur
+    a1._shared, b1._shared = true, true
+    local a2, b2 = oldMark(c, 9904, 10672, OLD_GREEN)  -- partagée par un autre joueur
+    a2._shared, b2._shared, a2._canModify, b2._canModify = true, true, false, false
+    local a3, b3 = oldMark(c, 4864, 5920, OLD_GREEN)   -- à lui seul
+    check(c.env.KnoxVisitor.Site.upgradeMarks() == 4, "4 symboles refaits (2 marques)")
+    check(mapRed(a1) and mapRed(b1) and a1._sent == 1 and b1._sent == 1, "marque partagée par lui : refaite et envoyée")
+    check(not mapRed(a2) and not mapRed(b2) and a2._sent == nil, "marque partagée par un autre : laissée")
+    check(mapRed(a3) and mapRed(b3) and a3._sent == nil and b3._sent == nil, "marque à lui seul : refaite, rien d'envoyé")
+    c.env.ISWorldMap.ShowWorldMap(0)
+    local mk = c.env.ISWorldMap_instance.mapAPI._markers._list
+    check(#mk == 3, "un cercle par note « Zone Juliette » (" .. #mk .. ")")
+    ok("carte en multijoueur : marques partagées refaites et envoyées seulement si ce joueur peut les modifier")
+end)
+end
 
 scenario("multijoueur : le serveur seul construit, les joueurs voient tout, chaque compte a son rayon", function()
     resetWorld()
@@ -8585,6 +8754,26 @@ local MUTATIONS = {
     { "le serveur envoie l'endroit à tout le monde", "server/KnoxVisitor/KV_SiteServer.lua", "sendServerCommand(player, Site.MODULE, \"siteReveal\", info)", "sendServerCommand(Site.MODULE, \"siteReveal\", info)" },
     { "sans carte du monde, rien n'est dit", "client/KnoxVisitor/KV_SiteClient.lua", "if mapAllowed and api then", "if true then" },
     { "note de carte affichée telle quelle (clé)", "client/KnoxVisitor/KV_SiteClient.lua", "api:addUntranslatedText(Site.MAP_NOTE", "api:addTranslatedText(Site.MAP_NOTE" },
+    { "0.6.1 marque : symbole qui suit encore le zoom", "client/KnoxVisitor/KV_SiteClient.lua", "    s:setScale(Site.MAP_SYMBOL_SCALE)\n    s:setApplyZoom(false)\n", "    s:setScale(Site.MAP_SYMBOL_SCALE)\n" },
+    { "0.6.1 marque : note qui suit encore le zoom", "client/KnoxVisitor/KV_SiteClient.lua", "    s:setScale(Site.MAP_NOTE_SCALE)\n    s:setApplyZoom(false)\n", "    s:setScale(Site.MAP_NOTE_SCALE)\n" },
+    { "0.6.1 marque : encore verte", "client/KnoxVisitor/KV_SiteClient.lua", "Site.MAP_RED = { 0.72, 0.10, 0.10 }", "Site.MAP_RED = { 0.15, 0.55, 0.2 }" },
+    { "0.6.1 marque : symbole sur la note (ancre au centre)", "client/KnoxVisitor/KV_SiteClient.lua", "    s:setAnchor(0.5, 1.0)\n", "    s:setAnchor(0.5, 0.5)\n" },
+    { "0.6.1 marque : note 14 cases sous le site", "client/KnoxVisitor/KV_SiteClient.lua", "styleNote(api:addUntranslatedText(Site.MAP_NOTE, \"text-note\", x, y))", "styleNote(api:addUntranslatedText(Site.MAP_NOTE, \"text-note\", x, y + 14))" },
+    { "0.6.1 cercle : pas posé à l'ouverture de la carte", "client/KnoxVisitor/KV_SiteClient.lua", "        ringOnOpen()\n", "" },
+    { "0.6.1 cercle : clignote", "client/KnoxVisitor/KV_SiteClient.lua", "mk:setBlink(false)", "mk:setBlink(true)" },
+    { "0.6.1 cercle : en double à chaque ouverture", "client/KnoxVisitor/KV_SiteClient.lua", "        for _, mk in ipairs(ring.list) do markers:removeMarker(mk) end\n", "" },
+    { "0.6.1 cercle : sans taille minimale", "client/KnoxVisitor/KV_SiteClient.lua", "        mk:setMinScreenRadius(Site.MAP_RING_MIN_PX)\n", "" },
+    { "0.6.1 cercle : décalé sous une note d'avant", "client/KnoxVisitor/KV_SiteClient.lua", "            if s:isApplyZoom() then dy = Site.MAP_OLD_NOTE_DY end\n", "" },
+    { "0.6.1 marques d'avant : pas refaites au début de la partie", "client/KnoxVisitor/KV_SiteClient.lua", "    local okUp, err = pcall(Site.upgradeMarks)\n", "    local okUp, err = true, nil\n" },
+    { "0.6.1 marques d'avant : pas refaites à l'ouverture de la carte", "client/KnoxVisitor/KV_SiteClient.lua", "    Site.upgradeMarks(api)\n    local c = Site.MAP_RED", "    local c = Site.MAP_RED" },
+    { "0.6.1 marques d'avant : note recolorée par le joueur refaite", "client/KnoxVisitor/KV_SiteClient.lua", "        if note:isApplyZoom() and isOldGreen(note) and canRedo(note) then", "        if note:isApplyZoom() and canRedo(note) then" },
+    { "0.6.1 marques d'avant : symbole recoloré par le joueur refait", "client/KnoxVisitor/KV_SiteClient.lua", " and s:isApplyZoom() and isOldGreen(s)\n", " and s:isApplyZoom()\n" },
+    { "0.6.1 marques d'avant : autre symbole du joueur au site refait", "client/KnoxVisitor/KV_SiteClient.lua", "s:getSymbolID() == Site.MAP_SYMBOL and ", "" },
+    { "0.6.1 marques d'avant : symbole loin du site refait", "client/KnoxVisitor/KV_SiteClient.lua", "\n                and math.abs(s:getWorldX() - m.x) < 3 and math.abs(s:getWorldY() - m.y) < 3 and canRedo(s) then", " and canRedo(s) then" },
+    { "0.6.1 marques d'avant : note pas remontée au site", "client/KnoxVisitor/KV_SiteClient.lua", "            note:setPosition(m.x, m.y)\n", "" },
+    { "0.6.1 multijoueur : marque partagée d'un autre refaite", "client/KnoxVisitor/KV_SiteClient.lua", "    return not (isClient() and s:isShared() and not s:canClientModify())", "    return true" },
+    { "0.6.1 multijoueur : marque partagée pas envoyée", "client/KnoxVisitor/KV_SiteClient.lua", "    if isClient() and s:isShared() then api:sendModifySymbol(s) end", "" },
+    { "0.6.1 multijoueur : marque à lui seul envoyée au serveur", "client/KnoxVisitor/KV_SiteClient.lua", "    if isClient() and s:isShared() then api:sendModifySymbol(s) end", "    if isClient() then api:sendModifySymbol(s) end" },
     { "objets du site sans marque", "server/KnoxVisitor/KV_SiteServer.lua", "    obj:getModData().KV_site = true      -- reconnu", "    -- reconnu" },
     { "2e arme après un arrêt brutal (portée)", "server/KnoxVisitor/KV_SiteServer.lua", "if inv and ownedBy(inv:getAllTypeRecurse(fullType), key) then return true end", "" },
     { "2e arme après un arrêt brutal (restée dans la caisse)", "server/KnoxVisitor/KV_SiteServer.lua", "if container and ownedBy(container:getAllTypeRecurse(fullType), key) then return true end", "" },
