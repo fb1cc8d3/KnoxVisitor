@@ -8,8 +8,13 @@
 --   - winchPull : le joueur aux commandes, moteur en marche, rien qui roule ; le serveur donne le véhicule à son jeu
 --     (authorizationServerOnSeat(joueur, true)), note la traction et répond winchGo ; refus : winchNo et la clé du texte ;
 --   - winchDone : fin de la traction (au bout de 5 cases, à 4 cases du treuil, contre un obstacle, ou arrêtée) : le
---     véhicule est rendu au serveur (authorizationServerOnSeat(joueur, false)) ; sans winchDone au bout de 20 s (joueur
---     parti, jeu fermé), le serveur la clôt lui-même ;
+--     véhicule est rendu au serveur (authorizationServerOnSeat(joueur, false)) ; sans winchDone au bout de 20 s (jeu
+--     figé), le serveur la clôt lui-même ; il la clôt tout de suite si le joueur s'est déconnecté, si le tracteur roule,
+--     ou si quelqu'un est monté dans le véhicule tiré ; s'il s'agit d'un conducteur, le véhicule n'est pas rendu au
+--     serveur (le jeu le donne à celui qui conduit) ; le treuil est arrêté avant de rendre le véhicule, et l'appel est
+--     protégé (pcall) : un joueur parti ne peut plus bloquer le treuil jusqu'au redémarrage ; véhicule occupé ou
+--     tracteur qui roule (WS.stopEarly) : le treuil s'arrête, le joueur qui tire reçoit winchNo et la raison (son jeu
+--     s'arrête même s'il ne voit pas encore ce qui a changé), et le véhicule reste à son jeu 1 s comme après winchDone ;
 --   - winchUnhook : au bout du véhicule ou aux commandes : le câble est décroché ;
 --   - toutes les 2 s : bruit du treuil qui tourne pour les zombies (addSound, comme les rampes) ; câble décroché si le
 --     véhicule a disparu, si le tracteur s'est éloigné au-delà du câble, ou s'il vient d'avant ce démarrage du serveur
@@ -122,16 +127,53 @@ function WS.pull(player, args, now)
         tractor:getId()))
 end
 
--- fin d'une traction : le véhicule rendu au serveur, le treuil arrêté
+-- Le joueur est-il encore connecté ? (serveur : getOnlinePlayers ; solo : toujours)
+function WS.online(player)
+    if not isServer() then return true end
+    local list = getOnlinePlayers()
+    if list == nil then return true end
+    for i = 0, list:size() - 1 do
+        if list:get(i) == player then return true end
+    end
+    return false
+end
+
+-- Fin d'une traction : le treuil arrêté d'abord (le ModData part chez les joueurs), puis le véhicule rendu au serveur,
+-- sauf si quelqu'un le conduit maintenant. L'appel est protégé : avec un joueur déconnecté, il pourrait planter.
 function WS.close(job, why)
     WS.jobs[job.target:getId()] = nil
-    if isServer() and not W.gone(job.target) then job.target:authorizationServerOnSeat(job.player, false) end
     if not W.gone(job.tractor) then
         job.tractor:getModData()[W.KEY.pulling] = nil
         WS.save(job.tractor)
     end
-    log(string.format("pull of %d ended (%s) at %.2f,%.2f", job.target:getId(), tostring(why), job.target:getX(),
-        job.target:getY()))
+    local target = job.target
+    if isServer() and not W.gone(target) and target:getDriver() == nil then
+        local ok, err = pcall(function() target:authorizationServerOnSeat(job.player, false) end)
+        if not ok then log("giving " .. tostring(target:getId()) .. " back failed: " .. tostring(err)) end
+    end
+    -- fin « n'avance plus » : le jeu du joueur a pu déplacer sa copie après avoir perdu le véhicule (les pas faits
+    -- pendant que la nouvelle voyageait) ; le serveur ne renvoie jamais un véhicule garé : il lui dit où il est
+    if isServer() and why == "stalled" and not W.gone(target) and WS.online(job.player) then
+        sendServerCommand(job.player, W.MODULE, W.REPLY.at, { target = target:getId(), x = target:getX(),
+            y = target:getY() })
+    end
+    log(string.format("pull of %d ended (%s) at %.2f,%.2f", target:getId(), tostring(why), target:getX(),
+        target:getY()))
+end
+
+-- Le serveur arrête lui-même une traction (véhicule occupé, tracteur qui roule) : le treuil s'arrête et le joueur
+-- l'apprend tout de suite ; son jeu s'arrête (WC.refused) même s'il ne voit pas encore ce qui a changé (banc du
+-- 17/12/2026 : une conductrice invisible pour les autres jeux, la traction continuait chez bob). Le véhicule reste à ce
+-- jeu W.RELEASE_MS, comme après winchDone, le temps que sa dernière position arrive (rendu tout de suite, il restait
+-- 0,1 case plus loin chez bob que chez le serveur et alice).
+function WS.stopEarly(job, why, key, now)
+    job.endAt = now + W.RELEASE_MS
+    job.result = why
+    if not W.gone(job.tractor) then
+        job.tractor:getModData()[W.KEY.pulling] = nil
+        WS.save(job.tractor)
+    end
+    WS.tell(job.player, key)
 end
 
 function WS.done(player, args)
@@ -161,6 +203,13 @@ function WS.check(now)
         elseif W.gone(job.tractor) or W.gone(job.target) or now - job.at > W.TIMEOUT_MS then
             job.result = "timeout"
             table.insert(ended, job)
+        elseif not WS.online(job.player) then
+            job.result = "player left"
+            table.insert(ended, job)
+        elseif W.occupied(job.target) then
+            WS.stopEarly(job, "occupied", W.MSG.occupied, now)
+        elseif W.speed(job.tractor) >= W.STILL_KMH then
+            WS.stopEarly(job, "tractor moving", W.MSG.moving, now)
         elseif now - job.noiseAt >= W.CHECK_MS then
             job.noiseAt = now
             WS.noise(job.tractor)

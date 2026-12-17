@@ -47,7 +47,9 @@ R.REPLY = "convoyRampsNo"                -- serveur -> joueur : refus, { key = c
 R.TRAILER = "Base.KV_ArmyLowboyTrailer"
 R.ITEM = "KnoxVisitor.ConvoyRamp"
 R.CARGO = "TrailerTrunk"                 -- le coffre (S.CONVOY.cargoPart de KV_SiteServer.lua)
-R.AREA = "TruckBed"                      -- sa zone, sur le flanc gauche (KV_Convoy.txt)
+R.AREA = "TruckBed"                      -- sa zone, sur le flanc gauche, côté conducteur (KV_Convoy.txt : x 1,95 comme
+                                         -- SeatFrontLeft du tracteur, x 1,65 ; même repère)
+R.AREA_AT = { 1.95, -0.80 }              -- centre de la zone TruckBed (x, z), vérifié par dev/test_rampes.lua
 R.FOOT_AREA = "KV_RampFoot"              -- le pied des rampes, où on les manœuvre
 R.TRANSFER_REACH = 5.0                   -- jeu, multijoueur : transfert refusé au-delà (centre du véhicule, en cases)
 R.SIDES = { "L", "R" }
@@ -75,6 +77,8 @@ R.MSG = {
     busy = "IGUI_KV_RampsMoving",        -- refus : les rampes bougent encore
     rolling = "IGUI_KV_RampsRolling",    -- refus : le convoi roule
     far = "IGUI_KV_RampsTooFar",         -- refus : trop loin du pied des rampes
+    closed = "IGUI_KV_RampsClosed",      -- dans la zone du coffre, rampes relevées : une fois par entrée
+    cargoSide = "IGUI_KV_RampsCargoSide", -- à la fin d'un abaissement : où se fouille le chargement
 }
 
 function R.isOurs(vehicle)
@@ -111,6 +115,15 @@ function R.world(vehicle, p)
     wp = wp or Vector3f.new()
     vehicle:getWorldPos(p[1], p[2], p[3], wp)
     return wp:x(), wp:y(), vehicle:getZ()
+end
+
+-- Le joueur est-il près de la zone du coffre ? Dedans, ou à reach cases au plus de son centre.
+function R.nearCargo(vehicle, chr, reach)
+    if vehicle == nil or chr == nil then return false end
+    if vehicle:isInArea(R.AREA, chr) then return true end
+    local x, y = R.world(vehicle, { R.AREA_AT[1], 0, R.AREA_AT[2] })
+    local dx, dy = chr:getX() - x, chr:getY() - y
+    return dx * dx + dy * dy <= reach * reach
 end
 
 -- Le joueur est-il au pied des rampes ? Dans leur zone, ou à reach cases au plus de son centre.

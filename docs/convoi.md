@@ -742,8 +742,15 @@ d'un autre joueur, `getCurrentSpeedKmHour()` d'un véhicule conduit par quelqu'u
 
 **Ce que fait chaque jeu** (`client/KnoxVisitor/KV_ConvoyRampsClient.lua`) :
 
-- menu radial à 5 cases au plus du pied des rampes, jamais depuis un siège ;
-- marche jusqu'à la zone `KV_RampFoot` (le pied des rampes), puis l'action (1,5 s par rampe qui bouge) ;
+- menu radial à 5 cases au plus du pied des rampes ou du centre de la zone du coffre (`R.nearCargo`), jamais depuis
+  un siège ; une demande faite convoi en marche est refusée tout de suite, avec son texte ;
+- marche jusqu'à la zone `KV_RampFoot` (le pied des rampes), puis l'action (1,5 s par rampe qui bouge) ; chemin
+  impossible : le texte du jeu (« Impossible de se frayer un chemin vers la remorque. ») ; action arrêtée en route
+  (convoi qui démarre pendant que le personnage se tourne, joueur trop loin) : sa raison, une fois ;
+- à la fin d'un abaissement : « Le chargement se fouille sur le flanc de la remorque, côté conducteur. » ; dans la
+  zone du coffre, rampes relevées : « Le chargement est fermé : abaissez une rampe, à l'arrière. », une fois par
+  entrée dans la zone (`RC.cargoCheck`). Le côté conducteur est bien celui du coffre : au banc, convoi tourné vers
+  le nord, zone `TruckBed` et portière du conducteur à l'ouest ; tourné vers l'est, au nord ;
 - animation et sons à partir de l'état reçu : chaque jeu joue le mouvement une fois, un jeu qui arrive ensuite
   voit la pose finale, sans son ;
 - sons : `TableLegChainDetach` et `MetalGateOpen` à la charnière, puis `MetalBarDrop` au bout de la rampe ; pour
@@ -910,7 +917,58 @@ Le câble est dessiné du treuil au crochet pour chaque joueur à 60 cases au pl
 `VehicleTowDetach`, et `GarageDoorOpen` pour le moteur du treuil (le jeu n'a pas de son de treuil). Treuil en marche :
 un bruit pour les zombies (20 cases) toutes les 2 s. Refus écrits au-dessus du personnage : câble trop court, treuil
 qui tient déjà un autre véhicule ou qui tourne, tracteur attelé à sa remorque, quelqu'un dans le véhicule, véhicule
-attelé, véhicules qui roulent, moteur arrêté, trop loin des commandes ou du bout. Le tracteur et la remorque ne se tirent pas.
+attelé, véhicules qui roulent, moteur arrêté, trop loin des commandes ou du bout, véhicule que le serveur interdit de
+remorquer, chemin impossible jusqu'au bout du véhicule ou jusqu'aux commandes. Le tracteur et la remorque ne se tirent
+pas. Le même texte n'est pas redit au même joueur dans la seconde et demie : l'arrêt vu par son jeu et la clôture du
+serveur arrivent souvent ensemble.
+
+**Une traction protégée** (corrections F1 à F4 d'avant l'essai du joueur, choix du 17/12/2026). La traction s'arrête,
+avec sa raison, si quelqu'un monte dans le véhicule tiré, si le tracteur roule, si le joueur s'éloigne de plus de
+6 cases des commandes, si le tracteur est attelé, ou si le véhicule n'avance plus (0,2 case en 3 s : coincé, la
+physique le remet en place). Le jeu du joueur le voit à chaque image (`W.whyStopPull`, lu par `isValid`) ; le serveur
+le voit aussi (`WS.check`, toutes les 0,5 s) et ne compte pas sur ce jeu : au banc, une joueuse invisible (un joueur
+invisible n'est pas envoyé aux autres jeux, sa place paraît vide) s'est assise dans la voiture tirée, et le jeu de bob
+l'a tirée de 5 cases avec elle dedans. Le serveur arrête donc le treuil (`WS.stopEarly`), envoie `winchNo` et la
+raison au joueur qui tire (son jeu s'arrête même s'il ne voit rien), et laisse le véhicule à ce jeu 1 s, comme après
+`winchDone`, le temps que sa dernière position arrive (repris tout de suite, il restait 0,1 case plus loin chez bob).
+Un joueur déconnecté : la traction est close tout de suite (`WS.online`) ; au banc, le serveur a vu bob parti environ
+10 s après la fermeture de son jeu. `WS.close` arrête le treuil avant de rendre le véhicule, ne le rend pas s'il a un
+conducteur (le jeu le donne à celui qui conduit), et protège l'appel (`pcall`) : un joueur parti ne bloque plus le
+treuil jusqu'au redémarrage.
+
+**Le jeu tient-il le véhicule ?** Mesuré au banc le 17/12/2026 : dans le jeu d'un joueur, `setWorldTransform` déplace
+la copie locale du véhicule même quand ce jeu ne le tient pas (ou plus) ; le serveur et les autres ne voient rien, et
+un véhicule garé n'est jamais renvoyé par le serveur. Quand le serveur a repris le véhicule en pleine traction, la
+copie de bob a avancé seule de 4 cases, pour de bon. L'énumération d'autorité n'est pas lisible en Lua ;
+`BaseVehicle:getAuthorizationDescription()` rend un texte, par exemple « vid:Base.CarNormal(233) pid:(0) auth=Local
+static=false active=true » dans le jeu à qui le serveur l'a confié, « pid:(-1) auth=Server static=true … » sinon.
+`WC.holds` y cherche « auth=Local » : la traction ne bouge le véhicule que tenu, attend au plus 1 s
+(`W.HOLD_WAIT_MS`) qu'il le soit, et finit en « n'avance plus » (« stalled ») quand il ne l'est plus. Le serveur
+envoie alors `winchAt` (sa position du véhicule) et la copie du jeu y revient (`WC.onAt`). Au banc, après la
+correction : « Le véhicule n'avance plus : le treuil s'arrête. », tous à 7683,30.
+
+**Un câble d'une autre session** vise l'ancien id d'un véhicule, qui peut être maintenant un autre véhicule, ailleurs.
+Le serveur le décroche, mais avant cela chaque jeu le dessinait à travers la carte. `W.cableOk` : le crochet doit être
+à la longueur du câble (plus 1 case) du treuil au plus, sinon le câble n'est ni dessiné ni entendu (au banc, un câble
+de 25,7 cases pas dessiné, le vrai l'est). Le son « accroché » n'est joué que pour un tracteur déjà vu au tour d'avant
+(`WC.known`) : un tracteur qui arrive avec son câble (zone chargée, joueur qui se connecte) n'en fait pas.
+
+**Les options de remorquage du serveur.** Le treuil les suit, comme le menu du jeu (`ISVehicleMenu.lua`,
+`TowMenu.isBurnt` et `isTrailer`) : `DisableBurntTowing` pour un script dont le nom contient « Burnt »,
+`DisableTrailerTowing` pour « Trailer », `DisableVehicleTowing` sinon (`W.towingOption`, `W.forbidden`, multijoueur
+seulement, sur le serveur et dans le jeu du joueur) ; refus « Ce serveur interdit de remorquer ce véhicule. ». Une
+option changée par `changeoption` (RCON ou `/changeoption`) ne vaut d'abord que sur le serveur : les jeux gardent
+l'ancienne valeur jusqu'à `reloadoptions` ou une reconnexion. Le refus du serveur couvre cet écart (vu au banc : épave
+brûlée refusée par le serveur quand le jeu ne savait pas encore, puis par le jeu). Valeurs par défaut d'un
+`servertest.ini` neuf : les trois à `false`.
+
+Choix du joueur du 17/12/2026 (Q4) : **la paire du convoi se rattelle toujours**. Le menu du jeu n'offre d'atteler un
+véhicule et une remorque que si `DisableVehicleTowing` et `DisableTrailerTowing` sont fausses (le tracteur est un
+« véhicule », la M1000 une « remorque ») : une M1000 dételée sur un tel serveur serait perdue. `KV_ConvoyHitch.lua`
+enveloppe une fois `ISVehicleMenu.doTowingMenu` et, quand l'une des deux est vraie, ajoute pour notre paire seulement
+la tranche du jeu (même texte `ContextMenu_Vehicle_AttachTrailer`, même action `ISVehicleMenu.onAttachTrailer`). Le
+serveur du jeu ne lit aucune option à l'attelage (`server/Vehicles/VehicleCommands.lua`). Au banc : la tranche depuis
+le tracteur comme depuis la remorque, l'attelage accepté par le serveur ; témoin sans notre tranche : menu vide.
 
 Comment le véhicule bouge, mesuré au banc le 17/12/2026 (dédié, jeu 42.23) :
 
@@ -921,8 +979,9 @@ Comment le véhicule bouge, mesuré au banc le 17/12/2026 (dédié, jeu 42.23) :
   chez les autres). Dans ce jeu, `getWorldTransform`, origine déplacée (repère physique : x = case x + 64 000,
   y = hauteur, z = case y + 64 000), `setWorldTransform` : le véhicule bouge, et le serveur suit (position et case).
   `updatePhysicsNetwork` à chaque pas : les autres le voient glisser avec environ 0,3 s de retard ; sans lui, il saute
-  plusieurs secondes après. `setWorldTransform` ne fait rien dans un jeu qui ne tient pas le véhicule ; `setAngles` non
-  plus : le véhicule glisse sans tourner ;
+  plusieurs secondes après. Dans un jeu qui ne tient pas le véhicule, `setWorldTransform` ne déplace que la copie de
+  ce jeu : ni le serveur ni les autres ne le voient (mesuré plus tard le même jour, voir « Le jeu tient-il le
+  véhicule ? ») ; `setAngles` ne fait pas tourner le véhicule : il glisse sans tourner ;
 - `authorizationServerOnSeat(joueur, false)` le rend au serveur, à sa nouvelle place. Rendu tout de suite à la fin de
   la traction, le jeu qui tirait gardait 0,09 case d'avance sur le serveur et sur l'autre joueur, pour de bon (un
   véhicule garé n'est jamais renvoyé par le serveur) : les derniers pas n'étaient pas partis. Le serveur attend donc
@@ -945,9 +1004,11 @@ dans `shared/KnoxVisitor/KV_ConvoyWinch.lua`, le menu, l'action et le dessin dan
 parcourt avec un itérateur (le lint de pz-modkit l'a relevé avant le premier essai).
 
 Banc hors jeu : `dev/test_treuil.lua` fait jouer un serveur et deux joueurs (ou un solo) avec le réseau du jeu
-(60 ms, positions envoyées au plus toutes les 100 ms, un véhicule garé jamais renvoyé) : 14 cas, 9 mutations attrapées
-sur 9, dont les trois fautes vues au banc (raison de l'arrêt perdue, véhicule repris trop tôt, position finale pas
-renvoyée).
+(60 ms, positions envoyées au plus toutes les 100 ms, un véhicule garé jamais renvoyé, autorité du véhicule : copie
+locale déplacée même sans elle, `getAuthorizationDescription`) : 33 cas, 40 mutations attrapées sur 40, dont les
+fautes vues au banc (raison de l'arrêt perdue, véhicule repris trop tôt, position finale pas renvoyée, conductrice
+invisible, copie déplacée sans autorité) et un serveur en retard. `dev/test_hitch.lua` : 11 cas, 25 mutations sur 25,
+dont la tranche « Atteler » de la paire.
 
 **Le capot.** Choix du joueur du 17/12/2026 (version C « Papillon », parmi trois) : le capot est la pièce
 `EngineDoor` du gabarit du jeu, dessinée par un modèle animé comme les portes. Deux volets (le demi-dessus, son
@@ -1006,7 +1067,7 @@ Pièges vus au banc le 17/12/2026, qui ne sont pas des défauts du mod :
 **Pose d'un convoi** : `S.clearRampFoot` enlève les épaves du jeu sur les 5 × 5 cases du pied des rampes, à 10 cases
 derrière l'origine de la remorque. Au banc, une épave brûlée posée par le jeu bloquait le pied.
 
-Bancs hors jeu : `dev/test_rampes.lua`, 13 cas, 96 mutations attrapées sur 96 (capacité, butin, refus, ordre des
+Bancs hors jeu : `dev/test_rampes.lua`, 17 cas, 106 mutations attrapées sur 106 (capacité, butin, refus, ordre des
 contrôles, portée du coffre…). `dev/test_secours.lua`, 13 cas. `dev/test_radio.lua`, 12 cas, 15 mutations sur 15.
 `dev/test_site.lua`, 56 cas, y compris une épave au pied des rampes et les jerrycans. `dev/test_banquette.lua`,
 20 cas, 27 mutations sur 27. `dev/test_meca.lua`, 8 cas, 15 mutations sur 15.
@@ -1037,8 +1098,9 @@ Essai au banc pz-modkit (16/12/2026) :
   par tous, ramassé avec son essence (dédié, hébergé, solo).
 - ⏳ sons écoutés par le joueur, survol de la fenêtre de mécanique à la souris, images par seconde, générateur vu de
   près, passagers de la banquette vus du dehors.
-- Pas expliqué : une demande d'alice pendant un roulage est restée sans réponse ni texte, une fois. Chaque chemin
-  vérifié à part répond bien.
+- Une demande d'alice pendant un roulage est restée sans réponse ni texte, une fois (16/12). Probable : l'action
+  arrêtée par `isValid` pendant que le personnage se tournait, sans texte. Corrigé le 17/12 (aucun refus muet) : la
+  raison est gardée et dite à l'arrêt, et la demande faite convoi en marche est refusée tout de suite.
 
 <!-- ajout refonte README 2026-12-04 -->
 ## Le convoi en jeu

@@ -441,6 +441,83 @@ case("marche : enveloppée une seule fois (fichier rechargé, OnGameStart) ; ins
 end)
 
 -- ---------------------------------------------------------------- lancement
+-- ---------------------------------------------------------------- serveur qui interdit le remorquage (Q4, 17/12/2026)
+
+-- le menu de remorquage du jeu, les options du serveur, le jeu d'un joueur (G.client) ou le solo
+local function towWorld(G)
+    G.opts, G.client, G.gameMenu = {}, true, 0
+    G.printed = ""
+    G.env.print = function(t) G.printed = G.printed .. tostring(t) .. "\n" end
+    G.env.isClient = function() return G.client end
+    G.env.getServerOptions = function()
+        return strict("ServerOptions", { getBoolean = function(_, k) return G.opts[k] == true end })
+    end
+    G.env.getText = function(k, a, b) return k .. "|" .. tostring(a) .. "|" .. tostring(b) end
+    G.env.getTexture = function(path) return path end
+    G.env.ISVehicleMenu = {
+        doTowingMenu = function() G.gameMenu = G.gameMenu + 1 end,
+        getVehicleDisplayName = function(v) return v:getScriptName() end,
+        onAttachTrailer = function() end,
+    }
+end
+
+-- donne à un véhicule du banc ce que le menu lit : attelage, case
+local function towable(G, v, x, y)
+    v.getVehicleTowing = function(self) return rawget(self, "_towing") end
+    v.getVehicleTowedBy = function(self) return rawget(self, "_towedBy") end
+    v.getSquare = function() return G.square(x, y) end
+    return v
+end
+
+local function towMenu(G, v)
+    local menu = { slices = {} }
+    function menu:addSlice(text, tex, fn, a1, a2, a3, a4)
+        table.insert(self.slices, { text = text, tex = tex, fn = fn, args = { a1, a2, a3, a4 } })
+    end
+    G.env.ISVehicleMenu.doTowingMenu("joueur", v, menu)
+    return menu.slices
+end
+
+case("serveur qui interdit le remorquage : notre paire se rattelle par la tranche du jeu ; rien d'autre ni ailleurs", function(src)
+    local G = newGame()
+    towWorld(G)
+    local tr, tl = convoy(G)
+    towable(G, tr, 100, 100)
+    towable(G, tl, 100, 91)
+    load(G, src)
+    local want = "ContextMenu_Vehicle_AttachTrailer|Base.KV_ArmyLowboyTrailer|Base.KV_ArmyTractor"
+    -- options à faux : le jeu offre lui-même l'attelage, rien de plus
+    expect(#towMenu(G, tr) == 0 and G.gameMenu == 1, "sans option : rien de plus, le menu du jeu appelé")
+    for _, opt in ipairs({ "DisableVehicleTowing", "DisableTrailerTowing" }) do
+        G.opts = { [opt] = true }
+        for _, v in ipairs({ tr, tl }) do
+            local sl = towMenu(G, v)
+            expect(#sl == 1 and sl[1].text == want and sl[1].tex == "media/ui/ZoomIn.png", opt .. " : la tranche du jeu (" ..
+                tostring(sl[1] and sl[1].text) .. ")")
+            expect(sl[1].fn == G.env.ISVehicleMenu.onAttachTrailer and sl[1].args[1] == "joueur" and sl[1].args[2] == tr
+                and sl[1].args[3] == "trailer" and sl[1].args[4] == "trailer", opt .. " : l'action du jeu, le tracteur tire")
+        end
+    end
+    G.opts = { DisableBurntTowing = true }
+    expect(#towMenu(G, tr) == 0, "épaves interdites seulement : le jeu offre l'attelage lui-même")
+    G.opts = { DisableVehicleTowing = true }
+    G.client = false
+    expect(#towMenu(G, tr) == 0, "solo : le jeu ne lit pas les options, rien de plus")
+    G.client = true
+    tr._towing, tl._towedBy = tl, tr
+    expect(#towMenu(G, tr) == 0 and #towMenu(G, tl) == 0, "déjà attelés : rien (le jeu offre « Dételer »)")
+    tr._towing, tl._towedBy = nil, nil
+    -- un véhicule du jeu, et notre remorque devant une remorque du jeu : rien
+    local pk = towable(G, G.vehicle("Base.PickUpTruck", 100, 80, 100, 82), 100, 80)
+    expect(#towMenu(G, pk) == 0, "véhicule du jeu : rien")
+    -- enveloppé une seule fois
+    G.env.KnoxVisitor.ConvoyHitch.install()
+    for _, fn in ipairs(G.starts) do fn() end
+    local n = G.gameMenu
+    expect(#towMenu(G, tr) == 1 and G.gameMenu == n + 1, "une tranche, le menu du jeu une fois")
+    expect(G.printed == "", "erreur dans le menu : " .. G.printed)
+end)
+
 local function runAll(src, quiet)
     local fails = 0
     for _, c in ipairs(CASES) do
@@ -482,6 +559,17 @@ local MUTATIONS = {
       "local ok, locations = true, H.sidePositions(vehicle, attachment)" },
     { "deux places du même côté", "for _, side in ipairs({ 1, -1 }) do", "for _, side in ipairs({ 1, 1 }) do" },
     { "marche pas installée", "    local b = H.installWalk()\n", "    local b = false\n" },
+    { "paire jamais rattelée sur un serveur qui l'interdit",
+      "return options:getBoolean(\"DisableVehicleTowing\") == true or options:getBoolean(\"DisableTrailerTowing\") == true",
+      "return false" },
+    { "tranche en double avec celle du jeu",
+      "return options:getBoolean(\"DisableVehicleTowing\") == true or options:getBoolean(\"DisableTrailerTowing\") == true",
+      "return true" },
+    { "tranche aussi en solo", "    if not isClient() then return false end\n    local options = getServerOptions()\n    if options == nil",
+      "    local options = getServerOptions()\n    if options == nil" },
+    { "tranche même déjà attelés", "    if vehicle:getVehicleTowing() ~= nil or vehicle:getVehicleTowedBy() ~= nil then return false end\n", "" },
+    { "menu enveloppé à chaque chargement", "or M.KV_convoyPair then return false end", "then return false end" },
+    { "le tracteur ne tire pas", "    if not H.isTractor(tractor) then tractor, trailer = other, vehicle end\n", "" },
 }
 
 if WANT_MUT then

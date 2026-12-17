@@ -6314,6 +6314,13 @@ scenario("fichiers : options, traductions FR/EN, chaînes ASCII, syntaxe Kahlua,
         else
             T[lang].Tooltip_item_SCBA_NoBackpack = true   -- sans le jeu installé : clé vanilla connue
         end
+        -- 0.6.1 : la tranche « Atteler » du jeu, reprise pour la paire du convoi (KV_ConvoyHitch.lua)
+        local gameMenu = readFile(GAME .. "/lua/shared/Translate/" .. lang .. "/ContextMenu.json")
+        if gameMenu then
+            for k in gameMenu:gmatch('"(ContextMenu_[%w_]+)"%s*:') do T[lang][k] = T[lang][k] or true end
+        else
+            T[lang].ContextMenu_Vehicle_AttachTrailer = true   -- sans le jeu installé : clé vanilla connue
+        end
     end
     for k in pairs(mine.EN) do check(mine.FR[k], "clé EN sans FR : " .. k) end
     for k in pairs(mine.FR) do check(mine.EN[k], "clé FR sans EN : " .. k) end

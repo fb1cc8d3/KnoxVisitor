@@ -17,9 +17,11 @@
 --     un autre joueur) ; le serveur la lit ou non selon le cas ;
 --   - isInArea(zone, joueur) lit la zone (xywh) dans KV_Convoy.txt ; canAccessContainer appelle le test du coffre
 --     nommé dans KV_Convoy.txt ;
---   - la file des actions est jouée par le banc : marche (le joueur arrive au centre de la zone en 0,5 s), puis
---     isValidStart, waitToStart, start, puis isValid et update à chaque image, perform après forceComplete, stop après
---     forceStop ou isValid faux.
+--   - la file des actions est jouée par le banc : marche (le joueur arrive au centre de la zone en 0,5 s ; W.noPath :
+--     le chemin échoue, la fonction de setOnFail est appelée et la file vidée, comme ISPathFindAction l. 22-32), puis
+--     isValidStart, puis isValid et waitToStart à chaque image tant que le personnage se tourne (W.players[nom].turn
+--     images), start, puis isValid et update à chaque image, perform après forceComplete, stop après forceStop ou
+--     isValid faux.
 -- Kahlua : ni next, ni math.huge dans le Lua du mod.
 --
 -- Usage (Lua 5.4 ou 5.5, depuis la racine du dépôt) :
@@ -51,7 +53,7 @@ local SRC = ORIG                      -- sources du passage en cours (une mutati
 local LANGS = { "AR", "CN", "EN", "ES", "ES_CL", "ES_MX", "FR", "PTBR", "RU" }
 local KEYS = { "IGUI_KV_RampsLower", "IGUI_KV_RampsRaise", "IGUI_KV_RampsDown", "IGUI_KV_RampsScrape",
                "IGUI_KV_RampsMoving", "IGUI_KV_RampsRolling", "IGUI_KV_RampsTooFar", "IGUI_VehiclePartKV_RampLeft",
-               "IGUI_VehiclePartKV_RampRight" }
+               "IGUI_VehiclePartKV_RampRight", "IGUI_KV_RampsClosed", "IGUI_KV_RampsCargoSide" }
 
 local CASES = {}
 local function case(name, fn) table.insert(CASES, { name = name, fn = fn }) end
@@ -364,7 +366,14 @@ makePlayer = function(P, user)
         faceLocationF = function(self, x, y)
             if type(x) ~= "number" or type(y) ~= "number" then error("faceLocationF : nombres attendus", 2) end
         end,
-        shouldBeTurning = function() return false end,
+        shouldBeTurning = function()
+            local st = W.players[user]
+            if (st.turn or 0) > 0 then
+                st.turn = st.turn - 1
+                return true
+            end
+            return false
+        end,
         isTimedActionInstant = function() return false end,
         isLocalPlayer = function() return P.kind ~= "server" end,
     })
@@ -522,7 +531,9 @@ local function makeEnv(P)
         env.ISPathFindAction = strict("ISPathFindAction", {
             pathToVehicleArea = function(self, chr, v, area)
                 if self == nil or v == nil or type(area) ~= "string" then error("pathToVehicleArea(self, joueur, véhicule, zone)", 2) end
-                return { _path = true, area = area, chr = chr }
+                local a = { _path = true, area = area, chr = chr }
+                function a:setOnFail(fn, a1, a2, a3, a4) self._onFail, self._onFailArgs = fn, { a1, a2, a3, a4 } end
+                return a
             end,
         })
         env.ISVehicleMenu = { doTowingMenu = function(playerObj, vehicle, menu) P.towingCalls = P.towingCalls + 1 end }
@@ -600,6 +611,11 @@ local function runActions(P)
     if a == nil then return end
     if a._path then
         a._t = a._t or W.now
+        if W.now - a._t >= 500 and W.noPath then
+            if a._onFail then a._onFail(table.unpack(a._onFailArgs)) end
+            for i = #P.queue, 1, -1 do table.remove(P.queue, i) end
+            return
+        end
         if W.now - a._t >= 500 then
             local wx, wy = toWorld(GEOM.areas[a.area][1], GEOM.areas[a.area][2])
             W.players[a.chr._user].x, W.players[a.chr._user].y = wx, wy
@@ -614,7 +630,17 @@ local function runActions(P)
             table.remove(P.queue, 1)
             return
         end
-        if a:waitToStart() then error("waitToStart : le banc ne tourne pas le joueur") end
+        a._waiting = true
+    end
+    if a._waiting then
+        if not a:isValid() then
+            a._invalid = true
+            a:stop()
+            table.remove(P.queue, 1)
+            return
+        end
+        if a:waitToStart() then return end
+        a._waiting = false
         a:start()
         return
     end
@@ -846,6 +872,8 @@ case("KV_Convoy.txt, KV_Items.txt, traductions : deux pièces animées, coffre 2
     local S = newProc("solo", { "solo" })
     expect(near(S.R.FOOT[1], a[1], 1e-6) and near(S.R.FOOT[2], a[2], 1e-6), "R.FOOT = centre de l'area KV_RampFoot")
     expect(S.R.FOOT_AREA == "KV_RampFoot" and S.R.AREA == "TruckBed" and S.R.TRANSFER_REACH == 5.0, "R.FOOT_AREA, R.AREA, R.TRANSFER_REACH")
+    local tb = GEOM.areas.TruckBed
+    expect(near(S.R.AREA_AT[1], tb[1], 1e-6) and near(S.R.AREA_AT[2], tb[2], 1e-6), "R.AREA_AT = centre de l'area TruckBed")
     expect(S.R.MOVE_MS == 1500 and S.R.ITEM == "KnoxVisitor.ConvoyRamp", "R.MOVE_MS et R.ITEM")
     for _, lang in ipairs(LANGS) do
         local ig = readAll(MEDIA .. "/lua/shared/Translate/" .. lang .. "/IG_UI.json")
@@ -1002,7 +1030,8 @@ case("dédié : bob abaisse ; le serveur baisse la gauche puis la droite 1,5 s p
     expect(bob.loot == nil and alice.loot == nil, "fenêtre du butin pas ouverte : le coffre se fouille sur le flanc")
     expect(bob.dirty == 2 and alice.dirty == 2, "fenêtres du butin relues à chaque rampe, chez chacun (" .. bob.dirty .. "/" ..
         alice.dirty .. ")")
-    expect(#bob.halos == 0 and #alice.halos == 0, "aucun texte")
+    expect(halosOf(bob) == "IGUI_KV_RampsCargoSide" and #alice.halos == 0,
+        "bob : où se fouille le chargement (17/12/2026) ; alice : aucun texte (" .. halosOf(bob) .. ")")
 end)
 
 case("fenêtre du butin : le coffre listé sur le flanc gauche, rampes baissées, une fois, sorti au relevage ; ailleurs rien", function()
@@ -1029,7 +1058,8 @@ case("fenêtre du butin : le coffre listé sur le flanc gauche, rampes baissées
     bob.loot:refreshBackpacks()
     expect(lootCount(bob, bob.container) == 0, "fenêtre de l'inventaire du personnage : rien")
     bob.loot.onCharacter = false
-    expect(#openMenu(bob, "bob") == 0, "sur le flanc du coffre (à 7 cases du pied) : pas de menu des rampes")
+    expect(sliceTexts(openMenu(bob, "bob")) == "IGUI_KV_RampsRaise",
+        "sur le flanc du coffre (à 7 cases du pied) : la tranche des rampes (17/12/2026), le joueur ira au pied")
     choose(openMenu(alice, "alice"), "IGUI_KV_RampsRaise")
     run(4000)
     expect(lootCount(bob, bob.container) == 0 and lootCount(bob, bob.bagInv) == 0, "rampes relevées par alice : le coffre sort de la fenêtre de bob")
@@ -1108,14 +1138,13 @@ case("refus : convoi qui roule (vitesse lue ou déplacement), rampes qui bougent
     run(500)
     -- convoi qui roule, vitesse lue par le serveur
     W.vel = 5
+    run(300)
     choose(openMenu(bob, "bob"), "IGUI_KV_RampsLower")
-    W.players.bob.x, W.players.bob.y = toWorld(0, -10)    -- le joueur suit (le banc le garde au pied des rampes)
-    local act = bob.queue[2]
-    -- l'action refuse déjà chez le joueur (vitesse vue) : demande directe pour le serveur
+    -- refusé tout de suite au menu (17/12/2026) : rien en file, le texte
+    expect(#bob.queue == 0, "convoi qui roule : rien en file (" .. #bob.queue .. ")")
     run(600)
-    expect(act._invalidStart or act._invalid, "action refusée chez le joueur quand le convoi roule")
-    expect(halosOf(bob):find("IGUI_KV_RampsRolling", 1, true) and #bob.sent == 0,
-        "refus dans le jeu du joueur : « Arrêtez d'abord le convoi », rien d'envoyé (" .. halosOf(bob) .. ")")
+    expect(halosOf(bob) == "IGUI_KV_RampsRolling" and #bob.sent == 0,
+        "refus dans le jeu du joueur : « Arrêtez d'abord le convoi », une fois, rien d'envoyé (" .. halosOf(bob) .. ")")
     local chr, tv = bob.playerObjs.bob, bob.trailer
     putAt("bob", 0, -20)
     expect(bob.RC.whyNot(chr, tv) == "IGUI_KV_RampsRolling", "roule et loin : le convoi qui roule d'abord")
@@ -1176,6 +1205,10 @@ case("refus : convoi qui roule (vitesse lue ou déplacement), rampes qui bougent
     bob.halos = {}
     putAt("bob", 0, -17)
     expect(S.RS.request(P, { vehicle = W.id, lower = true }, W.now) == "far", "trop loin : refusée")
+    putAtTrunk("bob")
+    expect(S.RS.request(P, { vehicle = W.id, lower = true }, W.now) == "far",
+        "depuis la zone du coffre : refusée, on manœuvre au pied des rampes")
+    putAt("bob", 0, -17)
     run(300)
     expect(halosOf(bob) == "IGUI_KV_RampsTooFar", "texte « approchez-vous »")
     -- dans un véhicule, ou une demande fausse
@@ -1340,7 +1373,7 @@ case("rouler rampes baissées : messages au conducteur seulement, raclement dans
     noFaults()
 end)
 
-case("menu radial : nos tranches seulement près du pied des rampes, à pied, pour la remorque ; menu du jeu gardé ; installé une fois", function()
+case("menu radial : nos tranches près du pied des rampes ou du coffre, à pied, pour la remorque ; menu du jeu gardé ; installé une fois", function()
     newWorld()
     local S = newProc("server")
     local bob = newProc("client", { "bob" }, "bob")
@@ -1357,7 +1390,11 @@ case("menu radial : nos tranches seulement près du pied des rampes, à pied, po
     putAt("bob", 0, -16)
     expect(#openMenu(bob, "bob") == 0, "à 6 cases : rien")
     putAt("bob", 4.5, -3)
-    expect(#openMenu(bob, "bob") == 0, "le long du flanc, à l'avant des rampes : rien")
+    expect(#openMenu(bob, "bob") == 1, "le long du flanc, près de la zone du coffre : la tranche (17/12/2026)")
+    putAt("bob", -4.5, 6)
+    expect(#openMenu(bob, "bob") == 0, "à l'avant, de l'autre côté : rien")
+    putAt("bob", 7.5, -0.8)
+    expect(#openMenu(bob, "bob") == 0, "à 5,5 cases du coffre : rien")
     putAt("bob", 2.5, -12.5)
     expect(#openMenu(bob, "bob") == 1, "près de l'arrière : la tranche")
     expect(#openMenu(bob, "bob", bob.tractor) == 0, "le tracteur : rien")
@@ -1366,6 +1403,115 @@ case("menu radial : nos tranches seulement près du pied des rampes, à pied, po
     W.players.bob.inTractor = false
     choose(openMenu(bob, "bob"), "IGUI_KV_RampsLower")
     expect(bob.queue[1]._path and bob.queue[1].area == "KV_RampFoot" and bob.queue[2].KV_convoyRamps, "marche jusqu'au pied des rampes, puis l'action")
+    noFaults()
+end)
+
+case("aucun refus muet : le convoi démarre pendant que bob se tourne ; le texte une fois, rien d'envoyé", function()
+    newWorld()
+    local S = newProc("server")
+    local bob = newProc("client", { "bob" }, "bob")
+    putAtFoot("bob")
+    run(300)
+    W.players.bob.turn = 20
+    choose(openMenu(bob, "bob"), "IGUI_KV_RampsLower")
+    local act = bob.queue[2]
+    run(560)                                     -- la marche (0,5 s), puis le personnage se tourne
+    expect(act._begun and act._waiting, "l'action attend que le personnage soit tourné")
+    W.vel = 5
+    run(300)
+    expect(act._invalid and act._stopCalled, "isValid faux pendant le demi-tour : action arrêtée")
+    expect(halosOf(bob) == "IGUI_KV_RampsRolling", "le texte, une fois : " .. halosOf(bob))
+    expect(#bob.sent == 0 and S.md.KV_rampL ~= true, "rien d'envoyé, rien n'a bougé")
+    W.vel = 0
+    -- trop loin pendant l'action (le joueur s'en va) : « Approchez-vous… », une fois
+    run(300)
+    bob.halos = {}
+    choose(openMenu(bob, "bob"), "IGUI_KV_RampsLower")
+    run(800)
+    putAt("bob", 0, -20)
+    run(300)
+    run(300)
+    expect(halosOf(bob) == "IGUI_KV_RampsTooFar", "parti en route, puis le refus du serveur : une fois (" .. halosOf(bob) .. ")")
+    -- le convoi démarre pendant la marche : refus au départ de l'action, avec son texte
+    W.vel = 0
+    putAtFoot("bob")
+    run(2000)
+    bob.halos = {}
+    choose(openMenu(bob, "bob"), "IGUI_KV_RampsLower")
+    run(200)
+    W.vel = 5
+    run(600)
+    expect(halosOf(bob) == "IGUI_KV_RampsRolling" and #bob.queue == 0, "démarré pendant la marche : " .. halosOf(bob))
+    W.vel = 0
+    noFaults()
+end)
+
+case("aucun refus muet : chemin impossible jusqu'au pied des rampes, le texte du jeu, rien d'envoyé", function()
+    newWorld()
+    local S = newProc("server")
+    local bob = newProc("client", { "bob" }, "bob")
+    putAt("bob", 2.5, -12.5)
+    run(300)
+    W.noPath = true
+    choose(openMenu(bob, "bob"), "IGUI_KV_RampsLower")
+    run(800)
+    expect(halosOf(bob) == "IGUI_PlayerText_NoWayToTrailer", "texte du jeu : " .. halosOf(bob))
+    expect(#bob.queue == 0 and #bob.sent == 0, "file vidée, rien d'envoyé")
+    W.noPath = nil
+    noFaults()
+end)
+
+case("coffre fermé : « Le chargement est fermé… » une fois par entrée dans sa zone, rampes relevées ; rien rampes baissées", function()
+    newWorld({ md = { KV_rampL = false, KV_rampR = false } })
+    local S = newProc("server")
+    local bob = newProc("client", { "bob" }, "bob")
+    local R = bob.RC
+    local seen = {}
+    expect(R.cargoDecide(seen, 77, true, false) == true, "entrée, rampes relevées : dit")
+    expect(R.cargoDecide(seen, 77, true, false) == false, "toujours dedans : pas redit")
+    expect(R.cargoDecide(seen, 77, false, false) == false and seen[77] == nil, "sorti : oublié")
+    expect(R.cargoDecide(seen, 77, true, true) == false, "entrée, une rampe baissée : rien")
+    expect(R.cargoDecide(seen, 77, true, false) == false, "rampes relevées pendant qu'il est dedans : rien de plus")
+    putAtFoot("bob")
+    run(500)
+    expect(halosOf(bob) == "", "au pied des rampes : rien (" .. halosOf(bob) .. ")")
+    putAtTrunk("bob")
+    run(3000)
+    expect(halosOf(bob) == "IGUI_KV_RampsClosed", "dans la zone du coffre : une fois (" .. halosOf(bob) .. ")")
+    putAtFoot("bob")
+    run(500)
+    putAtTrunk("bob")
+    run(500)
+    expect(halosOf(bob) == "IGUI_KV_RampsClosed,IGUI_KV_RampsClosed", "de nouveau à l'entrée suivante : " .. halosOf(bob))
+    W.players.bob.inTractor = true
+    putAtFoot("bob")
+    run(300)
+    putAtTrunk("bob")
+    run(500)
+    expect(select(2, halosOf(bob):gsub("RampsClosed", "")) == 2, "assis dans un véhicule : rien")
+    noFaults()
+end)
+
+case("abaissement fini : où se fouille le chargement ; rien au relevage ni après un refus", function()
+    newWorld({ md = { KV_rampL = false, KV_rampR = false } })
+    local S = newProc("server")
+    local bob = newProc("client", { "bob" }, "bob")
+    putAtFoot("bob")
+    run(300)
+    choose(openMenu(bob, "bob"), "IGUI_KV_RampsLower")
+    run(4500)
+    expect(halosOf(bob) == "IGUI_KV_RampsCargoSide", "après l'abaissement : " .. halosOf(bob))
+    bob.halos = {}
+    choose(openMenu(bob, "bob"), "IGUI_KV_RampsRaise")
+    run(4500)
+    expect(halosOf(bob) == "", "au relevage : rien (" .. halosOf(bob) .. ")")
+    -- refus du serveur (le convoi roule, vu du serveur seul) : seulement le texte du refus
+    local ee = S.R.track(S.trailer)
+    ee.kmh = 7
+    S.RS.nextCheck = W.now + 100000
+    choose(openMenu(bob, "bob"), "IGUI_KV_RampsLower")
+    run(4500)
+    expect(halosOf(bob) == "IGUI_KV_RampsRolling", "refus : " .. halosOf(bob))
     noFaults()
 end)
 
@@ -1387,6 +1533,19 @@ end
 
 -- { nom, fichier, texte, remplacement } : la première occurrence est remplacée
 local MUTATIONS = {
+    { "chemin impossible : sans un mot", "client", "    walk:setOnFail(RC.onPathFail, playerObj)\n", "" },
+    { "convoi en marche : la demande part quand même", "client",
+        "    if RC.speed(vehicle) >= R.STILL_KMH then\n        RC.say(playerObj, R.MSG.rolling)\n        return\n    end\n", "" },
+    { "arrêtée en route : sans un mot", "client",
+        "if self.stopWhy ~= nil and not self.refused then RC.say(self.character, self.stopWhy) end", "" },
+    { "coffre fermé : rien dit", "client", "                    RC.say(player, R.MSG.closed)\n", "" },
+    { "même texte dit deux fois de suite", "client", "    if last ~= nil and now - last < RC.SAY_GAP_MS then return end\n", "" },
+    { "coffre fermé : redit à chaque contrôle", "client", "    if seen[id] then return false end\n", "" },
+    { "coffre fermé : dit aussi rampes baissées", "client", "    return not down\n", "    return true\n" },
+    { "abaissement fini : rien dit", "client", "        if self.lower then RC.say(self.character, R.MSG.cargoSide) end\n", "" },
+    { "tranches seulement au pied des rampes", "client", " and not R.nearCargo(vehicle, playerObj, R.MENU_REACH)", "" },
+    { "tranches partout près de la remorque", "shared", "    return dx * dx + dy * dy <= reach * reach\nend\n\n-- Le joueur est-il au pied",
+        "    return true\nend\n\n-- Le joueur est-il au pied" },
     { "plan qui ignore l'état", "shared", "if R.down(md, side) ~= lower then", "if true then" },
     { "abaisser : la droite d'abord", "shared", "R.ORDER_LOWER = { \"L\", \"R\" }", "R.ORDER_LOWER = { \"R\", \"L\" }" },
     { "relever : la gauche d'abord", "shared", "R.ORDER_RAISE = { \"R\", \"L\" }", "R.ORDER_RAISE = { \"L\", \"R\" }" },
@@ -1438,10 +1597,11 @@ local MUTATIONS = {
     { "conducteur : raclement annoncé lentement", "client", "    if st.scraped == nil and speed >= R.SCRAPE_KMH", "    if st.scraped == nil" },
     { "conducteur : message au passager", "client", "    if v == nil or v:getDriver() ~= player then return nil, nil end\n", "    if v == nil then return nil, nil end\n" },
     { "menu : Abaisser tout baissé", "client", "    if R.plan(md, true) ~= nil then\n", "    if true then\n" },
-    { "menu : partout autour", "client", "    if not R.near(vehicle, playerObj, R.MENU_REACH) then return end\n", "" },
+    { "menu : partout autour", "client",
+        "    if not R.near(vehicle, playerObj, R.MENU_REACH) and not R.nearCargo(vehicle, playerObj, R.MENU_REACH) then return end\n", "" },
     { "menu : tous les véhicules", "client", "    if not R.isOurs(vehicle) or playerObj:getVehicle() ~= nil then return end\n", "    if playerObj:getVehicle() ~= nil then return end\n" },
     { "menu : enveloppé deux fois", "client", "    M.KV_convoyRamps = true\n", "" },
-    { "menu : sans la marche", "client", "    ISTimedActionQueue.add(ISPathFindAction:pathToVehicleArea(playerObj, vehicle, R.FOOT_AREA))\n", "" },
+    { "menu : sans la marche", "client", "    ISTimedActionQueue.add(walk)\n", "" },
     { "menu : marche vers le coffre", "client", "pathToVehicleArea(playerObj, vehicle, R.FOOT_AREA)", "pathToVehicleArea(playerObj, vehicle, R.AREA)" },
     { "rampes manœuvrées depuis le coffre", "shared", "    if vehicle:isInArea(R.FOOT_AREA, chr) then return true end\n", "    if vehicle:isInArea(R.AREA, chr) then return true end\n" },
     { "action : refus ignoré", "client", "        if self.refused then\n", "        if false then\n" },
@@ -1453,7 +1613,7 @@ local MUTATIONS = {
     { "butin : coffre pas exploré", "client", "            if type(page.checkExplored) == \"function\" then page:checkExplored(b.inventory, chr) end\n", "" },
     { "butin : événement jamais branché", "client", "        Events.OnRefreshInventoryWindowContainers.Add(function(page, stage) return RC.addTrunkButton(page, stage) end)\n", "" },
     { "serveur : trop loin avant le convoi qui roule", "server", "    local e = R.track(v)\n    if RS.rolling(v, e, now) then\n        RS.tell(player, R.MSG.rolling)\n        return \"rolling\"\n    end\n    if not R.near(v, player, R.REACH) then\n        RS.tell(player, R.MSG.far)\n        return \"far\"\n    end\n", "    if not R.near(v, player, R.REACH) then\n        RS.tell(player, R.MSG.far)\n        return \"far\"\n    end\n    local e = R.track(v)\n    if RS.rolling(v, e, now) then\n        RS.tell(player, R.MSG.rolling)\n        return \"rolling\"\n    end\n" },
-    { "joueur : refus muet", "client", "            if why ~= \"bad\" then HaloTextHelper.addBadText(self.character, getText(why)) end\n", "" },
+    { "joueur : refus muet", "client", "            RC.say(self.character, why)\n", "" },
     { "joueur : trop loin avant le convoi qui roule", "client", "    if RC.speed(v) >= R.STILL_KMH then return R.MSG.rolling end\n    if not R.near(v, chr, R.REACH) then return R.MSG.far end\n", "    if not R.near(v, chr, R.REACH) then return R.MSG.far end\n    if RC.speed(v) >= R.STILL_KMH then return R.MSG.rolling end\n" },
     { "butin : pas relu au mouvement des rampes", "client", "                    RC.refreshLoot()\n", "" },
     { "action : toujours 1,5 s", "client", "        self.durationMs = math.max(total, R.MOVE_MS)\n", "        self.durationMs = R.MOVE_MS\n" },

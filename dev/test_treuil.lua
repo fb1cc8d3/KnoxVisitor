@@ -12,14 +12,21 @@
 --     envoyée arrive en nil ;
 --   - IsoCell.getVehicles rend un ensemble Java : iterator et size, pas de get ;
 --   - autorité d'un véhicule garé : le serveur ; authorizationServerOnSeat(joueur, vrai) la donne au jeu de ce joueur ;
---     setWorldTransform ne fait rien dans un jeu qui ne tient pas le véhicule (avec w.drift, un petit pas, moins de
---     0,1 case, est allongé de 15 % : vu au banc le 17/12/2026, 5,77 cases pour 5 demandées, alors qu'un pas d'une
---     case fait 1,000 case) ; updatePhysicsNetwork envoie la position
+--     setWorldTransform déplace la copie du jeu même quand il ne tient pas le véhicule (vu au banc le 17/12/2026 : le
+--     serveur avait repris la voiture, le jeu de bob l'a tirée seul, 4 cases d'écart) ; v.jammed : véhicule coincé, il
+--     ne bouge plus ; getAuthorizationDescription dit « auth=Local » dans le jeu qui le tient (texte du jeu) ; avec
+--     w.drift, un petit pas, moins de 0,1 case, est allongé de 15 % (vu au banc le 17/12/2026, 5,77 cases pour 5
+--     demandées, alors qu'un pas d'une case fait 1,000 case) ; updatePhysicsNetwork envoie la position
 --     au plus toutes les 100 ms (un appel trop tôt est perdu) ; le serveur ne prend une position que du jeu qui tient le
 --     véhicule et la renvoie aux autres ; un véhicule garé n'est jamais renvoyé par le serveur (vu au banc : le jeu qui
 --     tirait gardait 0,09 case d'avance quand le serveur reprenait le véhicule tout de suite) ;
---   - la file des actions est jouée par le banc : marche (le joueur arrive en 0,5 s), puis isValidStart, waitToStart,
---     start, puis isValid et update à chaque image, perform après forceComplete, stop après forceStop ou isValid faux.
+--   - la file des actions est jouée par le banc : marche (le joueur arrive en 0,5 s ; w.noPath : le chemin échoue, la
+--     fonction de setOnFail est appelée et la file vidée, comme ISPathFindAction l. 22-32), puis isValidStart, puis
+--     isValid et waitToStart à chaque image tant que le personnage se tourne (body.turn images), start, puis isValid
+--     et update à chaque image, perform après forceComplete, stop après forceStop ou isValid faux ;
+--   - options du serveur (getServerOptions():getBoolean, w.options), lues partout, solo compris ; joueurs connectés
+--     (getOnlinePlayers, serveur : w.offline[nom] les retire ; authorizationServerOnSeat plante alors) ; un jeu
+--     « figé » (g.paused) ne joue plus rien.
 -- Kahlua : ni next, ni math.huge dans le Lua du mod.
 --
 -- Usage (Lua 5.4 ou 5.5, depuis la racine du dépôt) :
@@ -108,7 +115,7 @@ World.__index = World
 -- spec d'un véhicule : id, script, x, y, fx, fy (avant, unitaire), width, length, ends (points d'attache), engine
 local function newWorld(mode)
     local w = setmetatable({ mode = mode, t = 0, games = {}, net = {}, specs = {}, bodies = {}, solid = {},
-        noises = 0, log = {} }, World)
+        noises = 0, log = {}, options = {}, offline = {} }, World)
     return w
 end
 
@@ -133,7 +140,8 @@ local function vehicleCopy(g, spec)
     local w = g.world
     local v = { id = spec.id, script = spec.script, x = spec.x, y = spec.y, z = spec.z, fx = spec.fx, fy = spec.fy,
         width = spec.width, length = spec.length, ends = spec.ends ~= false, md = {}, seats = {}, speed = 0,
-        engine = spec.engine == true, removed = false, auth = "server", lastSent = -1e9, __class = "BaseVehicle" }
+        engine = spec.engine == true, removed = false, auth = "server", lastSent = -1e9, jammed = false,
+        __class = "BaseVehicle" }
     function v:getId() return self.id end
     function v:getScriptName() return self.script end
     function v:getX() return self.x end
@@ -143,6 +151,7 @@ local function vehicleCopy(g, spec)
     function v:isRemovedFromWorld() return self.removed end
     function v:getMaxPassengers() return 4 end
     function v:getCharacter(i) return self.seats[i] end
+    function v:getDriver() return self.seats[0] end
     function v:getCurrentSpeedKmHour() return self.speed end
     function v:getVehicleTowing() return rawget(self, "towing") end
     function v:getVehicleTowedBy() return rawget(self, "towedBy") end
@@ -169,8 +178,15 @@ local function vehicleCopy(g, spec)
         return tr
     end
     function v:holds() return g.kind == "solo" or (g.kind == "client" and self.auth == g.me) end
+    function v:getAuthorizationDescription()
+        local a = "Server"
+        if g.kind == "client" and self.auth == g.me then a = "Local" elseif self.auth ~= "server" then a = "Remote" end
+        return string.format("vid:%s(%d) pid:(%d) auth=%s static=false active=true", spec.script, self.id,
+            a == "Server" and -1 or 0, a)
+    end
     function v:setWorldTransform(tr)
-        if not self:holds() then return end
+        if g.kind == "server" then error("setWorldTransform sur le serveur", 2) end
+        if self.jammed then return end
         local nx, ny = tr.origin:x() - 64000, tr.origin:z() - 64000
         local dx, dy = nx - self.x, ny - self.y
         if w.drift ~= nil and dx * dx + dy * dy < 0.01 then nx, ny = nx + dx * w.drift, ny + dy * w.drift end
@@ -201,6 +217,7 @@ local function vehicleCopy(g, spec)
     end
     function v:authorizationServerOnSeat(player, on)
         if g.kind ~= "server" then error("authorizationServerOnSeat hors du serveur", 2) end
+        if w.offline[player:getUsername()] then error("joueur déconnecté", 2) end
         local who = on and player:getUsername() or "server"
         self.auth = who
         table.insert(w.log, string.format("%d auth %s à %d", self.id, who, w.t))
@@ -226,7 +243,13 @@ function Game:player(name)
     function p:getPlayerNum() return 0 end
     function p:getVehicle() return b.vehicle and g.vehicles[b.vehicle] or nil end
     function p:faceLocationF() end
-    function p:shouldBeTurning() return false end
+    function p:shouldBeTurning()
+        if (b.turn or 0) > 0 then
+            b.turn = b.turn - 1
+            return true
+        end
+        return false
+    end
     function p:isTimedActionInstant() return false end
     self.players[name] = strict(p, "IsoPlayer " .. name)
     return self.players[name]
@@ -282,6 +305,18 @@ local function newGame(w, kind, me)
     env.Transform = strict({ new = function() return strict({ origin = vec(), getOrigin = function(s) return s.origin end },
         "Transform") end }, "Transform")
     env.getVehicleById = function(id) return g.vehicles[id] end
+    env.getServerOptions = function()
+        return strict({ getBoolean = function(_, name) return w.options[name] == true end }, "ServerOptions")
+    end
+    if kind == "server" then
+        env.getOnlinePlayers = function()
+            local out = {}
+            for name in pairs(w.bodies) do
+                if not w.offline[name] then table.insert(out, g:player(name)) end
+            end
+            return jlist(out)
+        end
+    end
     env.getCell = function()
         local cell = {}
         function cell:getVehicles()
@@ -356,7 +391,9 @@ local function newGame(w, kind, me)
             getTimedActionQueue = function() return { queue = g.queue, current = g.current } end,
         }, "ISTimedActionQueue")
         env.ISPathFindAction = strict({ pathToLocationF = function(_, chr, x, y)
-            return { Type = "ISPathFindAction", walk = true, x = x, y = y }
+            local a = { Type = "ISPathFindAction", walk = true, x = x, y = y }
+            function a:setOnFail(fn, a1, a2, a3, a4) self.onFail, self.onFailArgs = fn, { a1, a2, a3, a4 } end
+            return a
         end }, "ISPathFindAction")
         env.ISVehicleMenu = { doTowingMenu = function() end }
     end
@@ -382,17 +419,30 @@ function Game:runQueue()
     if a.walk then
         a.t0 = a.t0 or w.t
         if w.t - a.t0 >= 500 then
+            if w.noPath then
+                if a.onFail then a.onFail(table.unpack(a.onFailArgs)) end
+                self.queue = {}
+                return
+            end
             local b = w.bodies[self.me]
             b.x, b.y = a.x, a.y
             table.remove(self.queue, 1)
         end
         return
     end
-    if not a._started then
+    if not a._checked then
         if not a:isValidStart() then self.queue = {}; return end
-        a:waitToStart()
-        a._started = true
+        a._checked = true
         self.current = a
+    end
+    if not a._started then
+        if not a:isValid() then
+            a:stop()
+            self.queue, self.current = {}, nil
+            return
+        end
+        if a:waitToStart() then return end
+        a._started = true
         a:start()
         return
     end
@@ -423,9 +473,11 @@ function World:step()
     table.sort(due, function(a, b) return a.at < b.at end)
     for _, m in ipairs(due) do m.fn() end
     for _, g in ipairs(self.games) do
-        if g.kind ~= "server" then g:runQueue() end
-        g:fire("OnTick")
-        if g.kind ~= "server" then g:fire("OnPreUIDraw") end
+        if not g.paused then
+            if g.kind ~= "server" then g:runQueue() end
+            g:fire("OnTick")
+            if g.kind ~= "server" then g:fire("OnPreUIDraw") end
+        end
     end
 end
 
@@ -515,13 +567,13 @@ local TRACTOR2 = { id = 251, script = "Base.KV_ArmyTractor", x = 7656, y = 10806
 
 -- ---------------------------------------------------------------- les cas
 
-case("textes : 16 clés dans les 9 langues, AR = ES, rien en trop", function()
+case("textes : 20 clés dans les 9 langues, AR = ES, rien en trop", function()
     local w, g = scene("solo")
     local keys = {}
     for _, k in pairs(g.W.MSG) do keys[k] = true end
     local n = 0
     for _ in pairs(keys) do n = n + 1 end
-    expect(n == 16, "W.MSG : " .. n .. " clés au lieu de 16")
+    expect(n == 20, "W.MSG : " .. n .. " clés au lieu de 20")
     local per = {}
     for _, lang in ipairs(LANGS) do
         local txt = readAll(MEDIA .. "/lua/shared/Translate/" .. lang .. "/IG_UI.json")
@@ -839,13 +891,330 @@ case("un refus du serveur n'est pas dit deux fois à la fin de la traction", fun
     hitch(w, true)
     local a = Act:new(g:player("bob"), g.vehicles[250], g.vehicles[247], "trailerfront")
     a.startMs, a.refused = 1, true
+    goControls(w, g)
+    expect(not a:isValid(), "attelé : isValid faux, la raison gardée")
     local n = #g.halos
     a:finish()
     expect(#g.halos == n, "refus déjà dit par WC.refused : " .. (#g.halos - n) .. " message(s) de plus")
     local b = Act:new(g:player("bob"), g.vehicles[250], g.vehicles[247], "trailerfront")
     b.startMs = 1
+    expect(not b:isValid(), "attelé : isValid faux")
     b:finish()
     expect(g.halos[#g.halos] == TEXTS[W.MSG.hitched], "attelé en chemin, sans refus : le message")
+end)
+
+-- ---------------------------------------------------------------- corrections d'avant l'essai de la 0.6.1 (17/12/2026)
+
+-- dans chaque jeu : quelqu'un s'assoit (place 0 = conducteur) ou le véhicule roule
+local function seat(w, id, name, place)
+    for _, g in ipairs(w.games) do g.vehicles[id].seats[place or 0] = g:player(name) end
+end
+local function speedAll(w, id, kmh)
+    for _, g in ipairs(w.games) do g.vehicles[id].speed = kmh end
+end
+local function authBack(w, id)
+    for _, l in ipairs(w.log) do
+        if l:match("^" .. id .. " auth server") then return true end
+    end
+    return false
+end
+
+case("traction protégée (dédié) : alice s'assoit au volant de l'épave ; arrêtée, dit une fois, épave pas reprise", function()
+    local w, g, s = scene("mp")
+    local W = g.W
+    hook(w, g, 247)
+    w:at(2000, function() seat(w, 247, "alice") end)
+    local nh = #g.halos
+    local res = pull(w, g)
+    expect(#g.halos == nh + 1 and g.halos[#g.halos] == TEXTS[W.MSG.occupied],
+        "un message : " .. tostring(g.halos[#g.halos]) .. " (" .. (#g.halos - nh) .. ")")
+    expect(res == nil, "pas une fin normale : " .. tostring(res))
+    expect(s.WS.jobs[247] == nil and s.vehicles[250].md[W.KEY.pulling] == nil, "traction close, treuil arrêté")
+    expect(not authBack(w, 247), "le serveur n'a pas repris l'épave à alice qui conduit")
+    local sx = pos(s, 247)
+    expect(sx > WRECK.x + 0.3 and sx < WRECK.x + 3, "l'épave s'est arrêtée en chemin : " .. sx)
+end)
+
+case("traction protégée : le jeu de bob ne voit pas la conductrice (banc du 17/12) ; le serveur le lui dit, il s'arrête", function()
+    local w, g, s = scene("mp")
+    local W = g.W
+    hook(w, g, 247)
+    -- alice s'assoit, mais seul le serveur (et son jeu) le savent : bob ne la voit pas (joueuse invisible, ou retard)
+    w:at(2000, function()
+        s.vehicles[247].seats[0] = s:player("alice")
+        w.clients.alice.vehicles[247].seats[0] = w.clients.alice:player("alice")
+    end)
+    local nh = #g.halos
+    local res = pull(w, g)
+    expect(#g.halos == nh + 1 and g.halos[#g.halos] == TEXTS[W.MSG.occupied],
+        "un message : " .. tostring(g.halos[#g.halos]) .. " (" .. (#g.halos - nh) .. ")")
+    expect(res == nil, "pas une fin normale : " .. tostring(res))
+    expect(s.WS.jobs[247] == nil and not authBack(w, 247), "traction close, épave laissée à la conductrice")
+    local sx, bx = pos(s, 247), pos(g, 247)
+    expect(sx < WRECK.x + 3 and bx < WRECK.x + 3, string.format("arrêtée en chemin : serveur %.2f, bob %.2f", sx, bx))
+end)
+
+case("traction protégée : serveur en retard, le jeu de bob s'arrête seul (conductrice, tracteur qui roule)", function()
+    for _, which in ipairs({ "assise", "roule" }) do
+        local w, g, s = scene("mp")
+        local W = g.W
+        hook(w, g, 247)
+        local x2
+        w:at(2000, function()
+            s.WS.nextCheck = w.t + 4000                 -- le serveur ne regarde plus pendant 4 s
+            if which == "assise" then seat(w, 247, "alice") else speedAll(w, 250, 12) end
+            x2 = pos(g, 247)
+        end)
+        local nh = #g.halos
+        pull(w, g)
+        local want = which == "assise" and W.MSG.occupied or W.MSG.moving
+        expect(#g.halos == nh + 1 and g.halos[#g.halos] == TEXTS[want], which .. " : " .. tostring(g.halos[#g.halos]))
+        local bx = pos(g, 247)
+        expect(x2 ~= nil and bx - x2 < 0.1, string.format("%s : arrêtée tout de suite (%.3f case de plus)", which,
+            bx - (x2 or 0)))
+    end
+end)
+
+case("messages du treuil : le même texte pas redit dans la seconde et demie ; un autre, oui", function()
+    local w, g = scene("solo")
+    local W, WC = g.W, g.WC
+    local bob = g:player("bob")
+    local n = #g.halos
+    WC.halo(bob, W.MSG.occupied)
+    WC.refused(bob, W.MSG.occupied)            -- la clôture du serveur arrive juste après l'arrêt vu par ce jeu
+    expect(#g.halos == n + 1, "dit une fois : " .. (#g.halos - n))
+    WC.halo(bob, W.MSG.moving)
+    expect(#g.halos == n + 2, "un autre texte est dit")
+    w:run(WC.SAY_GAP_MS + 100)
+    WC.halo(bob, W.MSG.occupied)
+    expect(#g.halos == n + 3, "redit plus tard")
+end)
+
+case("le serveur seul voit le tracteur rouler : bob prévenu, véhicule rendu après sa dernière position", function()
+    local w, g, s = scene("mp")
+    local W = g.W
+    hook(w, g, 247)
+    w:at(2000, function() s.vehicles[250].speed = 12 end)     -- le jeu de bob ne le voit pas encore
+    local nh = #g.halos
+    local res = pull(w, g)
+    w:run(2000)
+    expect(#g.halos == nh + 1 and g.halos[#g.halos] == TEXTS[W.MSG.moving], "un message : " .. tostring(g.halos[#g.halos]))
+    expect(res == nil, "pas une fin normale : " .. tostring(res))
+    expect(s.WS.jobs[247] == nil and authBack(w, 247), "traction close, épave rendue au serveur")
+    local sx, sy = pos(s, 247)
+    local bx, by = pos(g, 247)
+    expect(near(sx, bx, 0.005) and near(sy, by, 0.005), string.format("même position : serveur %.3f,%.3f / bob %.3f,%.3f",
+        sx, sy, bx, by))
+    expect(sx < WRECK.x + 3, "arrêtée en chemin : " .. sx)
+end)
+
+case("traction protégée : passager seulement, le serveur reprend l'épave ; serveur seul : il clôt aussi", function()
+    local w, g, s = scene("mp")
+    hook(w, g, 247)
+    w:at(2000, function() seat(w, 247, "alice", 1) end)
+    pull(w, g)
+    expect(authBack(w, 247), "un passager ne conduit pas : épave rendue au serveur")
+    -- le serveur voit seul quelqu'un s'asseoir (le jeu de bob est figé) : il clôt la traction
+    local w2, g2, s2 = scene("mp")
+    hook(w2, g2, 247)
+    goControls(w2, g2)
+    g2.WC.onPull(g2:player("bob"), g2.vehicles[250])
+    w2:run(2000)
+    expect(s2.WS.jobs[247] ~= nil, "traction en cours")
+    g2.paused = true
+    s2.vehicles[247].seats[0] = s2:player("alice")
+    w2:run(600)
+    expect(s2.vehicles[250].md[s2.W.KEY.pulling] == nil and s2.WS.jobs[247].endAt ~= nil, "treuil arrêté en 0,5 s")
+    w2:run(1200)
+    expect(s2.WS.jobs[247] == nil, "traction close 1 s après")
+    expect(not authBack(w2, 247), "pas repris à la conductrice")
+end)
+
+case("traction protégée : le tracteur roule, ou bob s'éloigne des commandes ; arrêtée avec la raison", function()
+    for _, which in ipairs({ "roule", "loin" }) do
+        local w, g, s = scene("mp")
+        local W = g.W
+        hook(w, g, 247)
+        w:at(2000, function()
+            if which == "roule" then speedAll(w, 250, 12) else w.bodies.bob.x = w.bodies.bob.x + 8 end
+        end)
+        local nh = #g.halos
+        pull(w, g)
+        local want = which == "roule" and W.MSG.moving or W.MSG.far
+        expect(#g.halos == nh + 1 and g.halos[#g.halos] == TEXTS[want], which .. " : " .. tostring(g.halos[#g.halos]))
+        expect(s.WS.jobs[247] == nil and authBack(w, 247), which .. " : close, épave rendue au serveur")
+        local sx = pos(s, 247)
+        expect(sx < WRECK.x + 3, which .. " : arrêtée en chemin " .. sx)
+    end
+end)
+
+case("le tracteur démarre pendant que bob se tourne : rien ne part, le message une fois", function()
+    local w, g, s = scene("mp")
+    local W = g.W
+    hook(w, g, 247)
+    goControls(w, g)
+    w.bodies.bob.turn = 20
+    g.WC.onPull(g:player("bob"), g.vehicles[250])
+    w:at(600, function() speedAll(w, 250, 6) end)
+    local nh = #g.halos
+    w:waitIdle(g, 4000)
+    w:run(500)
+    expect(#g.halos == nh + 1 and g.halos[#g.halos] == TEXTS[W.MSG.moving], "message : " .. tostring(g.halos[#g.halos]) ..
+        " (" .. (#g.halos - nh) .. ")")
+    expect(s.WS.jobs[247] == nil and s.vehicles[247].auth == "server", "aucune traction demandée")
+end)
+
+case("le jeu de bob ne tient plus le véhicule (banc du 17/12) : fin tout de suite, « n'avance plus », pas d'écart", function()
+    local w, g, s = scene("mp")
+    local W = g.W
+    hook(w, g, 247)
+    -- le serveur reprend l'épave 2 s après le début (comme à la fin des 20 s)
+    w:at(2000, function() s.vehicles[247]:authorizationServerOnSeat(s:player("bob"), false) end)
+    local Act = g.WC.pullClass()
+    local fin = Act.finish
+    local t1
+    Act.finish = function(self)
+        if t1 == nil then t1 = w.t end
+        return fin(self)
+    end
+    local t0 = w.t
+    local res = pull(w, g)
+    Act.finish = fin
+    expect(res == "stalled", "fin : " .. tostring(res))
+    expect(g.halos[#g.halos] == TEXTS[W.MSG.stalled], "message : " .. tostring(g.halos[#g.halos]))
+    expect(t1 - t0 < 2000 + 500 + 300, "fin en " .. (t1 - t0) .. " ms")
+    local sx, sy = pos(s, 247)
+    local bx, by = pos(g, 247)
+    expect(near(sx, bx, 0.005) and near(sy, by, 0.005), string.format("même position : serveur %.3f,%.3f / bob %.3f,%.3f",
+        sx, sy, bx, by))
+end)
+
+case("véhicule tenu mais coincé (la physique le remet en place) : fin en 3 s, « n'avance plus »", function()
+    local w, g, s = scene("mp")
+    local W = g.W
+    hook(w, g, 247)
+    w:at(2000, function() g.vehicles[247].jammed = true end)
+    local t0 = w.t
+    local res = pull(w, g)
+    expect(res == "stalled", "fin : " .. tostring(res))
+    expect(g.halos[#g.halos] == TEXTS[W.MSG.stalled], "message : " .. tostring(g.halos[#g.halos]))
+    expect(w.t - t0 < 2000 + 500 + W.STALL_MS + 2000, "fin en " .. (w.t - t0) .. " ms (pas d'action sans fin)")
+end)
+
+case("le serveur ne confie jamais le véhicule à bob : rien ne bouge, fin en 1 s, « n'avance plus »", function()
+    local w, g, s = scene("mp")
+    local W = g.W
+    hook(w, g, 247)
+    local auth = s.vehicles[247].authorizationServerOnSeat
+    s.vehicles[247].authorizationServerOnSeat = function(self, player, on)
+        if on then return end
+        return auth(self, player, on)
+    end
+    local x0, y0 = pos(g, 247)
+    local res = pull(w, g)
+    s.vehicles[247].authorizationServerOnSeat = auth
+    expect(res == "stalled", "fin : " .. tostring(res))
+    local x1, y1 = pos(g, 247)
+    expect(near(x0, x1, 0.001) and near(y0, y1, 0.001), string.format("pas bougé chez bob : %.3f,%.3f", x1, y1))
+end)
+
+case("bob se déconnecte en pleine traction : le serveur clôt tout de suite, le treuil n'est pas bloqué", function()
+    local w, g, s = scene("mp")
+    local W = s.W
+    hook(w, g, 247)
+    goControls(w, g)
+    g.WC.onPull(g:player("bob"), g.vehicles[250])
+    w:run(2000)
+    expect(s.WS.jobs[247] ~= nil, "traction en cours")
+    g.paused = true
+    w.offline.bob = true
+    w:run(700)
+    expect(s.WS.jobs[247] == nil, "traction close sans attendre 20 s")
+    expect(s.vehicles[250].md[W.KEY.pulling] == nil, "treuil arrêté, malgré l'appel d'autorité qui plante")
+    local a = w.clients.alice
+    w.bodies.alice.x, w.bodies.alice.y = a.W.controls(a.vehicles[250])
+    w:run(200)
+    expect(a.W.whyNotPull(a:player("alice"), a.vehicles[250]) == nil, "alice peut tirer à son tour")
+end)
+
+case("options du serveur : épave brûlée, voiture, remorque ; refus dit ; en solo, rien d'interdit", function()
+    local w, g, s = scene("mp")
+    local W = g.W
+    expect(W.towingOption(g.vehicles[247]) == "DisableBurntTowing", "épave brûlée")
+    expect(W.towingOption(g.vehicles[249]) == "DisableTrailerTowing", "remorque")
+    w.options.DisableBurntTowing = true
+    w.bodies.bob.x, w.bodies.bob.y = 7640, 10812.5
+    hook(w, g, 247)
+    expect(s.vehicles[250].md[W.KEY.target] == nil, "le serveur n'accroche pas")
+    expect(g.halos[#g.halos] == TEXTS[W.MSG.forbidden], "message : " .. tostring(g.halos[#g.halos]))
+    -- le serveur seul (un joueur qui n'a pas les options) : refus du serveur
+    expect(s.W.whyNotHook(s:player("bob"), s.vehicles[247]) == W.MSG.forbidden, "le serveur refuse aussi")
+    -- accroché avant l'option : la traction est refusée
+    w.options.DisableBurntTowing = nil
+    hook(w, g, 247)
+    expect(s.vehicles[250].md[W.KEY.target] == 247, "sans l'option : accroché")
+    w.options.DisableBurntTowing = true
+    local x0 = pos(s, 247)
+    pull(w, g)
+    expect(pos(s, 247) == x0 and g.halos[#g.halos] == TEXTS[W.MSG.forbidden], "traction refusée")
+    -- une voiture : DisableVehicleTowing ; l'épave reste permise
+    local car = { id = 262, script = "Base.CarNormal", x = 7648, y = 10808, fx = 1, fy = 0, width = 1.8, length = 4.5 }
+    local w2, g2, s2 = scene("mp", { car })
+    w2.options.DisableVehicleTowing = true
+    expect(s2.W.whyNotTarget(s2.vehicles[262]) == W.MSG.forbidden, "voiture interdite")
+    expect(s2.W.whyNotTarget(s2.vehicles[247]) == nil, "épave permise")
+    -- solo : les options ne comptent pas
+    local w3, g3 = scene("solo")
+    w3.options.DisableBurntTowing = true
+    hook(w3, g3, 247)
+    expect(g3.vehicles[250].md[W.KEY.target] == 247, "solo : accroché malgré l'option")
+end)
+
+case("chemin impossible jusqu'au bout du véhicule ou aux commandes : le texte, rien d'envoyé", function()
+    local w, g, s = scene("mp")
+    local W = g.W
+    w.noPath = true
+    g.WC.onHook(g:player("bob"), g.vehicles[247])
+    w:waitIdle(g, 2000)
+    w:run(300)
+    expect(g.halos[#g.halos] == TEXTS[W.MSG.noWayHook], "message : " .. tostring(g.halos[#g.halos]))
+    expect(s.vehicles[250].md[W.KEY.target] == nil, "rien d'accroché")
+    w.noPath = nil
+    hook(w, g, 247)
+    w.noPath = true
+    g.WC.onPull(g:player("bob"), g.vehicles[250])
+    w:waitIdle(g, 2000)
+    w:run(300)
+    expect(g.halos[#g.halos] == TEXTS[W.MSG.noWayControls], "message : " .. tostring(g.halos[#g.halos]))
+    expect(s.WS.jobs[247] == nil, "aucune traction")
+    g.WC.onUnhook(g:player("bob"), g.vehicles[250], nil, nil)
+    w:waitIdle(g, 2000)
+    expect(g.halos[#g.halos] == TEXTS[W.MSG.noWayControls], "décrocher aux commandes : le même texte")
+    expect(s.vehicles[250].md[W.KEY.target] == 247, "toujours accroché")
+end)
+
+case("câble d'une autre session : ni dessiné ni entendu chez alice ; un tracteur arrivé avec son câble, sans son", function()
+    local far = { id = 260, script = "Base.CarNormal", x = 7600, y = 10812, fx = 1, fy = 0, width = 1.8, length = 4.5 }
+    local w, g, s = scene("mp", { far })
+    local W = s.W
+    local a = w.clients.alice
+    -- l'ancien id du câble est maintenant une voiture à 54 cases : ce que le paquet du véhicule apporte
+    for _, x in ipairs({ s, a }) do
+        x.vehicles[250].md[W.KEY.target], x.vehicles[250].md[W.KEY.hookEnd] = 260, "trailerfront"
+    end
+    w:run(300)
+    expect(a.lines == 0, "câble dessiné vers la voiture à 54 cases")
+    expect(#a.sounds == 0, "sons : " .. table.concat(a.sounds, ","))
+    w:run(900)
+    expect(s.vehicles[250].md[W.KEY.target] == nil, "le serveur le décroche")
+    expect(#a.sounds == 0, "son au décrochage : " .. table.concat(a.sounds, ","))
+    -- un câble vraisemblable déjà là quand alice voit le tracteur : dessiné, sans son « accroché »
+    local w2, g2, s2 = scene("mp")
+    local a2 = w2.clients.alice
+    a2.vehicles[250].md[W.KEY.target], a2.vehicles[250].md[W.KEY.hookEnd] = 247, "trailerfront"
+    w2:run(300)
+    expect(a2.lines > 0, "câble vraisemblable dessiné")
+    expect(#a2.sounds == 0, "son pour un câble déjà là : " .. table.concat(a2.sounds, ","))
 end)
 
 -- ---------------------------------------------------------------- mutations : chaque faute vue doit casser le banc
@@ -875,13 +1244,55 @@ local MUTATIONS = {
         "return false" },
     { "menu : plus de tranche quand le seul tracteur est attelé", "client",
         "if (t ~= nil or why == W.MSG.hitched) and", "if t ~= nil and" },
-    { "attelé pendant la traction : elle continue", "client", "\n            and not W.hitched(self.tractor)", "" },
-    { "attelé pendant la traction : pas de message", "client", "self.result = \"hitched\" end", "end" },
-    { "refus du serveur dit deux fois", "client", "not self.refused and W.hitched", "W.hitched" },
+    { "attelé pendant la traction : elle continue", "shared",
+        "    if W.hitched(tractor) then return W.MSG.hitched end\n    if W.occupied(target)", "    if W.occupied(target)" },
+    { "arrêtée en chemin : pas de message", "client", "if key == nil and not self.refused then key = self.stopWhy end", "" },
+    { "refus du serveur dit deux fois", "client", "if key == nil and not self.refused then", "if key == nil then" },
     { "pas d'une image fixe : le véhicule va trop vite (1,2 case/s en hébergé au banc)", "client",
         "local dt = (t - self.goMs) / 1000 - self.moved / W.SPEED", "local dt = 0.016" },
     { "chemin compté par les pas demandés (ici le réel / 1,15 ; 5,77 cases au banc)", "client",
         "self.moved = W.dist(self.hx0, self.hy0, hx, hy)\n", "self.moved = W.dist(self.hx0, self.hy0, hx, hy) / 1.15\n" },
+    { "quelqu'un monte dans l'épave : la traction continue", "shared",
+        "    if W.occupied(target) then return W.MSG.occupied end\n    if W.speed(tractor)", "    if W.speed(tractor)" },
+    { "le tracteur roule : la traction continue", "shared",
+        "    if W.speed(tractor) >= W.STILL_KMH then return W.MSG.moving end\n    local cx, cy = W.controls(tractor)\n    if W.dist(chr:getX(), chr:getY(), cx, cy) > W.MENU_REACH",
+        "    local cx, cy = W.controls(tractor)\n    if W.dist(chr:getX(), chr:getY(), cx, cy) > W.MENU_REACH" },
+    { "bob parti des commandes : la traction continue", "shared",
+        "if W.dist(chr:getX(), chr:getY(), cx, cy) > W.MENU_REACH then return W.MSG.far end", "" },
+    { "action sans fin quand le véhicule n'avance plus", "client", "elseif t - self.progMs > W.STALL_MS then",
+        "elseif false then" },
+    { "le serveur reprend l'épave à celui qui la conduit", "server", " and target:getDriver() == nil then", " then" },
+    { "appel d'autorité sans pcall (joueur parti : treuil bloqué)", "server",
+        "local ok, err = pcall(function() target:authorizationServerOnSeat(job.player, false) end)",
+        "target:authorizationServerOnSeat(job.player, false)\n        local ok, err = true, nil" },
+    { "treuil arrêté après l'appel d'autorité", "server",
+        "    if not W.gone(job.tractor) then\n        job.tractor:getModData()[W.KEY.pulling] = nil\n        WS.save(job.tractor)\n    end\n    local target = job.target\n    if isServer() and not W.gone(target) and target:getDriver() == nil then\n        local ok, err = pcall(function() target:authorizationServerOnSeat(job.player, false) end)\n        if not ok then log(\"giving \" .. tostring(target:getId()) .. \" back failed: \" .. tostring(err)) end\n    end\n",
+        "    local target = job.target\n    if isServer() and not W.gone(target) and target:getDriver() == nil then\n        target:authorizationServerOnSeat(job.player, false)\n    end\n    if not W.gone(job.tractor) then\n        job.tractor:getModData()[W.KEY.pulling] = nil\n        WS.save(job.tractor)\n    end\n" },
+    { "joueur déconnecté : le serveur attend 20 s", "server", "elseif not WS.online(job.player) then", "elseif false then" },
+    { "le serveur ne regarde pas qui s'assoit", "server", "        elseif W.occupied(job.target) then\n            WS.stopEarly",
+        "        elseif false then\n            WS.stopEarly" },
+    { "clôture du serveur : le joueur qui tire n'est pas prévenu (banc du 17/12)", "server",
+        "    WS.tell(job.player, key)\n", "" },
+    { "clôture du serveur : véhicule repris tout de suite (0,1 case d'écart chez bob au banc du 17/12)", "server",
+        "    job.endAt = now + W.RELEASE_MS\n    job.result = why\n", "    job.result = why\n    WS.close(job, why)\n" },
+    { "clôture du serveur : le treuil tourne encore 1 s", "server",
+        "    job.result = why\n    if not W.gone(job.tractor) then\n        job.tractor:getModData()[W.KEY.pulling] = nil\n        WS.save(job.tractor)\n    end\n",
+        "    job.result = why\n" },
+    { "le même message du treuil dit deux fois de suite", "client",
+        "    if last ~= nil and t - last < WC.SAY_GAP_MS then return end\n", "" },
+    { "options du serveur ignorées", "shared", "    if W.forbidden(v) then return W.MSG.forbidden end\n", "" },
+    { "options du serveur lues en solo", "shared", "    if not isClient() and not isServer() then return false end\n    local options", "    local options" },
+    { "chemin impossible : sans un mot", "client", "    a:setOnFail(WC.halo, playerObj, failKey)\n", "" },
+    { "arrêtée pendant que le personnage se tourne : sans un mot", "client",
+        "            WC.halo(self.character, self.stopWhy)    -- arrêtée pendant que le personnage se tournait\n", "" },
+    { "câble d'une autre session dessiné", "client",
+        "        if v ~= nil and not W.cableOk(tr, v, hookEnd) then v = nil end     -- câble d'une autre session\n", "" },
+    { "son « accroché » pour un câble déjà là", "client", "if hx ~= nil and WC.known[id] then", "if hx ~= nil then" },
+    { "véhicule plus tenu par ce jeu : la traction continue chez lui (4 cases d'écart au banc du 17/12)", "client",
+        "    if not isClient() then return true end\n    local d = v:getAuthorizationDescription()", "    if true then return true end\n    local d = v:getAuthorizationDescription()" },
+    { "« n'avance plus » : le serveur ne renvoie pas sa position (0,09 case d'écart chez bob)", "server",
+        "    if isServer() and why == \"stalled\" and", "    if false and why == \"stalled\" and" },
+    { "véhicule jamais confié : la traction attend sans fin", "client", "elseif self.held or t - self.goAt > W.HOLD_WAIT_MS then", "elseif self.held then" },
 }
 
 -- ---------------------------------------------------------------- lancement

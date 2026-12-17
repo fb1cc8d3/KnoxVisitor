@@ -10,15 +10,24 @@
 --        refusés avec la raison (« Détachez d'abord la remorque du tracteur. »), pour que le joueur sache quoi faire.
 -- 2. L'action « tirer » : la demande part au début ; quand le serveur a confié le véhicule à ce jeu (winchGo), chaque
 --    image le déplace vers le treuil (setWorldTransform, puis updatePhysicsNetwork en multijoueur : les autres le voient
---    glisser). Fin : 5 cases tirées, crochet à 4 cases du treuil, obstacle devant le bord qui avance (mur, arbre, objet
---    plein, autre véhicule, personne), ou action arrêtée ; winchDone part alors au serveur.
+--    glisser), tant que ce jeu le tient (WC.holds). Fin : 5 cases tirées, crochet à 4 cases du treuil, obstacle devant
+--    le bord qui avance (mur, arbre, objet plein, autre véhicule, personne), véhicule plus tenu par ce jeu ou coincé
+--    (« n'avance plus »), refus du serveur (véhicule occupé, tracteur qui roule), ou action arrêtée ; winchDone part
+--    alors au serveur.
 -- 3. Pour chaque joueur, chaque câble accroché est dessiné du treuil au crochet (renderlinef sur l'écran, comme le fil de
 --    campagne d'un mod d'essai de pz-modkit), avec les sons : accroché, décroché, et le moteur du treuil qui tourne.
+--    Un câble dont le crochet est plus loin que le câble n'est ni dessiné ni entendu (câble d'une autre session) ; le
+--    son « accroché » n'est joué que pour un câble posé sous les yeux de ce jeu, pas pour un tracteur qui arrive avec
+--    son câble (zone chargée).
+-- 4. Aucun refus muet (2e brainstorm du convoi, 17/12/2026) : une traction arrêtée dit pourquoi (W.whyStopPull, le
+--    véhicule qui n'avance plus), et une marche impossible jusqu'au crochet ou aux commandes aussi (setOnFail, comme
+--    l'attelage du jeu).
 --
 -- Preuves (jeu 42.23, media/lua) :
 --   - client/Vehicles/ISUI/ISVehicleMenu.lua : showRadialMenuOutside appelle doTowingMenu(playerObj, vehicle, menu) pour
 --     le véhicule choisi par getVehicleToInteractWith, épaves comprises ;
---   - client/Vehicles/TimedActions/ISPathFindAction.lua l. 122 : pathToLocationF(personnage, x, y, z) ;
+--   - client/Vehicles/TimedActions/ISPathFindAction.lua l. 122 : pathToLocationF(personnage, x, y, z) ; l. 98
+--     setOnFail(fonction, arguments) : appelée quand le chemin échoue, puis la file est vidée (l. 22-32) ;
 --   - client/Vehicles/TimedActions/ISAttachTrailerToVehicle.lua : setActionAnim("VehicleTrailer") ;
 --   - scripts/generated/sounds : VehicleTowAttach, VehicleTowDetach, GarageDoorOpen ;
 --   - lua_api de pz-modkit : isoToScreenX/Y(joueur, x, y, z), getRenderer():renderlinef, IsoGridSquare.isSolid,
@@ -39,15 +48,37 @@ WC.ICON_OFF = "media/ui/ZoomOut.png"
 WC.CABLE = { 0.12, 0.11, 0.10 }         -- acier sombre...
 WC.RIM = { 0.80, 0.78, 0.72 }           -- ... sur un liseré clair, lisible sur le sol sombre comme clair
 
+WC.END_MSG = { stuck = W ~= nil and W.MSG.stuck, close = W ~= nil and W.MSG.close,
+    stalled = W ~= nil and W.MSG.stalled }      -- fin d'une traction -> texte au joueur
+
 WC.go = WC.go or {}           -- par id du véhicule tiré : vrai quand le serveur l'a confié à ce jeu
 WC.cables = WC.cables or {}   -- par id de tracteur : { t, v, hookEnd, pulling, motorAt }
 WC.settle = WC.settle or {}   -- par id du véhicule tiré : heure jusqu'à laquelle ce jeu renvoie sa position
+WC.known = WC.known or {}     -- par id de tracteur : vu par ce jeu au tour d'avant
 WC.nextRefresh = WC.nextRefresh or 0
 
 local function now() return getTimestampMs() end
 
+WC.said = WC.said or {}       -- texte .. joueur local : heure où il a été dit
+WC.SAY_GAP_MS = 1500          -- le même texte n'est pas redit dans la seconde et demie
+
+-- Un texte au joueur. L'arrêt vu par ce jeu et la clôture du serveur (véhicule occupé, tracteur qui roule) arrivent
+-- souvent ensemble : le même texte n'est pas dit deux fois de suite (comme pour les rampes, RC.say).
 function WC.halo(chr, key)
-    if chr ~= nil and key ~= nil and key ~= "bad" then HaloTextHelper.addBadText(chr, getText(key)) end
+    if chr == nil or key == nil or key == "bad" then return end
+    local k = key .. ":" .. tostring(chr:getPlayerNum())
+    local t = now()
+    local last = WC.said[k]
+    if last ~= nil and t - last < WC.SAY_GAP_MS then return end
+    WC.said[k] = t
+    HaloTextHelper.addBadText(chr, getText(key))
+end
+
+-- La marche jusqu'à (x, y, z) ; si le jeu ne trouve pas de chemin, le texte failKey (la file est vidée par le jeu).
+function WC.walk(playerObj, x, y, z, failKey)
+    local a = ISPathFindAction:pathToLocationF(playerObj, x, y, z)
+    a:setOnFail(WC.halo, playerObj, failKey)
+    ISTimedActionQueue.add(a)
 end
 
 -- ---------------------------------------------------------------- mouvement et obstacles
@@ -86,6 +117,16 @@ end
 
 -- ---------------------------------------------------------------- réponses du serveur
 
+-- Ce jeu tient-il le véhicule (sa physique, ce que le serveur et les autres voient) ? L'énumération d'autorité n'est
+-- pas lisible en Lua : le texte de BaseVehicle.getAuthorizationDescription, « auth=Local » (ou LocalCollide) dans le
+-- jeu à qui le serveur l'a confié. Banc du 17/12/2026 : un jeu qui ne le tient plus le déplace quand même chez lui
+-- (setWorldTransform), sans que le serveur ni les autres le voient (4 cases d'écart).
+function WC.holds(v)
+    if not isClient() then return true end
+    local d = v:getAuthorizationDescription()
+    return d ~= nil and string.find(tostring(d), "auth=Local", 1, true) ~= nil
+end
+
 function WC.currentAction(chr)
     local q = ISTimedActionQueue ~= nil and ISTimedActionQueue.getTimedActionQueue(chr) or nil
     local cur = q ~= nil and q.current or nil
@@ -103,12 +144,22 @@ function WC.onGo(targetId)
     WC.go[targetId] = true
 end
 
+-- le serveur dit où il a le véhicule après une fin « n'avance plus » : la copie de ce jeu y revient (si ce jeu ne
+-- le tient pas : rien n'est envoyé, seule sa copie bouge)
+function WC.onAt(targetId, x, y)
+    local v = targetId ~= nil and getVehicleById(targetId) or nil
+    if v == nil or x == nil or y == nil or WC.holds(v) then return end
+    WC.moveBy(v, x - v:getX(), y - v:getY())
+end
+
 function WC.onServerCommand(module, command, args)
     if module ~= W.MODULE or type(args) ~= "table" then return end
     if command == W.REPLY.no then
         WC.refused(getPlayer(), args.key)
     elseif command == W.REPLY.go then
         WC.onGo(tonumber(args.target))
+    elseif command == W.REPLY.at then
+        WC.onAt(tonumber(args.target), tonumber(args.x), tonumber(args.y))
     end
 end
 
@@ -197,9 +248,11 @@ function WC.pullClass()
         return true
     end
 
+    -- vu à chaque image, tour d'avant compris : la raison est gardée et dite une fois (finish, ou stop avant le départ)
     function Act:isValid()
-        return self.character:getVehicle() == nil and not W.gone(self.tractor) and not W.gone(self.target)
-            and not W.hitched(self.tractor)
+        local why = W.whyStopPull(self.character, self.tractor, self.target)
+        if why ~= nil then self.stopWhy = why end
+        return why == nil
     end
 
     function Act:waitToStart()
@@ -226,10 +279,21 @@ function WC.pullClass()
         if not self.go then
             if WC.go[self.target:getId()] then
                 self.go = true
-                self.goMs = t
+                self.goMs, self.goAt = t, t
             elseif t - self.startMs > W.GO_WAIT_MS then
                 self:forceStop()
             end
+            return
+        end
+        -- ce jeu ne tient plus le véhicule (le serveur l'a repris, un autre joueur l'a heurté), ou ne l'a pas reçu en
+        -- 1 s : le déplacer ne changerait que sa copie ; fin, « n'avance plus »
+        if WC.holds(self.target) then
+            self.held = true
+        elseif self.held or t - self.goAt > W.HOLD_WAIT_MS then
+            self.result = "stalled"
+            self:forceComplete()
+            return
+        else
             return
         end
         local wx, wy = W.winch(self.tractor)
@@ -243,6 +307,14 @@ function WC.pullClass()
         -- au lieu de 0,8 en partie hébergée ; un seul pas d'une case, lui, fait 1,000 case)
         if self.hx0 == nil then self.hx0, self.hy0 = hx, hy end
         self.moved = W.dist(self.hx0, self.hy0, hx, hy)
+        -- le véhicule n'avance plus (coincé : la physique le remet en place) : fin, sans attendre
+        if self.progMs == nil or self.moved >= self.progMoved + W.STALL_MIN then
+            self.progMs, self.progMoved = t, self.moved
+        elseif t - self.progMs > W.STALL_MS then
+            self.result = "stalled"
+            self:forceComplete()
+            return
+        end
         -- le pas de cette image : ce qui manque pour 0,8 case par seconde depuis le départ ; 0,1 s au plus, et un jeu
         -- qui a calé ne rattrape pas son retard d'un coup
         local dt = (t - self.goMs) / 1000 - self.moved / W.SPEED
@@ -271,21 +343,21 @@ function WC.pullClass()
         self.finished = true
         WC.go[self.target:getId()] = nil
         if isClient() and self.go then WC.settle[self.target:getId()] = now() + W.SETTLE_MS end
-        -- attelé pendant la traction (isValid faux) ; un refus du serveur a déjà son message (WC.refused)
-        if self.result == nil and not self.refused and W.hitched(self.tractor) then self.result = "hitched" end
-        if self.result == "stuck" then
-            WC.halo(self.character, W.MSG.stuck)
-        elseif self.result == "close" then
-            WC.halo(self.character, W.MSG.close)
-        elseif self.result == "hitched" then
-            WC.halo(self.character, W.MSG.hitched)
-        end
+        -- la fin de la traction, ou la raison de son arrêt (isValid faux) ; un refus du serveur a déjà son message
+        -- (WC.refused)
+        local key = WC.END_MSG[self.result]
+        if key == nil and not self.refused then key = self.stopWhy end
+        WC.halo(self.character, key)
         sendClientCommand(self.character, W.MODULE, W.CMD.done, { tractor = self.tractor:getId(),
-            target = self.target:getId(), moved = self.moved, result = self.result or "stopped" })
+            target = self.target:getId(), moved = self.moved, result = self.result or self.stopWhy or "stopped" })
     end
 
     function Act:stop()
-        if self.startMs > 0 then self:finish() end
+        if self.startMs > 0 then
+            self:finish()
+        elseif not self.refused then
+            WC.halo(self.character, self.stopWhy)    -- arrêtée pendant que le personnage se tournait
+        end
         ISBaseTimedAction.stop(self)
     end
 
@@ -329,7 +401,7 @@ function WC.onHook(playerObj, target)
     if t == nil then return WC.halo(playerObj, hookEnd) end
     local x, y = WC.standAt(target, hookEnd)
     local hx, hy = W.hookPos(target, hookEnd)
-    ISTimedActionQueue.add(ISPathFindAction:pathToLocationF(playerObj, x, y, target:getZ()))
+    WC.walk(playerObj, x, y, target:getZ(), W.MSG.noWayHook)
     ISTimedActionQueue.add(Act:new(playerObj, target, nil, false, hx, hy))
 end
 
@@ -340,11 +412,11 @@ function WC.onUnhook(playerObj, tractor, target, hookEnd)
     if target ~= nil and hookEnd ~= nil then
         fx, fy = W.hookPos(target, hookEnd)
         local x, y = WC.standAt(target, hookEnd)
-        ISTimedActionQueue.add(ISPathFindAction:pathToLocationF(playerObj, x, y, target:getZ()))
+        WC.walk(playerObj, x, y, target:getZ(), W.MSG.noWayHook)
     else
         fx, fy = W.winch(tractor)
         local x, y = W.controls(tractor)
-        ISTimedActionQueue.add(ISPathFindAction:pathToLocationF(playerObj, x, y, tractor:getZ()))
+        WC.walk(playerObj, x, y, tractor:getZ(), W.MSG.noWayControls)
     end
     ISTimedActionQueue.add(Act:new(playerObj, target, tractor, true, fx, fy))
 end
@@ -354,7 +426,7 @@ function WC.onPull(playerObj, tractor)
     local v, hookEnd = W.hookedVehicle(tractor)
     if Act == nil or v == nil then return end
     local x, y = W.controls(tractor)
-    ISTimedActionQueue.add(ISPathFindAction:pathToLocationF(playerObj, x, y, tractor:getZ()))
+    WC.walk(playerObj, x, y, tractor:getZ(), W.MSG.noWayControls)
     ISTimedActionQueue.add(Act:new(playerObj, tractor, v, hookEnd))
 end
 
@@ -422,11 +494,13 @@ function WC.refresh(t)
         local id = tr:getId()
         seen[id] = true
         local v, hookEnd = W.hookedVehicle(tr)
+        if v ~= nil and not W.cableOk(tr, v, hookEnd) then v = nil end     -- câble d'une autre session
         local c = WC.cables[id]
         if v ~= nil and c == nil then
-            -- un câble déjà là quand ce jeu le voit pour la première fois : sans son
+            -- le son seulement pour un câble posé sous les yeux de ce jeu : un tracteur qui arrive avec son câble (zone
+            -- chargée, joueur qui se connecte) n'en fait pas
             local hx, hy = W.hookPos(v, hookEnd)
-            if hx ~= nil and WC.primed then WC.play(hx, hy, v:getZ(), W.SOUNDS.hook) end
+            if hx ~= nil and WC.known[id] then WC.play(hx, hy, v:getZ(), W.SOUNDS.hook) end
             c = { motorAt = 0 }
             WC.cables[id] = c
         elseif v == nil and c ~= nil then
@@ -452,7 +526,7 @@ function WC.refresh(t)
     for id, _ in pairs(WC.cables) do
         if not seen[id] then WC.cables[id] = nil end
     end
-    WC.primed = true
+    WC.known = seen
 end
 
 function WC.tick()

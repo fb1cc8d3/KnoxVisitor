@@ -26,7 +26,13 @@
 --    mouvement : elle demande au serveur au début et n'anime rien. Un refus du serveur (convoi qui roule, rampes qui
 --    bougent, trop loin) affiche son texte et arrête l'action. Le coffre ne s'ouvre pas à la fin d'un abaissement : il
 --    se fouille sur le flanc gauche (zone TruckBed), à moins de 5 cases du centre de la remorque, la limite du jeu pour
---    un transfert d'objet en multijoueur (banc du 16/12/2026, KV_Convoy.txt).
+--    un transfert d'objet en multijoueur (banc du 16/12/2026, KV_Convoy.txt) ; un texte le dit à la fin d'un
+--    abaissement. Les tranches sont aussi au menu près de la zone du coffre (le joueur marche jusqu'au pied).
+-- 5. Aucun refus muet (2e brainstorm du convoi, 17/12/2026) : l'action arrêtée en route (convoi qui démarre pendant
+--    que le personnage se tourne, joueur trop loin) dit pourquoi, une fois ; une demande faite convoi en marche est
+--    refusée tout de suite, avec son texte ; le chemin impossible jusqu'au pied des rampes a le texte du jeu
+--    (IGUI_PlayerText_NoWayToTrailer) ; dans la zone du coffre, rampes relevées : « Le chargement est fermé… », une fois
+--    par entrée dans la zone.
 --
 -- Preuves (jeu 42.23, media/lua) :
 --   - client/Vehicles/ISUI/ISVehicleMenu.lua : showRadialMenuOutside (l. 279-378) appelle
@@ -88,6 +94,21 @@ RC.state = RC.state or {}     -- par id de véhicule : { v, shown = { L, R }, mo
                               -- refreshAt, scrapeAt }
 RC.queue = RC.queue or {}     -- sons à jouer : { v, name, at, p }
 RC.drivers = RC.drivers or {} -- par numéro de joueur local : état des messages au conducteur
+RC.atCargo = RC.atCargo or {} -- par numéro de joueur local : { [id de remorque] = vrai } tant qu'il est dans la zone
+RC.said = RC.said or {}       -- texte .. joueur local : heure où il a été dit
+RC.SAY_GAP_MS = 1500          -- le même texte n'est pas redit dans la seconde et demie
+
+-- Un texte au joueur. Le refus du serveur arrive souvent juste après celui du jeu (joueur qui s'éloigne, convoi qui
+-- démarre au moment de la demande) : le même texte n'est pas dit deux fois de suite.
+function RC.say(player, key)
+    if player == nil or type(key) ~= "string" or key == "bad" then return end
+    local k = key .. ":" .. tostring(player:getPlayerNum())
+    local now = getTimestampMs()
+    local last = RC.said[k]
+    if last ~= nil and now - last < RC.SAY_GAP_MS then return end
+    RC.said[k] = now
+    HaloTextHelper.addBadText(player, getText(key))
+end
 
 local R = KV.ConvoyRamps
 
@@ -282,6 +303,36 @@ function RC.tick(list, now)
         if not seen[key] then RC.state[key] = nil end
     end
     RC.driverCheck(now)
+    RC.cargoCheck(list)
+end
+
+-- Dans la zone du coffre, rampes relevées : le coffre n'est pas listé (R.containerAccess) ; le dire, une fois par
+-- entrée dans la zone. (Décidé par RC.cargoDecide, testé par dev/test_rampes.lua.)
+function RC.cargoDecide(seen, id, inside, down)
+    if not inside then
+        seen[id] = nil
+        return false
+    end
+    if seen[id] then return false end
+    seen[id] = true
+    return not down
+end
+
+function RC.cargoCheck(list)
+    for i = 0, getNumActivePlayers() - 1 do
+        local player = getSpecificPlayer(i)
+        local seen = RC.atCargo[i] or {}
+        RC.atCargo[i] = seen
+        for j = 1, #list do
+            local v = list[j].v
+            if R.isOurs(v) then
+                local inside = player ~= nil and player:getVehicle() == nil and v:isInArea(R.AREA, player)
+                if RC.cargoDecide(seen, v:getId(), inside, R.anyDown(v:getModData())) then
+                    RC.say(player, R.MSG.closed)
+                end
+            end
+        end
+    end
 end
 
 -- Vitesse vue par ce jeu (km/h) : la remorque, son tracteur, l'estimation de la boucle des essieux.
@@ -375,14 +426,17 @@ function RC.actionClass()
     function Act:isValidStart()
         local why = RC.whyNot(self.character, self.vehicle)
         if why ~= nil then
-            if why ~= "bad" then HaloTextHelper.addBadText(self.character, getText(why)) end
+            RC.say(self.character, why)
             return false
         end
         return R.plan(self.vehicle:getModData(), self.lower) ~= nil
     end
 
+    -- vu à chaque image, tour d'avant compris : la raison est gardée et dite une fois, à l'arrêt (stop)
     function Act:isValid()
-        return RC.canAct(self.character, self.vehicle)
+        local why = RC.whyNot(self.character, self.vehicle)
+        if why ~= nil then self.stopWhy = why end
+        return why == nil
     end
 
     function Act:waitToStart()
@@ -409,10 +463,13 @@ function RC.actionClass()
     end
 
     function Act:stop()
+        if self.stopWhy ~= nil and not self.refused then RC.say(self.character, self.stopWhy) end
         ISBaseTimedAction.stop(self)
     end
 
+    -- rampes baissées : dire où se fouille le chargement (un refus du serveur arrête l'action : stop, pas perform)
     function Act:perform()
+        if self.lower then RC.say(self.character, R.MSG.cargoSide) end
         ISBaseTimedAction.perform(self)
     end
 
@@ -431,18 +488,30 @@ function RC.actionClass()
     return Act
 end
 
--- Tranche choisie : aller au pied des rampes, puis l'action.
+-- Chemin impossible jusqu'au pied des rampes : le texte du jeu pour une remorque.
+function RC.onPathFail(playerObj)
+    RC.say(playerObj, "IGUI_PlayerText_NoWayToTrailer")
+end
+
+-- Tranche choisie : aller au pied des rampes, puis l'action. Convoi en marche : refusé tout de suite, avec son texte.
 function RC.onChoose(playerObj, vehicle, lower)
     local Act = RC.actionClass()
     if Act == nil or not R.isOurs(vehicle) then return end
-    ISTimedActionQueue.add(ISPathFindAction:pathToVehicleArea(playerObj, vehicle, R.FOOT_AREA))
+    if RC.speed(vehicle) >= R.STILL_KMH then
+        RC.say(playerObj, R.MSG.rolling)
+        return
+    end
+    local walk = ISPathFindAction:pathToVehicleArea(playerObj, vehicle, R.FOOT_AREA)
+    walk:setOnFail(RC.onPathFail, playerObj)
+    ISTimedActionQueue.add(walk)
     ISTimedActionQueue.add(Act:new(playerObj, vehicle, lower))
 end
 
--- Les tranches du menu radial pour la remorque visée.
+-- Les tranches du menu radial pour la remorque visée : près du pied des rampes, ou près de la zone du coffre (le
+-- joueur qui cherche le chargement les trouve là où il le cherche).
 function RC.addSlices(playerObj, vehicle, menu)
     if not R.isOurs(vehicle) or playerObj:getVehicle() ~= nil then return end
-    if not R.near(vehicle, playerObj, R.MENU_REACH) then return end
+    if not R.near(vehicle, playerObj, R.MENU_REACH) and not R.nearCargo(vehicle, playerObj, R.MENU_REACH) then return end
     local md = vehicle:getModData()
     local icon = getTexture(RC.ICON)
     if R.plan(md, true) ~= nil then
@@ -471,7 +540,7 @@ end
 -- Refus du serveur (ou de la partie solo) : son texte au-dessus du joueur, et l'action des rampes arrêtée.
 function RC.refused(player, key)
     if player == nil or type(key) ~= "string" then return end
-    HaloTextHelper.addBadText(player, getText(key))
+    RC.say(player, key)
     local q = ISTimedActionQueue ~= nil and ISTimedActionQueue.getTimedActionQueue(player) or nil
     local cur = q ~= nil and q.current or nil
     if cur ~= nil and cur.KV_convoyRamps then cur.refused = true end

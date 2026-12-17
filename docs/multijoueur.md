@@ -60,6 +60,10 @@ Crépitement d'un zombie tué au Rayon : chaque joueur, pour lui seul, depuis la
 - **Conseillé : `SaveWorldEveryMinutes` au-dessus de 0** (0 par défaut, vérifié : `ServerOptions`, 42.22.2). Sinon,
   après un plantage du serveur, le retour du Cœur après un incendie peut être perdu (voir [Limites connues](technique.md#limites-connues)).
 - Le menu « [KV debug] » demande les droits d'administrateur, même sur un serveur lancé en `-debug`.
+- Options de remorquage du serveur (`DisableVehicleTowing`, `DisableTrailerTowing`, `DisableBurntTowing`, toutes à
+  `false` par défaut) : le treuil du convoi les suit, comme le menu du jeu ; le tracteur et la remorque du convoi se
+  rattellent toujours (0.6.1). Une option changée en cours de partie (`changeoption`) ne vaut que sur le serveur
+  jusqu'à `reloadoptions` (ou une reconnexion des joueurs) : le serveur refuse quand même ce qu'elle interdit.
 
 ## Tester à plusieurs
 

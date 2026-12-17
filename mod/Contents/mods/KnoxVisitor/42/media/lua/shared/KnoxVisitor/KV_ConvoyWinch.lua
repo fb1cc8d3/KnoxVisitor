@@ -15,6 +15,13 @@
 --      au-delà de sa longueur, quand le véhicule disparaît, ou quand la zone est rechargée (les ids des véhicules
 --      changent alors : banc pz-modkit).
 --
+-- Corrections d'avant l'essai de la 0.6.1 (2e brainstorm du convoi, choix du joueur du 17/12/2026) :
+--   - traction protégée : elle s'arrête, avec sa raison, si quelqu'un monte dans le véhicule tiré, si le tracteur
+--     roule, si le joueur s'éloigne des commandes, ou si le véhicule n'avance plus (0,2 case en 3 s : le jeu ne le
+--     tient plus) ; le serveur ne rend pas au serveur un véhicule où un conducteur s'est assis (W.whyStopPull) ;
+--   - les options du serveur sur le remorquage valent aussi pour le treuil (W.forbidden) : en multijoueur, il refuse
+--     une épave brûlée, une remorque ou un véhicule que le serveur interdit de remorquer, comme le menu du jeu.
+--
 -- Comment le véhicule bouge (banc du 17/12/2026, serveur dédié, jeu 42.23) :
 --   - un véhicule garé dort : le serveur ne le simule pas (auth Server, static) ; ni setPhysicsActive ni addImpulse ne
 --     l'ont fait bouger, sur le serveur comme dans le jeu d'un joueur (épave à 16 cases, 90 images à 3 000 et 8 000) ;
@@ -26,7 +33,8 @@
 --   - authorizationServerCollide (id court) n'est pas appelable depuis Kahlua (« expected argument of type short ») ;
 --     setAngles ne tourne pas un véhicule ainsi tenu, et Quaternionf / Matrix4f ne sont pas ouverts au Lua : le véhicule
 --     glisse sans tourner, dans l'axe du câble ;
---   - dans le jeu d'un joueur qui ne tient pas le véhicule, setWorldTransform ne fait rien.
+--   - dans le jeu d'un joueur qui ne tient pas le véhicule, setWorldTransform ne déplace que la copie de ce jeu (ni le
+--     serveur ni les autres ne le voient, et un véhicule garé n'est jamais renvoyé) : WC.holds, KV_ConvoyWinchClient.lua.
 --   - de petits pas à chaque image (0,8 case par seconde) sont allongés d'environ 15 % : 5,77 cases pour 5 demandées
 --     (un seul pas d'une case fait 1,000 case) ; le jeu qui tire compte donc le chemin sur la position du crochet.
 --
@@ -56,6 +64,7 @@ W.CMD = {                                -- joueur -> serveur
 W.REPLY = {                              -- serveur -> joueur
     no = "winchNo",                      -- refus : { key = clé du texte }
     go = "winchGo",                      -- le véhicule est à ce joueur : { target = id }
+    at = "winchAt",                      -- fin « n'avance plus » : où le serveur a le véhicule { target, x, y }
 }
 W.TRACTOR = "Base.KV_ArmyTractor"
 W.NOT_PULLED = { ["Base.KV_ArmyTractor"] = true, ["Base.KV_ArmyLowboyTrailer"] = true }
@@ -71,6 +80,9 @@ W.MENU_REACH = 6.0                       -- menu radial : à 6 cases au plus
 W.STILL_KMH = 1.0                        -- tracteur et véhicule arrêtés : moins de 1 km/h
 W.AHEAD = 0.25                           -- obstacle cherché un peu devant le bord qui avance
 W.GO_WAIT_MS = 4000                      -- l'action attend l'accord du serveur au plus 4 s
+W.HOLD_WAIT_MS = 1000                    -- le jeu attend au plus 1 s que le serveur lui confie le véhicule
+W.STALL_MIN = 0.2                        -- une traction qui n'a pas avancé de 0,2 case...
+W.STALL_MS = 3000                        -- ... en 3 s s'arrête (véhicule coincé)
 W.TIMEOUT_MS = 20000                     -- serveur : une traction sans fin au bout de 20 s est close
 W.CHECK_MS = 2000                        -- serveur : câbles et bruits revus toutes les 2 s
 W.RELEASE_MS = 1000                      -- serveur : le véhicule rendu au serveur 1 s après la fin d'une traction...
@@ -106,6 +118,10 @@ W.MSG = {
     stuck = "IGUI_KV_WinchStuck",        -- fin d'une traction
     close = "IGUI_KV_WinchClose",
     hitched = "IGUI_KV_WinchHitched",    -- tracteur attelé à sa remorque
+    forbidden = "IGUI_KV_WinchForbidden", -- le serveur interdit de remorquer ce véhicule
+    stalled = "IGUI_KV_WinchStalled",    -- fin d'une traction : le véhicule n'avance plus
+    noWayHook = "IGUI_KV_WinchNoWayHook",         -- pas de chemin jusqu'au bout du véhicule
+    noWayControls = "IGUI_KV_WinchNoWayControls", -- pas de chemin jusqu'aux commandes du treuil
 }
 
 function W.isTractor(v)
@@ -174,9 +190,27 @@ function W.gone(v)
     return v == nil or v:isRemovedFromWorld()
 end
 
+-- L'option du serveur qui règle le remorquage de ce véhicule, comme le menu du jeu (client/Vehicles/ISUI/
+-- ISVehicleMenu.lua l. 450-590, TowMenu.isBurnt et isTrailer : « Burnt » ou « Trailer » dans le nom du script).
+function W.towingOption(v)
+    local name = v:getScriptName()
+    if string.find(name, "Burnt") then return "DisableBurntTowing" end
+    if string.find(name, "Trailer") then return "DisableTrailerTowing" end
+    return "DisableVehicleTowing"
+end
+
+-- Le serveur interdit-il de remorquer ce véhicule ? Lu en multijoueur seulement (sur le serveur, et dans le jeu d'un
+-- joueur, qui a les options du serveur), comme le jeu ; en solo, rien n'est interdit.
+function W.forbidden(v)
+    if not isClient() and not isServer() then return false end
+    local options = getServerOptions()
+    return options ~= nil and options:getBoolean(W.towingOption(v)) == true
+end
+
 -- Le véhicule peut-il être tiré ? nil s'il peut, sinon la clé du refus ("bad" : rien à dire).
 function W.whyNotTarget(v)
     if W.gone(v) or W.NOT_PULLED[v:getScriptName()] then return "bad" end
+    if W.forbidden(v) then return W.MSG.forbidden end
     if W.occupied(v) then return W.MSG.occupied end
     if v:getVehicleTowing() ~= nil or v:getVehicleTowedBy() ~= nil then return W.MSG.towed end
     if W.speed(v) >= W.STILL_KMH then return W.MSG.moving end
@@ -285,6 +319,30 @@ function W.whyNotPull(chr, tractor)
     local wx, wy = W.winch(tractor)
     if W.dist(hx, hy, wx, wy) > W.CABLE + 0.5 then return W.MSG.short end
     return nil, v, hookEnd
+end
+
+-- Une traction en cours doit-elle s'arrêter ? nil si elle continue, sinon la clé du texte ("bad" : rien à dire).
+-- Vu dans le jeu du joueur qui tire, à chaque image : quelqu'un monté dans le véhicule tiré (en multijoueur, le jeu de
+-- ce joueur voudrait le tenir), le tracteur qui roule, le joueur parti des commandes, le tracteur attelé.
+function W.whyStopPull(chr, tractor, target)
+    if chr == nil or chr:getVehicle() ~= nil or W.gone(tractor) or W.gone(target) then return "bad" end
+    if W.hitched(tractor) then return W.MSG.hitched end
+    if W.occupied(target) then return W.MSG.occupied end
+    if W.speed(tractor) >= W.STILL_KMH then return W.MSG.moving end
+    local cx, cy = W.controls(tractor)
+    if W.dist(chr:getX(), chr:getY(), cx, cy) > W.MENU_REACH then return W.MSG.far end
+    return nil
+end
+
+-- Le câble est-il vraisemblable ? Le crochet à la longueur du câble (plus 1 case) du treuil au plus. Un câble d'une
+-- autre session vise l'ancien id d'un véhicule, qui peut être maintenant un autre véhicule, ailleurs : ni dessiné ni
+-- entendu (le serveur le décroche en 0,5 s au plus, WS.check).
+function W.cableOk(tractor, v, hookEnd)
+    if W.gone(tractor) or W.gone(v) then return false end
+    local hx, hy = W.hookPos(v, hookEnd)
+    if hx == nil then return false end
+    local wx, wy = W.winch(tractor)
+    return W.dist(hx, hy, wx, wy) <= W.CABLE + 1.0
 end
 
 -- Un pas de la traction : le crochet en (hx, hy), le treuil en (wx, wy), moved cases déjà tirées, dt secondes.

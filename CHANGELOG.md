@@ -21,6 +21,13 @@ fouiller (choix du 16/12) ne pouvait rien rendre en multijoueur. En 0.6.0 déjà
 à hauteur de la soucoupe** (3,1 cases au plus) ; les rampes se manœuvrent toujours à leur pied ; la règle « coffre
 ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
 
+**Corrections d'avant l'essai du joueur** (deuxième brainstorm du convoi, choix du joueur du 17/12/2026 : corrections
+F1 à F4 et réponse Q4) : la traction du treuil est protégée, aucun refus n'est plus muet, un câble d'une autre
+session ne se dessine plus, et le treuil suit les options de remorquage du serveur ; la paire du convoi se rattelle
+toujours. Le banc en jeu a trouvé deux défauts de plus, corrigés : un joueur invisible pour les autres pouvait
+s'asseoir dans le véhicule tiré sans que la traction s'arrête, et un jeu qui ne tenait plus le véhicule le déplaçait
+encore chez lui seul (4 cases d'écart).
+
 ### Ce qui change pour les joueurs
 
 - **Abaisser les rampes / Relever les rampes** : deux choix du menu radial de la remorque, à 5 cases au plus de
@@ -82,6 +89,29 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
 - **Le treuil ne sert que tracteur seul** (choix du joueur du 17/12/2026 : attelé, le câble passerait par la
   remorque) : détachez d'abord la remorque M1000 (« Détacher » au menu radial du tracteur). Avec un tracteur attelé,
   « Accrocher » et « Tirer » restent au menu mais sont refusés avec « Détachez d'abord la remorque du tracteur. ».
+- **Une traction protégée** : elle s'arrête, et le dit, si quelqu'un monte dans le véhicule tiré (« Quelqu'un est
+  dans ce véhicule. »), si le tracteur roule (« Arrêtez d'abord les véhicules. »), si le joueur
+  s'éloigne des commandes (« Approchez-vous des commandes du treuil. ») ou si le véhicule n'avance plus (« Le
+  véhicule n'avance plus : le treuil s'arrête. », quand il est coincé ou que le jeu du joueur ne le tient plus). Un
+  joueur qui s'assoit au volant du véhicule tiré le garde : le serveur ne le lui reprend pas. Un joueur qui quitte la
+  partie pendant une traction ne bloque plus le treuil.
+- **Aucun refus muet** : chaque arrêt dit pourquoi, une seule fois (le même texte n'est pas redit dans la seconde et
+  demie). Marche impossible : « Impossible de se frayer un chemin jusqu'au bout du véhicule. » ou « … jusqu'aux
+  commandes du treuil. », et pour les rampes le texte du jeu (« Impossible de se frayer un chemin vers la
+  remorque. »). Rampes demandées convoi en marche : « Arrêtez d'abord le convoi. » tout de suite ; action arrêtée en
+  route (convoi qui démarre, joueur trop loin) : sa raison.
+- **Le chargement se trouve** : « Abaisser / Relever les rampes » sont aussi au menu radial près de la zone du coffre
+  (le personnage marche jusqu'au pied des rampes) ; dans cette zone, rampes relevées, le joueur lit « Le chargement est
+  fermé : abaissez une rampe, à l'arrière. » (une fois par entrée) ; à la fin d'un abaissement, « Le chargement se
+  fouille sur le flanc de la remorque, côté conducteur. ».
+- **Câble d'une autre partie** : un câble dont le crochet est plus loin que la longueur du câble (ancien id de
+  véhicule, après un redémarrage) n'est ni dessiné ni entendu ; le son « accroché » n'est joué que pour un câble posé
+  sous les yeux du joueur, pas pour un tracteur qui arrive avec le sien.
+- **Options du serveur** : le treuil suit les options de remorquage du serveur, comme le menu du jeu
+  (`DisableVehicleTowing`, `DisableTrailerTowing`, `DisableBurntTowing`) : « Ce serveur interdit de remorquer ce
+  véhicule. ». En solo, rien n'est interdit. Le tracteur et la remorque du convoi, eux, se rattellent toujours (une
+  M1000 dételée sur un serveur qui interdit le remorquage aurait été perdue) : la tranche « Atteler » du jeu reste à
+  leur menu, pour eux seuls.
 - **Le capot s'ouvre** : le capot du tracteur se lève en deux volets, depuis une bande fixe au milieu du dessus,
   quand on l'ouvre au menu radial (« Ouvrir le capot ») ou depuis la fenêtre de mécanique, et se referme de même.
   Dessous, on voit le moteur et la baie. On peut le démonter (clé à molette, Mécanique 3), comme celui d'une voiture.
@@ -160,7 +190,7 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   du joueur par `authorizationServerOnSeat`, reprise 1 s après la fin, traction abandonnée close au bout de 20 s,
   câble d'avant un démarrage décroché), `client/KnoxVisitor/KV_ConvoyWinchClient.lua` (nouveau : menu radial enveloppé
   comme celui des rampes, actions, glissement par `setWorldTransform` et `updatePhysicsNetwork`, obstacles, câble
-  dessiné, sons). 16 textes `IGUI_KV_Winch*` dans les 9 langues. Mesures du banc et preuves : `docs/convoi.md`, « Le
+  dessiné, sons). 20 textes `IGUI_KV_Winch*` dans les 9 langues (16, puis 4 avec les corrections F1 à F4). Mesures du banc et preuves : `docs/convoi.md`, « Le
   treuil ». Trois fautes trouvées au banc puis corrigées avant le commit : la raison de l'arrêt lue à la mauvaise
   place (« stopped » au lieu de « pulled » ou « close », et pas de message), le véhicule repris par le serveur avant
   la dernière position du joueur (0,09 case d'écart pour de bon), et `getCell():getVehicles()` lu comme une liste
@@ -174,6 +204,45 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   tombe à 1,000 (position suivie à chaque image au banc, l'après-midi du 17/12/2026). L'action compte désormais le
   chemin sur la position du crochet depuis son départ, et règle le pas de chaque image sur le temps écoulé moins ce
   chemin : 4,99 cases à 0,80 case par seconde dans les trois modes.
+- Treuil, traction protégée (F1) : `W.whyStopPull` (personnage assis, tracteur attelé, véhicule occupé, tracteur qui
+  roule, joueur à plus de 6 cases des commandes) est lu par `isValid` de l'action à chaque image ; la raison est
+  gardée et dite une fois, à la fin. Le véhicule qui n'avance plus de 0,2 case en 3 s (`W.STALL_MIN`, `W.STALL_MS`)
+  finit la traction en « stalled ». Sur le serveur, `WS.check` clôt tout de suite la traction d'un joueur déconnecté
+  (`WS.online`, `getOnlinePlayers`) ; véhicule occupé ou tracteur qui roule : `WS.stopEarly` arrête le treuil, envoie
+  `winchNo` et la raison au joueur qui tire, et laisse le véhicule à son jeu `W.RELEASE_MS` (1 s) comme après
+  `winchDone`. `WS.close` arrête le treuil avant de rendre le véhicule, ne le rend pas s'il a un conducteur (le jeu le
+  donne à celui qui conduit), et protège l'appel par `pcall`.
+- Treuil, véhicule tenu (trouvé au banc) : dans le jeu d'un joueur, `setWorldTransform` déplace la copie locale du
+  véhicule même quand ce jeu ne le tient plus, sans que le serveur ni les autres le voient, et un véhicule garé n'est
+  jamais renvoyé par le serveur. `WC.holds` lit `getAuthorizationDescription()` (« auth=Local » dans le jeu qui le
+  tient ; l'énumération d'autorité n'est pas lisible en Lua) : la traction ne bouge le véhicule que tenu, attend au
+  plus `W.HOLD_WAIT_MS` (1 s) qu'il le soit, et finit en « stalled » quand il ne l'est plus. Le serveur envoie alors
+  `winchAt` (où il a le véhicule) et la copie du jeu y revient (`WC.onAt`).
+- Aucun refus muet (F2) : `WC.halo` et `RC.say` ne redisent pas le même texte au même joueur local dans les 1,5 s
+  (`SAY_GAP_MS`) : l'arrêt vu par le jeu et la clôture du serveur arrivent souvent ensemble. `WC.walk` et
+  `RC.onPathFail` donnent un texte à la marche impossible (`ISPathFindAction:setOnFail`, comme l'attelage du jeu).
+  Rampes : `RC.onChoose` refuse tout de suite un convoi en marche ; `isValid` garde la raison et `stop` la dit ;
+  `RC.cargoCheck` / `RC.cargoDecide` (zone `TruckBed`, rampes relevées, une fois par entrée) ; `perform` d'un
+  abaissement dit où se fouille le chargement ; `R.nearCargo` et `R.AREA_AT` (centre de la zone du coffre) mettent
+  les tranches au menu près du coffre.
+- Câble d'une autre session (F3) : `W.cableOk` (crochet à la longueur du câble plus 1 case du treuil au plus) ;
+  `WC.refresh` ne garde que ces câbles et ne joue le son « accroché » que pour un tracteur déjà vu au tour d'avant
+  (`WC.known`).
+- Options du serveur (F4) : `W.towingOption` (« Burnt » ou « Trailer » dans le nom du script, comme `TowMenu` du jeu)
+  et `W.forbidden` (multijoueur seulement, sur le serveur et dans le jeu du joueur) ; `W.whyNotTarget` refuse avec
+  `IGUI_KV_WinchForbidden`. Q4 : `client/KnoxVisitor/KV_ConvoyHitch.lua` enveloppe une fois
+  `ISVehicleMenu.doTowingMenu` et, quand `DisableVehicleTowing` ou `DisableTrailerTowing` est vraie, ajoute pour notre
+  paire seulement la tranche du jeu (`ContextMenu_Vehicle_AttachTrailer`, `ISVehicleMenu.onAttachTrailer`) ; le
+  serveur du jeu ne lit aucune option à l'attelage (`server/Vehicles/VehicleCommands.lua`). Une option changée par
+  `changeoption` ne vaut d'abord que sur le serveur (les jeux la lisent après `reloadoptions` ou une reconnexion) : le
+  refus du serveur couvre cet écart.
+- 6 textes de plus dans les 9 langues : `IGUI_KV_WinchForbidden`, `IGUI_KV_WinchStalled`, `IGUI_KV_WinchNoWayHook`,
+  `IGUI_KV_WinchNoWayControls`, `IGUI_KV_RampsClosed`, `IGUI_KV_RampsCargoSide`.
+- Mesure de carburant (F13, solo, route plate, 30 km/h, 12 s, environ 100 cases) : tracteur seul 0,0634 L (3 497
+  tours par minute), convoi attelé 0,0698 L (+10 %, 4 005 tr/min), convoi coffre plein (160 kg) 0,0706 L (+11 %),
+  pick-up du site 0,0348 L. `getMass()` de la remorque reste 686, coffre vide ou plein : le jeu ne compte pas le
+  chargement, et la consommation suit surtout le régime du moteur. Rien ne change dans cette version : une
+  consommation ×1,5 (Q6) serait un choix de jeu, pas une correction.
 - Capot (choix du joueur du 17/12/2026, version C « Papillon ») : `KV_Convoy.txt`, tracteur, modèle
   `KV_ArmyTractorHood` (shader `vehicle`, `static = false`) dessiné par la pièce `EngineDoor` du gabarit du jeu
   (`model Default`, offset `0.0 2.54 2.88`, rotate 0) ; anims Close, Open, Closed, Opened sur `KV_Hood_closing`, comme
@@ -207,8 +276,10 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
 - Modèles : `dev/blender/rampes_anim.py` (nouveau) fabrique les deux rampes animées, retirées du modèle de la
   remorque ; `m1070.py` et `convoi.py` font le support C de la roue de secours dans la caisse et la cheminée à part
   (44 triangles), la caisse garde un tronçon de 16 triangles.
-- Bancs hors jeu : `dev/test_rampes.lua` passe 13 cas et attrape 96 mutations sur 96, dont la zone du coffre à plus de
-  4,7 cases du centre, sur une roue, ou les rampes manœuvrées depuis le coffre. `dev/test_secours.lua` (nouveau) passe
+- Bancs hors jeu : `dev/test_rampes.lua` passe 17 cas et attrape 106 mutations sur 106, dont la zone du coffre à plus de
+  4,7 cases du centre, sur une roue, ou les rampes manœuvrées depuis le coffre, et les refus qui ne sont plus muets
+  (convoi qui démarre pendant que le personnage se tourne, chemin impossible, coffre fermé dit une fois par entrée,
+  côté du chargement dit à la fin d'un abaissement seulement). `dev/test_secours.lua` (nouveau) passe
   13 cas. `dev/test_radio.lua` (nouveau) passe 12 cas et attrape 15 mutations sur 15 (poste FM remplacé une fois, radio
   enlevée pas rendue, `giveState`, script, radio du jeu jusqu'à 243,0 MHz) ; `dev/test_balise.lua` vérifie la radio de
   bord (allumée, éteinte, autre fréquence, enlevée, sans appareil, autre pièce, joueur descendu) : 1 436 contrôles et 95
@@ -220,13 +291,19 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   sien, gabarits du jeu compris ; rien en double ni d'écrasé). `dev/test_convoi.lua` vérifie la rampe de feux du
   tracteur (gabarit, orange, `VehicleSiren`, rien sur la remorque) : 14 cas. `dev/test_treuil.lua` (nouveau) fait
   jouer un serveur et deux joueurs, ou un solo, avec le réseau du jeu (60 ms, positions au plus toutes les 100 ms) :
-  18 cas et 18 mutations attrapées sur 18, dont les fautes du banc, le tracteur attelé (refus du jeu et du serveur,
-  menu, attelé en route, message dit une fois) et un jeu qui allonge les petits pas de 15 % (5 cases réelles, en 6,0 à
-  6,6 s) ; `dev/test_portes.lua` (nouveau) fait jouer
+  33 cas et 40 mutations attrapées sur 40, dont les fautes du banc, le tracteur attelé (refus du jeu et du serveur,
+  menu, attelé en route, message dit une fois), un jeu qui allonge les petits pas de 15 % (5 cases réelles, en 6,0 à
+  6,6 s), la traction protégée (conductrice ou passager montés en route, tracteur qui roule, joueur parti des
+  commandes ou de la partie, véhicule coincé), un jeu qui ne voit pas la conductrice (le serveur le lui dit), un
+  serveur en retard, un jeu qui ne tient plus le véhicule ou ne le reçoit jamais (rien ne bouge, même position
+  partout), le câble d'une autre session et les options du serveur ; le banc fait jouer l'autorité du véhicule
+  (`getAuthorizationDescription`, copie locale déplacée sans elle) ; `dev/test_hitch.lua` passe 11 cas et attrape
+  25 mutations sur 25, dont la tranche « Atteler » de la paire du convoi (seulement si le serveur interdit le
+  remorquage, seulement pour nos deux véhicules, en multijoueur, menu du jeu gardé, enveloppé une fois) ; `dev/test_portes.lua` (nouveau) fait jouer
   deux jeux qui regardent le même tracteur, ou un solo : 13 cas et 8 mutations attrapées sur 8 (geste d'ici rejoué,
   pose figée jouée à la première vue, geste trop vieux ou dans l'autre sens, pièce démontée, guetteur pas appelé,
-  `start` enveloppé deux fois) ; `dev/test_site.lua` connaît `OnPreUIDraw` et
-  l'ensemble `getVehicles`. Les autres bancs restent
+  `start` enveloppé deux fois) ; `dev/test_site.lua` connaît `OnPreUIDraw`,
+  l'ensemble `getVehicles` et les clés `ContextMenu_*` du jeu. Les autres bancs restent
   verts, `dev/check_vehicles.py` et `dev/blender/convoi_mesures.py` aussi, et le lint de pz-modkit ne trouve aucune
   erreur.
 
@@ -285,6 +362,32 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
     portière avant gauche fermée puis rouverte par alice : bob joue Close puis Open, alice rien de plus ;
   - sirène du jeu (17/12) : bob au volant la met sur 1 ; mode 1, `hasSiren`, `isSirenSounding` et `isSirening` vrais
     sur le serveur, chez bob et chez alice (moteur en marche), comme pour la voiture du shérif du jeu ;
+  - corrections F1 à F4 (17/12, soir) :
+    - options du serveur lues sur le serveur et dans les deux jeux ; épave brûlée avec `DisableBurntTowing` vraie :
+      refusée par le serveur quand le jeu de bob ne connaissait pas encore l'option (changée par `changeoption`), et
+      par le jeu une fois l'option rechargée ; la tranche reste au menu ;
+    - `DisableVehicleTowing` et `DisableTrailerTowing` vraies : la tranche « Atteler » de la paire du convoi est au
+      menu du tracteur et de la remorque, le serveur accepte l'attelage ; témoin sans notre tranche : menu vide ;
+    - alice, visible, s'assoit dans le véhicule tiré : arrêt à 0,97 case, un seul message « Quelqu'un est dans ce
+      véhicule. », la voiture reste à alice, même position partout ;
+    - alice invisible (pas envoyée aux autres jeux) : ❌ avant la correction, le jeu de bob a tiré la voiture de
+      5 cases avec alice dedans ; ✅ après, le serveur clôt la traction et le dit à bob, un message, arrêt à 1,16 case,
+      même position partout ;
+    - traction close par le serveur : 0,1 case d'écart d'abord (véhicule repris tout de suite), puis la même position
+      partout avec `WS.stopEarly` ;
+    - tracteur qui roule pendant une traction : vu d'abord par le serveur, un message « Arrêtez d'abord les
+      véhicules. », mêmes positions ;
+    - bob quitte la partie pendant une traction : le serveur le voit environ 10 s après la fermeture du jeu, clôt tout
+      de suite (« player left »), aucune erreur ; alice tire ensuite ;
+    - câble d'une autre session (crochet à 25,7 cases) pas dessiné ; le vrai câble l'est ;
+    - chemin impossible : « Impossible de se frayer un chemin jusqu'aux commandes du treuil. » (alice debout sur les
+      commandes) ;
+    - véhicule repris par le serveur pendant la traction : ❌ avant, la copie de bob a avancé seule de 4 cases ; ✅
+      après, « Le véhicule n'avance plus : le treuil s'arrête. », copie remise en place, tous à 7683,30 ;
+    - rampes : « Le chargement est fermé : abaissez une rampe, à l'arrière. » une fois par entrée dans la zone du
+      coffre, rien rampe baissée ; tranches au menu depuis la zone du coffre ; abaisser depuis là donne « Le chargement
+      se fouille sur le flanc de la remorque, côté conducteur. » ; convoi tourné vers le nord : zone du coffre et
+      portière du conducteur du même côté (ouest) ;
   - aucune erreur du mod ; dans les journaux, seulement le bruit déjà connu (traductions manquantes du serveur) et une
     erreur d'un modèle de voiture du jeu (`ModernCarWithDoors_Martin.fbx`, voir `docs/convoi.md`).
 - ✅ **Partie hébergée** (hôte et alice) :
@@ -317,6 +420,11 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
     (le guetteur joue Open chez alice, rien chez l'hôte) ; fenêtre de mécanique fermée : alice le voit se refermer ;
   - sirène du jeu (17/12) : moteur arrêté, mode 1 et `isSirenSounding` sur le serveur de l'hôte, chez l'hôte et chez
     alice ; coupée partout ;
+  - corrections F1 à F4 (17/12, soir) : options changées par `/changeoption` puis `/reloadoptions` ; tranche
+    « Atteler » de la paire du convoi avec les options vraies ; épave brûlée refusée par le jeu et par le serveur ;
+    traction close par le serveur (`WS.stopEarly`) : alice prévenue, mêmes positions ; véhicule repris pendant la
+    traction : « n'avance plus » et mêmes positions ; traction normale de l'hôte (« close ») ; rampes (coffre fermé,
+    côté du chargement) ;
   - aucune erreur.
 - ✅ **Solo** :
   - convoi neuf posé : quatre épaves enlevées au pied des rampes, capacité 160 pour une pièce à 61 % ;
@@ -338,12 +446,17 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
     à 0,80 case par seconde ; rattelé, câble accroché : « Tirer » refusé, l'épave ne bouge pas ;
   - capot (17/12) : ouvert par l'action du jeu (volets levés), refermé de même ; le guetteur ne rejoue rien ;
   - sirène du jeu (17/12) : mise sur 1 (`isSirenSounding`), puis coupée ;
+  - corrections F1 à F4 (17/12, soir) : traction normale (« pulled ») ; traction arrêtée (véhicule occupé), un seul
+    message ; rampes : coffre fermé et côté du chargement (convoi tourné vers l'est : zone du coffre au nord, côté
+    conducteur) ;
   - aucune erreur du mod.
   - Le refus « convoi en marche » ne peut pas arriver en solo : le seul joueur conduit, et le menu n'est pas
     proposé depuis un siège.
 - ⏳ Pas fait au banc : un tracteur attelé pendant une traction (vérifié seulement par `dev/test_treuil.lua`) ;
   la dépose du capot par l'action du jeu (clé à molette, Mécanique 3) ; le capot a été enlevé
   puis remis par les mêmes appels du serveur (`setInventoryItem`, `transmitPartItem`), sans l'action.
+- ⏳ À voir par le joueur dans une vraie partie : les messages du treuil et des rampes (un par arrêt, au bon
+  moment), une traction arrêtée par un autre joueur qui monte dans le véhicule.
 - ⏳ À écouter et regarder par le joueur : la sirène et le bruit du capot ; le capot vu de près, ouvert et fermé ;
   les sons des rampes et du raclement ; les sons du treuil ; le câble dessiné
   par-dessus le monde (il passe devant la cabine et se voit dans le brouillard) ; l'aspect de la fenêtre de mécanique

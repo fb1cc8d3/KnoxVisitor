@@ -26,6 +26,15 @@
 -- de la marge (H.MAX_HITCH). Si aucune case ne va, ou en triche de mécanique (ISVehicleMechanics.cheat), le jeu fait
 -- comme avant. L'échec de la marche affiche le message du jeu (le jeu passe ISVehicleMenu.onTrailerPathFail, qui
 -- n'existe pas).
+--
+-- 0.6.1 (2e brainstorm du convoi, choix du joueur du 17/12/2026, Q4) : sur un serveur qui interdit le remorquage
+-- (options DisableVehicleTowing ou DisableTrailerTowing), le menu du jeu n'offre plus d'atteler le tracteur et la
+-- remorque du convoi (client/Vehicles/ISUI/ISVehicleMenu.lua l. 495-590 : le tracteur est un « véhicule », la M1000 une
+-- « remorque », et il faut les deux options à faux) ; une M1000 dételée y serait perdue pour toujours. La paire du
+-- convoi se rattelle toujours, comme un seul véhicule en deux morceaux : quand l'une de ces options est vraie, la
+-- tranche du jeu (même texte ContextMenu_Vehicle_AttachTrailer, même action ISVehicleMenu.onAttachTrailer) est ajoutée
+-- pour nos deux véhicules seulement. Le serveur ne regarde aucune option à l'attelage (server/Vehicles/
+-- VehicleCommands.lua l. 330-342). Les autres véhicules suivent les options, le treuil aussi (KV_ConvoyWinch.lua).
 -- Tourne chez chaque joueur (solo et multijoueur), dans le jeu ; aucun message réseau de plus.
 
 KnoxVisitor = KnoxVisitor or {}
@@ -161,10 +170,50 @@ function H.installWalk()
     return true
 end
 
+-- Le serveur interdit-il d'atteler notre paire par le menu du jeu ? (multijoueur seulement, comme le jeu)
+function H.pairBlocked()
+    if not isClient() then return false end
+    local options = getServerOptions()
+    if options == nil then return false end
+    return options:getBoolean("DisableVehicleTowing") == true or options:getBoolean("DisableTrailerTowing") == true
+end
+
+-- La tranche « Atteler » du jeu pour notre paire, quand le jeu l'a retenue : le tracteur tire, attaches « trailer ».
+function H.addPairSlice(playerObj, vehicle, menu)
+    if not H.ours(vehicle) or not H.pairBlocked() then return false end
+    if vehicle:getVehicleTowing() ~= nil or vehicle:getVehicleTowedBy() ~= nil then return false end
+    local other = ISVehicleTrailerUtils.getTowableVehicleNear(vehicle:getSquare(), vehicle, "trailer", "trailer")
+    if not H.ours(other) then return false end
+    local tractor, trailer = vehicle, other
+    if not H.isTractor(tractor) then tractor, trailer = other, vehicle end
+    if not H.isTractor(tractor) or H.isTractor(trailer) then return false end
+    local text = getText("ContextMenu_Vehicle_AttachTrailer", ISVehicleMenu.getVehicleDisplayName(trailer),
+        ISVehicleMenu.getVehicleDisplayName(tractor))
+    menu:addSlice(text, getTexture("media/ui/ZoomIn.png"), ISVehicleMenu.onAttachTrailer, playerObj, tractor,
+        "trailer", "trailer")
+    return true
+end
+
+-- Enveloppe le menu de remorquage du jeu (une seule fois) : le jeu d'abord, la tranche de notre paire ensuite.
+function H.installMenu()
+    local M = ISVehicleMenu
+    if M == nil or type(M.doTowingMenu) ~= "function" or M.KV_convoyPair then return false end
+    local original = M.doTowingMenu
+    M.KV_convoyPair = true
+    M.doTowingMenu = function(playerObj, vehicle, menu)
+        local result = original(playerObj, vehicle, menu)
+        local ok, err = pcall(H.addPairSlice, playerObj, vehicle, menu)
+        if not ok then print("[KnoxVisitor] hitch: menu failed: " .. tostring(err)) end
+        return result
+    end
+    return true
+end
+
 function H.install()
     local a = H.installSearch()
     local b = H.installWalk()
-    return a or b
+    local c = H.installMenu()
+    return a or b or c
 end
 
 H.install()
