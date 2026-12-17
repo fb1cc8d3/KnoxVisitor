@@ -345,7 +345,7 @@ module Base
         wheelFriction = 1.8,
         frontEndHealth = 300,
         rearEndHealth = 300,
-        seats = 2,
+        seats = 4,                                    /* 0.6.1 : deux places de plus sur la banquette */
         /* 4 roues physiques : l'avant braque ; à l'arrière, une roue au 1er et une au 3e essieu du groupe, en
            quinconce (gauche, puis droite) ; chacune dessine son essieu entier recentré (part TireRear*). L'essieu du
            milieu (z -2,355) est la pièce animée KV_MidAxle (plus bas). Pneus 16.00 R20 : rayon 0,62 (chargé ; libre 0,673), largeur
@@ -427,7 +427,7 @@ module Base
             xywh = -1.65 0.55 0.70 0.80,
         }
 
-        template = PassengerSeat2,
+        template = PassengerSeat4,
         passenger FrontLeft
         {
             /* 0.6.0 : cabine du M1070, plancher à y 1,40 du modèle, porte de z 1,80 à 2,64 */
@@ -457,11 +457,57 @@ module Base
                 area = SeatFrontRight,
             }
         }
+        /* 0.6.1 : la banquette de l'équipage (choix du joueur, brainstorm du convoi, Q13 = C). Deux places de plus sur
+           la banquette dessinée contre la paroi arrière de la cabine (dev/blender/m1070.py, banquette : assise de
+           z 0,65 à 1,11, dessus à y 2,08 du modèle, dossier à z 0,74). La cabine n'a que deux portes : chaque place
+           de la banquette se prend par la porte avant de son côté (door, zone et position dehors de la place avant),
+           porte ouverte, déverrouillée s'il le faut, comme le jeu le fait pour une place avant. Au banc du 17/12/2026,
+           des places sans position dehors (comme celles de la petite voiture à deux portes du jeu) cassaient le
+           multijoueur : un joueur qui quittait la partie assis à l'arrière revenait assis dans son jeu, mais dehors
+           pour le serveur et les autres (le témoin, à la place avant, revenait assis partout). On passe aussi d'une
+           place à l'autre (switchSeat du gabarit PassengerSeat4). Même écart à l'assise et au dossier que les places
+           avant (assise 2,12 -> y 1,70 ; dossier 1,76 -> z 2,05). La place gauche est vers le milieu : le casque
+           posé sur la banquette, à x 0,55, reste à côté du passager. Sièges : SeatRearLeft et SeatRearRight, plus
+           bas. */
+        passenger RearLeft
+        {
+            door = DoorFrontLeft,
+            area = SeatFrontLeft,
+            position inside
+            {
+                offset = 0.08 1.66 1.00,
+                rotate = 0.0 0.0 0.0,
+            }
+            position outside
+            {
+                offset = 1.65 0.0 2.20,
+                rotate = 0.0 0.0 0.0,
+                area = SeatFrontLeft,
+            }
+        }
+        passenger RearRight
+        {
+            door = DoorFrontRight,
+            area = SeatFrontRight,
+            position inside
+            {
+                offset = -0.52 1.66 1.00,
+                rotate = 0.0 0.0 0.0,
+            }
+            position outside
+            {
+                offset = -1.65 0.0 2.20,
+                rotate = 0.0 0.0 0.0,
+                area = SeatFrontRight,
+            }
+        }
 
         /* briques de pièces vanilla */
         template = Trunk/part/TruckBed,
         template = Seat/part/SeatFrontLeft,
         template = Seat/part/SeatFrontRight,
+        template = Seat/part/SeatRearLeft,
+        template = Seat/part/SeatRearRight,
         template = GloveBox,
         template = GasTank,
         template = Battery,
@@ -596,6 +642,26 @@ module Base
                 create = Vehicles.Create.Radio_HAM,
                 init = KnoxVisitor.ConvoyHam.init,
                 update = Vehicles.Update.Radio,
+            }
+        }
+        /* 0.6.1 : les sièges de la banquette (places RearLeft et RearRight, plus haut). Un tracteur posé avant la 0.6.1
+           reçoit ces deux pièces sans objet : init = KnoxVisitor.ConvoySeats.init leur donne un siège au chargement, une
+           seule fois (shared/KnoxVisitor/KV_ConvoySeats.lua). Le jeu lit le conteneur du siège pour dormir dans un
+           véhicule (ISWorldObjectContextMenu.getBedQuality) : chaque place doit avoir sa pièce Seat<place>. */
+        part SeatRearLeft
+        {
+            lua
+            {
+                create = Vehicles.Create.Default,
+                init = KnoxVisitor.ConvoySeats.init,
+            }
+        }
+        part SeatRearRight
+        {
+            lua
+            {
+                create = Vehicles.Create.Default,
+                init = KnoxVisitor.ConvoySeats.init,
             }
         }
         /* 0.6.1 (choix du joueur du 16/12/2026) : la roue de secours du flanc droit, démontable (clé en croix, sans cric,

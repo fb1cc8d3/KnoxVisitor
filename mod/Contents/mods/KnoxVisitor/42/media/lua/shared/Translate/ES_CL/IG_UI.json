@@ -50,5 +50,6 @@
     "IGUI_KV_RampsTooFar": "Acérquese a la parte trasera del remolque.",
     "IGUI_VehiclePartKV_RampLeft": "Rampa izquierda",
     "IGUI_VehiclePartKV_RampRight": "Rampa derecha",
-    "IGUI_VehiclePartKV_SpareTire": "Rueda de repuesto"
+    "IGUI_VehiclePartKV_SpareTire": "Rueda de repuesto",
+    "IGUI_VehiclePartKV_MidAxle": "Eje central"
 }

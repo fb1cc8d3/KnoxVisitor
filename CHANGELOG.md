@@ -2,7 +2,7 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
-## 0.6.1 — en préparation (rampes de la M1000, coffre de 200 en multijoueur, roue de secours, cheminée, générateur, radio amateur)
+## 0.6.1 — en préparation (rampes de la M1000, coffre de 200 en multijoueur, roue de secours, cheminée, générateur, radio amateur, banquette à 4 places, fenêtre de mécanique, jerrycan)
 
 Pas encore une version : branche locale `v0.6.1/convoi`, ni poussée ni envoyée sur le Workshop.
 
@@ -54,6 +54,16 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   « Approchez-vous de l'arrière de la remorque. ».
 - **Fenêtre de mécanique** : deux pièces de carrosserie, « Rampe gauche » et « Rampe droite », qu'on ne peut pas
   démonter ; la « Roue de secours » dans les pneus.
+- **Le tracteur dessiné dans la fenêtre de mécanique** : à gauche de la liste, le schéma du M1070 vu de dessus, comme
+  pour les véhicules du jeu, au lieu d'un cadre vide. Chaque pièce prend la couleur de son état (vert à rouge) et
+  clignote en rouge une fois démontée ; la souris sur une pièce la nomme et la choisit dans la liste. La roue de
+  secours et l'essieu du milieu (« Essieu du milieu », traduit dans les 9 langues) ont leur dessin.
+- **Banquette de l'équipage : 4 places** au lieu de 2. Les deux places de plus sont sur la banquette derrière les
+  sièges ; chacune se prend par la porte avant de son côté (porte ouverte, déverrouillée s'il le faut), et l'on passe
+  d'une place à l'autre comme dans une voiture. Chaque place a son siège dans la fenêtre de mécanique (« Siège arrière
+  gauche / droit »), et l'on peut y dormir. Un tracteur déjà posé reçoit les deux sièges au chargement.
+- **Un jerrycan au point de carburant** : sur un site neuf, un jerrycan attend au pied des fûts du point de carburant
+  (camp L) et de ceux du poste d'écoute, avec 0 à 5 L d'essence. Un site déjà posé dans un monde n'en reçoit pas.
 - À la construction du site, les épaves que le jeu a posées au pied des rampes sont enlevées, comme celles de la sortie.
 
 ### Technique
@@ -88,6 +98,26 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   tracteur d'avant la 0.6.0 n'est plus recopié sur le neuf. `client/KnoxVisitor/KV_BeaconClient.lua`, `C.listening` : la
   radio de bord du véhicule où le joueur est assis compte (pièce `Radio`, objet posé, appareil allumé sur 243,0) ; le
   jeu envoie lui-même son réglage à tous les jeux.
+- Fenêtre de mécanique : `client/KnoxVisitor/KV_ConvoyMechanics.lua` (nouveau) inscrit le tracteur dans les tables du
+  jeu (`ISCarMechanicsOverlay.CarList`, préfixe `kvm1070_`, et un rectangle de survol par pièce dans `PartList`),
+  ajoute les entrées de `KV_SpareTire` et `KV_MidAxle`, et ne touche à aucun autre véhicule. 28 images (263 × 600,
+  blanc sur transparent, teintées par le jeu) dans `media/ui/vehicles/mechanic overlay/`, tirées du modèle du tracteur
+  vu de dessus (50 px par case). Traduction `IGUI_VehiclePartKV_MidAxle` dans les 9 langues.
+- Banquette : `KV_Convoy.txt`, tracteur à `seats = 4` avec le gabarit `PassengerSeat4` du jeu ; places `RearLeft` et
+  `RearRight` sur la banquette de la cabine, prises par la porte avant de leur côté (porte, zone, position dehors).
+  Une première version, sans position dehors comme la petite voiture à deux portes du jeu, cassait la reconnexion en
+  multijoueur : un joueur qui quittait la partie assis à l'arrière revenait assis dans son jeu, mais dehors pour le
+  serveur et pour l'autre joueur. Pièces `SeatRearLeft` / `SeatRearRight` (le jeu lit le siège quand on dort dans un
+  véhicule). `shared/KnoxVisitor/KV_ConvoySeats.lua` (nouveau) : un siège donné une fois à une pièce restée vide
+  (marque `KV_seat_<pièce>`) ; au banc, le jeu avait déjà posé les sièges des vieux tracteurs lui-même.
+  `client/KnoxVisitor/KV_ConvoySeatsClient.lua` (nouveau) : quand la porte est bloquée, le jeu fait monter par une
+  autre place et met en file un changement de place qui note sa place de départ trop tôt, alors que le joueur est
+  encore dehors ; l'action est ensuite refusée sans un mot. Pour le tracteur seulement, la place de départ est lue une
+  fois le joueur assis.
+- Jerrycan : `KV_SitePlan.lua` (`P.JERRYCAN`, sorte de case `jerrycan`), placé dans `KV_SiteLayouts.lua` (camp L) et
+  `KV_SitePost.lua` ; `KV_SiteServer.lua`, `S.groundFluid` : le `Base.JerryCan` du jeu (né plein, 20 L) est vidé puis
+  rempli de 0 à 5 L avant d'être posé. Au sol, c'est l'objet du sol qui tient le liquide (`item:getFluidContainer()`
+  rend nil) ; le joueur qui le ramasse retrouve son essence.
 - `server/KnoxVisitor/KV_SiteServer.lua` : `S.clearRampFoot` enlève les épaves sur les 5 × 5 cases du pied des rampes
   à la pose d'un convoi.
 - `scripts/KnoxVisitor/KV_Convoy.txt` :
@@ -104,7 +134,12 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   13 cas. `dev/test_radio.lua` (nouveau) passe 12 cas et attrape 15 mutations sur 15 (poste FM remplacé une fois, radio
   enlevée pas rendue, `giveState`, script, radio du jeu jusqu'à 243,0 MHz) ; `dev/test_balise.lua` vérifie la radio de
   bord (allumée, éteinte, autre fréquence, enlevée, sans appareil, autre pièce, joueur descendu) : 1 436 contrôles et 95
-  mutations sur 95. `dev/test_site.lua` passe 55 cas et vérifie les épaves du pied des rampes. Les autres bancs restent
+  mutations sur 95. `dev/test_site.lua` passe 56 cas et vérifie les épaves du pied des rampes et les jerrycans (à côté
+  des fûts, jamais dessous, un par case, 0 à 5 L, pas reposés au rechargement). `dev/test_banquette.lua` (nouveau) passe
+  20 cas et attrape 27 mutations sur 27 (sièges donnés une fois, place de départ, script : 4 places, positions dans la
+  banquette dessinée, porte avant de chaque côté, pièces de siège). `dev/test_meca.lua` (nouveau) passe 8 cas et attrape
+  15 mutations sur 15 (images en 263 × 600, rectangles dans le schéma, chaque pièce du tracteur que le jeu dessine a le
+  sien, gabarits du jeu compris ; rien en double ni d'écrasé). Les autres bancs restent
   verts, `dev/check_vehicles.py` et `dev/blender/convoi_mesures.py` aussi, et le lint de pz-modkit ne trouve aucune
   erreur.
 
@@ -130,6 +165,14 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
     HamRadio1, vue par les deux jeux (10 à 500 MHz, portée 7 500) ; bob au volant la règle sur 243,0 : alice, passagère,
     voit l'émission dans sa fenêtre de discussion, et tous deux « écoutent » la balise ; réglée sur 98,0 par alice
     (vu par le serveur et par bob), plus personne ; de retour sur 243,0, de nouveau ;
+  - banquette (17/12) : au chargement, le jeu ajoute les deux sièges aux 4 tracteurs de la 0.6.0 ; alice monte du
+    dehors à la place 3 par la porte droite, bob à la place 2 par la gauche, chacun vu à sa place par l'autre et par
+    le serveur ; passages 1 → 3 et 2 → 0 ; sortie directe de la place 3 ; alice quitte la partie assise à la place 3 et
+    revient à la même place pour le serveur et pour bob ; qualité du lit lue sur le siège arrière ;
+  - fenêtre de mécanique (17/12) : le schéma du tracteur dessiné chez bob, les 27 pièces que le jeu dessine ont leur
+    rectangle, les 4 sièges dans la liste ;
+  - jerrycan (17/12, monde neuf) : deux jerrycans posés au pied des fûts (1,6 et 2,4 L d'essence), lus au sol sur le
+    serveur et dans les deux jeux ; bob en ramasse un et a 2,4 L d'essence dans son inventaire ;
   - aucune erreur du mod.
 - ✅ **Partie hébergée** (hôte et alice) :
   - vieux convois relevés, capacité 160 pour une pièce à 10 % ;
@@ -154,8 +197,11 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   - aucune erreur du mod.
   - Le refus « convoi en marche » ne peut pas arriver en solo : le seul joueur conduit, et le menu n'est pas
     proposé depuis un siège.
-- ⏳ À écouter et regarder par le joueur : les sons des rampes et du raclement ; l'aspect de la fenêtre de mécanique ;
-  les images par seconde près du convoi ; le générateur vu de près (scintillement aux coins du cadre).
+- ⏳ Banquette, fenêtre de mécanique et jerrycan en partie hébergée et en solo.
+- ⏳ À écouter et regarder par le joueur : les sons des rampes et du raclement ; l'aspect de la fenêtre de mécanique
+  (le survol des pièces à la souris) ; les passagers de la banquette vus du dehors (la cabine aux vitres opaques ne les
+  montre pas sur les captures) ; les images par seconde près du convoi ; le générateur vu de près (scintillement aux
+  coins du cadre).
 
 ## 0.6.0 — 16/12/2026 (le convoi refait : un vrai M1070 et sa semi-remorque M1000)
 

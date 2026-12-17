@@ -825,12 +825,53 @@ pièce `Radio`, objet posé, appareil allumé sur 243,0 MHz. Le réglage fait pa
 (`DeviceData.transmitDeviceDataState`), vu au banc (alice règle 98,0 depuis la place du passager, le serveur et bob le
 lisent). Banc : `dev/test_radio.lua`, et la section 5 de `dev/test_balise.lua`.
 
+**La banquette de l'équipage.** Choix du joueur (Q13 = C) : 4 places au lieu de 2, le groupe voyage ensemble. Le
+tracteur prend le gabarit `PassengerSeat4` du jeu (`seats = 4`) et deux places sur la banquette que la cabine dessine
+déjà contre sa paroi arrière (`m1070.banquette` : assise de z 0,65 à 1,11, dessus à y 2,08 du modèle). La cabine n'a
+que deux portes : chaque place de la banquette se prend par la porte avant de son côté (`door`, zone et position dehors
+de la place avant) ; le jeu ouvre la porte, la déverrouille s'il le faut, comme pour une place avant, et l'on sort de
+même. On passe aussi d'une place à l'autre (`switchSeat` du gabarit). Les positions gardent l'écart des places avant à
+l'assise et au dossier (y 1,66, z 1,00) ; la place gauche est vers le milieu (x 0,08), à côté du casque posé sur la
+banquette à x 0,55, la droite à x −0,52.
+
+Une première version suivait la petite voiture à deux portes du jeu (`vehicle_car_small.txt`) : places arrière sans
+position dehors, prises en passant par une place avant. Au banc du 17/12 (serveur dédié), un joueur qui quittait la
+partie assis à l'arrière revenait assis dans son jeu, mais dehors pour le serveur et pour l'autre joueur ; le témoin,
+assis à l'avant, revenait assis partout. Avec la porte avant, la reconnexion à l'arrière est la même partout.
+
+Chaque place a son siège, pièce du jeu `SeatRearLeft` / `SeatRearRight` (un `NormalCarSeat`, un petit conteneur) : le
+jeu lit le conteneur du siège quand on dort dans un véhicule (`ISWorldObjectContextMenu.getBedQuality`), et une place
+sans pièce lèverait une erreur. Un tracteur posé avant la 0.6.1 : au banc, le jeu a ajouté les deux pièces aux 4
+tracteurs de la 0.6.0 au chargement et y a posé lui-même un siège (`NormalCarSeat2`, par le `create` de la pièce).
+`shared/KnoxVisitor/KV_ConvoySeats.lua` reste le filet : une pièce venue sans objet reçoit son siège au chargement, une
+fois (marque `KV_seat_<pièce>` dans le ModData du tracteur, comme la roue de secours).
+
+**Monter quand la porte est bloquée** : le jeu fait monter par une autre place, puis met en file le changement de place
+(`ISVehicleMenu.processEnter`). Mais `ISSwitchVehicleSeat:new` note la place de départ à sa création, quand le joueur
+est encore dehors : il n'en a pas, `isValid` refuse l'action, et le jeu la retire de la file sans un mot. Vu au banc
+avec la première version : alice demande la place 3 du dehors, monte à la place 1 et y reste. Tout véhicule du jeu
+dont une place passe par une autre a ce défaut. `client/KnoxVisitor/KV_ConvoySeatsClient.lua` enveloppe
+`ISSwitchVehicleSeat.isValid` : pour le tracteur du convoi seulement, une action sans place de départ la lit une fois le
+joueur assis. Avec elle, alice arrivait à la place 3. Banc : `dev/test_banquette.lua`.
+
+**Le tracteur dans la fenêtre de mécanique.** Choix du joueur (Q14 = C) : le schéma du M1070 vu de dessus, à gauche
+de la fenêtre, comme les véhicules du jeu. Le jeu le dessine lui-même (`ISVehicleMechanics.renderCarOverlay`) d'après
+les tables de `client/Vehicles/ISUI/ISCarMechanicsOverlay.lua` : `CarList[script] = { imgPrefix, x, y }` donne le
+schéma (`<préfixe>base.png`, 263 × 600) ; chaque pièce du véhicule dont l'id est dans `PartList` est dessinée avec
+`<préfixe><img>.png`, blanc sur transparent, teinté selon son état ; le survol lit `PartList[id].vehicles[<préfixe>]`
+en coordonnées de la fenêtre. `client/KnoxVisitor/KV_ConvoyMechanics.lua` inscrit le préfixe `kvm1070_`, ajoute les
+entrées de `KV_SpareTire` et `KV_MidAxle` (absentes du jeu) et un rectangle de notre préfixe à chaque entrée : rien ne
+change pour les autres véhicules. Les 28 images viennent du modèle vu de dessus, 50 px par case ; les pneus arrière
+dessinent chacun une ligne de roues (`TireRearLeft` la 2e, `TireRearRight` la 4e), l'essieu animé la 3e. Au banc
+(dédié, 17/12), les 27 pièces du tracteur que le jeu dessine avaient leur rectangle. Banc : `dev/test_meca.lua`.
+
 **Pose d'un convoi** : `S.clearRampFoot` enlève les épaves du jeu sur les 5 × 5 cases du pied des rampes, à 10 cases
 derrière l'origine de la remorque. Au banc, une épave brûlée posée par le jeu bloquait le pied.
 
 Bancs hors jeu : `dev/test_rampes.lua`, 13 cas, 96 mutations attrapées sur 96 (capacité, butin, refus, ordre des
 contrôles, portée du coffre…). `dev/test_secours.lua`, 13 cas. `dev/test_radio.lua`, 12 cas, 15 mutations sur 15.
-`dev/test_site.lua`, 55 cas, y compris une épave au pied des rampes.
+`dev/test_site.lua`, 56 cas, y compris une épave au pied des rampes et les jerrycans. `dev/test_banquette.lua`,
+20 cas, 27 mutations sur 27. `dev/test_meca.lua`, 8 cas, 15 mutations sur 15.
 
 Essai au banc pz-modkit (16/12/2026) :
 
@@ -850,7 +891,13 @@ Essai au banc pz-modkit (16/12/2026) :
 - Le 17/12/2026, la radio amateur : poste FM des tracteurs de la 0.6.0 remplacé au chargement (dédié : 4, hébergé :
   2), tracteur neuf né avec elle (solo) ; réglée sur 243,0 par le conducteur ou le passager, les deux écoutent la
   balise et l'émission s'affiche ; sur 98,0 ou éteinte, plus personne ; aucune erreur du mod.
-- ⏳ sons écoutés par le joueur, fenêtre de mécanique regardée, images par seconde, générateur vu de près.
+- Le 17/12/2026, la banquette (dédié) : sièges ajoutés par le jeu aux tracteurs de la 0.6.0 ; montée du dehors aux
+  places 2 et 3 par la porte avant de chaque côté, passages de place, sortie directe ; reconnexion à la place 3 vue à
+  la même place par le serveur et l'autre joueur ; qualité du lit lue sur le siège. La fenêtre de mécanique (dédié) :
+  schéma dessiné, 27 pièces sur 27 avec leur rectangle.
+- ⏳ banquette et fenêtre de mécanique en hébergé et en solo.
+- ⏳ sons écoutés par le joueur, survol de la fenêtre de mécanique à la souris, images par seconde, générateur vu de
+  près, passagers de la banquette vus du dehors.
 - Pas expliqué : une demande d'alice pendant un roulage est restée sans réponse ni texte, une fois. Chaque chemin
   vérifié à part répond bien.
 

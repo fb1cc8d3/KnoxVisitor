@@ -78,6 +78,7 @@ KnoxVisitor.Site.POST = {
         { kind = "fuel", u = 16, v = 43, w = 1, h = 1, facing = "" },
         { kind = "fuel", u = 15, v = 44, w = 1, h = 1, facing = "" },
         { kind = "fuel", u = 16, v = 44, w = 1, h = 1, facing = "", propane = true },
+        { kind = "jerrycan", u = 17, v = 44, w = 1, h = 1, facing = "" },     -- 0.6.1 : au pied des fûts
         { kind = "tent_green", u = 21, v = 30, w = 2, h = 4, facing = "" },
         { kind = "tent_green", u = 24, v = 30, w = 2, h = 4, facing = "" },
         { kind = "tent_crushed", u = 18, v = 36, w = 2, h = 4, facing = "" },

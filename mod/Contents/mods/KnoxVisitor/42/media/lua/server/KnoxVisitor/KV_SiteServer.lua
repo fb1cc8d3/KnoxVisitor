@@ -657,6 +657,28 @@ local function ground(sq, fullType)
     return item
 end
 
+-- 0.6.1 : un récipient du jeu posé au sol avec 0 à « max » litres d'un liquide, tirés ici (le jerrycan du point de
+-- carburant : KV_SitePlan.lua, P.JERRYCAN). Le jeu crée Base.JerryCan plein (FluidContainer, Petrol 1.0 de 20 L) : il est
+-- vidé, puis rempli, avant d'être posé ; AddWorldInventoryItem l'envoie ensuite aux joueurs avec son contenu. Une fois
+-- au sol, item:getFluidContainer() rend nil : c'est l'objet du sol (IsoWorldInventoryObject:getFluidContainer) qui tient
+-- le liquide, et le joueur qui ramasse le jerrycan le retrouve (banc du 17/12/2026, serveur dédié : 2,4 L au sol sur le
+-- serveur et chez les joueurs, 2,4 L d'essence dans l'inventaire de bob après ISGrabItemAction).
+function S.groundFluid(sq, fullType, fluid, max)
+    local item = instanceItem(fullType)
+    if not item then return nil end
+    local fc = item:getFluidContainer()
+    local litres = 0
+    if fc then
+        fc:Empty()
+        litres = ZombRand(0, math.floor(max * 10) + 1) / 10
+        if litres > 0 then fc:addFluid(fluid, litres) end
+    end
+    sq:AddWorldInventoryItem(item, ZombRand(20, 80) / 100, ZombRand(20, 80) / 100, 0)
+    S.stats.items = S.stats.items + 1
+    log("jerrycan at " .. sq:getX() .. "," .. sq:getY() .. ": " .. fullType .. ", " .. litres .. " l of " .. fluid)
+    return item
+end
+
 S.erosionBatch = {}
 
 -- 0.6.0 : une épave du jeu (scripts *Burnt / *Smashed*, dossier burntAndSmashedVehicles) sur le passage ou sur la
@@ -751,6 +773,9 @@ function S.processSquare(sq, op)
     end
     if op.items then
         for _, t in ipairs(op.items) do ground(sq, t) end
+    end
+    if op.fluids then
+        for _, t in ipairs(op.fluids) do S.groundFluid(sq, t[1], t[2], t[3]) end
     end
     if op.zombies then
         for _, z in ipairs(op.zombies) do

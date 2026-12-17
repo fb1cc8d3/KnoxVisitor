@@ -351,6 +351,7 @@ KnoxVisitor.Site.LAYOUTS = {
             { kind = "fuel", u = 15, v = 16, w = 1, h = 1, facing = "" },
             { kind = "fuel", u = 16, v = 16, w = 1, h = 1, facing = "" },
             { kind = "fuel", u = 18, v = 15, w = 1, h = 1, facing = "", propane = true },
+            { kind = "jerrycan", u = 17, v = 16, w = 1, h = 1, facing = "" },     -- 0.6.1 : au pied des fûts
             { kind = "truck", u = 10, v = 13, w = 2, h = 5, facing = "N", script = "Base.KV_PickUpTruckCamo" },
             { kind = "crate", u = -21, v = -13, w = 1, h = 1, facing = "" },
             { kind = "crate", u = -20, v = -13, w = 1, h = 1, facing = "" },

@@ -775,6 +775,30 @@ function makeItem(proc, fullType)
     return it
 end
 function Item.methods:getFullType() return self._fullType end
+-- 0.6.1 : le contenant à liquide d'un objet (FluidContainer du jeu : Empty, addFluid, getAmount). Seul le jerrycan du
+-- jeu en a un ici (normal.txt : JerryCan, Capacity 20, Petrol 1.0 : né plein).
+do
+local FLUID_ITEMS = { ["Base.JerryCan"] = { capacity = 20.0, fluid = "Petrol" } }
+local FluidC = Class("FluidContainer")
+function FluidC.methods:Empty() self._amount = 0; self._fluid = nil end
+function FluidC.methods:addFluid(fluid, amount)
+    check(type(fluid) == "string" and fluid ~= "", "addFluid(nom du liquide, litres)")
+    check(type(amount) == "number" and amount > 0, "addFluid : litres > 0")
+    check(self._fluid == nil or self._fluid == fluid, "addFluid : deux liquides mêlés")
+    check(self._amount + amount <= self._capacity + 1e-9, "addFluid : plus que la contenance")
+    self._fluid = fluid
+    self._amount = self._amount + amount
+end
+function FluidC.methods:getAmount() return self._amount end
+function Item.methods:getFluidContainer()
+    local f = FLUID_ITEMS[self._fullType]
+    if not f then return nil end
+    if not self._fc then
+        self._fc = FluidC.make({ _capacity = f.capacity, _amount = f.capacity, _fluid = f.fluid })
+    end
+    return self._fc
+end
+end
 function Item.methods:getType() return self._fullType:match("%.(.+)$") end
 function Item.methods:getModData() return self._md end
 function Item.methods:hasModData() return next(self._md) ~= nil end -- le jeu : table non vide
@@ -3103,6 +3127,56 @@ scenario("solo L : construit au fil du chargement, case par case, jamais deux fo
     check(#siteObjects(again, planOf(again)) == 0 and #again.zombies == 0, "cases rechargées : pas reconstruites (marque)")
     check(#roofTiles(again) == 25, "toit : pas reposé après rechargement")
     ok("rechargement : rien ne se recrée (marque de chaque case, camions vus sur place, toit une fois)")
+end)
+
+scenario("jerrycan (0.6.1) : au pied des fûts des deux points de carburant, 0 à 5 L d'essence, posé une fois", function()
+    resetWorld()
+    local solo = newProcess("solo", "solo")
+    forceSpot(solo, "G")
+    solo:boot()
+    local plan = planOf(solo)
+    check(plan and plan.size == "L", "taille L (point de carburant du site et du poste)")
+    local cans = {}
+    for _, op in pairs(plan.squares) do if op.fluids then table.insert(cans, op) end end
+    check(#cans == 2, "deux jerrycans au plan (site et poste) : " .. #cans)
+    for _, op in ipairs(cans) do
+        check(#op.fluids == 1, "un seul jerrycan par case")
+        local f = op.fluids[1]
+        check(f[1] == "Base.JerryCan" and f[2] == "Petrol" and f[3] == 5, "jerrycan de l'armée, essence, 5 L au plus")
+        for _, o in ipairs(op.objs or {}) do
+            check(o.sprite ~= "location_military_generic_01_14" and o.sprite ~= "industry_03_105", "jerrycan sous un fût")
+        end
+        local near = false
+        for dx = -1, 1 do for dy = -1, 1 do
+            local n = plan.squares[(op.x + dx) .. "," .. (op.y + dy)]
+            for _, o in ipairs(n and n.objs or {}) do
+                if o.sprite == "location_military_generic_01_14" or o.sprite == "industry_03_105" then near = true end
+            end
+        end end
+        check(near, "jerrycan loin des fûts (" .. op.x .. "," .. op.y .. ")")
+    end
+    solo.players = { newPlayer(solo, "solo", plan.x + 400, plan.y, 0, 0) }
+    local seen = {}
+    for round = 1, 2 do
+        for _, op in ipairs(cans) do loadArea(solo, op.x, op.y, 4) end
+        solo:advance(3)
+        for _, op in ipairs(cans) do
+            local sq = sqAt(solo, op.x, op.y)
+            local n, litres = 0, nil
+            for _, it in ipairs(sq and sq._items or {}) do
+                if it._fullType == "Base.JerryCan" then
+                    n = n + 1
+                    local fc = it:getFluidContainer()
+                    litres = fc:getAmount()
+                    check(litres == 0 or fc._fluid == "Petrol", "autre liquide que l'essence")
+                end
+            end
+            check(n == 1, "un jerrycan sur sa case (tour " .. round .. ") : " .. n)
+            check(litres >= 0 and litres <= 5, "de 0 à 5 L : " .. tostring(litres))
+            if round == 1 then seen[op] = litres else check(seen[op] == litres, "jerrycan refait au 2e chargement") end
+        end
+    end
+    ok("jerrycan : deux, au pied des fûts, " .. tostring(seen[cans[1]]) .. " et " .. tostring(seen[cans[2]]) .. " L, une fois")
 end)
 
 scenario("arrêt brutal : la carte enregistrée, pas le ModData global", function()

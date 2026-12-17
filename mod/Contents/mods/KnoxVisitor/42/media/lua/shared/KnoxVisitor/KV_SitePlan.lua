@@ -101,7 +101,8 @@
 -- Forme du plan rendu :
 --   plan.squares[« x,y »] = { x, y, clear = vrai, floor = { base, overlays = {...}, grass = { décalages }, kind },
 --     objs = { { sprite, fill, surface, k7, edge = "N" | "W" | "NW" | "P" (bord, coin, poteau seul), sign = "N" | "W",
---     decor } }, edges = { N = famille, W = famille } (bords posés), items = { type complet }, zombies = { { tenue, femmes % } },
+--     decor } }, edges = { N = famille, W = famille } (bords posés), items = { type complet }, fluids = { { type complet,
+--     liquide, litres au plus } } (0.6.1 : le jerrycan), zombies = { { tenue, femmes % } },
 --     saucer = { { groupe, x centre, y centre, rotation } }, props = { { nom, x centre, y centre, rotation } },
 --     reserved = "saucer" | "vehicle" | "convoy" | "k7" | "building", bld = vrai (case de la guérite ou du mirador) }
 --   plan.blocks[« bx,by »] = { clés des cases } (blocs de 8 x 8 cases du monde, ceux du chargement du jeu)
@@ -411,6 +412,9 @@ P.FACED_FILL = { locker = "locker" }
 P.CRATES = { "location_military_generic_01_0", "location_military_generic_01_8", "location_military_generic_01_1",
              "location_military_generic_01_9" }
 P.BARRELS = { "location_military_generic_01_6", "location_military_generic_01_14", "location_military_generic_01_15" }
+-- 0.6.1 : le jerrycan du point de carburant (objet « jerrycan » des plans) : le jerrycan du jeu (20 L, né plein), vidé
+-- puis rempli de 0 à « max » litres d'essence par le serveur (KV_SiteServer.lua, S.groundFluid)
+P.JERRYCAN = { item = "Base.JerryCan", fluid = "Petrol", max = 5 }
 P.K7_SPRITE = "location_military_generic_01_0"
 
 ---------------------------------------------------------------------------------------------------
@@ -1334,6 +1338,16 @@ local function stepObjects(B)
             table.insert(tiles, { x0, y0, { sprite = P.BARRELS[hash(x0, y0, 6) % #P.BARRELS + 1] } })   -- 1 sur 3 vert clair
         elseif kind == "fuel" then
             table.insert(tiles, { x0, y0, { sprite = o.propane and "industry_03_105" or "location_military_generic_01_14" } })
+        elseif kind == "jerrycan" then
+            -- 0.6.1 : le jerrycan de l'armée au pied des fûts du point de carburant (choix du joueur, brainstorm du
+            -- convoi, Q13 = E). Les fûts sont du décor, sans liquide ; le jerrycan, vide ou presque (P.JERRYCAN), sert à
+            -- siphonner ou fait quelques kilomètres. Seulement sur une case libre (pas sous un fût) ; posé par le
+            -- serveur (KV_SiteServer.lua, S.groundFluid), qui tire la quantité. Un site déjà construit n'en reçoit pas.
+            if free(x0, y0) then
+                local op = at(x0, y0)
+                op.fluids = op.fluids or {}
+                table.insert(op.fluids, { P.JERRYCAN.item, P.JERRYCAN.fluid, P.JERRYCAN.max })
+            end
         elseif kind == "radio" then
             table.insert(tiles, { x0, y0, { sprite = "appliances_com_01_10" } })
         elseif kind == "ashpile" then

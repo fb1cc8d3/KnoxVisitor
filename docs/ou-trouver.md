@@ -130,6 +130,9 @@ carte du jeu) :
   boue, montrent que de gros véhicules sont venus jusqu'au cratère. En L, le barbelé autour du cratère s'ouvre aussi
   sur 7 cases, dans l'axe. Le convoi du poste (le tracteur et sa remorque, 0.2.0) est garé dehors, au bord de la
   piste, sans toucher ni la porte ni le couloir : il peut refaire le trajet jusqu'au cratère.
+- **Un jerrycan** (0.6.1) attend au pied des fûts du point de carburant (site L) et de ceux du poste d'écoute : 0 à 5 L
+  d'essence, tirés quand le site est posé, de quoi faire repartir le convoi (10 à 25 % d'essence à l'arrivée). Il
+  n'est posé qu'une fois, sur une case libre, jamais sous un fût.
 - **Ce qui faisait faux** dans la 0.1.1 est corrigé : chaque clôture a ses poteaux, ses coins et ses bouts ; les sacs
   de sable font des murets et des nids, plus des tas ; les panneaux sont accrochés au grillage, du bon côté ; plus de
   blocs de béton ni de cônes seuls ; les WC sont dans des cabines bleues ; tables et chaises pliantes au coin repas ;
