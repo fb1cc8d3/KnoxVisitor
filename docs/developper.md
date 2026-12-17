@@ -20,11 +20,15 @@ commandes qui régénèrent les modèles, les sons et les images.
 | `docs/outils/lame/` | la Lame : modèles, texture, icône, sons (`assets_lame.py`) |
 | `docs/outils/readme/` | images du README, affiche et icône du mod, carte des 9 endroits |
 | `docs/outils/zone/` | aperçus de la zone du crash vue comme dans le jeu (cratère, aire, baraque, porte et couloir, camp entier, guérite et mirador), tirés du vrai plan du mod |
-| `dev/jdis.py`, `dev/pz_tiles.py` | lecture du code du jeu (jar) et des tuiles, sans décompilateur |
+| `dev/pz_tiles.py` | lecture des tuiles du jeu |
 | `dev/kahlua_limits.py` | compte les variables locales de chaque fonction comme Kahlua (plus de 200 : fichier refusé en mode debug) |
 | `dev/cartes/mods_de_carte.py`, `docs/mods_de_carte.md` | mods de carte connus et les endroits du site qu'ils recouvrent (recherche du 2026-12-01) |
 | `docs/soucoupe.md`, `docs/coeur.md`, `docs/convoi.md` | fonctionnement et preuves de la soucoupe, du Cœur et du convoi (avec la fiche du modèle Blender) |
 | `docs/plan_0.1.md` | cahier des charges de la 0.1.0 (historique : les nombres de zombies ont changé depuis) |
+
+`dev/jdis.py`, un lecteur du bytecode des méthodes du jeu, a été retiré le 17/12/2026 (0.6.1). Les notes, commentaires
+et entrées du CHANGELOG plus anciens qui disent « lu avec `dev/jdis.py` » renvoient à cet outil ; le code du jeu se
+vérifie maintenant par ses fichiers Lua et scripts, les signatures des classes et les essais en jeu.
 
 Installer pour tester : lien symbolique `~/Zomboid/Workshop/KnoxVisitor` → `mod/`.
 

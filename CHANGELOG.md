@@ -65,15 +65,17 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
 - **Gyrophare** : le gyrophare orange du toit de la cabine s'allume. Assis dans le tracteur, menu radial
   « Rampe de feux », puis la molette de la fenêtre « Contrôle des gyrophares » du jeu (3 rythmes) : la lentille
   clignote en orange et éclaire en orange le tracteur et le sol autour, chez tous les joueurs. Comme la rampe des
-  véhicules de police, il tire sur la batterie moteur arrêté. Pas de sirène : dans le tracteur, la fenêtre n'a pas
-  les 4 boutons de sirène, seulement « Pas de sirène sur ce camion. ». Un tracteur déjà posé a son gyrophare dès le
-  chargement.
+  véhicules de police, il tire sur la batterie moteur arrêté. La sirène est celle du jeu, avec ses 4 boutons dans la
+  même fenêtre : on l'entend de loin, et les zombies aussi (elle les attire, comme celle d'une voiture de police). Un
+  tracteur déjà posé a son gyrophare et sa sirène dès le chargement.
 - **Un jerrycan au point de carburant** : sur un site neuf, un jerrycan attend au pied des fûts du point de carburant
   (camp L) et de ceux du poste d'écoute, avec 0 à 5 L d'essence. Un site déjà posé dans un monde n'en reçoit pas.
 - À la construction du site, les épaves que le jeu a posées au pied des rampes sont enlevées, comme celles de la sortie.
 
 ### Technique
 
+- `dev/jdis.py` (lecteur du bytecode des méthodes du jeu, présent depuis la 0.1) est retiré du dépôt ; les mentions
+  plus anciennes « lu avec `dev/jdis.py` » restent telles quelles (voir `docs/developper.md`).
 - `shared/KnoxVisitor/KV_ConvoyRamps.lua` (nouveau) : réglages, état des rampes dans le ModData de la remorque
   (`KV_rampL`, `KV_rampR`), plan du mouvement, textes, test d'accès du coffre. Il contient aussi `R.keepCapacity`.
   Le jeu recalcule la capacité d'une pièce nommée `TrailerTrunk` à chaque changement d'état ou d'objet : il la ramène
@@ -121,21 +123,16 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   encore dehors ; l'action est ensuite refusée sans un mot. Pour le tracteur seulement, la place de départ est lue une
   fois le joueur assis.
 - Gyrophare : `KV_Convoy.txt`, tracteur, `template = lightbar` (la pièce du jeu) et un bloc `lightbar` à l'orange des
-  véhicules de rangers du jeu (`1.0;0.73;0.2` des deux côtés), sans `soundSiren`. Le shader du tracteur allume les
+  véhicules de rangers du jeu (`1.0;0.73;0.2` des deux côtés) et `soundSiren = VehicleSiren`. Le shader du tracteur allume les
   pixels du masque aux gris « LightBar » (0,25 et 0,75) avec la couleur de la texture des feux : la lentille du
   gyrophare (`dev/blender/m1070.py`) prend la zone `bar_L` ; `KV_ArmyTractor_mask.png` et `_lights.png` refaits (200
   pixels de la lentille, quelques pixels de bord autour ; les FBX et les couleurs ne changent pas). Ces gris ne passent
   plus par le choix de la zone la plus proche (`convoi_commun.snap_mask`) : à l'essai, des pixels de bord mélangés
   ailleurs sur la caisse devenaient gris « LightBar » et auraient clignoté ; ils sont peints après la cuisson, face par
   face (`convoi_uv_degats.peindre_exactes`).
-- Sirène : une sirène sans `soundSiren` ne fait aucun bruit mais attire quand même les zombies (banc du 17/12, partie
-  hébergée : 12 zombies posés à 28 cases ; sans sirène, ils restent vers 29,6 cases pendant une minute ; sirène en
-  mode 1, ils sont à 4,5 cases en 90 s). Nouveau `client/KnoxVisitor/KV_ConvoyLightbarClient.lua` : dans le
-  tracteur seulement, la fenêtre du jeu (`ISLightbarUI`) cache les boutons de sirène, ne dessine plus leurs voyants ni
-  leurs noms, montre `IGUI_KV_NoSiren` (9 langues) ; à la manette, la molette puis Fermer. Nouveau
-  `server/KnoxVisitor/KV_ConvoySirenServer.lua` : une demande `setLightbarSirenMode` pour un tracteur est remise à 0
-  par le serveur, tout de suite (après le gestionnaire du jeu) et encore au tick suivant (si l'ordre changeait). Les
-  autres véhicules ne changent pas.
+- Sirène : `VehicleSiren`, le son des 23 rampes de feux du jeu. Sans `soundSiren`, une sirène mise par la fenêtre ne
+  ferait aucun bruit mais attirerait quand même les zombies (banc du 17/12, partie hébergée : 12 zombies posés à 28
+  cases ; sirène coupée, ils restent vers 29,6 cases pendant une minute ; en mode 1, ils sont à 4,5 cases en 90 s).
 - Jerrycan : `KV_SitePlan.lua` (`P.JERRYCAN`, sorte de case `jerrycan`), placé dans `KV_SiteLayouts.lua` (camp L) et
   `KV_SitePost.lua` ; `KV_SiteServer.lua`, `S.groundFluid` : le `Base.JerryCan` du jeu (né plein, 20 L) est vidé puis
   rempli de 0 à 5 L avant d'être posé. Au sol, c'est l'objet du sol qui tient le liquide (`item:getFluidContainer()`
@@ -162,9 +159,7 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   banquette dessinée, porte avant de chaque côté, pièces de siège). `dev/test_meca.lua` (nouveau) passe 8 cas et attrape
   15 mutations sur 15 (images en 263 × 600, rectangles dans le schéma, chaque pièce du tracteur que le jeu dessine a le
   sien, gabarits du jeu compris ; rien en double ni d'écrasé). `dev/test_convoi.lua` vérifie la rampe de feux du
-  tracteur (gabarit, orange, sans sirène, rien sur la remorque) : 14 cas. Nouveau `dev/test_sirene.lua` : la sirène
-  remise à 0 (dédié, solo, deux ordres de gestionnaires, autres véhicules intacts), la fenêtre du tracteur et celle
-  d'une voiture de police, la manette, les 9 langues : 13 cas, 21 mutations sur 21 attrapées. Les autres bancs restent
+  tracteur (gabarit, orange, `VehicleSiren`, rien sur la remorque) : 14 cas. Les autres bancs restent
   verts, `dev/check_vehicles.py` et `dev/blender/convoi_mesures.py` aussi, et le lint de pz-modkit ne trouve aucune
   erreur.
 
@@ -201,9 +196,8 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   - gyrophare (17/12, de nuit) : le tracteur déjà posé a sa rampe de feux au chargement ; bob au volant la met sur 1 :
     mode 1 sur le serveur et chez alice ; lentille orange (255, 200, 62) et sol éclairé en orange chez bob, tracteur et
     sol orange chez alice ; éteint, lentille sombre et sol plus sombre ; fenêtre « Contrôle des gyrophares » ouverte ;
-    avant la correction de la sirène, elle passait en mode 1 sur le serveur, sans son ; après (serveur redémarré), le
-    gyrophare est resté allumé (mode 1 sauvegardé avec le tracteur) ; la demande de sirène de bob donne le mode 0 sur
-    le serveur et chez les deux, et les zombies autour (18 à 80 cases) ne viennent pas (distance moyenne 38,5 → 40,3) ;
+    serveur redémarré, le gyrophare est resté allumé (mode 1 sauvegardé avec le tracteur) ;
+  - ⏳ sirène du jeu (`VehicleSiren`) ;
   - aucune erreur du mod.
 - ✅ **Partie hébergée** (hôte et alice) :
   - vieux convois relevés, capacité 160 pour une pièce à 10 % ;
@@ -223,10 +217,9 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
     l'hôte passager écoute aussi ; l'hôte l'éteint, plus personne ;
   - gyrophare (17/12, de nuit) : le tracteur déjà posé a sa rampe de feux ; l'hôte au volant la met sur 1, mode 1 chez
     lui et chez alice ; lentille et sol orange chez l'hôte, tracteur et sol orange chez alice ; batterie 0,58 → 0,54 en
-    12 heures de jeu moteur arrêté ; éteint partout. Sirène, avant la correction : 12 zombies à 28 cases, à 4,5 cases
-    en 90 s (sans sirène : 29,6 cases pendant une minute). Après : fenêtre sans boutons de sirène (« Pas de sirène sur
-    ce camion. »), la demande de sirène envoyée à la main donne le mode 0 chez l'hôte et dans les deux jeux, les
-    zombies restent vers 28 cases ;
+    12 heures de jeu moteur arrêté ; éteint partout. Sirène sans `soundSiren` (version de la nuit, retirée) : muette,
+    elle attirait quand même les zombies (12 à 28 cases, à 4,5 cases en 90 s ; coupée, 29,6 cases pendant une minute) ;
+  - ⏳ sirène du jeu (`VehicleSiren`) ;
   - aucune erreur.
 - ✅ **Solo** :
   - convoi neuf posé : quatre épaves enlevées au pied des rampes, capacité 160 pour une pièce à 61 % ;
@@ -242,8 +235,7 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   - fenêtre de mécanique (17/12) : schéma dessiné, 27 pièces sur 27 ;
   - jerrycan (17/12) : deux posés avec le site (2,9 et 2,6 L) ; ramassé, 2,6 L d'essence dans l'inventaire ;
   - gyrophare (17/12) : tracteur neuf né avec sa rampe de feux (état 100) ; au volant, mis sur 1, lentille orange ;
-    fenêtre sans boutons de sirène ; la demande de sirène envoyée à la main donne le mode 0, et les zombies autour
-    (27 à 80 cases) ne viennent pas (distance moyenne 45,6 → 43,4 cases en 90 s) ;
+  - ⏳ sirène du jeu (`VehicleSiren`) ;
   - aucune erreur du mod.
   - Le refus « convoi en marche » ne peut pas arriver en solo : le seul joueur conduit, et le menu n'est pas
     proposé depuis un siège.

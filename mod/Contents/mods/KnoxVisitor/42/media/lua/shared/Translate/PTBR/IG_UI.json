@@ -41,7 +41,6 @@
     "IGUI_KV_BeaconBeep6": "BIP-BIP-BIP",
     "IGUI_KV_ConvoyTooTight": "O reboque vai se soltar: endireite!",
     "IGUI_KV_ConvoyReverse": "Dê ré devagar: o reboque está atravessando!",
-    "IGUI_KV_NoSiren": "Este caminhão não tem sirene.",
     "IGUI_KV_RampsLower": "Baixar as rampas",
     "IGUI_KV_RampsRaise": "Levantar as rampas",
     "IGUI_KV_RampsDown": "Rampas abaixadas: levante-as antes de dirigir.",

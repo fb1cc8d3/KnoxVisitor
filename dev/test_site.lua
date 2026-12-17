@@ -1803,11 +1803,6 @@ function Process:makeEnv()
                 return o
             end } }
             return
-        elseif name == "Vehicles/ISUI/ISLightbarUI" then
-            -- fenêtre « Contrôle des gyrophares » du jeu (KV_ConvoyLightbarClient.lua enveloppe createChildren et
-            -- prerender ; media/lua/client/Vehicles/ISUI/ISLightbarUI.lua) ; son détail est au banc test_sirene.lua
-            env.ISLightbarUI = env.ISLightbarUI or { createChildren = function() end, prerender = function() end }
-            return
         elseif name == "Definitions/ContainerButtonIcons" then
             env.ContainerButtonIcons = env.ContainerButtonIcons or { militarycrate = "crate", floor = "floor" }
             return

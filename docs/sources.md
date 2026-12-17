@@ -150,7 +150,6 @@ Rien n'a été copié de ces mods.
 | Outil | Rôle |
 |---|---|
 | `dev/test_*.lua` (Lua 5.5), `luac -p` | bancs d'essai hors jeu avec mutations ; syntaxe de tout le Lua |
-| `dev/jdis.py` | lire le code du jeu (jar) sans décompilateur (copie de celui de Retro Ray Gun) |
 | `dev/kahlua_limits.py` (avec `luac` 5.5) | limite de 200 variables locales par fonction de Kahlua en mode debug |
 | `dev/cartes/mods_de_carte.py` | chevauchement des cellules des mods de carte connus avec les 9 endroits |
 | `dev/cartes/raccords.py` (0.4.0) | la carte vanilla autour des raccords de la piste sur la route (`raccords_carte.lua`, relu par le banc : rien du barrage sur la route) ; `--verifier` : le fichier est-il à jour avec le jeu installé |

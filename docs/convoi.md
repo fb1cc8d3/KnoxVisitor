@@ -867,7 +867,7 @@ dessinent chacun une ligne de roues (`TireRearLeft` la 2e, `TireRearRight` la 4e
 
 **Le gyrophare.** Le cylindre orange du toit (gauche de la cabine, `m1070.py`) devient la rampe de feux du jeu :
 `template = lightbar` (la pièce `lightbar` du gabarit `template_lightbar.txt`) et un bloc `lightbar` à l'orange des
-véhicules de rangers du jeu, sans sirène. Le jeu fait le reste : menu radial « Rampe de feux », fenêtre « Contrôle des
+véhicules de rangers du jeu, avec la sirène du jeu. Le jeu fait le reste : menu radial « Rampe de feux », fenêtre « Contrôle des
 gyrophares » (molette à 3 rythmes, boutons de sirène), envoi de l'état à tous les joueurs par le serveur
 (`VehicleCommands.setLightbarLightsMode`), lumière orange autour du véhicule, batterie qui baisse moteur arrêté
 (`Vehicles.Update.Lightbar`). Sur le modèle, le shader `vehicle_norandom_multiuv` allume les pixels du masque aux gris
@@ -878,19 +878,13 @@ semés sur la caisse auraient clignoté. La cuisson les laisse au fond, puis `co
 face par face, sans élargir les triangles. Seuls `KV_ArmyTractor_mask.png` et `_lights.png` ont été repris d'une
 reconstruction : les FBX et les couleurs ne sortent pas identiques d'une cuisson à l'autre, le masque et les feux si.
 
-**Pas de sirène.** Sans `soundSiren`, la sirène du jeu ne fait aucun bruit, mais un mode de sirène autre que 0 attire
-quand même les zombies. Au banc du 17/12/2026, partie hébergée, 12 zombies posés à 28 cases du tracteur sont restés
-vers 29,6 cases pendant une minute sans sirène ; en mode 1, ils étaient à 4,5 cases en 90 s. Après la correction, la
-même demande donne le mode 0 partout et les zombies restent vers 28 cases. Deux fichiers :
-- `KV_ConvoyLightbarClient.lua` enveloppe `ISLightbarUI.createChildren` et `prerender`. Dans le tracteur, les 4 boutons
-  sont cachés, leurs voyants et leurs noms ne sont pas dessinés, et `IGUI_KV_NoSiren` prend leur place ; la manette n'a
-  plus que la molette et Fermer.
-- `KV_ConvoySirenServer.lua` remet à 0 la sirène d'un tracteur à chaque commande `setLightbarSirenMode`. Les fichiers
-  du jeu sont chargés avant ceux des mods, donc le gestionnaire du mod passe après `VehicleCommands` ; le tracteur est
-  revu au tick suivant au cas où l'ordre changerait.
-
-Rendre la sirène du jeu (`soundSiren = VehicleSiren`, comme les rangers) serait une ligne du script et le retrait de
-ces deux fichiers : elle s'entendrait et attirerait les zombies, ce qui peut servir de leurre.
+**La sirène.** Celle du jeu : `soundSiren = VehicleSiren`, le son des 23 rampes de feux du jeu ; les 4 boutons de la
+fenêtre (veille, yelp, wail, alarme) marchent comme dans une voiture de police, et la sirène attire les zombies de
+loin, ce qui peut servir de leurre. Un bloc `lightbar` sans `soundSiren` serait un piège : la sirène ne ferait aucun
+bruit, mais un mode autre que 0 attirerait quand même les zombies (banc du 17/12/2026, partie hébergée : 12 zombies
+posés à 28 cases du tracteur restés vers 29,6 cases pendant une minute sirène coupée, à 4,5 cases en 90 s en mode 1).
+pz-modkit le signale depuis la 0.5.97 (`vehicle-lightbar-siren`). Banc : `dev/test_convoi.lua` (gabarit, orange,
+`VehicleSiren`, rien sur la remorque).
 
 **Pose d'un convoi** : `S.clearRampFoot` enlève les épaves du jeu sur les 5 × 5 cases du pied des rampes, à 10 cases
 derrière l'origine de la remorque. Au banc, une épave brûlée posée par le jeu bloquait le pied.

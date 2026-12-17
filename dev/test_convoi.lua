@@ -302,7 +302,7 @@ case("le tracteur tient ses vitesses par son script : maxSpeed = 32 (pointe 52 k
     expect(not trailer:find("maxSpeedReverse", 1, true), "maxSpeedReverse dans la remorque (le jeu ne la conduit pas)")
 end)
 
-case("gyrophare (0.6.1) : la rampe de feux du jeu sur le tracteur seul, orange des deux côtés, sans sirène", function()
+case("gyrophare (0.6.1) : la rampe de feux du jeu sur le tracteur seul, orange des deux côtés, sirène du jeu", function()
     local txt = readAll(MEDIA .. "/scripts/KnoxVisitor/KV_Convoy.txt")
     local a = txt:find("vehicle KV_ArmyTractor", 1, true)
     local b = txt:find("vehicle KV_ArmyLowboyTrailer", 1, true)
@@ -317,7 +317,10 @@ case("gyrophare (0.6.1) : la rampe de feux du jeu sur le tracteur seul, orange d
         expect(tonumber(r) == 1.0 and tonumber(g) == 0.73 and tonumber(bl) == 0.2,
             side .. " : " .. tostring(r) .. ";" .. tostring(g) .. ";" .. tostring(bl) .. " (attendu l'orange des rangers 1.0;0.73;0.2)")
     end
-    expect(not bar:find("soundSiren", 1, true), "sirène dans le bloc lightbar (le vrai M1070 n'en a pas)")
+    -- sans soundSiren, une sirène mise par la fenêtre du jeu ne fait aucun bruit mais attire quand même les zombies
+    -- (banc du 17/12/2026) : le son est celui des 23 rampes de feux du jeu
+    local siren = bar:match("soundSiren%s*=%s*([%w_]+)")
+    expect(siren == "VehicleSiren", "soundSiren du tracteur : " .. tostring(siren) .. " (attendu VehicleSiren)")
     expect(not trailer:find("lightbar", 1, true), "rampe de feux sur la remorque")
 end)
 

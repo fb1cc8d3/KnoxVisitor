@@ -41,7 +41,6 @@
     "IGUI_KV_BeaconBeep6": "BIP-BIP-BIP",
     "IGUI_KV_ConvoyTooTight": "La remorque va se décrocher : redressez !",
     "IGUI_KV_ConvoyReverse": "Reculez doucement : la remorque se met en travers !",
-    "IGUI_KV_NoSiren": "Pas de sirène sur ce camion.",
     "IGUI_KV_RampsLower": "Abaisser les rampes",
     "IGUI_KV_RampsRaise": "Relever les rampes",
     "IGUI_KV_RampsDown": "Rampes baissées : relevez-les avant de rouler.",
