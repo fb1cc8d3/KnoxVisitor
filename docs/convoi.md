@@ -720,7 +720,7 @@ Essai au banc (16/12/2026, deux convois OTAN et sable) :
 
 ### Ce que la 0.6.1 ajoute au convoi (rampes, coffre, générateur, équipement du tracteur, treuil, capot)
 
-En préparation (branche locale `v0.6.1/convoi`), pas encore une version.
+Version 0.6.1 (GitHub, 17/12/2026 ; pas encore sur le Workshop).
 
 Choix du joueur (16/12/2026) : mouvement **B** (gauche puis droite, 1,5 s chacune ; relevées dans l'ordre inverse),
 menu « Abaisser les rampes » / « Relever les rampes », icône de porte du jeu (`media/ui/vehicles/vehicle_exit.png`),
@@ -1153,7 +1153,7 @@ l'avant tourné vers elle, attelés :
 *Le tracteur M1070 en camouflage OTAN : calandre haute, feux orange au-dessus du pare-brise, gyrophare, sellette et
 plateau derrière la cabine, quatre essieux (rendu Blender, pas une capture).*
 
-**Avec la 0.6.1** (en préparation ; le détail et les preuves :
+**Depuis la 0.6.1** (GitHub, 17/12/2026 ; le détail et les preuves :
 [ce que la 0.6.1 ajoute au convoi](#ce-que-la-061-ajoute-au-convoi-rampes-coffre-générateur-équipement-du-tracteur-treuil-capot)) :
 
 - **les rampes** s'abaissent et se relèvent au menu radial de la remorque (« Abaisser les rampes », « Relever les

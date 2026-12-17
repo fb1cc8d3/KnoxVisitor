@@ -2,9 +2,9 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
-## 0.6.1 — en préparation (rampes de la M1000, coffre de 200 en multijoueur, roue de secours, cheminée, générateur, radio amateur, banquette à 4 places, fenêtre de mécanique, jerrycan, gyrophare, treuil, capot, marque de la Zone Juliette sur la carte)
+## 0.6.1 — 17/12/2026 (rampes de la M1000, coffre de 200 en multijoueur, roue de secours, cheminée, générateur, radio amateur, banquette à 4 places, fenêtre de mécanique, jerrycan, gyrophare, treuil, capot, marque de la Zone Juliette sur la carte)
 
-Pas encore une version : branche locale `v0.6.1/convoi`, ni poussée ni envoyée sur le Workshop.
+Publiée sur GitHub le 17/12/2026 ; pas encore envoyée sur le Workshop, qui reste en 0.5.12.
 
 Les rampes de la semi-remorque M1000 étaient dessinées relevées, sans pouvoir bouger. Elles s'abaissent maintenant
 une par une, et le coffre de la remorque ne s'ouvre que si une rampe est baissée. Choix du joueur (16/12/2026) :

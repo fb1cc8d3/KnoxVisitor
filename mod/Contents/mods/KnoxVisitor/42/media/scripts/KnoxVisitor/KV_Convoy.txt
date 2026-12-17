@@ -290,7 +290,7 @@ module Base
         }
         /* 0.6.1 : le gyrophare orange du toit (gauche de la cabine, dessiné par m1070.py) s'allume comme la rampe de feux
            des véhicules de rangers du jeu (vehicle_car_lights_ranger_template.txt : même orange, 1,0 ; 0,73 ; 0,2) :
-           menu radial « Rampe de feux » du jeu, fenêtre et clignotement du jeu, envoyés à tous les joueurs par le
+           menu radial « Gyrophares » du jeu, fenêtre et clignotement du jeu, envoyés à tous les joueurs par le
            serveur (VehicleCommands.setLightbarLightsMode). Le shader du tracteur (vehicle_norandom_multiuv) allume les
            pixels du masque aux couleurs LightBar L (0,25 gris) et LightBar R (0,75 gris) avec la couleur de la texture
            des feux (convoi_commun.ZONES bar_L / bar_R, LIT bar). Sirène : celle du jeu (VehicleSiren, le son des 23 rampes
