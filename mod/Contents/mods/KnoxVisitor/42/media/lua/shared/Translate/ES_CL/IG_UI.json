@@ -63,6 +63,7 @@
     "IGUI_KV_WinchNoHook": "Este vehículo no tiene dónde enganchar el cable.",
     "IGUI_KV_WinchStuck": "El vehículo choca: no pasa.",
     "IGUI_KV_WinchClose": "El vehículo está muy cerca: el cabrestante se detiene.",
+    "IGUI_KV_WinchHitched": "Separe primero el remolque del tractor.",
     "IGUI_VehiclePartKV_RampLeft": "Rampa izquierda",
     "IGUI_VehiclePartKV_RampRight": "Rampa derecha",
     "IGUI_VehiclePartKV_SpareTire": "Rueda de repuesto",

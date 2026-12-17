@@ -63,6 +63,7 @@
     "IGUI_KV_WinchNoHook": "Nowhere to hook the cable on this vehicle.",
     "IGUI_KV_WinchStuck": "The vehicle is stuck: it will not go through.",
     "IGUI_KV_WinchClose": "The vehicle is close: the winch stops.",
+    "IGUI_KV_WinchHitched": "Detach the tractor's trailer first.",
     "IGUI_VehiclePartKV_RampLeft": "Left Ramp",
     "IGUI_VehiclePartKV_RampRight": "Right Ramp",
     "IGUI_VehiclePartKV_SpareTire": "Spare Tire",

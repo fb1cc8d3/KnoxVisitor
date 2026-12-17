@@ -74,11 +74,14 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
 - **Le treuil du tracteur** tire les véhicules hors de la route : les épaves comme les véhicules normaux. Menu radial
   d'un véhicule à moins de 20 cases du treuil : « Accrocher le câble du treuil » (le personnage va au bout du véhicule
   le plus proche du tracteur). Puis, moteur du tracteur en marche, près des commandes (flanc gauche, derrière la
-  cabine) : « Treuil : tirer le véhicule ». Le véhicule glisse vers le tracteur, 5 cases par traction, et s'arrête à
-  4 cases du treuil ou contre un obstacle (mur, arbre, autre véhicule, personne). « Décrocher le câble du treuil »
-  aux commandes ou au bout du véhicule. Le câble se voit chez tous les joueurs ; le treuil qui tourne s'entend et
-  attire les zombies à 20 cases. Le tracteur et la remorque ne se tirent pas. Un câble ne reste pas accroché d'une
-  partie à l'autre.
+  cabine) : « Treuil : tirer le véhicule ». Le véhicule glisse vers le tracteur, 5 cases par traction à 0,8 case par
+  seconde, et s'arrête à 4 cases du treuil ou contre un obstacle (mur, arbre, autre véhicule, personne). « Décrocher le
+  câble du treuil » aux commandes ou au bout du véhicule. Le câble se voit chez tous les joueurs ; le treuil qui tourne
+  s'entend et attire les zombies à 20 cases. Le tracteur et la remorque ne se tirent pas. Un câble ne reste pas
+  accroché d'une partie à l'autre.
+- **Le treuil ne sert que tracteur seul** (choix du joueur du 17/12/2026 : attelé, le câble passerait par la
+  remorque) : détachez d'abord la remorque M1000 (« Détacher » au menu radial du tracteur). Avec un tracteur attelé,
+  « Accrocher » et « Tirer » restent au menu mais sont refusés avec « Détachez d'abord la remorque du tracteur. ».
 - **Le capot s'ouvre** : le capot du tracteur se lève en deux volets, depuis une bande fixe au milieu du dessus,
   quand on l'ouvre au menu radial (« Ouvrir le capot ») ou depuis la fenêtre de mécanique, et se referme de même.
   Dessous, on voit le moteur et la baie. On peut le démonter (clé à molette, Mécanique 3), comme celui d'une voiture.
@@ -157,11 +160,20 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   du joueur par `authorizationServerOnSeat`, reprise 1 s après la fin, traction abandonnée close au bout de 20 s,
   câble d'avant un démarrage décroché), `client/KnoxVisitor/KV_ConvoyWinchClient.lua` (nouveau : menu radial enveloppé
   comme celui des rampes, actions, glissement par `setWorldTransform` et `updatePhysicsNetwork`, obstacles, câble
-  dessiné, sons). 15 textes `IGUI_KV_Winch*` dans les 9 langues. Mesures du banc et preuves : `docs/convoi.md`, « Le
+  dessiné, sons). 16 textes `IGUI_KV_Winch*` dans les 9 langues. Mesures du banc et preuves : `docs/convoi.md`, « Le
   treuil ». Trois fautes trouvées au banc puis corrigées avant le commit : la raison de l'arrêt lue à la mauvaise
   place (« stopped » au lieu de « pulled » ou « close », et pas de message), le véhicule repris par le serveur avant
   la dernière position du joueur (0,09 case d'écart pour de bon), et `getCell():getVehicles()` lu comme une liste
   (relevé par le lint de pz-modkit).
+- Treuil, tracteur seul : `W.hitched` (`getVehicleTowing`) ; `W.tractorFor` passe les tracteurs attelés et, si un
+  tracteur attelé est le seul à portée, rend la raison `IGUI_KV_WinchHitched` (la tranche « Accrocher » reste alors au
+  menu) ; `W.whyNotPull` refuse un tracteur attelé, dans le jeu comme sur le serveur ; l'action « Tirer » s'arrête si
+  le tracteur est attelé en route (`isValid`) et le dit, sauf si le serveur a déjà refusé (un seul message).
+- Treuil, chemin d'une traction : le jeu allonge les petits pas faits à chaque image (`setWorldTransform`) : 5,77 cases
+  pour 5 demandées en dédié, 1,2 case par seconde au lieu de 0,8 en partie hébergée, alors qu'un seul pas d'une case
+  tombe à 1,000 (position suivie à chaque image au banc, l'après-midi du 17/12/2026). L'action compte désormais le
+  chemin sur la position du crochet depuis son départ, et règle le pas de chaque image sur le temps écoulé moins ce
+  chemin : 4,99 cases à 0,80 case par seconde dans les trois modes.
 - Capot (choix du joueur du 17/12/2026, version C « Papillon ») : `KV_Convoy.txt`, tracteur, modèle
   `KV_ArmyTractorHood` (shader `vehicle`, `static = false`) dessiné par la pièce `EngineDoor` du gabarit du jeu
   (`model Default`, offset `0.0 2.54 2.88`, rotate 0) ; anims Close, Open, Closed, Opened sur `KV_Hood_closing`, comme
@@ -208,7 +220,9 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   sien, gabarits du jeu compris ; rien en double ni d'écrasé). `dev/test_convoi.lua` vérifie la rampe de feux du
   tracteur (gabarit, orange, `VehicleSiren`, rien sur la remorque) : 14 cas. `dev/test_treuil.lua` (nouveau) fait
   jouer un serveur et deux joueurs, ou un solo, avec le réseau du jeu (60 ms, positions au plus toutes les 100 ms) :
-  14 cas et 9 mutations attrapées sur 9, dont les trois fautes du banc ; `dev/test_portes.lua` (nouveau) fait jouer
+  18 cas et 18 mutations attrapées sur 18, dont les fautes du banc, le tracteur attelé (refus du jeu et du serveur,
+  menu, attelé en route, message dit une fois) et un jeu qui allonge les petits pas de 15 % (5 cases réelles, en 6,0 à
+  6,6 s) ; `dev/test_portes.lua` (nouveau) fait jouer
   deux jeux qui regardent le même tracteur, ou un solo : 13 cas et 8 mutations attrapées sur 8 (geste d'ici rejoué,
   pose figée jouée à la première vue, geste trop vieux ou dans l'autre sens, pièce démontée, guetteur pas appelé,
   `start` enveloppé deux fois) ; `dev/test_site.lua` connaît `OnPreUIDraw` et
@@ -256,6 +270,12 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
     décroché aux commandes ; une ambulance tirée deux fois bute contre l'arrière du pick-up garé (« stuck », 0,9 case
     avant) ; menu radial : « Treuil : tirer le véhicule » et « Décrocher le câble du treuil » aux commandes ; câble
     décroché au redémarrage du serveur ;
+  - treuil, tracteur attelé (17/12, après-midi) : « Accrocher » au menu, refusé par le jeu avec « Détachez d'abord la
+    remorque du tracteur. », rien d'accroché ; la même demande envoyée sans le menu, refusée par le serveur (même
+    message) ; remorque détachée par l'action du jeu (le serveur ne voit plus d'attelage), épave accrochée et tirée ;
+    remorque rattelée par l'action du jeu, câble accroché : « Tirer » reste au menu, refusé par le jeu puis par le
+    serveur, l'épave ne bouge nulle part. Traction suivie à chaque image : 5,77 cases pour 5 (corrigé, voir
+    Technique), puis 4,99 cases à 0,80 case par seconde, même place sur le serveur, chez bob et chez alice ;
   - capot (17/12) : tracteur posé pour l'essai ; bob l'ouvre par l'action du jeu, les deux volets levés ; fermer la
     fenêtre de mécanique le referme, comme pour les voitures du jeu ; capot enlevé sur le serveur : baie et moteur
     visibles chez les deux ; remis : modèle revenu, poses justes ; alice partie loin puis revenue : le jeu remet la
@@ -289,6 +309,10 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
     elle attirait quand même les zombies (12 à 28 cases, à 4,5 cases en 90 s ; coupée, 29,6 cases pendant une minute) ;
   - treuil (17/12) : alice (invitée) accroche une épave brûlée posée pour l'essai et la tire de 5 cases ; l'hôte la voit
     glisser (`Remote`), puis le véhicule revient au serveur, à la même place partout (7643,75 ; 10814,45) ;
+  - treuil, tracteur attelé (17/12, après-midi) : l'hôte, tracteur du convoi attelé : « Accrocher » refusé par le jeu
+    et par le serveur (« Détachez d'abord la remorque du tracteur. ») ; dételé par l'action du jeu, épave tirée
+    (1,2 case par seconde avant la correction, puis 4,99 cases à 0,80 case par seconde, même place partout) ;
+    rattelé, câble accroché : « Tirer » refusé par le jeu et par le serveur, l'épave ne bouge pas ;
   - capot (17/12, partie relancée) : tracteur posé chez l'hôte ; l'hôte ouvre le capot, tous deux le voient ouvert
     (le guetteur joue Open chez alice, rien chez l'hôte) ; fenêtre de mécanique fermée : alice le voit se refermer ;
   - sirène du jeu (17/12) : moteur arrêté, mode 1 et `isSirenSounding` sur le serveur de l'hôte, chez l'hôte et chez
@@ -309,12 +333,16 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   - jerrycan (17/12) : deux posés avec le site (2,9 et 2,6 L) ; ramassé, 2,6 L d'essence dans l'inventaire ;
   - gyrophare (17/12) : tracteur neuf né avec sa rampe de feux (état 100) ; au volant, mis sur 1, lentille orange ;
   - treuil (17/12) : tracteur et épave posés pour l'essai ; accroché, moteur démarré, tiré de 5 cases (« pulled ») ;
+  - treuil, tracteur attelé (17/12, après-midi) : convoi posé et attelé par le mod (`placeConvoy`) ; « Accrocher »
+    refusé (jeu et serveur du solo, un message) ; dételé par l'action du jeu, moteur démarré, épave tirée de 4,99 cases
+    à 0,80 case par seconde ; rattelé, câble accroché : « Tirer » refusé, l'épave ne bouge pas ;
   - capot (17/12) : ouvert par l'action du jeu (volets levés), refermé de même ; le guetteur ne rejoue rien ;
   - sirène du jeu (17/12) : mise sur 1 (`isSirenSounding`), puis coupée ;
   - aucune erreur du mod.
   - Le refus « convoi en marche » ne peut pas arriver en solo : le seul joueur conduit, et le menu n'est pas
     proposé depuis un siège.
-- ⏳ Pas fait au banc : la dépose du capot par l'action du jeu (clé à molette, Mécanique 3) ; le capot a été enlevé
+- ⏳ Pas fait au banc : un tracteur attelé pendant une traction (vérifié seulement par `dev/test_treuil.lua`) ;
+  la dépose du capot par l'action du jeu (clé à molette, Mécanique 3) ; le capot a été enlevé
   puis remis par les mêmes appels du serveur (`setInventoryItem`, `transmitPartItem`), sans l'action.
 - ⏳ À écouter et regarder par le joueur : la sirène et le bruit du capot ; le capot vu de près, ouvert et fermé ;
   les sons des rampes et du raclement ; les sons du treuil ; le câble dessiné

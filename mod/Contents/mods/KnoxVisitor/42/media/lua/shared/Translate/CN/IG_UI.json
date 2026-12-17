@@ -63,6 +63,7 @@
     "IGUI_KV_WinchNoHook": "这辆车上没有能挂钢缆的地方。",
     "IGUI_KV_WinchStuck": "车辆卡住了：过不去。",
     "IGUI_KV_WinchClose": "车辆已经很近：绞盘停下。",
+    "IGUI_KV_WinchHitched": "请先把挂车从牵引车上分离。",
     "IGUI_VehiclePartKV_RampLeft": "左爬梯",
     "IGUI_VehiclePartKV_RampRight": "右爬梯",
     "IGUI_VehiclePartKV_SpareTire": "备胎",

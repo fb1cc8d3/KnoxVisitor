@@ -4,10 +4,12 @@
 -- chaque jeu (KV_ConvoyWinchClient.lua).
 --
 -- Le geste, pour le joueur :
+--   0. le tracteur est seul : sa remorque M1000 détachée (choix du joueur du 17/12/2026 : attelé, le câble passerait
+--      par la remorque) ; un tracteur attelé refuse d'accrocher et de tirer (« Détachez d'abord la remorque… ») ;
 --   1. au bout d'un véhicule (menu radial du véhicule, dehors) : « Accrocher le câble du treuil », si un tracteur a son
 --      treuil à 20 cases au plus du point d'attache le plus proche ; le câble se voit chez tous les joueurs ;
---   2. aux commandes du treuil (flanc gauche du tracteur, derrière la cabine ; menu radial du tracteur ou de sa
---      remorque) : « Treuil : tirer le véhicule », moteur du tracteur en marche ; le véhicule glisse vers le treuil,
+--   2. aux commandes du treuil (flanc gauche du tracteur, derrière la cabine ; menu radial du tracteur) : « Treuil :
+--      tirer le véhicule », moteur du tracteur en marche ; le véhicule glisse vers le treuil,
 --      5 cases au plus par traction, à 0,8 case par seconde, et s'arrête à 4 cases du treuil ou contre un obstacle ;
 --   3. « Décrocher le câble du treuil », à un bout ou à l'autre. Le câble se décroche seul quand le tracteur s'éloigne
 --      au-delà de sa longueur, quand le véhicule disparaît, ou quand la zone est rechargée (les ids des véhicules
@@ -25,6 +27,8 @@
 --     setAngles ne tourne pas un véhicule ainsi tenu, et Quaternionf / Matrix4f ne sont pas ouverts au Lua : le véhicule
 --     glisse sans tourner, dans l'axe du câble ;
 --   - dans le jeu d'un joueur qui ne tient pas le véhicule, setWorldTransform ne fait rien.
+--   - de petits pas à chaque image (0,8 case par seconde) sont allongés d'environ 15 % : 5,77 cases pour 5 demandées
+--     (un seul pas d'une case fait 1,000 case) ; le jeu qui tire compte donc le chemin sur la position du crochet.
 --
 -- Preuves (jeu 42.23) :
 --   - scripts/generated/vehicles/burntAndSmashedVehicles/*.txt : les épaves ont les points d'attache trailer et
@@ -101,6 +105,7 @@ W.MSG = {
     noHook = "IGUI_KV_WinchNoHook",
     stuck = "IGUI_KV_WinchStuck",        -- fin d'une traction
     close = "IGUI_KV_WinchClose",
+    hitched = "IGUI_KV_WinchHitched",    -- tracteur attelé à sa remorque
 }
 
 function W.isTractor(v)
@@ -147,6 +152,11 @@ function W.bestEnd(v, wx, wy)
         end
     end
     return bestName, bx, by, bd
+end
+
+-- le tracteur tire une remorque : le treuil ne sert pas (le câble passerait par elle)
+function W.hitched(tractor)
+    return tractor ~= nil and tractor:getVehicleTowing() ~= nil
 end
 
 function W.occupied(v)
@@ -209,17 +219,19 @@ function W.tractors()
     return out
 end
 
--- Le tracteur dont le treuil atteint le véhicule (le plus proche), libre ou déjà accroché à lui : tracteur, bout,
--- distance ; ou nil et la clé du refus (pas de tracteur assez près : W.MSG.short ; le seul tracteur assez près tient
--- un autre véhicule : W.MSG.busy).
+-- Le tracteur dont le treuil atteint le véhicule (le plus proche), seul et libre ou déjà accroché à lui : tracteur,
+-- bout, distance ; ou nil et la clé du refus (les tracteurs assez près sont attelés : W.MSG.hitched ; ils tiennent un
+-- autre véhicule : W.MSG.busy ; aucun assez près : W.MSG.short).
 function W.tractorFor(v)
-    local best, bestEnd, bestD, busy = nil, nil, nil, false
+    local best, bestEnd, bestD, busy, hitched = nil, nil, nil, false, false
     for _, t in ipairs(W.tractors()) do
         local wx, wy = W.winch(t)
         local name, _, _, d = W.bestEnd(v, wx, wy)
         if name ~= nil and d <= W.CABLE then
             local id = W.hooked(t)
-            if id ~= nil and id ~= v:getId() and W.vehicle(id) ~= nil then
+            if W.hitched(t) then
+                hitched = true
+            elseif id ~= nil and id ~= v:getId() and W.vehicle(id) ~= nil then
                 busy = true
             elseif bestD == nil or d < bestD then
                 best, bestEnd, bestD = t, name, d
@@ -227,6 +239,7 @@ function W.tractorFor(v)
         end
     end
     if best ~= nil then return best, bestEnd, bestD end
+    if hitched then return nil, W.MSG.hitched end
     return nil, busy and W.MSG.busy or W.MSG.short
 end
 
@@ -260,6 +273,7 @@ function W.whyNotPull(chr, tractor)
     local v, hookEnd = W.hookedVehicle(tractor)
     if v == nil then return "bad" end
     if W.pulling(tractor) then return W.MSG.turning end
+    if W.hitched(tractor) then return W.MSG.hitched end
     if W.speed(tractor) >= W.STILL_KMH then return W.MSG.moving end
     if not tractor:isEngineRunning() then return W.MSG.engine end
     local cx, cy = W.controls(tractor)

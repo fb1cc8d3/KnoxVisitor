@@ -12,7 +12,9 @@
 --     envoyée arrive en nil ;
 --   - IsoCell.getVehicles rend un ensemble Java : iterator et size, pas de get ;
 --   - autorité d'un véhicule garé : le serveur ; authorizationServerOnSeat(joueur, vrai) la donne au jeu de ce joueur ;
---     setWorldTransform ne fait rien dans un jeu qui ne tient pas le véhicule ; updatePhysicsNetwork envoie la position
+--     setWorldTransform ne fait rien dans un jeu qui ne tient pas le véhicule (avec w.drift, un petit pas, moins de
+--     0,1 case, est allongé de 15 % : vu au banc le 17/12/2026, 5,77 cases pour 5 demandées, alors qu'un pas d'une
+--     case fait 1,000 case) ; updatePhysicsNetwork envoie la position
 --     au plus toutes les 100 ms (un appel trop tôt est perdu) ; le serveur ne prend une position que du jeu qui tient le
 --     véhicule et la renvoie aux autres ; un véhicule garé n'est jamais renvoyé par le serveur (vu au banc : le jeu qui
 --     tirait gardait 0,09 case d'avance quand le serveur reprenait le véhicule tout de suite) ;
@@ -169,7 +171,10 @@ local function vehicleCopy(g, spec)
     function v:holds() return g.kind == "solo" or (g.kind == "client" and self.auth == g.me) end
     function v:setWorldTransform(tr)
         if not self:holds() then return end
-        self.x, self.y = tr.origin:x() - 64000, tr.origin:z() - 64000
+        local nx, ny = tr.origin:x() - 64000, tr.origin:z() - 64000
+        local dx, dy = nx - self.x, ny - self.y
+        if w.drift ~= nil and dx * dx + dy * dy < 0.01 then nx, ny = nx + dx * w.drift, ny + dy * w.drift end
+        self.x, self.y = nx, ny
     end
     function v:updatePhysicsNetwork()
         if g.kind ~= "client" then error("updatePhysicsNetwork hors d'un jeu en multijoueur", 2) end
@@ -496,15 +501,27 @@ end
 
 local function pos(g, id) return g.vehicles[id].x, g.vehicles[id].y end
 
+-- attelle (on = vrai) ou détache la remorque 249 du tracteur 250 dans les jeux donnés (tous par défaut)
+local function hitch(w, on, games)
+    for _, g in ipairs(games or w.games) do
+        g.vehicles[250].towing = on and g.vehicles[249] or nil
+        g.vehicles[249].towedBy = on and g.vehicles[250] or nil
+    end
+end
+
+-- un deuxième tracteur, seul, plus loin de l'épave que le 250 (treuil à 18,2 cases du bout avant, contre 17,3)
+local TRACTOR2 = { id = 251, script = "Base.KV_ArmyTractor", x = 7656, y = 10806, fx = 0, fy = -1, width = 2.9,
+    length = 10.4, engine = true }
+
 -- ---------------------------------------------------------------- les cas
 
-case("textes : 15 clés dans les 9 langues, AR = ES, rien en trop", function()
+case("textes : 16 clés dans les 9 langues, AR = ES, rien en trop", function()
     local w, g = scene("solo")
     local keys = {}
     for _, k in pairs(g.W.MSG) do keys[k] = true end
     local n = 0
     for _ in pairs(keys) do n = n + 1 end
-    expect(n == 15, "W.MSG : " .. n .. " clés au lieu de 15")
+    expect(n == 16, "W.MSG : " .. n .. " clés au lieu de 16")
     local per = {}
     for _, lang in ipairs(LANGS) do
         local txt = readAll(MEDIA .. "/lua/shared/Translate/" .. lang .. "/IG_UI.json")
@@ -654,6 +671,35 @@ case("dédié : le véhicule confié au jeu de bob, puis rendu 1 s après ; mêm
     expect(sounds:find(W.SOUNDS.hook) and sounds:find(W.SOUNDS.motor), "alice entend : " .. sounds)
 end)
 
+case("le jeu allonge les petits pas de 15 % (banc du 17/12) : 5 cases réelles à 0,8 case/s, en solo et en dédié", function()
+    for _, mode in ipairs({ "solo", "mp" }) do
+        local w, g, s = scene(mode)
+        w.drift = 0.15
+        hook(w, g, 247)
+        local Act = g.WC.pullClass()
+        local up, fin = Act.update, Act.finish
+        local t0, t1
+        Act.update = function(self)
+            if self.go and t0 == nil then t0 = w.t end
+            return up(self)
+        end
+        Act.finish = function(self)
+            if t1 == nil then t1 = w.t end
+            return fin(self)
+        end
+        local res = pull(w, g)
+        Act.update, Act.finish = up, fin
+        expect(res == "pulled", mode .. " : fin " .. tostring(res))
+        local secs = (t1 - t0) / 1000
+        expect(secs >= 6.0 and secs <= 6.6, mode .. string.format(" : %.2f s pour 5 cases (0,8 case par seconde)", secs))
+        local bx, by = pos(g, 247)
+        local d = math.sqrt((bx - WRECK.x) ^ 2 + (by - WRECK.y) ^ 2)
+        expect(d >= 4.95 and d <= 5.05, mode .. string.format(" : %.3f cases tirées", d))
+        local sx, sy = pos(s, 247)
+        expect(near(bx, sx, 0.005) and near(by, sy, 0.005), mode .. " : même position au serveur")
+    end
+end)
+
 case("dédié : un véhicule garé sur le chemin arrête la traction (« stuck »)", function()
     -- pick-up garé nord-sud juste devant le bout avant de l'épave
     local pick = { id = 253, script = "Base.KV_PickUpTruckCamo", x = 7643.2, y = 10815.5, fx = 0, fy = -1, width = 1.6,
@@ -728,6 +774,80 @@ case("menu : tirer et décrocher aux commandes, décrocher au bout, accrocher ai
     expect(WC.installMenu() == false, "le menu n'est enveloppé qu'une fois")
 end)
 
+case("attelé (choix du joueur du 17/12) : ni accrocher ni tirer, le menu dit pourquoi ; un tracteur seul est pris", function()
+    local w, g = scene("solo")
+    local W, WC, p = g.W, g.WC, g:player("bob")
+    hitch(w, true)
+    w.bodies.bob.x, w.bodies.bob.y = 7639.6, 10812.2
+    expect(W.whyNotHook(p, g.vehicles[247]) == W.MSG.hitched, "attelé : " .. tostring(W.whyNotHook(p, g.vehicles[247])))
+    local menu = { slices = {} }
+    function menu:addSlice(text) table.insert(self.slices, text) end
+    g.env.ISVehicleMenu.doTowingMenu(p, g.vehicles[247], menu)
+    expect(table.concat(menu.slices, " / ") == TEXTS[W.MSG.hook], "la tranche « Accrocher » reste au menu")
+    hook(w, g, 247)
+    expect(g.vehicles[250].md[W.KEY.target] == nil, "rien d'accroché")
+    expect(g.halos[#g.halos] == TEXTS[W.MSG.hitched], "message : " .. tostring(g.halos[#g.halos]))
+    -- accroché tracteur seul, puis attelé : la traction est refusée, rien ne bouge
+    hitch(w, false)
+    hook(w, g, 247)
+    expect(g.vehicles[250].md[W.KEY.target] == 247, "tracteur seul : accroché")
+    hitch(w, true)
+    local x0, y0 = pos(g, 247)
+    pull(w, g)
+    local x1, y1 = pos(g, 247)
+    expect(x1 == x0 and y1 == y0, "attelé : l'épave n'a pas bougé")
+    expect(g.halos[#g.halos] == TEXTS[W.MSG.hitched], "message : " .. tostring(g.halos[#g.halos]))
+    expect(W.whyNotPull(p, g.vehicles[250]) == W.MSG.hitched, "whyNotPull : attelé")
+    -- un autre tracteur, seul, un peu plus loin : c'est lui qui est pris
+    local w2, g2 = scene("solo", { TRACTOR2 })
+    hitch(w2, true)
+    local t = g2.W.tractorFor(g2.vehicles[247])
+    expect(t == g2.vehicles[251], "le tracteur seul (251), pas l'attelé (250) : " .. tostring(t and t:getId()))
+    hitch(w2, false)
+    t = g2.W.tractorFor(g2.vehicles[247])
+    expect(t == g2.vehicles[250], "détachés : le plus proche (250)")
+end)
+
+case("dédié : le serveur refuse un tracteur attelé ; attelé pendant la traction, elle s'arrête", function()
+    local w, g, s = scene("mp")
+    local W = g.W
+    -- attelé pour le serveur seulement (le jeu de bob ne l'a pas encore vu) : le serveur décide
+    hitch(w, true, { s })
+    hook(w, g, 247)
+    expect(s.vehicles[250].md[W.KEY.target] == nil, "le serveur n'accroche pas")
+    expect(g.halos[#g.halos] == TEXTS[W.MSG.hitched], "message du serveur : " .. tostring(g.halos[#g.halos]))
+    hitch(w, false)
+    hook(w, g, 247)
+    expect(s.vehicles[250].md[W.KEY.target] == 247, "seul : accroché")
+    -- quelqu'un attelle la remorque 1,5 s après le début de la traction
+    w:at(1500, function() hitch(w, true) end)
+    local nh = #g.halos
+    pull(w, g)
+    local sx, sy = pos(s, 247)
+    local moved = math.sqrt((sx - WRECK.x) ^ 2 + (sy - WRECK.y) ^ 2)
+    expect(moved > 0.3 and moved < 4.5, "arrêtée en chemin : " .. moved)
+    expect(#g.halos == nh + 1 and g.halos[#g.halos] == TEXTS[W.MSG.hitched],
+        "un message à la fin de la traction : " .. tostring(g.halos[#g.halos]) .. " (" .. (#g.halos - nh) .. ")")
+    expect(s.WS.jobs[247] == nil and s.vehicles[247].auth == "server", "traction close, véhicule rendu au serveur")
+    local bx, by = pos(g, 247)
+    expect(near(bx, sx, 0.005) and near(by, sy, 0.005), "même position chez bob et sur le serveur")
+end)
+
+case("un refus du serveur n'est pas dit deux fois à la fin de la traction", function()
+    local w, g = scene("solo")
+    local W, Act = g.W, g.WC.pullClass()
+    hitch(w, true)
+    local a = Act:new(g:player("bob"), g.vehicles[250], g.vehicles[247], "trailerfront")
+    a.startMs, a.refused = 1, true
+    local n = #g.halos
+    a:finish()
+    expect(#g.halos == n, "refus déjà dit par WC.refused : " .. (#g.halos - n) .. " message(s) de plus")
+    local b = Act:new(g:player("bob"), g.vehicles[250], g.vehicles[247], "trailerfront")
+    b.startMs = 1
+    b:finish()
+    expect(g.halos[#g.halos] == TEXTS[W.MSG.hitched], "attelé en chemin, sans refus : le message")
+end)
+
 -- ---------------------------------------------------------------- mutations : chaque faute vue doit casser le banc
 
 local MUTATIONS = {
@@ -748,6 +868,20 @@ local MUTATIONS = {
         "local drop = v == nil" },
     { "n'importe quel joueur finit la traction", "server", "if job == nil or job.player ~= player then return end",
         "if job == nil then return end" },
+    { "tracteur attelé : on tire quand même", "shared", "    if W.hitched(tractor) then return W.MSG.hitched end\n", "" },
+    { "tracteur attelé : son treuil est choisi quand même", "shared", "            if W.hitched(t) then\n",
+        "            if false then\n" },
+    { "W.hitched toujours faux", "shared", "return tractor ~= nil and tractor:getVehicleTowing() ~= nil",
+        "return false" },
+    { "menu : plus de tranche quand le seul tracteur est attelé", "client",
+        "if (t ~= nil or why == W.MSG.hitched) and", "if t ~= nil and" },
+    { "attelé pendant la traction : elle continue", "client", "\n            and not W.hitched(self.tractor)", "" },
+    { "attelé pendant la traction : pas de message", "client", "self.result = \"hitched\" end", "end" },
+    { "refus du serveur dit deux fois", "client", "not self.refused and W.hitched", "W.hitched" },
+    { "pas d'une image fixe : le véhicule va trop vite (1,2 case/s en hébergé au banc)", "client",
+        "local dt = (t - self.goMs) / 1000 - self.moved / W.SPEED", "local dt = 0.016" },
+    { "chemin compté par les pas demandés (ici le réel / 1,15 ; 5,77 cases au banc)", "client",
+        "self.moved = W.dist(self.hx0, self.hy0, hx, hy)\n", "self.moved = W.dist(self.hx0, self.hy0, hx, hy) / 1.15\n" },
 }
 
 -- ---------------------------------------------------------------- lancement

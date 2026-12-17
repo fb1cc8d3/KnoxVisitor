@@ -889,11 +889,17 @@ pz-modkit le signale depuis la 0.5.97 (`vehicle-lightbar-siren`). Banc : `dev/te
 **Le treuil.** Les deux tambours derrière la cabine du tracteur tirent un véhicule hors de la route : une épave du
 jeu (brûlée, écrasée) comme un véhicule normal. Le geste du joueur :
 
+0. le tracteur est seul : sa remorque M1000 détachée (« Détacher » au menu radial du tracteur). Choix du joueur du
+   17/12/2026 : attelé, le câble passerait par la remorque. Avec un tracteur attelé, « Accrocher » et « Tirer » restent
+   au menu, pour que le joueur sache quoi faire, mais sont refusés : « Détachez d'abord la remorque du tracteur. ». Le
+   serveur refuse de même une demande qui ne passe pas par le menu, et une traction s'arrête si le tracteur est attelé
+   en route ;
 1. menu radial d'un véhicule, dehors, à 6 cases au plus, quand le treuil d'un tracteur l'atteint (20 cases du treuil
    au point d'attache le plus proche) : « Accrocher le câble du treuil ». Le personnage va au bout du véhicule (point
    `trailerfront` ou `trailer` du jeu, celui qui est le plus près du treuil) et accroche en 2 s ;
 2. moteur du tracteur en marche, rien qui roule : menu radial du tracteur (ou de sa remorque) près des commandes
-   (flanc gauche, derrière la cabine) : « Treuil : tirer le véhicule ». Le véhicule glisse vers le treuil à 0,8 case
+   (flanc gauche, derrière la cabine) : « Treuil : tirer le véhicule ». Un câble accroché se tire aussi depuis la
+   remorque, si elle a été rattelée entre-temps : la demande est alors refusée (étape 0). Le véhicule glisse vers le treuil à 0,8 case
    par seconde, sur 5 cases au plus ; il s'arrête à 4 cases du treuil (« Le véhicule est tout près : le treuil
    s'arrête. ») ou contre un obstacle devant son bord qui avance : mur, objet plein, arbre, autre véhicule, personne
    (« Le véhicule bute : il ne passe pas. ») ; on recommence pour tirer plus loin ;
@@ -903,8 +909,8 @@ Le câble est dessiné du treuil au crochet pour chaque joueur à 60 cases au pl
 `renderlinef`, comme le fil de campagne d'un mod d'essai de pz-modkit), avec les sons du jeu : `VehicleTowAttach`,
 `VehicleTowDetach`, et `GarageDoorOpen` pour le moteur du treuil (le jeu n'a pas de son de treuil). Treuil en marche :
 un bruit pour les zombies (20 cases) toutes les 2 s. Refus écrits au-dessus du personnage : câble trop court, treuil
-qui tient déjà un autre véhicule ou qui tourne, quelqu'un dans le véhicule, véhicule attelé, véhicules qui roulent,
-moteur arrêté, trop loin des commandes ou du bout. Le tracteur et la remorque ne se tirent pas.
+qui tient déjà un autre véhicule ou qui tourne, tracteur attelé à sa remorque, quelqu'un dans le véhicule, véhicule
+attelé, véhicules qui roulent, moteur arrêté, trop loin des commandes ou du bout. Le tracteur et la remorque ne se tirent pas.
 
 Comment le véhicule bouge, mesuré au banc le 17/12/2026 (dédié, jeu 42.23) :
 
@@ -922,6 +928,12 @@ Comment le véhicule bouge, mesuré au banc le 17/12/2026 (dédié, jeu 42.23) :
   véhicule garé n'est jamais renvoyé par le serveur) : les derniers pas n'étaient pas partis. Le serveur attend donc
   1 s avant de le reprendre, et le jeu du joueur renvoie sa position pendant 0,8 s : au banc, la même position partout
   (7649,60 ; 10821,99) ;
+- de petits pas à chaque image vont plus loin que leur somme : 5,77 cases pour 5 demandées à 0,8 case par seconde
+  en dédié, 1,2 case par seconde au lieu de 0,8 en partie hébergée, alors qu'un seul pas d'une case tombe à 1,000
+  (mesuré l'après-midi du 17/12/2026, position suivie à chaque image dans le jeu qui tire). Le jeu qui tire compte
+  donc le chemin sur la position du crochet depuis son départ, et règle le pas de chaque image sur le temps écoulé
+  moins ce chemin (0,1 s au plus, sans rattraper d'un coup un retard) : 4,99 cases à 0,80 case par seconde en dédié,
+  en partie hébergée et en solo ;
 - en solo, `setWorldTransform` suffit.
 
 Le serveur décide de tout ce qui se partage (`server/KnoxVisitor/KV_ConvoyWinchServer.lua`) : le câble est dans le

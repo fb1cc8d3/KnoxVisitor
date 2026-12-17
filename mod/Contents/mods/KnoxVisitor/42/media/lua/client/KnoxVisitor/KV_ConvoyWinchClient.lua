@@ -5,7 +5,9 @@
 --      - sur un véhicule que le treuil d'un tracteur atteint : « Accrocher le câble du treuil » ; le joueur va au bout
 --        le plus proche du treuil, puis une action de 2 s ; la demande part à la fin ;
 --      - sur le tracteur (ou sa remorque), câble accroché : « Treuil : tirer le véhicule » (le joueur va aux commandes,
---        flanc gauche derrière la cabine) et « Décrocher le câble du treuil » ; sur le véhicule accroché : « Décrocher ».
+--        flanc gauche derrière la cabine) et « Décrocher le câble du treuil » ; sur le véhicule accroché : « Décrocher » ;
+--      - le treuil ne sert que tracteur seul : attelé à sa remorque, « Accrocher » et « Tirer » restent au menu mais sont
+--        refusés avec la raison (« Détachez d'abord la remorque du tracteur. »), pour que le joueur sache quoi faire.
 -- 2. L'action « tirer » : la demande part au début ; quand le serveur a confié le véhicule à ce jeu (winchGo), chaque
 --    image le déplace vers le treuil (setWorldTransform, puis updatePhysicsNetwork en multijoueur : les autres le voient
 --    glisser). Fin : 5 cases tirées, crochet à 4 cases du treuil, obstacle devant le bord qui avance (mur, arbre, objet
@@ -197,6 +199,7 @@ function WC.pullClass()
 
     function Act:isValid()
         return self.character:getVehicle() == nil and not W.gone(self.tractor) and not W.gone(self.target)
+            and not W.hitched(self.tractor)
     end
 
     function Act:waitToStart()
@@ -207,7 +210,7 @@ function WC.pullClass()
     function Act:start()
         self:setActionAnim("VehicleTrailer")
         self.startMs = now()
-        self.lastMs = self.startMs
+        self.goMs = self.startMs
         WC.go[self.target:getId()] = nil
         sendClientCommand(self.character, W.MODULE, W.CMD.pull,
             { tractor = self.tractor:getId(), target = self.target:getId() })
@@ -223,20 +226,29 @@ function WC.pullClass()
         if not self.go then
             if WC.go[self.target:getId()] then
                 self.go = true
-                self.lastMs = t
+                self.goMs = t
             elseif t - self.startMs > W.GO_WAIT_MS then
                 self:forceStop()
             end
             return
         end
-        local dt = (t - self.lastMs) / 1000
-        if dt > 0.1 then dt = 0.1 end
-        self.lastMs = t
         local wx, wy = W.winch(self.tractor)
         local hx, hy = W.hookPos(self.target, self.hookEnd)
         if hx == nil then
             self:forceStop()
             return
+        end
+        -- le chemin fait se lit sur la position du crochet, pas sur la somme des pas : le jeu allonge ces petits pas
+        -- faits à chaque image (vu au banc le 17/12/2026 : 5,77 cases pour 5 demandées en dédié, 1,2 case par seconde
+        -- au lieu de 0,8 en partie hébergée ; un seul pas d'une case, lui, fait 1,000 case)
+        if self.hx0 == nil then self.hx0, self.hy0 = hx, hy end
+        self.moved = W.dist(self.hx0, self.hy0, hx, hy)
+        -- le pas de cette image : ce qui manque pour 0,8 case par seconde depuis le départ ; 0,1 s au plus, et un jeu
+        -- qui a calé ne rattrape pas son retard d'un coup
+        local dt = (t - self.goMs) / 1000 - self.moved / W.SPEED
+        if dt > 0.1 then
+            dt = 0.1
+            self.goMs = t - (self.moved / W.SPEED + 0.1) * 1000
         end
         local dx, dy, why = W.step(hx, hy, wx, wy, self.moved, dt)
         if dx == nil then
@@ -252,7 +264,6 @@ function WC.pullClass()
             return
         end
         WC.moveBy(self.target, dx, dy)
-        self.moved = self.moved + d
     end
 
     function Act:finish()
@@ -260,10 +271,14 @@ function WC.pullClass()
         self.finished = true
         WC.go[self.target:getId()] = nil
         if isClient() and self.go then WC.settle[self.target:getId()] = now() + W.SETTLE_MS end
+        -- attelé pendant la traction (isValid faux) ; un refus du serveur a déjà son message (WC.refused)
+        if self.result == nil and not self.refused and W.hitched(self.tractor) then self.result = "hitched" end
         if self.result == "stuck" then
             WC.halo(self.character, W.MSG.stuck)
         elseif self.result == "close" then
             WC.halo(self.character, W.MSG.close)
+        elseif self.result == "hitched" then
+            WC.halo(self.character, W.MSG.hitched)
         end
         sendClientCommand(self.character, W.MODULE, W.CMD.done, { tractor = self.tractor:getId(),
             target = self.target:getId(), moved = self.moved, result = self.result or "stopped" })
@@ -374,8 +389,9 @@ function WC.addSlices(playerObj, vehicle, menu)
         end
         return
     end
-    local t = W.tractorFor(vehicle)
-    if t ~= nil and W.dist(px, py, vehicle:getX(), vehicle:getY()) <= W.MENU_REACH then
+    -- un tracteur attelé atteint le véhicule : la tranche reste, le refus dira de détacher la remorque
+    local t, why = W.tractorFor(vehicle)
+    if (t ~= nil or why == W.MSG.hitched) and W.dist(px, py, vehicle:getX(), vehicle:getY()) <= W.MENU_REACH then
         menu:addSlice(getText(W.MSG.hook), getTexture(WC.ICON), WC.onHook, playerObj, vehicle)
     end
 end

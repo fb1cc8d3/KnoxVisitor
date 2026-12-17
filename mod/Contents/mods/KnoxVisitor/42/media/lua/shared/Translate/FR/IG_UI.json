@@ -63,6 +63,7 @@
     "IGUI_KV_WinchNoHook": "Rien où accrocher le câble sur ce véhicule.",
     "IGUI_KV_WinchStuck": "Le véhicule bute : il ne passe pas.",
     "IGUI_KV_WinchClose": "Le véhicule est tout près : le treuil s'arrête.",
+    "IGUI_KV_WinchHitched": "Détachez d'abord la remorque du tracteur.",
     "IGUI_VehiclePartKV_RampLeft": "Rampe gauche",
     "IGUI_VehiclePartKV_RampRight": "Rampe droite",
     "IGUI_VehiclePartKV_SpareTire": "Roue de secours",

@@ -63,6 +63,7 @@
     "IGUI_KV_WinchNoHook": "У этой машины не за что зацепить трос.",
     "IGUI_KV_WinchStuck": "Машина упёрлась: не проходит.",
     "IGUI_KV_WinchClose": "Машина близко: лебёдка останавливается.",
+    "IGUI_KV_WinchHitched": "Сначала отцепите прицеп от тягача.",
     "IGUI_VehiclePartKV_RampLeft": "Левая аппарель",
     "IGUI_VehiclePartKV_RampRight": "Правая аппарель",
     "IGUI_VehiclePartKV_SpareTire": "Запасное колесо",

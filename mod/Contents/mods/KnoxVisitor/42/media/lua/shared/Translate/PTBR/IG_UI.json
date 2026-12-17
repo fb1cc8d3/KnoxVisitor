@@ -63,6 +63,7 @@
     "IGUI_KV_WinchNoHook": "Não há onde prender o cabo neste veículo.",
     "IGUI_KV_WinchStuck": "O veículo travou: não passa.",
     "IGUI_KV_WinchClose": "O veículo está perto: o guincho para.",
+    "IGUI_KV_WinchHitched": "Desengate primeiro o reboque do caminhão.",
     "IGUI_VehiclePartKV_RampLeft": "Rampa esquerda",
     "IGUI_VehiclePartKV_RampRight": "Rampa direita",
     "IGUI_VehiclePartKV_SpareTire": "Estepe",
