@@ -798,11 +798,20 @@ def rendu_modele(dossier):
         for o in neufs:
             if o.parent is None and ou is not None:
                 o.location = Vector(ou)
+            if o.type == "ARMATURE":        # pièce à os (capot) : pose de repos (fermé), action retirée
+                o.animation_data_clear()
+                for pb in o.pose.bones:
+                    pb.location = (0, 0, 0); pb.rotation_quaternion = (1, 0, 0, 0)
+                    pb.rotation_euler = (0, 0, 0); pb.scale = (1, 1, 1)
         return [o for o in neufs if o.type == "MESH"]
 
     def tb(p):         # repère du script -> Blender (convoi_commun.to_blender)
         return (-p[0], p[2], p[1])
     obs = importe("KV_ArmyTractor", None)
+    # 0.6.1 (capot C) : les volets du capot sont un FBX à part (pièce EngineDoor), posé à son offset ; sans eux, la
+    # vue de dessus montrerait la baie et le moteur
+    if os.path.exists(os.path.join(MODELES, "KV_ArmyTractorHood.fbx")):
+        obs += importe("KV_ArmyTractorHood", tb(T.CAPOT_OFFSET))
     obs += importe("KV_ArmyTractorMuffler", tb(T.CHEMINEE))
     obs += importe("KV_ArmyTractorWheel", tb(T.SECOURS))
     for x in (T.TRACK, -T.TRACK):

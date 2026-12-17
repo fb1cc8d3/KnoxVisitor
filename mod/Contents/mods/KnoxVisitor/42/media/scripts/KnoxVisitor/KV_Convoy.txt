@@ -148,6 +148,18 @@ module Base
         scale = 1.0,
     }
 
+    /* 0.6.1 (capot C « Papillon », choisi le 17/12/2026) : le capot du M1070, pièce animée comme les portes et le capot
+       de la voiture moderne du jeu (static = false, shader = vehicle, pas de texture). Deux volets dans un seul modèle :
+       deux os (HoodLeft, HoodRight), chacun à la charnière de son volet le long de la bande du milieu, et une seule
+       action, KV_Hood_closing (image 0 ouverts à 75°, image 48 fermés). */
+    model KV_ArmyTractorHood
+    {
+        mesh = vehicles/KV_ArmyTractorHood,
+        shader = vehicle,
+        static = false,
+        scale = 1.0,
+    }
+
     model KV_ArmyLowboyTrailerBody
     {
         mesh = vehicles/KV_ArmyLowboyTrailer,
@@ -599,6 +611,40 @@ module Base
             anim Opened
             {
                 anim = KV_DoorFrontRight_closing,
+                animate = false,
+            }
+        }
+        /* 0.6.1 : le capot (gabarit EngineDoor du jeu : sons, zone Engine, pose et dépose à la clé à molette) ; le
+           modèle à l'origine du FBX, la bande au pied du pare-brise (m1070.CAPOT_OFFSET). Les anims, comme le capot
+           de la voiture moderne du jeu : Close (fermeture), Open (la même action à l'envers), Closed et Opened. */
+        part EngineDoor
+        {
+            model Default
+            {
+                file = KV_ArmyTractorHood,
+                offset = 0.0 2.54 2.88,
+                rotate = 0.0 0.0 0.0,
+            }
+            anim Close
+            {
+                anim = KV_Hood_closing,
+                rate = 2.5,
+            }
+            anim Open
+            {
+                anim = KV_Hood_closing,
+                reverse = true,
+                rate = 2.0,
+            }
+            anim Closed
+            {
+                anim = KV_Hood_closing,
+                reverse = true,
+                animate = false,
+            }
+            anim Opened
+            {
+                anim = KV_Hood_closing,
                 animate = false,
             }
         }

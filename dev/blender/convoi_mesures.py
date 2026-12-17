@@ -202,10 +202,11 @@ def controle_sources(quiet=False):
     return ok
 
 
-def controle(script=SCRIPT, quiet=False, p3=None, gen=None):
+def controle(script=SCRIPT, quiet=False, p3=None, gen=None, capot=None):
     """KV_Convoy.txt dit-il la même chose que ces mesures (roues, attaches, décalages des essieux, noms) ?
     p3 : le tracteur a-t-il sa roue de secours et sa cheminée en pièces (None : m1070.P3 lu dans m1070.py) ?
-    gen (0.6.1) : la remorque a-t-elle le générateur du plateau (None : m1000.GENERATEUR lu dans m1000.py) ?"""
+    gen (0.6.1) : la remorque a-t-elle le générateur du plateau (None : m1000.GENERATEUR lu dans m1000.py) ?
+    capot (0.6.1) : le tracteur a-t-il son capot en deux volets (None : m1070.CAPOT lu dans m1070.py) ?"""
     say = (lambda *a: None) if quiet else print
     if not os.path.exists(script):
         say("  contrôle : KV_Convoy.txt absent")
@@ -317,6 +318,46 @@ def controle(script=SCRIPT, quiet=False, p3=None, gen=None):
                 or any(abs(a - b) > 1e-6 for a, b in zip(o, want)) or any(abs(a) > 1e-6 for a in r)):
             say("  ❌ 0.6.1 : KV_CargoGenerator, model Default : %s en %s rotate %s, attendu KV_ConvoyGenerator en %s "
                 "rotate 0 0 0" % (fm and fm.group(1), o, r, want)); ok = False
+    # 0.6.1 (17/12/2026) : le capot en deux volets (m1070.CAPOT) est le modèle à squelette KV_ArmyTractorHood (shader
+    # vehicle, static = false, sans texture : il prend la peinture du véhicule, comme les portes), posé par la pièce
+    # EngineDoor (gabarit du jeu) à m1070.CAPOT_OFFSET, rotate 0 ; ses quatre anims jouent KV_Hood_closing comme le
+    # capot de la voiture moderne du jeu (Close rate 2,5 ; Open à l'envers, rate 2,0 ; Closed à l'envers et Opened sans
+    # animation). Sans ces blocs, la pièce n'a pas de modèle : le capot disparaîtrait du tracteur.
+    if capot is None:
+        capot = bool(_consts("m1070.py").get("CAPOT", False))
+    if capot:
+        want = _consts("m1070.py").get("CAPOT_OFFSET")
+        mm = _block(src, "model", "KV_ArmyTractorHood") or ""
+        if not (re.search(r"mesh\s*=\s*vehicles/KV_ArmyTractorHood\s*,", mm) and re.search(r"shader\s*=\s*vehicle\s*,", mm)
+                and re.search(r"static\s*=\s*false\s*,", mm, re.I) and not re.search(r"\btexture\s*=", mm)):
+            say("  ❌ 0.6.1 : modèle KV_ArmyTractorHood absent ou incomplet (mesh vehicles/KV_ArmyTractorHood, shader "
+                "vehicle, static = false, sans texture)"); ok = False
+        vb = _block(src, "vehicle", "KV_ArmyTractor") or ""
+        if not re.search(r"\btemplate\s*=\s*EngineDoor\s*,", vb):
+            say("  ❌ 0.6.1 : le tracteur n'a plus « template = EngineDoor » (la pièce du capot)"); ok = False
+        pb = _block(vb, "part", "EngineDoor") or ""
+        mb = _block(pb, "model", "Default") or ""
+        fm = re.search(r"file\s*=\s*(\w+)", mb)
+        om = re.search(r"offset\s*=\s*([-\d. ]+),", mb)
+        rm = re.search(r"rotate\s*=\s*([-\d. ]+),", mb)
+        o = _nums(om.group(1)) if om else None
+        r = _nums(rm.group(1)) if rm else [0.0, 0.0, 0.0]
+        if (not fm or fm.group(1) != "KV_ArmyTractorHood" or o is None or want is None
+                or any(abs(a - b) > 1e-6 for a, b in zip(o, want)) or any(abs(a) > 1e-6 for a in r)):
+            say("  ❌ 0.6.1 : EngineDoor, model Default : %s en %s rotate %s, attendu KV_ArmyTractorHood en %s rotate 0 0 0"
+                % (fm and fm.group(1), o, r, want)); ok = False
+        for nom, rate, rev, anime in (("Close", 2.5, False, True), ("Open", 2.0, True, True),
+                                      ("Closed", None, True, False), ("Opened", None, False, False)):
+            ab = _block(pb, "anim", nom)
+            if ab is None or not re.search(r"anim\s*=\s*KV_Hood_closing\s*,", ab):
+                say("  ❌ 0.6.1 : EngineDoor, anim %s absente ou ne joue pas KV_Hood_closing" % nom); ok = False
+                continue
+            rr = re.search(r"rate\s*=\s*([\d.]+)", ab)
+            if (rate is not None and (not rr or abs(float(rr.group(1)) - rate) > 1e-9)) or \
+                    bool(re.search(r"reverse\s*=\s*true", ab)) != rev or \
+                    bool(re.search(r"animate\s*=\s*false", ab)) == anime:
+                say("  ❌ 0.6.1 : EngineDoor, anim %s : rate %s, reverse %s, animate %s attendus" % (
+                    nom, rate, rev, anime)); ok = False
     # les modèles : mesh = vehicles/<nom> (le jeu cherche le fichier par son nom, sans extension)
     for m in MODELES:
         found = re.search(r"mesh\s*=\s*vehicles/%s\s*," % re.escape(m), src)

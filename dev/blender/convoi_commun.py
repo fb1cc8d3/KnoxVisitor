@@ -350,6 +350,10 @@ def make_object(geo, name, coll, hi=False, smooth_angle=35.0):
     # pour devenir le modèle statique d'une pièce (convoi.separer_pieces)
     if any(p.get("piece") for p in geo.parts):
         flags.append(("piece", "kv_piece"))
+    # 17/12/2026 (0.6.1, m1070.capot) : « kv_capot » (1 volet gauche, 2 volet droit, 0 le reste) : les volets du capot,
+    # séparés de la caisse cuite en un modèle à deux os (convoi.separer_capot)
+    if any(p.get("capot") for p in geo.parts):
+        flags.append(("capot", "kv_capot"))
     for _, a in flags:
         bm.faces.layers.int.new(a)
     for part in geo.parts:
@@ -374,7 +378,7 @@ def make_object(geo, name, coll, hi=False, smooth_angle=35.0):
                 keys.append(k)
             f.material_index = keys.index(k)
             for k, lay in lays:
-                f[lay] = int(part.get(k, 0)) if k in ("uvk", "porte", "rampe", "piece") else (1 if part.get(k) else 0)
+                f[lay] = int(part.get(k, 0)) if k in ("uvk", "porte", "rampe", "piece", "capot") else (1 if part.get(k) else 0)
         bmesh.ops.remove_doubles(pb, verts=pb.verts, dist=1e-6)
         if hi and part["bevel"] > 0:
             edges = [e for e in pb.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(25)]

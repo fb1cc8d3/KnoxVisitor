@@ -48,6 +48,10 @@ la caisse (modèle de la pièce KV_SpareTire : la roue du tracteur) et laisse le
 point clair) ; le haut de l'échappement (écran noir et tuyau) devient le modèle de la pièce Muffler, la caisse garde un
 tronçon. convoi.py --pieces-fixes refait la caisse d'avant.
 
+17/12/2026 (0.6.1, choix du joueur : capot C « Papillon ») : le capot s'ouvre en deux volets qui se lèvent depuis une
+bande fixe au milieu du dessus (CAPOT, capot) ; dessous, la baie et le moteur. Les volets quittent la caisse cuite en
+un modèle à deux os (convoi.py, KV_ArmyTractorHood.fbx). convoi.py --capot-fixe refait le nez d'un bloc.
+
 Repère du script : mètres, +X à gauche (côté conducteur), +Y en haut, +Z vers l'avant, origine au sol au milieu.
 
     blender -b --factory-startup -P dev/blender/m1070.py      construit A, B et C, imprime triangles et boîtes
@@ -203,6 +207,57 @@ CATS_P3 = {
 EDGE_P3 = {"acier_nu": 0.006, "rouille": 0.004}
 BILAN_P3 = {}           # triangles du modèle du jeu (rempli par support_secours et cheminee)
 
+# ------------------------------------------------------------------ capot qui s'ouvre (0.6.1, 17/12/2026)
+# Choix du joueur (17/12/2026), version C « Papillon » des trois proposées : le capot est la pièce EngineDoor du jeu,
+# deux volets qui se lèvent ensemble de OUVERTURE_CAPOT depuis une bande fixe de 2 x BANDE au milieu du dessus. Un
+# volet = le demi-dessus, son chanfrein et son flanc jusqu'au dessus des ailes (Y_AILE), avec sa doublure à EP_CAPOT
+# sous la peau ; ses pièces sont marquées « capot » (1 : volet gauche, +x ; 2 : volet droit), séparées de la caisse
+# cuite par convoi.py (comme les portes) et exportées en un modèle à squelette, KV_ArmyTractorHood.fbx : deux os
+# (HoodLeft, HoodRight) qu'une seule action, KV_Hood_closing, fait tourner chacun autour de sa charnière, de l'ouverture
+# (image 0) au capot fermé (image IMAGES_CAPOT, pose de repos). Les charnières suivent l'arête de la bande, penchées
+# comme le dessus du capot (10,7°). Restent sur la caisse : la bande et ses deux tiges de charnière, une bande de
+# EP_CAPOT derrière la calandre, la calandre, les flancs bas (cachés par les ailes), la baie (tablier, plancher,
+# doublures) et le moteur ; on ne voit la baie et le moteur que capot ouvert ou démonté.
+# Les volets commencent à Z_VOLET, devant la face avant de la cabine (Z_COWL + 0,02) : en s'ouvrant, tout point d'un
+# volet monte et avance (l'axe est penché vers l'avant), rien ne traverse la cabine.
+# CAPOT = False (convoi.py --capot-fixe) : le nez d'avant, d'un bloc (plan B).
+CAPOT = True
+EP_CAPOT = 0.03                         # épaisseur des volets : la doublure est à 3 cm sous la peau
+BANDE = 0.04                            # demi-largeur de la bande fixe du milieu (axes des deux charnières)
+Y_AILE = FENDER_Y                       # bas des volets : le dessus des ailes
+Z_VOLET = Z_COWL + 0.025                # arrière des volets : 5 mm devant la face avant de la cabine
+OUVERTURE_CAPOT = 75.0                  # volets ouverts (degrés)
+IMAGES_CAPOT = 48                       # 1,6 s à 30 i/s : ouverture vue 0,8 s (rate 2,0), fermeture 0,64 s (rate 2,5)
+CAPOT_OFFSET = (0.0, Y_HOOD1, Z_COWL)   # offset de la pièce EngineDoor (origine du FBX) : la bande, au pied du pare-brise
+# matières du capot (convoi.py les ajoute à convoi_commun.CATS) : l'id d'une matière existante (2 = tôle peinte, 4 =
+# acier nu, 6 = caoutchouc, 25 = objet sans rouille ni boue) ; teintes de la livrée OTAN, celles de la doublure, des
+# tranches, de la baie et du radiateur suivent la livrée (TEINTES_CAPOT, convoi.peinture)
+CATS_CAPOT = {
+    "capot_dessous": (2, (62, 70, 50), True),      # doublure des volets et de la bande : od de la livrée x 0,80
+    "capot_tranche": (2, (82, 92, 66), True),      # tranches (épaisseur des volets, dos de la calandre) : la caisse
+    "baie":          (2, (51, 57, 42), True),      # tablier, doublure des flancs bas : od2 x 0,85
+    "radiateur":     (2, (51, 57, 42), True),      # cadre du radiateur : comme la baie
+    "moteur":        (2, (86, 92, 78), True),      # bloc et rangées du V8 : vert moteur
+    "culasse":       (2, (152, 146, 110), True),   # cache-culbuteurs : beige
+    "capot_noir":    (6, (40, 39, 36), False),     # faisceau, ventilateur, filtre, durites, plancher, dos de calandre
+    "capot_acier":   (4, (130, 128, 120), False),  # soufflante
+    "capot_blanc":   (25, (204, 200, 184), True),  # vase d'expansion
+    "charniere":     (4, (74, 73, 70), False),     # tiges des charnières, sur le dessus (visibles capot fermé)
+}
+# teintes qui suivent la livrée : (indice dans convoi_livrees.TEINTES[livrée] : 0 caisse, 1 od, 2 od2 ; facteur)
+TEINTES_CAPOT = {"capot_dessous": (1, 0.80), "capot_tranche": (0, 1.0), "baie": (2, 0.85), "radiateur": (2, 0.85)}
+# matières vues seulement capot ouvert : leur occlusion est cuite volets ouverts (convoi.recuire_capot), zone calme
+# de la 2e couche d'uv et noir du masque (convoi_uv_degats.CATS_CALMES, avec les tiges)
+CATS_CAPOT_DEDANS = tuple(k for k in CATS_CAPOT if k != "charniere")
+EDGE_CAPOT = {"capot_dessous": 0.01, "capot_tranche": 0.004, "baie": 0.01, "radiateur": 0.008, "moteur": 0.008,
+              "culasse": 0.006, "capot_noir": 0.006, "capot_acier": 0.006, "capot_blanc": 0.006, "charniere": 0.003}
+# poids des îles d'uv (%) : doublure des volets (grands panneaux tournés vers qui regarde, capot ouvert), baie, moteur.
+# Mesuré le 17/12/2026 (infos.json, densite_peinte_px_par_case) : sans capot 45,1 px par case ; 60/45/55 : 41,4 ;
+# 45/30/35 : 42,9. Plus bas, presque rien de plus (30/20/25 : +0,9 % ; 1/1/1 : +4 % : les marges des îles du capot
+# restent). Dedans, rien que des teintes unies et l'occlusion.
+UVK_CAPOT = {"doublure": 45, "baie": 30, "moteur": 35}
+BILAN_CAPOT = {}        # triangles du modèle du jeu, par bloc (rempli par capot)
+
 
 def configure(v):
     global VARIANT
@@ -222,6 +277,35 @@ def configure_portes(v):
 def charniere(sg):
     """Point de l'axe des charnières de la porte du côté sg (1 : gauche, -1 : droite), repère du script."""
     return (sg * CHARNIERE[0], CHARNIERE[1], CHARNIERE[2])
+
+
+def charniere_capot(k):
+    """Charnière du volet k du capot (1 : gauche, +x ; 2 : droit) : (point, axe unitaire, signe), repère du script.
+    L'axe suit l'arête de la bande, du pied du pare-brise vers la calandre (penché comme le dessus) ; le volet s'ouvre
+    en tournant de signe x l'angle autour de lui (règle de la main droite) : son bord extérieur monte."""
+    sg = 1.0 if k == 1 else -1.0
+    a = (0.0, Y_HOOD0 - Y_HOOD1, Z_GRILLE - Z_COWL)
+    n = math.sqrt(sum(c * c for c in a))
+    return (sg * BANDE, Y_HOOD1, Z_COWL), tuple(c / n for c in a), sg
+
+
+def fermeture_capot(image):
+    """Angle (degrés) des volets à l'image image de l'action KV_Hood_closing : OUVERTURE_CAPOT à l'image 0, 0 (fermé,
+    pose de repos) à IMAGES_CAPOT ; adoucie aux deux bouts (cosinus, comme les portes). Courbe symétrique : jouée à
+    l'envers (anim Open), c'est l'ouverture."""
+    v = image / float(IMAGES_CAPOT)
+    return OUVERTURE_CAPOT * (1.0 - 0.5 * (1.0 - math.cos(math.pi * v)))
+
+
+def tourner_capot(p, k, angle):
+    """Le point p (repère du script) du volet k tourné de angle degrés (le sens d'ouverture) autour de sa charnière."""
+    h, a, sg = charniere_capot(k)
+    t = math.radians(angle * sg)
+    c, s = math.cos(t), math.sin(t)
+    v = [p[i] - h[i] for i in range(3)]
+    d = sum(a[i] * v[i] for i in range(3))
+    x = (a[1] * v[2] - a[2] * v[1], a[2] * v[0] - a[0] * v[2], a[0] * v[1] - a[1] * v[0])
+    return tuple(h[i] + v[i] * c + x[i] * s + a[i] * d * (1.0 - c) for i in range(3))
 
 
 def E(k=1.0):
@@ -286,16 +370,184 @@ def bumper(g):
             g.cyl((sx, 0.80, Z_FRONT + 0.06), (sx, 0.92, Z_FRONT + 0.06), 0.03, "acier", n=10)
 
 
+# ------------------------------------------------------------------ capot en deux volets (0.6.1, CAPOT)
+def _dl(z):
+    """Demi-largeur du capot à z (NOSE_XR au pied du pare-brise, NOSE_X à la calandre)."""
+    return NOSE_XR + (NOSE_X - NOSE_XR) * (z - Z_COWL) / (Z_GRILLE - Z_COWL)
+
+
+def _dessus(z):
+    """Hauteur du dessus du capot à z (Y_HOOD1 au pied du pare-brise, Y_HOOD0 à la calandre)."""
+    return Y_HOOD1 + (Y_HOOD0 - Y_HOOD1) * (z - Z_COWL) / (Z_GRILLE - Z_COWL)
+
+
+def coque(z, cle):
+    """Polyligne (x, y) d'un morceau du profil du capot à z, du côté gauche (+x) vers le droit par le dessus (la baie
+    est à gauche du sens de parcours). cle : tout, pap_g / pap_d (volets : flanc au-dessus des ailes, chanfrein,
+    demi-dessus), bas_g / bas_d (flancs bas), bande."""
+    X, yt, ch, y0 = _dl(z), _dessus(z), HOOD_CH, Y_NOSE0
+    return {"tout": [(X, y0), (X, yt - ch), (X - ch, yt), (-X + ch, yt), (-X, yt - ch), (-X, y0)],
+            "pap_g": [(X, Y_AILE), (X, yt - ch), (X - ch, yt), (BANDE, yt)],
+            "pap_d": [(-BANDE, yt), (-X + ch, yt), (-X, yt - ch), (-X, Y_AILE)],
+            "bas_g": [(X, y0), (X, Y_AILE)], "bas_d": [(-X, Y_AILE), (-X, y0)],
+            "bande": [(BANDE, yt), (-BANDE, yt)]}[cle]
+
+
+def _n_int(a, b):
+    """Normale (x, y) tournée vers la baie du segment a -> b (le sens de parcours tourné de +90°)."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = math.hypot(dx, dy)
+    return (-dy / n, dx / n)
+
+
+def decaler(pts, e):
+    """La polyligne pts décalée de e vers la baie (onglets aux coins, bouts décalés perpendiculairement)."""
+    out = []
+    for i, p in enumerate(pts):
+        if i == 0 or i == len(pts) - 1:
+            n = _n_int(pts[0], pts[1]) if i == 0 else _n_int(pts[-2], pts[-1])
+            out.append((p[0] + n[0] * e, p[1] + n[1] * e))
+        else:
+            a, b = _n_int(pts[i - 1], p), _n_int(p, pts[i + 1])
+            k = e / (1.0 + a[0] * b[0] + a[1] * b[1])
+            out.append((p[0] + (a[0] + b[0]) * k, p[1] + (a[1] + b[1]) * k))
+    return out
+
+
+def peau(g, cle, z0, z1, mat="camo", zones=None, bevel=0.025):
+    """La peau d'un morceau du profil, de z0 à z1 : une face par segment, tournée vers le dehors. Rend la pièce."""
+    P = g.part(bevel)
+    o0, o1 = coque(z0, cle), coque(z1, cle)
+    for k in range(len(o0) - 1):
+        n = _n_int(o0[k], o0[k + 1])
+        g.face(P, [(o0[k][0], o0[k][1], z0), (o0[k + 1][0], o0[k + 1][1], z0), (o1[k + 1][0], o1[k + 1][1], z1),
+                   (o1[k][0], o1[k][1], z1)], (-n[0], -n[1], 0.0), mat, (zones or {}).get(k))
+    return P
+
+
+def doublure(g, cle, z0, z1, e=EP_CAPOT, bouts=(True, True), fins=(True, True), mat="capot_dessous",
+             mat_t="capot_tranche"):
+    """Doublure d'un morceau du profil, de z0 (arrière) à z1 (avant) : faces tournées vers la baie, à e sous la peau ;
+    bouts : tranches en z0 et en z1 ; fins : tranches aux deux bouts de la polyligne, le long de z. Rend la pièce."""
+    P = g.part()
+    o0, o1 = coque(z0, cle), coque(z1, cle)
+    i0, i1 = decaler(o0, e), decaler(o1, e)
+    for k in range(len(o0) - 1):
+        n = _n_int(o0[k], o0[k + 1])
+        g.face(P, [(i0[k][0], i0[k][1], z0), (i0[k + 1][0], i0[k + 1][1], z0), (i1[k + 1][0], i1[k + 1][1], z1),
+                   (i1[k][0], i1[k][1], z1)], (n[0], n[1], 0.0), mat)
+        for z, o, i, s, on in ((z0, o0, i0, -1.0, bouts[0]), (z1, o1, i1, 1.0, bouts[1])):
+            if on:
+                g.face(P, [(o[k][0], o[k][1], z), (o[k + 1][0], o[k + 1][1], z), (i[k + 1][0], i[k + 1][1], z),
+                           (i[k][0], i[k][1], z)], (0.0, 0.0, s), mat_t)
+    for k, j, on in ((0, 1, fins[0]), (len(o0) - 1, len(o0) - 2, fins[1])):
+        if on:
+            d = (o0[k][0] - o0[j][0], o0[k][1] - o0[j][1])          # vers le dehors, au bout de la polyligne
+            g.face(P, [(o0[k][0], o0[k][1], z0), (o1[k][0], o1[k][1], z1), (i1[k][0], i1[k][1], z1),
+                       (i0[k][0], i0[k][1], z0)], (d[0], d[1], 0.0), mat_t)
+    return P
+
+
+def fond(g, z, e, sens, mat, cle="tout"):
+    """Polygone fermé du profil décalé de e, à z, tourné vers sens (+1 : l'avant ; -1 : l'arrière)."""
+    P = g.part()
+    g.face(P, [(x, y, z) for x, y in decaler(coque(z, cle), e)], (0.0, 0.0, sens), mat)
+    return P
+
+
+def moteur(g):
+    """Le moteur sous le capot, peu de triangles : le V8 diesel deux temps du M1070A0 (8V-92TA) : bloc, deux rangées
+    de cylindres en V et leurs cache-culbuteurs, soufflante au milieu, filtre à air noir, tuyau d'admission, ventilateur,
+    radiateur à l'avant (faisceau noir), vase d'expansion clair, durite. Tout tient dans la baie (x ± 0,69 ; y 0,96 à
+    2,28 sous le dessus avant ; z 2,90 à 4,07) et ne touche aucun volet pendant sa course."""
+    g.box((0.0, 1.30, 3.20), (0.26, 0.30, 0.30), "moteur", skip=("-y",))                    # bloc
+    for sg in (1.0, -1.0):                                                                   # rangées en V
+        c = (sg * 0.29, 1.70, 3.20)
+        a = math.radians(-30.0 * sg)
+
+        def M(p, c=c, a=a):
+            dx, dy = p[0] - c[0], p[1] - c[1]
+            return (c[0] + dx * math.cos(a) - dy * math.sin(a), c[1] + dx * math.sin(a) + dy * math.cos(a), p[2])
+        g.box(c, (0.12, 0.16, 0.28), "moteur", M=M, skip=("-y",))
+        g.box((c[0], c[1] + 0.195, c[2]), (0.095, 0.035, 0.26), "culasse", M=M, skip=("-y",))
+    g.box((0.0, 1.80, 3.18), (0.10, 0.09, 0.24), "capot_acier", skip=("-y",))                # soufflante
+    g.cyl((-0.47, 1.62, 3.64), (-0.47, 2.10, 3.64), 0.13, "capot_noir", n=8, caps=(False, True))   # filtre à air
+    g.cyl((-0.47, 2.06, 3.60), (-0.06, 1.88, 3.30), 0.06, "capot_noir", n=6, caps=(False, False))  # admission
+    g.cyl((0.0, 1.55, 3.79), (0.0, 1.55, 3.82), 0.40, "capot_noir", n=8, caps=(True, True))       # ventilateur
+    g.box((0.0, 1.57, 3.925), (0.58, 0.55, 0.065), "radiateur", mats={"+z": "capot_noir"})     # radiateur
+    g.box((0.50, 1.99, 3.66), (0.08, 0.10, 0.06), "capot_blanc", skip=("-y",))                # vase d'expansion
+    g.cyl((0.22, 2.06, 3.86), (0.18, 1.86, 3.47), 0.035, "capot_noir", n=6, caps=(False, False))   # durite
+
+
+def capot(g):
+    """CAPOT : le nez en morceaux. Volets (marqués « capot » 1 et 2) : peau de Z_VOLET à Z_GRILLE - EP_CAPOT (dessus
+    en zone « hood » du masque, comme le dessus d'avant ; chanfrein et flanc classés par convoi_uv_degats) et doublure
+    avec ses tranches. Sur la caisse : la bande (de Z_COWL, sous la cabine, à la calandre) et ses tiges de charnière,
+    la bande de EP_CAPOT derrière la calandre, les flancs bas, la baie et le moteur. La calandre est faite par nose."""
+    zr, zf, e = Z_COWL, Z_GRILLE, EP_CAPOT
+    n0, t0 = len(g.parts), g.tris()
+    for k, cle, top in ((1, "pap_g", 2), (2, "pap_d", 0)):
+        n1 = len(g.parts)
+        peau(g, cle, Z_VOLET, zf - e, zones={top: "hood"})
+        doublure(g, cle, Z_VOLET, zf - e)
+        for P in g.parts[n1:]:
+            P["capot"] = k
+        _uvk(g, n1 + 1, UVK_CAPOT["doublure"])
+    t1 = g.tris()
+    # peau fixe : bande du milieu, bande de EP_CAPOT derrière la calandre (dessus en « hood », comme avant), flancs bas
+    peau(g, "bande", zr, zf, zones={0: "hood"})
+    peau(g, "pap_g", zf - e, zf, zones={2: "hood"})
+    peau(g, "pap_d", zf - e, zf, zones={0: "hood"})
+    peau(g, "bas_g", zr, zf)
+    peau(g, "bas_d", zr, zf)
+    for sx in (BANDE, -BANDE):                       # tiges des charnières, sur l'arête de la bande
+        g.cyl((sx, _dessus(zr + 0.02) + 0.004, zr + 0.02), (sx, _dessus(zf - e) + 0.004, zf - e), 0.012, "charniere",
+              n=6, caps=(False, False), strip=True)    # une seule île d'uv par tige (convoi_commun.unwrap)
+    t2 = g.tris()
+    # baie : tablier devant la face avant de la cabine, plancher, doublures de la bande et des flancs bas, dos de la
+    # calandre (une tranche tout autour, tournée vers la baie, et le fond)
+    n2 = len(g.parts)
+    fond(g, Z_VOLET + 0.003, e + 0.004, 1.0, "baie")
+    P = g.part()
+    xr, xf, y = _dl(Z_VOLET) - e, _dl(zf - e) - e, Y_NOSE0 + 0.005
+    g.face(P, [(xr, y, Z_VOLET), (-xr, y, Z_VOLET), (-xf, y, zf - e), (xf, y, zf - e)], (0, 1, 0), "capot_noir")
+    doublure(g, "bas_g", Z_VOLET, zf - e, bouts=(False, False), fins=(False, True), mat="baie")
+    doublure(g, "bas_d", Z_VOLET, zf - e, bouts=(False, False), fins=(True, False), mat="baie")
+    doublure(g, "bande", Z_VOLET, zf - e, bouts=(True, False), fins=(True, True))
+    P = g.part()
+    o, i = coque(zf - e, "tout"), decaler(coque(zf - e, "tout"), e)
+    for k in range(len(o) - 1):
+        g.face(P, [(o[k][0], o[k][1], zf - e), (o[k + 1][0], o[k + 1][1], zf - e), (i[k + 1][0], i[k + 1][1], zf - e),
+                   (i[k][0], i[k][1], zf - e)], (0, 0, -1), "capot_tranche")
+    fond(g, zf - e, e, -1.0, "capot_noir")
+    _uvk(g, n2, UVK_CAPOT["baie"])
+    t3 = g.tris()
+    n3 = len(g.parts)
+    moteur(g)
+    _uvk(g, n3, UVK_CAPOT["moteur"])
+    if not g.hi:
+        BILAN_CAPOT.clear()
+        BILAN_CAPOT.update({"volets": t1 - t0, "peau_fixe": t2 - t1, "baie": t3 - t2, "moteur": g.tris() - t3,
+                            "volet_1": sum(len(f[0]) - 2 for P in g.parts[n0:] if P.get("capot") == 1
+                                           for f in P["faces"]),
+                            "volet_2": sum(len(f[0]) - 2 for P in g.parts[n0:] if P.get("capot") == 2
+                                           for f in P["faces"])})
+
+
 def nose(g):
     """Le nez (T1) : capot étroit en caisson (1,44 de large, arêtes chanfreinées de 0,08), dessus en pente de 2,31 à
-    2,54 (planche Oshkosh) ; la face avant est presque toute prise par la calandre (r08.jpg, r09.jpg)."""
+    2,54 (planche Oshkosh) ; la face avant est presque toute prise par la calandre (r08.jpg, r09.jpg). 0.6.1 (CAPOT) :
+    le caisson en morceaux, deux volets qui s'ouvrent (capot) ; la calandre ne change pas."""
     import convoi_tracteur_variantes as VA
     yt, yr, ch = Y_HOOD0, Y_HOOD1, HOOD_CH
     front = [(-NOSE_X, Y_NOSE0), (NOSE_X, Y_NOSE0), (NOSE_X, yt - ch), (NOSE_X - ch, yt),
              (-NOSE_X + ch, yt), (-NOSE_X, yt - ch)]
     xr = NOSE_XR
     rear = [(-xr, Y_NOSE0), (xr, Y_NOSE0), (xr, yr - ch), (xr - ch, yr), (-xr + ch, yr), (-xr, yr - ch)]
-    VA.loft_z(g, front, rear, Z_GRILLE, Z_COWL, "camo", skip_edges=(0,), zones={3: "hood"})
+    if CAPOT:
+        capot(g)
+    else:
+        VA.loft_z(g, front, rear, Z_GRILLE, Z_COWL, "camo", skip_edges=(0,), zones={3: "hood"})
     # calandre : cadre en relief, creux, fond noir
     gx, gy0, gy1 = GRILLE
     depth = 0.05 * E(1.6)

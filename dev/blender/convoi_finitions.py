@@ -44,6 +44,13 @@ RIVETES = {"camo", "od", "od2", "od_peint", "jambe"}       # panneaux peints qui
 JOINTS = RIVETES | {"tole"}                                # et des joints de tôle
 LIFT = 0.005
 POS_K = ((3.0, 12.0, 0.0), (1 / 6.0, 1 / 24.0, 1 / 6.0))   # passe « pos » : (p + a) x b, dans [0, 1]
+# 0.6.1 (17/12/2026) : le numéro « 07 » du tracteur. Il était peint sur les flancs du capot ; les volets du capot
+# (m1070.CAPOT) l'emportent en s'ouvrant, penché de 75°. Places essayées (planche du 17/12/2026), même police, même
+# matière : « pare_chocs » (retenue) : sur le pare-chocs avant, à droite de la plaque OVERSIZE LOAD vue de face,
+# au-dessus du code HQ 7 ; « bouts » : aux deux bouts du pare-chocs, au-dessus des deux codes ; « capot » : sur les
+# flancs du capot, comme avant.
+NUMERO_07 = "pare_chocs"
+NUMEROS_07 = ("pare_chocs", "bouts", "capot")
 
 
 def configure(f):
@@ -192,15 +199,23 @@ def pochoirs(g, key):
         # codes du pare-chocs (vu de face, la gauche du lecteur est la droite du camion, -X)
         g.text("X-9", (-1.16, 0.70, T.Z_FRONT + 0.003), (1, 0, 0), (0, -1, 0), 0.10, (0, 0, 1), "pochoir_clair")
         g.text("HQ 7", (0.78, 0.70, T.Z_FRONT + 0.003), (1, 0, 0), (0, -1, 0), 0.10, (0, 0, 1), "pochoir_clair")
+        # numéro 07 sur le pare-chocs (NUMERO_07) : 0,18 de haut (la face du pare-chocs, sous son biseau, n'a que 0,20
+        # au-dessus des codes), hors des chapes de manille du modèle détaillé (x 0,62 à 0,78)
+        if NUMERO_07 not in NUMEROS_07:
+            raise SystemExit("convoi_finitions : NUMERO_07 inconnu : %s (%s)" % (NUMERO_07, ", ".join(NUMEROS_07)))
+        if NUMERO_07 in ("pare_chocs", "bouts"):
+            for x0 in ((0.84,) if NUMERO_07 == "pare_chocs" else (0.84, -1.15)):
+                g.text("07", (x0, 0.905, T.Z_FRONT + 0.003), (1, 0, 0), (0, -1, 0), 0.18, (0, 0, 1), "pochoir_net")
         for sg in (1, -1):
             x = sg * (T.CAB_X + 0.02)
             R_ = (0, 0, -1) if sg > 0 else (0, 0, 1)
             z0 = 2.34 if sg > 0 else 1.88                 # sous la vitre de la porte, devant la vitre basse
             g.text("USA", (x, 2.20, z0), R_, (0, -1, 0), 0.18, (sg, 0, 0), "pochoir_net")
-            # numéro sur les flancs du capot (lu de chaque côté)
-            xh = sg * (T.NOSE_XR + 0.006)                  # moins de 3,5 cm du flanc (cage de cuisson)
-            zh = 3.80 if sg > 0 else 3.30
-            g.text("07", (xh, 2.12, zh), R_, (0, -1, 0), 0.26, (sg, 0, 0), "pochoir_net")
+            if NUMERO_07 == "capot":
+                # numéro sur les flancs du capot (lu de chaque côté)
+                xh = sg * (T.NOSE_XR + 0.006)              # moins de 3,5 cm du flanc (cage de cuisson)
+                zh = 3.80 if sg > 0 else 3.30
+                g.text("07", (xh, 2.12, zh), R_, (0, -1, 0), 0.26, (sg, 0, 0), "pochoir_net")
             # NO STEP sur les tablettes des ailes avant, lu du dehors
             za = 3.55 if sg > 0 else 2.95                  # haut des lettres vers le capot, pied vers le dehors
             g.text("NO STEP", (sg * 0.98, T.FENDER_Y + 0.004, za), R_, (sg, 0, 0), 0.12, (0, 1, 0), "pochoir_net")

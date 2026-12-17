@@ -5,6 +5,8 @@
 -- arrière) et grandit encore, jamais à l'arrêt. Le limiteur de marche arrière en Lua (14/12/2026) est retiré le
 -- 15/12/2026 (sans effet au volant, touche de recul tenue) : la vitesse arrière est tenue par le script du tracteur
 -- (maxSpeedReverse = 15, KV_Convoy.txt), contrôlé ici, comme la pointe bridée vers 50 km/h (maxSpeed = 32).
+-- 0.6.1 : le gyrophare et le capot du tracteur (pièce EngineDoor : modèle animé, quatre anims, et dans le FBX deux os
+-- avec leur grappe de peau et une seule action, lus hors jeu) sont contrôlés ici aussi.
 --
 -- Le jeu est remplacé par de faux objets STRICTS (une méthode absente plante avec son nom), d'après ce qui a été
 -- vérifié dans le jeu 42.22.2 et en jeu le 05/12/2026 :
@@ -322,6 +324,57 @@ case("gyrophare (0.6.1) : la rampe de feux du jeu sur le tracteur seul, orange d
     local siren = bar:match("soundSiren%s*=%s*([%w_]+)")
     expect(siren == "VehicleSiren", "soundSiren du tracteur : " .. tostring(siren) .. " (attendu VehicleSiren)")
     expect(not trailer:find("lightbar", 1, true), "rampe de feux sur la remorque")
+end)
+
+case("capot (0.6.1) : pièce EngineDoor animée, deux volets sur deux os, une seule action, comme le capot du jeu", function()
+    local txt = readAll(MEDIA .. "/scripts/KnoxVisitor/KV_Convoy.txt"):gsub("/%*.-%*/", "")
+    local a = txt:find("vehicle KV_ArmyTractor", 1, true)
+    local b = txt:find("vehicle KV_ArmyLowboyTrailer", 1, true)
+    expect(a and b and a < b, "blocs du tracteur et de la remorque introuvables")
+    local tractor, trailer = txt:sub(a, b - 1), txt:sub(b)
+    -- le modèle : une pièce à os comme les portes (static = false, shader vehicle, la texture de la caisse)
+    local model = txt:match("\n%s*model%s+KV_ArmyTractorHood%s*(%b{})")
+    expect(model, "modèle KV_ArmyTractorHood absent")
+    expect(model:find("mesh%s*=%s*vehicles/KV_ArmyTractorHood%s*,"), "mesh du capot : " .. model)
+    expect(model:find("shader%s*=%s*vehicle%s*,"), "shader du capot (attendu vehicle)")
+    expect(model:find("static%s*=%s*false%s*,"), "static = false absent du capot (sans lui, pas d'animation)")
+    expect(not model:find("texture", 1, true), "texture dans le modèle du capot (il prend celle de la caisse)")
+    -- la pièce : celle du gabarit EngineDoor du jeu (sons, zone Engine, pose, dépose), dessinée par le modèle
+    expect(tractor:find("\n%s*template%s*=%s*EngineDoor%s*,"), "template = EngineDoor absent du tracteur")
+    local part = tractor:match("\n%s*part%s+EngineDoor%s*(%b{})")
+    expect(part, "part EngineDoor absente du tracteur")
+    local def = part:match("model%s+Default%s*(%b{})")
+    expect(def, "model Default absent de la pièce EngineDoor")
+    expect(def:find("file%s*=%s*KV_ArmyTractorHood%s*,"), "file du capot (attendu KV_ArmyTractorHood)")
+    local ox, oy, oz = def:match("offset%s*=%s*([%-%d%.]+)%s+([%-%d%.]+)%s+([%-%d%.]+)%s*,")
+    expect(tonumber(ox) == 0.0 and tonumber(oy) == 2.54 and tonumber(oz) == 2.88,
+        "offset du capot : " .. tostring(ox) .. " " .. tostring(oy) .. " " .. tostring(oz) .. " (attendu 0.0 2.54 2.88)")
+    expect(def:find("rotate%s*=%s*0%.0%s+0%.0%s+0%.0%s*,"), "rotate du capot (attendu 0.0 0.0 0.0)")
+    -- les quatre anims, comme la voiture moderne du jeu (même action, mêmes rates que les portes du tracteur)
+    local want = {
+        Close = { rate = 2.5 }, Open = { reverse = true, rate = 2.0 },
+        Closed = { reverse = true, animate = false }, Opened = { animate = false },
+    }
+    for name, w in pairs(want) do
+        local an = part:match("anim%s+" .. name .. "%s*(%b{})")
+        expect(an, "anim " .. name .. " absente du capot")
+        expect(an:match("anim%s*=%s*([%w_]+)") == "KV_Hood_closing", "anim " .. name .. " : action " .. tostring(an:match("anim%s*=%s*([%w_]+)")))
+        expect((an:find("reverse%s*=%s*true") ~= nil) == (w.reverse == true), "anim " .. name .. " : reverse")
+        expect((an:find("animate%s*=%s*false") ~= nil) == (w.animate == false), "anim " .. name .. " : animate")
+        local r = an:match("rate%s*=%s*([%d%.]+)")
+        expect((w.rate == nil and r == nil) or tonumber(r) == w.rate, "anim " .. name .. " : rate " .. tostring(r))
+    end
+    expect(not trailer:find("EngineDoor", 1, true), "capot sur la remorque")
+    -- le FBX, lu hors jeu : deux os (une grappe de peau chacun), une seule pile d'animation, KV_Hood_closing
+    local fbx = readAll(MEDIA .. "/models_X/vehicles/KV_ArmyTractorHood.fbx")
+    expect(fbx:sub(1, 18) == "Kaydara FBX Binary", "KV_ArmyTractorHood.fbx n'est pas un FBX binaire")
+    for _, os_ in ipairs({ "HoodLeft", "HoodRight" }) do
+        expect(fbx:find(os_ .. "\0\1Model", 1, true), "os " .. os_ .. " absent du FBX")
+        expect(fbx:find(os_ .. "\0\1SubDeformer", 1, true), "grappe de peau " .. os_ .. " absente du FBX")
+    end
+    local piles = {}
+    for n in fbx:gmatch("([%w_]+)%z\1AnimStack") do piles[#piles + 1] = n end
+    expect(#piles == 1 and piles[1] == "KV_Hood_closing", "piles d'animation du FBX : " .. table.concat(piles, ", "))
 end)
 
 case("au plus un message toutes les 4 s, et le message retardé arrive quand même", function(src)

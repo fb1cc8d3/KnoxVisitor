@@ -128,6 +128,22 @@ export FBX (réglages du calibrage : calibrage.py, docs/convoi.md), fichier .ble
               --sans-generateur : la remorque d'avant (un KV_ConvoyGenerator.fbx d'un build précédent est retiré).
     blender -b --factory-startup -P dev/blender/convoi.py -- remorque --livrees=otan,vert,sable --finition=B \
               --sortie=<dossier> --cache=<dossier>
+17/12/2026, 0.6.1, le capot C « Papillon » du M1070 (choix du joueur ; m1070.CAPOT) : deux volets (demi-dessus,
+              chanfrein et flanc jusqu'au dessus des ailes) qui se lèvent de 75° autour de deux charnières le long
+              d'une bande fixe de 8 cm au milieu du dessus ; sous eux, doublure, baie et moteur (m1070.capot). Les
+              volets (faces « kv_capot » 1 et 2) sont cuits avec la caisse, volets fermés ; les passes ao et cav des
+              îles du dessous (doublure, baie, moteur : m1070.CATS_CAPOT_DEDANS) sont recuites volets ouverts
+              (recuire_capot). Puis ils sont séparés avant le masque en un modèle animé, KV_ArmyTractorHood.fbx
+              (pièce EngineDoor, offset m1070.CAPOT_OFFSET, rotate 0) : un maillage, deux os debout HoodLeft et
+              HoodRight (un par volet, à sa charnière), une seule action KV_Hood_closing (image 0 : ouverts ; 48 :
+              fermés, pose de repos), contrôlé à l'écriture (controle_capot : os, grappes, courbes, angles et axes
+              de chaque image) puis relu (relire_capot : fermé = caisse, course autour des charnières, rien dans la
+              cabine, la visière ni la bande). Écrit dans le mod (sans --sortie), le contrôle final de KV_Convoy.txt
+              exige aussi le modèle KV_ArmyTractorHood et la pièce EngineDoor (offset, 4 anims : convoi_mesures).
+              --capot-fixe : le nez d'un bloc d'avant (plan B ; un KV_ArmyTractorHood.fbx d'un build précédent est
+              retiré).
+    blender -b --factory-startup -P dev/blender/convoi.py -- tracteur --livrees=otan,vert,sable --finition=B \
+              --sortie=<dossier> --cache=<dossier>
 0.4.0 : les FBX des roues et des essieux (shader vehiclewheel) ont deux couches d'uv identiques, sinon le jeu lit les
 uv du pneu dans un autre modèle (pneus camouflés en jeu, invisibles dans Blender : convoi_commun.export_fbx ;
 contrôle : dev/check_vehicles.py, règle 8). Petites pièces sombres de la caisse : règle en tête de convoi_remorque.py.
@@ -212,6 +228,13 @@ IMAGES_PORTE = 15                  # 0,5 s à 30 i/s, comme les portières du je
 RAMPES_ANIM = {1: ("KV_ArmyLowboyTrailerRampLeft", "RampLeft", "KV_RampLeft_closing"),
                2: ("KV_ArmyLowboyTrailerRampRight", "RampRight", "KV_RampRight_closing")}
 IMAGES_RAMPE = 45                  # 1,5 s à 30 i/s (rampes_anim.IMAGES_JEU)
+# 0.6.1 (17/12/2026, capot C « Papillon » choisi par le joueur ; m1070.CAPOT) : le capot du M1070 est la pièce
+# EngineDoor du jeu, animée comme les portes, mais en deux volets : les faces « kv_capot » (1 volet gauche, 2 volet
+# droit) de la caisse cuite, recentrées sur m1070.CAPOT_OFFSET (l'offset de la pièce), en un seul maillage pondéré sur
+# deux os debout (comme celui des portes), un par volet, à sa charnière (m1070.charniere_capot) ; une seule action
+# fait tourner chaque os autour de l'axe penché de sa charnière (rotation composée, quaternion de l'os), de l'ouverture
+# (image 0) au capot fermé (pose de repos), courbe m1070.fermeture_capot. (fichier et modèle, {volet: os}, action)
+CAPOT_ANIM = ("KV_ArmyTractorHood", {1: "HoodLeft", 2: "HoodRight"}, "KV_Hood_closing")
 # 16/12/2026, chantier P3 (m1070.P3) : pièces dont le modèle est statique, au shader vehiclewheel (comme les roues ;
 # banc du 16/12/2026 : dessiné à l'offset de la pièce, absent sans objet). kv_piece -> (fichier et modèle, pièce du
 # jeu). Faces cuites avec la caisse (mêmes uv de l'atlas), séparées avant le masque, recentrées sur m1070.CHEMINEE (l'offset
@@ -289,6 +312,26 @@ def pieces_actives(key):
     return bool(m1070.P3)
 
 
+def capot_actif(key):
+    """0.6.1 : le M1070 a-t-il son capot en deux volets (m1070.CAPOT ; --capot-fixe : non) ?"""
+    if key != "tracteur" or not TR.STYLE.startswith("M1070"):
+        return False
+    import m1070
+    return bool(m1070.CAPOT)
+
+
+def tourner_capot_blender(co, k, angle):
+    """0.6.1 : sommets co (n x 3, repère de Blender) du volet k tournés de angle degrés (sens d'ouverture) autour de sa
+    charnière (m1070.charniere_capot, passée dans le repère de Blender : C.to_mesh garde le sens des rotations)."""
+    import m1070
+    h, a, sg = m1070.charniere_capot(k)
+    h, a = np.array(C.to_mesh(h)), np.array(C.to_mesh(a))
+    t = math.radians(angle * sg)
+    K = np.array([[0.0, -a[2], a[1]], [a[2], 0.0, -a[0]], [-a[1], a[0], 0.0]])
+    R = np.eye(3) + math.sin(t) * K + (1.0 - math.cos(t)) * (K @ K)
+    return (co - h) @ R.T + h
+
+
 def rampes_actives(key):
     """0.6.1 : la remorque a-t-elle des rampes qui s'abaissent (la M1000, m1000.RAMPES ; --rampes-fixes : non) ?"""
     if key != "remorque" or not RE.M1000:
@@ -318,18 +361,20 @@ def angle_porte(k):
     return -m1070.OUVERTURE if k == 1 else m1070.OUVERTURE
 
 
-def ecarter_portes(objs, portes=True):
+def ecarter_portes(objs, portes=True, capot=False):
     """P1 : ouvre les portes (faces « kv_porte ») des objets autour de leur charnière, à leur angle d'ouverture ; rend
     les sommets d'avant (refermer_portes). Sert à la cuisson de l'occlusion : portes fermées, l'encadrement, à 5 mm
     du caisson, sortait noir. P3 (16/12/2026) : écarte aussi les pièces statiques (faces « kv_piece » : la cheminée)
     de ECART_PIECES : leur ombre ne reste pas peinte sur la caisse quand on les démonte. 0.6.1 : portes=False n'écarte
-    que les pièces (passes autres que l'occlusion, PIECES_ECARTEES_PARTOUT : les portes y restent fermées)."""
+    que les pièces (passes autres que l'occlusion, PIECES_ECARTEES_PARTOUT : les portes y restent fermées) ; capot=True
+    ouvre aussi les volets du capot (faces « kv_capot ») à m1070.OUVERTURE_CAPOT (recuire_capot)."""
     sauve = []
     for ob in objs:
         me = ob.data
         att = me.attributes.get("kv_porte") if portes else None
         attp = me.attributes.get("kv_piece")
-        if att is None and attp is None:
+        attc = me.attributes.get("kv_capot") if capot else None
+        if att is None and attp is None and attc is None:
             continue
         co = np.empty(len(me.vertices) * 3)
         me.vertices.foreach_get("co", co)
@@ -353,6 +398,14 @@ def ecarter_portes(objs, portes=True):
             idx = sorted({v for p in me.polygons if vp[p.index] != 0 for v in p.vertices})
             if idx:
                 new[idx] = co[idx] + np.array(ECART_PIECES)
+        if attc is not None:
+            import m1070
+            vc = np.empty(len(me.polygons), np.int32)
+            attc.data.foreach_get("value", vc)
+            for k in (1, 2):
+                idx = sorted({v for p in me.polygons if vc[p.index] == k for v in p.vertices})
+                if idx:
+                    new[idx] = tourner_capot_blender(co[idx], k, m1070.OUVERTURE_CAPOT)
         me.vertices.foreach_set("co", new.ravel())
         me.update()
     return sauve
@@ -414,6 +467,12 @@ def peinture(key, livree=None):
         CARC["remorque"] = RE.configure(PEINT["remorque"])
     if livree or LIVREE:
         LV.configure(livree or LIVREE, ("camo",) if key == "tracteur" else RE.PEINTES)
+        if capot_actif(key):
+            # 0.6.1 : doublure, tranches, baie et radiateur du capot suivent la livrée (m1070.TEINTES_CAPOT)
+            import m1070
+            t = LV.TEINTES[livree or LIVREE]
+            for k, (i, f) in m1070.TEINTES_CAPOT.items():
+                C.CATS[k] = (C.CATS[k][0], tuple(int(round(c * f)) for c in t[i]), C.CATS[k][2])
 
 
 def carre(key):
@@ -715,11 +774,12 @@ def tri_count(ob):
 
 
 # ------------------------------------------------------------------ cuisson et peinture
-def bake_vehicle(key, low, high, extra_occluders, opts, livrees=(), ztamb=None):
+def bake_vehicle(key, low, high, extra_occluders, opts, livrees=(), ztamb=None, zcap=None):
     """Cuisson de toutes les passes vers un objet de cuisson (caisse + roue + essieu joints, roues au loin).
     livrees (14/12/2026) : livrées en plus ; pour chacune, la seule passe de couleur, recuite avec ses teintes
     (passes « albedo_<livrée> »). ztamb (0.6.0) : îles des moyeux sombres (zone_tambours), leur occlusion recuite
-    sans les roues (recuire_tambours)."""
+    sans les roues (recuire_tambours). zcap (0.6.1) : îles du dessous du capot (zone_capot), leur occlusion recuite
+    volets ouverts (recuire_capot)."""
     C.setup_cycles()
     # objet de cuisson : copies des légers, roues décalées
     tmp = []
@@ -784,6 +844,8 @@ def bake_vehicle(key, low, high, extra_occluders, opts, livrees=(), ztamb=None):
         print("  %s : passe %-6s cuite (%.0f s)" % (key, pname, time.time() - t0))
     if ztamb is not None:
         recuire_tambours(key, target, srcs, occ, todo, passes, ztamb)
+    if zcap is not None:
+        recuire_capot(key, target, high, srcs, todo, passes, zcap)
     for lv in livrees:
         peinture(key, lv)                      # teintes de la livrée : les matières relisent C.CATS
         C.set_pass(srcs + [high["decals"]], "albedo")
@@ -856,6 +918,41 @@ def recuire_tambours(key, target, srcs, occ, todo, passes, zone):
     world.distance = 0.6
     for o in occ:
         o.hide_render = False
+
+
+def zone_capot(low):
+    """0.6.1 (17/12/2026) : masque (BAKE x BAKE, ligne 0 = bas) des îles d'uv des matières vues seulement capot ouvert
+    (m1070.CATS_CAPOT_DEDANS : doublure et tranches des volets, baie, moteur), élargies de 3 px sans empiéter sur les
+    autres îles ; None sans capot. À prendre après le dépliage, avant la cuisson."""
+    import m1070
+    dedans = tris_cat(low["body"], m1070.CATS_CAPOT_DEDANS)
+    if not dedans:
+        return None
+    autres = tris_cat(low["body"], m1070.CATS_CAPOT_DEDANS, exclure=True)
+    for part in ("wheel", "axle"):
+        autres += tris_cat(low[part], (), exclure=True)
+    return C.dilate(C.raster_uv(dedans, BAKE, BAKE), 3) & ~C.raster_uv(autres, BAKE, BAKE)
+
+
+def recuire_capot(key, target, high, srcs, todo, passes, zone):
+    """0.6.1 (17/12/2026) : la baie, le moteur et le dessous des volets ne se voient que capot ouvert ; cuite capot
+    fermé, leur occlusion serait presque noire (tout est enfermé). Les passes d'occlusion (ao, cav) sont recuites volets
+    ouverts (ecarter_portes, capot=True ; portes ouvertes et cheminée écartée, comme la cuisson d'avant), et seules
+    leurs îles (zone : zone_capot) prennent ces valeurs : la peau du capot garde l'occlusion du capot fermé."""
+    world = bpy.context.scene.world.light_settings
+    t0 = time.time()
+    for pname, ptype, samples, _ in todo:
+        if ptype != "AO" or pname not in passes:
+            continue
+        world.distance = 0.06 if pname == "cav" else 0.6
+        ouverts = ecarter_portes([target, high["body"]], capot=True)
+        img = C.new_float_image("passe_%s_capot" % pname, BAKE, BAKE)
+        p2 = C.bake(target, srcs, "AO", img, samples)
+        refermer_portes(ouverts)
+        passes[pname][zone] = p2[zone]
+        print("  %s : passe %-6s recuite volets ouverts pour le dessous du capot (%d px, %.0f s)"
+              % (key, pname, int(zone.sum()), time.time() - t0))
+    world.distance = 0.6
 
 
 def finish_textures(key, passes, info=None, livree=None):
@@ -1660,9 +1757,10 @@ def relire_porte(path, k, ferme):
             "images_relues": len(poses)}
 
 
-def _poses_relues(path, h):
+def _poses_relues(path, h, groupes=False):
     """Relit un FBX à squelette avec le lecteur FBX de Blender et rejoue son action : les sommets à chaque image
-    (repère de Blender, plus h : la pièce à sa place), puis enlève les objets lus. Rend une liste (vide sans action)."""
+    (repère de Blender, plus h : la pièce à sa place), puis enlève les objets lus. Rend une liste (vide sans action) ;
+    groupes (0.6.1, capot) : rend aussi {groupe de sommets lu : indices des sommets qui y ont un poids}."""
     sc = bpy.context.scene
     avant = {c: set(getattr(bpy.data, c)) for c in ("objects", "meshes", "armatures", "actions", "materials")}
     bpy.ops.import_scene.fbx(filepath=path)
@@ -1670,6 +1768,12 @@ def _poses_relues(path, h):
     mo = next(o for o in neufs if o.type == "MESH")
     arm = next(o for o in neufs if o.type == "ARMATURE")
     act = arm.animation_data.action if arm.animation_data else None
+    grp = {}
+    for v in mo.data.vertices:
+        for ge in v.groups:
+            if ge.weight > 1e-6:
+                grp.setdefault(mo.vertex_groups[ge.group].name, []).append(v.index)
+    grp = {k: np.array(v, np.int64) for k, v in grp.items()}
     poses = []
     f0, f1 = (int(round(v)) for v in act.frame_range) if act else (0, -1)
     for f in range(f0, f1 + 1):
@@ -1683,7 +1787,7 @@ def _poses_relues(path, h):
         coll = getattr(bpy.data, c)
         for x in [x for x in coll if x not in avant[c]]:
             coll.remove(x)
-    return poses
+    return (poses, grp) if groupes else poses
 
 
 def relire_rampe(path, k, relevee):
@@ -1758,6 +1862,334 @@ def relire_rampe(path, k, relevee):
                                                                  "profondeur_max": round(prof_haut, 4)},
             "course_dans_le_tablier": {"profondeur_max": round(prof[j], 4), "image": j},
             "images_relues": len(poses)}
+
+
+def separer_capot(body, col):
+    """0.6.1 : sépare de la caisse cuite les deux volets du capot (faces « kv_capot » 1 et 2) en un seul objet (mêmes
+    sommets, mêmes uv, mêmes matières, l'attribut gardé : export_capot en tire le volet de chaque sommet) ; rend
+    l'objet. La bande, la calandre, les flancs bas, la baie et le moteur restent dans la caisse."""
+    import bmesh
+    me = body.data.copy()
+    bm = bmesh.new(); bm.from_mesh(me)
+    lay = bm.faces.layers.int.get("kv_capot")
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[lay] == 0], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(CAPOT_ANIM[0], me)
+    col.objects.link(ob)
+    bm = bmesh.new(); bm.from_mesh(body.data)
+    lay = bm.faces.layers.int.get("kv_capot")
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[lay] != 0], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(body.data); bm.free()
+    return ob
+
+
+def export_capot(ob, path, base):
+    """0.6.1 : FBX du capot (CAPOT_ANIM) : les deux volets (déjà cuits, séparés de la caisse : separer_capot),
+    triangulés, une matière, une couche d'uv (shader vehicle, comme les portes), recentrés sur m1070.CAPOT_OFFSET ;
+    chaque sommet pondéré sur l'os de son volet. Deux os debout (comme celui des portes : vers +z de Blender, roulis 0),
+    chacun à la charnière de son volet (m1070.charniere_capot) ; l'action fait tourner chaque os autour de l'axe penché
+    de sa charnière (quaternion de l'os : l'axe passé dans son repère), de signe x m1070.fermeture_capot(image) aux
+    images 0 à m1070.IMAGES_CAPOT, à IPS i/s. Exporté comme les portes (EXPORT_ANIM, pile au nom de l'action), la scène
+    à la dernière image (pose de repos : le maillage s'écrit sans déformation). Puis contrôlé (controle_capot) et relu
+    par le lecteur FBX de Blender (relire_capot) : arrête la cuisson s'il manque quelque chose. Après l'export, l'objet
+    reste dans le .blend, posé à sa place."""
+    import bmesh
+    import m1070
+    from mathutils import Quaternion
+    name, os_, act = CAPOT_ANIM
+    sc = bpy.context.scene
+    me = ob.data
+    bm = bmesh.new(); bm.from_mesh(me)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.to_mesh(me); bm.free()
+    vals = np.empty(len(me.polygons), np.int32)
+    me.attributes["kv_capot"].data.foreach_get("value", vals)
+    volet = np.zeros(len(me.vertices), np.int32)
+    for p in me.polygons:
+        for v in p.vertices:
+            if volet[v] not in (0, vals[p.index]):
+                sys.exit("convoi.py : capot : un sommet est sur les deux volets")
+            volet[v] = vals[p.index]
+    if (volet == 0).any() or set(np.unique(volet)) != {1, 2}:
+        sys.exit("convoi.py : capot : volets %s" % sorted(set(np.unique(volet))))
+    m = bpy.data.materials.get(base) or bpy.data.materials.new(base)
+    me.materials.clear(); me.materials.append(m)
+    for p in me.polygons:
+        p.material_index = 0
+    while len(me.uv_layers) > 1:
+        me.uv_layers.remove(me.uv_layers[-1])
+    me.uv_layers.active_index = 0
+    h = np.array(C.to_mesh(m1070.CAPOT_OFFSET))
+    ferme = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", ferme)
+    ferme = ferme.reshape(-1, 3)
+    me.vertices.foreach_set("co", (ferme - h).ravel())
+    me.update()
+    ob.name = me.name = name
+    ob.location = (0.0, 0.0, 0.0)
+    for k, bone in os_.items():
+        vg = ob.vertex_groups.new(name=bone)
+        vg.add([int(i) for i in np.nonzero(volet == k)[0]], 1.0, "REPLACE")
+    ad = bpy.data.armatures.new("VehicleSkeleton")
+    arm = bpy.data.objects.new("VehicleSkeleton", ad)
+    sc.collection.objects.link(arm)
+    C.select_only([arm])
+    bpy.ops.object.mode_set(mode="EDIT")
+    for k, bone in os_.items():
+        tete = np.array(C.to_mesh(m1070.charniere_capot(k)[0])) - h
+        eb = ad.edit_bones.new(bone)
+        eb.head, eb.tail, eb.roll = tuple(tete), tuple(tete + np.array((0.0, 0.0, 0.25))), 0.0
+    bpy.ops.object.mode_set(mode="OBJECT")
+    ob.parent = arm
+    mod = ob.modifiers.new("Armature", "ARMATURE"); mod.object = arm
+    pref = bpy.context.preferences.edit
+    interp = pref.keyframe_new_interpolation_type
+    pref.keyframe_new_interpolation_type = "LINEAR"
+    arm.animation_data_create()
+    arm.animation_data.action = bpy.data.actions.new(act)
+    axes = {}
+    for k, bone in os_.items():
+        _, a, sg = m1070.charniere_capot(k)
+        axes[k] = (ad.bones[bone].matrix_local.to_3x3().transposed() @ Vector(C.to_mesh(a)), sg)
+        arm.pose.bones[bone].rotation_mode = "QUATERNION"
+    for f in range(m1070.IMAGES_CAPOT + 1):
+        for k, bone in os_.items():
+            ax, sg = axes[k]
+            pb = arm.pose.bones[bone]
+            pb.rotation_quaternion = Quaternion(ax, math.radians(sg * m1070.fermeture_capot(f)))
+            pb.keyframe_insert("rotation_quaternion", frame=f)
+    pref.keyframe_new_interpolation_type = interp
+    keep = (sc.name, sc.frame_start, sc.frame_end, sc.render.fps, sc.render.fps_base)
+    sc.name, sc.frame_start, sc.frame_end = act, 0, m1070.IMAGES_CAPOT
+    sc.render.fps, sc.render.fps_base = IPS, 1.0
+    sc.frame_set(m1070.IMAGES_CAPOT)
+    C.select_only([ob, arm], active=ob)
+    bpy.ops.export_scene.fbx(filepath=path, **C.EXPORT_ANIM)
+    sc.name, sc.frame_start, sc.frame_end, sc.render.fps, sc.render.fps_base = keep
+    sc.frame_set(1)
+    ob.modifiers.remove(mod)
+    ob.parent = None
+    ob.vertex_groups.clear()
+    acts = arm.animation_data.action
+    bpy.data.objects.remove(arm)
+    bpy.data.armatures.remove(ad)
+    bpy.data.actions.remove(acts)
+    ob.location = Vector(h)                 # dans le .blend : le capot à sa place
+    out = controle_capot(path, ferme - h, volet)
+    relu = relire_capot(path, ferme, volet)
+    out["ecarts"] += relu.pop("ecarts")
+    out.update(relu)
+    out.update(offset_script=list(m1070.CAPOT_OFFSET), ouverture_degres=m1070.OUVERTURE_CAPOT)
+    print("  tracteur : %s.fbx : os %s, action %s, %d images, %d triangles (sommets par os %s) ; relu : fermé à %.5f près, "
+          "ouvert à %s°, course à %.5f près ; ouvert, bas des volets à y %.3f, x jusqu'à %.3f"
+          % (name, "+".join(os_.values()), out["piles"], out["images"], out["triangles"], out["sommets_par_os"],
+             out["ecart_ferme"], out["angle_ouvert"], out["ecart_course"], out["ouvert_y_min"], out["ouvert_x_max"]))
+    if out["ecarts"]:
+        sys.exit("convoi.py : %s.fbx ne va pas : %s" % (name, "; ".join(out["ecarts"])))
+    return out
+
+
+def _fbx_grappes(path):
+    """0.6.1 : grappes de peau (Deformer Cluster) d'un FBX : {nom : (nombre d'indices, poids min, poids max)}."""
+    from io_scene_fbx import parse_fbx
+    root, _ = parse_fbx.parse(path)
+    out = {}
+    for e in root.elems:
+        if e.id != b"Objects":
+            continue
+        for o in e.elems:
+            if o.id != b"Deformer" or o.props[2] != b"Cluster":
+                continue
+            sous = {x.id: x for x in o.elems}
+            idx = sous[b"Indexes"].props[0] if b"Indexes" in sous else []
+            w = sous[b"Weights"].props[0] if b"Weights" in sous else []
+            nom = o.props[1].decode("utf-8", "replace").split("\x00")[0]
+            out[nom] = (len(idx), float(min(w)) if len(w) else 0.0, float(max(w)) if len(w) else 0.0)
+    return out
+
+
+def _euler_fbx(rx, ry, rz):
+    """Matrice d'une rotation « Lcl Rotation » d'un FBX (degrés, ordre eEulerXYZ : x d'abord, puis y, puis z)."""
+    a, b, c = (math.radians(v) for v in (rx, ry, rz))
+    X = np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]])
+    Y = np.array([[math.cos(b), 0, math.sin(b)], [0, 1, 0], [-math.sin(b), 0, math.cos(b)]])
+    Z = np.array([[math.cos(c), -math.sin(c), 0], [math.sin(c), math.cos(c), 0], [0, 0, 1]])
+    return Z @ Y @ X
+
+
+def controle_capot(path, attendu, volet):
+    """0.6.1 : contrôle du FBX du capot, relu tel qu'écrit : une pile nommée comme l'action ; deux os, HoodLeft et
+    HoodRight (et rien d'autre comme os), une peau, deux grappes (une par os, poids 1, autant d'indices que de sommets
+    du volet), une pose de liaison ; m1070.IMAGES_CAPOT images à IPS i/s ; racine sans translation, chaque os à la
+    charnière de son volet ; seules les rotations des deux os bougent. La rotation de chaque os, refaite des courbes
+    (degrés, ordre XYZ), rapportée à la pose de repos : à chaque image, l'angle de m1070.fermeture_capot, autour de
+    l'axe de la charnière (repère du squelette, celui de Blender), dans le sens d'ouverture du volet. Le maillage : les
+    sommets attendus (attendu, repère de Blender, recentrés sur m1070.CAPOT_OFFSET, passés dans le repère du fichier),
+    une couche d'uv. Rend {ecarts: [...], ...}."""
+    import m1070
+    name, os_, act = CAPOT_ANIM
+    F = _fbx_lire(path)
+    ob = F["objets"]
+    ecarts = []
+    piles = [n.split("\x00")[0] for n in ob.get(("AnimationStack", ""), [])]
+    noms = sorted(os_.values())
+    if piles != [act]:
+        ecarts.append("piles d'animation %s (attendu [%s])" % (piles, act))
+    if sorted(ob.get(("Model", "LimbNode"), [])) != noms:
+        ecarts.append("os %s (attendu %s)" % (ob.get(("Model", "LimbNode"), []), noms))
+    gr = _fbx_grappes(path)
+    if len(ob.get(("Deformer", "Skin"), [])) != 1 or sorted(gr) != noms:
+        ecarts.append("peau : %s, grappes %s" % (ob.get(("Deformer", "Skin"), []), sorted(gr)))
+    for k, bone in os_.items():
+        n, w0, w1 = gr.get(bone, (0, 0.0, 0.0))
+        if n != int((volet == k).sum()) or abs(w0 - 1.0) > 1e-6 or abs(w1 - 1.0) > 1e-6:
+            ecarts.append("grappe %s : %d indices, poids %.3f à %.3f (attendu %d, 1)" % (bone, n, w0, w1,
+                                                                                         int((volet == k).sum())))
+    if not ob.get(("Pose", "BindPose")):
+        ecarts.append("pas de pose de liaison")
+    n_images = m1070.IMAGES_CAPOT
+    pile = F["piles"].get(act, {})
+    fin = pile.get("LocalStop", [0])[0]
+    cles = max((int(t[-1]) for t, _ in F["courbes"] if len(t)), default=0)
+    images = round(fin / FBX_SECONDE * IPS)
+    if images != n_images or abs(fin - n_images * FBX_SECONDE / IPS) > FBX_SECONDE / IPS / 100 or \
+            abs(cles - fin) > FBX_SECONDE / IPS / 100:
+        ecarts.append("durée : pile %s, dernière clé %s (attendu %d images)" % (fin, cles, n_images))
+    rac = F["modeles"].get(next(iter(ob.get(("Model", "Null"), [""]))), {})
+    t_ = rac.get("Lcl Translation", [0, 0, 0])
+    if max(abs(x) for x in t_) > 1e-4 or "PreRotation" in rac:
+        ecarts.append("racine au repos : translation %s" % t_)
+    for k, bone in os_.items():
+        mm = F["modeles"].get(bone, {})
+        t_ = np.array(mm.get("Lcl Translation", [0, 0, 0]), np.float64)
+        voulu = np.array(C.to_mesh(m1070.charniere_capot(k)[0])) - np.array(C.to_mesh(m1070.CAPOT_OFFSET))
+        if np.abs(t_ - voulu).max() > 1e-4 or "PreRotation" in mm:
+            ecarts.append("os %s au repos en %s (attendu %s, sa charnière)" % (bone, list(t_), list(voulu)))
+    courbes = _fbx_courbes(path)
+    bouge = [c for c in courbes if np.ptp(c[3]) > 1e-3]
+    autres = [c[:3] for c in bouge if c[0] != "Lcl Rotation" or c[1] not in noms]
+    if autres:
+        ecarts.append("courbes qui bougent hors des rotations des deux os : %s" % autres)
+    angles, axes_ok = {}, {}
+    for k, bone in os_.items():
+        rot = {c[2]: c[3] for c in courbes if c[0] == "Lcl Rotation" and c[1] == bone}
+        if sorted(rot) != ["d|X", "d|Y", "d|Z"] or any(len(v) != n_images + 1 for v in rot.values()):
+            ecarts.append("os %s : courbes de rotation %s" % (bone, {a: len(v) for a, v in rot.items()}))
+            continue
+        _, a, sg = m1070.charniere_capot(k)
+        a = np.array(C.to_mesh(a))
+        R = [_euler_fbx(rot["d|X"][f], rot["d|Y"][f], rot["d|Z"][f]) for f in range(n_images + 1)]
+        e_angle, e_axe = 0.0, 0.0
+        for f in range(n_images + 1):
+            Q = R[f] @ R[-1].T                                   # rotation depuis le repos, repère du squelette
+            ang = math.degrees(math.acos(max(-1.0, min(1.0, (np.trace(Q) - 1.0) / 2.0))))
+            e_angle = max(e_angle, abs(ang - m1070.fermeture_capot(f)))
+            if ang > 1.0:
+                w = np.array([Q[2, 1] - Q[1, 2], Q[0, 2] - Q[2, 0], Q[1, 0] - Q[0, 1]])
+                e_axe = max(e_axe, float(np.abs(w / np.linalg.norm(w) - sg * a).max()))
+        angles[bone], axes_ok[bone] = round(e_angle, 6), round(e_axe, 6)
+        if e_angle > 1e-2 or e_axe > 1e-3:
+            ecarts.append("os %s : angle à %.4f° de la courbe voulue, axe à %.5f de la charnière" % (bone, e_angle,
+                                                                                                   e_axe))
+    va, ta, ua = F["geo"][0]
+    att = np.stack([attendu[:, 0], attendu[:, 2], -attendu[:, 1]], axis=1)     # Blender -> fichier (-Z avant, Y haut)
+    if ua != 1 or len(va) != len(att):
+        ecarts.append("maillage : %d sommets (attendu %d), %d couches d'uv" % (len(va), len(att), ua))
+    else:
+        d = np.abs(np.sort(va, axis=0) - np.sort(att, axis=0)).max()
+        if d > 1e-4:
+            ecarts.append("sommets décalés de %.4f par rapport au capot dans la caisse" % d)
+    return {"fichier": os.path.basename(path), "os": noms, "piles": piles, "images": images, "ips": IPS,
+            "triangles": ta, "couches_uv": ua, "version_fbx": F["version"],
+            "sommets_par_os": {b: gr.get(b, (0,))[0] for b in noms},
+            "ecart_angle_courbes_degres": angles, "ecart_axe_courbes": axes_ok, "ecarts": ecarts}
+
+
+def relire_capot(path, ferme, volet):
+    """0.6.1 : relit le FBX du capot avec le lecteur FBX de Blender (un autre code que l'écriture), rejoue l'action image
+    par image et contrôle, pour chaque volet (les sommets de son groupe, HoodLeft ou HoodRight) :
+      - dernière image : le volet retombe à sa place dans la caisse (ferme : ses sommets, repère de Blender), à 0,0001
+        près ;
+      - à chaque image : chaque sommet est sa place de repos tournée de m1070.fermeture_capot(image) autour de la
+        charnière du volet (m1070.tourner_capot), à 0,001 près : le volet tourne autour de sa charnière, rien d'autre ;
+        ouvert (image 0) de m1070.OUVERTURE_CAPOT, mesuré sur le sommet le plus loin de l'axe ;
+      - à aucune image : un sommet derrière Z_VOLET (la cabine), passé la bande du milieu (l'autre volet), hors de la
+        largeur du camion (HALF), plus bas qu'au repos (les ailes, les phares), dans la visière.
+    Rend {ecarts: [...], ...}."""
+    import m1070 as T
+    name, os_, act = CAPOT_ANIM
+    ecarts = []
+    h = np.array(C.to_mesh(T.CAPOT_OFFSET))
+    poses, grp = _poses_relues(path, h, groupes=True)
+    vide = {"ecarts": ecarts, "ecart_ferme": -1.0, "angle_ouvert": {}, "ecart_course": -1.0, "ouvert_y_min": 0.0,
+            "ouvert_x_max": 0.0}
+    if len(poses) != T.IMAGES_CAPOT + 1:
+        ecarts.append("relu : %s images d'animation (attendu %d)" % (len(poses), T.IMAGES_CAPOT + 1))
+        return vide
+    if sorted(grp) != sorted(os_.values()) or sum(len(v) for v in grp.values()) != len(poses[0]) or \
+            len(set(np.concatenate(list(grp.values())).tolist())) != len(poses[0]):
+        ecarts.append("relu : groupes de sommets %s" % {k: len(v) for k, v in grp.items()})
+        return vide
+
+    def script(P):                        # Blender -> script
+        return np.stack([-P[:, 0], P[:, 2], P[:, 1]], axis=1)
+    e_ferme, e_course, angles = 0.0, 0.0, {}
+    S = [script(P) for P in poses]
+    ymin, xmax, derriere, croise, large, descend, visiere = 9.0, 0.0, 9.0, 0, 0.0, 0.0, 0
+    vz0, vz1 = T.Z_CAB1 - 0.35, T.Z_CAB1 + T.VISOR * T.E(0.5)
+    for k, bone in os_.items():
+        ix = grp[bone]
+        if len(ix) != int((volet == k).sum()):
+            ecarts.append("relu : %s a %d sommets (attendu %d)" % (bone, len(ix), int((volet == k).sum())))
+            continue
+        repos = poses[-1][ix]
+        e = float(np.abs(np.sort(repos, axis=0) - np.sort(ferme[volet == k], axis=0)).max())
+        e_ferme = max(e_ferme, e)
+        for f, P in enumerate(poses):
+            voulu = tourner_capot_blender(repos, k, T.fermeture_capot(f))
+            e_course = max(e_course, float(np.abs(P[ix] - voulu).max()))
+        # angle d'ouverture : le sommet le plus loin de l'axe, autour de l'axe
+        hc, a, sg = T.charniere_capot(k)
+        hb, ab = np.array(C.to_mesh(hc)), np.array(C.to_mesh(a))
+        r0 = repos - hb
+        r0 = r0 - np.outer(r0 @ ab, ab)
+        i = int(np.argmax(np.linalg.norm(r0, axis=1)))
+        r1 = poses[0][ix][i] - hb
+        r1 = r1 - (r1 @ ab) * ab
+        ang = math.degrees(math.atan2(float(np.cross(r0[i], r1) @ ab), float(r0[i] @ r1)))
+        angles[bone] = round(sg * ang, 3)
+        if abs(sg * ang - T.OUVERTURE_CAPOT) > 0.05:
+            ecarts.append("relu, %s ouvert de %.3f° (attendu %.1f°)" % (bone, sg * ang, T.OUVERTURE_CAPOT))
+        R0 = script(repos)
+        for f, P in enumerate(S):
+            Q = P[ix]
+            derriere = min(derriere, float(Q[:, 2].min()))
+            croise += int(((Q[:, 0] * (1.0 if k == 1 else -1.0)) < T.BANDE - 1e-4).sum())
+            large = max(large, float(np.abs(Q[:, 0]).max()))
+            descend = max(descend, float((R0[:, 1] - Q[:, 1]).max()))
+            visiere += int(((Q[:, 2] > vz0) & (Q[:, 2] < vz1) & (Q[:, 1] > T.Y_ROOF - 0.06) &
+                            (np.abs(Q[:, 0]) < T.CAB_X + 0.03)).sum())
+        ymin = min(ymin, float(S[0][ix][:, 1].min()))
+        xmax = max(xmax, float(np.abs(S[0][ix][:, 0]).max()))
+    if e_ferme > 1e-4:
+        ecarts.append("relu, capot fermé à %.5f de sa place dans la caisse" % e_ferme)
+    if e_course > 1e-3:
+        ecarts.append("relu : un volet s'écarte de %.4f de sa rotation autour de la charnière" % e_course)
+    if derriere < T.Z_VOLET - 1e-4:
+        ecarts.append("relu : un sommet passe derrière l'arrière des volets (z %.4f, la cabine)" % derriere)
+    if croise:
+        ecarts.append("relu : %d sommets passent la bande du milieu" % croise)
+    if large > T.HALF:
+        ecarts.append("relu : un volet sort de la largeur du camion (x %.3f)" % large)
+    if descend > 1e-4:
+        ecarts.append("relu : un sommet descend de %.4f sous sa place de repos (ailes, phares)" % descend)
+    if visiere:
+        ecarts.append("relu : %d sommets dans la visière" % visiere)
+    return {"ecarts": ecarts, "ecart_ferme": round(e_ferme, 6), "angle_ouvert": angles,
+            "ecart_course": round(e_course, 6), "ouvert_y_min": round(ymin, 3), "ouvert_x_max": round(xmax, 3),
+            "z_min_course": round(derriere, 4), "x_max_course": round(large, 3), "images_relues": len(poses)}
 
 
 def assemble_square(c, m, lights, hbp=None, info=None):
@@ -1894,6 +2326,28 @@ def make_vehicle(key, opts, info):
                        "triangles": dict(m1070.BILAN, caisse_d_avant=g0.tris(), caisse_sans_portes=sans,
                                          caisse_ajoutes=sans - g0.tris())}
         print("  %s : portes et intérieur %s (%s) : %s" % (key, v, m1070.INTERIEURS[v], I["portes"]["triangles"]))
+    if capot_actif(key):
+        # 0.6.1 : triangles (modèle du jeu) : la caisse au nez d'un bloc, celle d'aujourd'hui sans les volets, chaque bloc
+        import m1070
+        bilan = dict(m1070.BILAN_CAPOT)
+        m1070.CAPOT = False
+        g0 = C.Geo(False)
+        m1070.build_body(g0)
+        m1070.CAPOT = True
+        att = low["body"].data.attributes["kv_capot"]
+        vals = np.empty(len(low["body"].data.polygons), np.int32)
+        att.data.foreach_get("value", vals)
+        sans = sum(len(p.vertices) - 2 for p in low["body"].data.polygons if vals[p.index] == 0)
+        I["capot"] = {"version": "C", "nom": "Papillon", "piece": "EngineDoor", "modele": CAPOT_ANIM[0],
+                      "os": CAPOT_ANIM[1], "action": CAPOT_ANIM[2], "ouverture_degres": m1070.OUVERTURE_CAPOT,
+                      "images": m1070.IMAGES_CAPOT, "ips": IPS, "offset_script": list(m1070.CAPOT_OFFSET),
+                      "charnieres_script": {str(k): {"point": [round(c, 4) for c in m1070.charniere_capot(k)[0]],
+                                                     "axe": [round(c, 5) for c in m1070.charniere_capot(k)[1]],
+                                                     "signe": m1070.charniere_capot(k)[2]} for k in (1, 2)},
+                      "angles_action": [round(m1070.fermeture_capot(f), 3) for f in range(m1070.IMAGES_CAPOT + 1)],
+                      "triangles": dict(bilan, caisse_nez_d_un_bloc=g0.tris(), caisse_sans_volets=sans,
+                                        caisse_ajoutes=sans - g0.tris())}
+        print("  %s : capot en deux volets : %s" % (key, I["capot"]["triangles"]))
     if pieces_actives(key) and key == "remorque":
         # 0.6.1 : le générateur du plateau (pièce KV_CargoGenerator) : triangles, place contre le chargement, les
         # rampes (relevées, baissées et entre les deux) et l'arrière (m1000.controle_generateur)
@@ -1976,6 +2430,9 @@ def make_vehicle(key, opts, info):
         blk = C.unwrap(lows, block=BLOCK if key == "remorque" else None)
     I["densite_px_par_case"] = round(texel_density(lows, BAKE // 2), 1)
     ztamb = zone_tambours(low)            # 0.6.0 : îles des moyeux sombres (cuisson, peinture)
+    zcap = zone_capot(low) if capot_actif(key) else None    # 0.6.1 : îles du dessous du capot (cuisson)
+    if zcap is not None:
+        I["capot"]["iles_dessous_px"] = int(zcap.sum())
     # 14/12/2026 : la caisse peinte seule (camouflage et tôle), ce que la caméra du jeu montre le plus
     I["densite_peinte_px_par_case"] = round(texel_density_mats(lows, BAKE // 2, cats=("camo", "tole")), 1)
     if key == "remorque" and RE.M1000:
@@ -2018,7 +2475,7 @@ def make_vehicle(key, opts, info):
         if manque:
             sys.exit("convoi.py : %s n'a pas la couleur des livrées %s : cuire sans --repeindre" % (cfile, manque))
     else:
-        passes = bake_vehicle(key, low, high, occ, opts, EN_PLUS, ztamb)
+        passes = bake_vehicle(key, low, high, occ, opts, EN_PLUS, ztamb, zcap)
         baked = True
     if hbo and hbp is None:
         # 0.4.0 : passes de la moitié B (normale, hauteur, position, occlusion avec la caisse), pour la salir
@@ -2128,6 +2585,8 @@ def make_vehicle(key, opts, info):
         print("  %s : masque des panneaux : %s" % (key, I["masque_panneaux"]))
     # P1 : les portes quittent la caisse cuite (mêmes uv, mêmes zones) ; exportées à part, plus bas
     portes = separer_portes(body, coll("jeu")) if portes_actives(key) else {}
+    # 0.6.1 : les deux volets du capot de même (un seul modèle, deux os), avant la couche d'uv 1
+    capot = separer_capot(body, coll("jeu")) if capot_actif(key) else None
     # 0.6.1 : les rampes de la M1000 aussi (mouvement B), avant la couche d'uv 1 (pièces à squelette, shader vehicle)
     tri_avant = tri_count(body)
     rampes = separer_rampes(body, coll("jeu")) if rampes_actives(key) else {}
@@ -2167,6 +2626,13 @@ def make_vehicle(key, opts, info):
             out = export_porte(k, ob, os.path.join(MODELS, pname + ".fbx"), base)
             exp[pname] = out["triangles"]
             I["portes"]["fbx"][pname] = out
+    if capot is not None:
+        # 0.6.1 : le capot, FBX à deux os contrôlé et relu (export_capot)
+        out = export_capot(capot, os.path.join(MODELS, CAPOT_ANIM[0] + ".fbx"), base)
+        exp[CAPOT_ANIM[0]] = out["triangles"]
+        I["capot"]["fbx"] = out
+    elif key == "tracteur" and os.path.exists(os.path.join(MODELS, CAPOT_ANIM[0] + ".fbx")):
+        os.remove(os.path.join(MODELS, CAPOT_ANIM[0] + ".fbx"))     # plan B (--capot-fixe) : le nez d'un bloc
     if rampes:
         # 0.6.1 : les deux rampes, FBX à squelette contrôlés et relus (export_rampe)
         I["rampes"]["fbx"] = {}
@@ -2210,7 +2676,7 @@ def make_vehicle(key, opts, info):
     # .blend : modèles du jeu avec leur texture, modèles détaillés
     vm = viewer_material(base, os.path.join(TEXTURES, base + ".png"))
     for ob in (body, low["wheel"], low["axle"]) + tuple(portes.values()) + tuple(rampes.values()) + \
-            tuple(pieces.values()):
+            tuple(pieces.values()) + ((capot,) if capot is not None else ()):
         ob.data.materials.clear(); ob.data.materials.append(vm)
     C.set_pass([high["body"], high["wheel"], high["axle"], high["decals"]], "albedo")
     # aperçu : une copie liée de la roue ou de l'essieu à chaque roue physique (le jeu fait pareil)
@@ -2279,6 +2745,13 @@ def main():
         C.EDGE_R.update(m1070.EDGE_P3)
         if "--pieces-fixes" in opts:
             m1070.P3 = False
+        # 0.6.1 : matières du capot (doublure, baie, moteur, tiges), arêtes fines ; --capot-fixe (plan B) : le nez d'un
+        # bloc, comme avant (ni volets, ni baie, ni moteur, ni KV_ArmyTractorHood.fbx)
+        CATS0.update(m1070.CATS_CAPOT)
+        C.CATS.update(m1070.CATS_CAPOT)
+        C.EDGE_R.update(m1070.EDGE_CAPOT)
+        if "--capot-fixe" in opts:
+            m1070.CAPOT = False
     # 15/12/2026 : le joueur a choisi C « En mission » : c'est la version par défaut du M1070 ; --portes=non refait
     # la cabine fermée d'avant
     portes = opt(opts, "--portes", "C" if style.startswith("M1070") else None)
@@ -2364,7 +2837,7 @@ def main():
         import rendus
         rendus.main(opts)
     # P3 : les blocs des pièces KV_SpareTire et Muffler ; 0.6.1 : ceux du générateur (KV_ConvoyGenerator)
-    ok = CM.controle(p3=pieces_actives("tracteur"), gen=pieces_actives("remorque"))
+    ok = CM.controle(p3=pieces_actives("tracteur"), gen=pieces_actives("remorque"), capot=capot_actif("tracteur"))
     if not ok:
         sys.exit(1)
 
