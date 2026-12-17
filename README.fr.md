@@ -39,7 +39,7 @@ Les cinq d'un coup : [la collection de la série Knox](https://steamcommunity.co
 - **Fouillez** les caisses et les casiers du camp : fusil d'assaut avec chargeur, pistolet et chargeur, une boîte
   de cartouches pour chacun, gilet pare-balles, casque, tenue de combat complète, sac ALICE.
 - **Récupérez** dans la caisse « pièces à conviction K-7 » les trois objets du Visiteur, qui ne s'usent pas.
-- **Emmenez** le convoi de l'armée, avec l'autre moitié de la soucoupe sanglée sur la remorque.
+- **Emmenez** le convoi de l'armée, avec l'autre moitié de la soucoupe sanglée sur la remorque, et son treuil.
 - **Suivez** à la radio, sur 243,0 MHz, la balise de détresse d'un aviateur disparu.
 - **Lisez** sept papiers, de 1954 au 6 juillet 1993.
 
@@ -291,17 +291,23 @@ l'armée américaine de 1993, attelé à la **Remorque surbaissée M1000**, qui 
 se décharge pas) et un chargement de caisses de l'armée. Chaque convoi reçoit l'une des trois peintures, la même sur
 les deux véhicules : camouflage OTAN, vert armée ou sable.
 
-- **À l'arrivée** : pas de clé (faites les fils), 10 à 25 % d'essence (prévoyez un bidon), batterie et pièces à 55 à
-  80 %, un peu de rouille. Le coffre de la remorque contient un générateur (presque sans essence), deux boîtes de
-  munitions .308 et une mallette à outils.
-- **Conduire** : un camion lourd, plus lent qu'un pick-up (50 km/h environ au plus), au braquage large. Le convoi fait
-  environ 20 cases de long et 3,3 de large : attention aux arbres et aux rues étroites. Le site lui laisse une sortie :
-  les arbres et les épaves brûlées du jeu sont enlevés de son passage (une voiture en état reste où elle est).
+- **À l'arrivée** : pas de clé (faites les fils), 10 à 25 % d'essence, pièces à 55 à 80 %. Sur un site neuf, un
+  jerrycan de 0 à 5 L attend au pied des fûts de carburant.
+- **Rampes et chargement** : au menu radial de la remorque, près de l'arrière, **Abaisser les rampes** ou **Relever
+  les rampes**. Le chargement (« Remorque », 200) ne s'ouvre qu'avec une rampe baissée, et se fouille le long du flanc
+  gauche de la remorque, à hauteur de la soucoupe : un générateur (presque sans essence), deux boîtes de .308 et une
+  mallette à outils. Relevez les rampes avant de rouler.
+- **Treuil** : le tracteur, dételé, tire les véhicules hors de la route, épaves comprises. Menu radial du véhicule
+  (20 cases au plus) : **Accrocher le câble du treuil** ; puis, moteur du tracteur en marche, aux commandes derrière
+  la cabine : **Treuil : tirer le véhicule** (5 cases par traction, jusqu'à 6 cases du treuil). Il attire les zombies.
+- **Conduire** : un camion lourd, 50 km/h environ au plus, environ 20 cases de long et 3,3 de large, au braquage
+  large : attention aux arbres et aux rues étroites.
+
+<details><summary>Le convoi en détail : conduite, attelage, équipement du tracteur, treuil</summary>
+
 - **Roues** : tous les essieux tournent, ceux du milieu aussi, en avant comme en arrière, et chaque joueur les voit
   tourner. Le troisième essieu du tracteur et le dernier de la remorque sont une pièce à part,
   l'**Essieu de l'armée (convoi)**, qu'on ne peut pas démonter.
-- **Cabine** : les deux portes avant s'ouvrent sur une cabine aménagée (sièges, planche de bord, radios de l'armée,
-  banquette de l'équipage, casques, carte).
 - **Virages serrés, marche arrière** : comme toute remorque du jeu, la M1000 se décroche après un choc dans
   l'attelage. Un message vous prévient au-dessus du tracteur : « La remorque va se décrocher : redressez ! » dès 50°,
   ou « Reculez doucement : la remorque se met en travers ! ». Au-delà de 75° en avançant (60° en marche arrière), les
@@ -310,16 +316,46 @@ les deux véhicules : camouflage OTAN, vert armée ou sable.
 - **Dételer et atteler** : par le menu radial de l'un ou l'autre véhicule, comme une remorque du jeu : votre
   personnage va jusqu'à la sellette. Pour atteler, reculez la sellette sous le col de cygne. Dételée, la remorque reste
   à plat sur ses roues. Garez le convoi sur un sol plat et dégagé : une remorque posée de travers sur un sol encombré
-  peut se décrocher dès que le conducteur démarre.
-- **Le chargement** : la remorque ne porte que son propre chargement ; le jeu ne sait pas poser un véhicule sur un autre.
-- **L'essence** : le convoi consomme plus qu'un pick-up et arrive presque vide. Le générateur du coffre de la remorque
-  peut faire marcher une pompe à essence : posez-le près de la pompe, remplissez-le et branchez-le (Électricité 3 ou la
-  revue, comme tout générateur), puis arrêtez le tracteur la pompe contre son flanc gauche, à hauteur de la portière
-  du conducteur.
+  peut se décrocher dès que le conducteur démarre. Le site laisse une sortie au convoi : les arbres et les épaves
+  brûlées du jeu sont enlevés de son passage (une voiture en état reste où elle est).
+- **Les rampes** : la gauche, puis la droite, 1,5 s chacune (relevées dans l'ordre inverse) ; tous les joueurs proches
+  les voient bouger. Ce sont deux pièces de carrosserie de la fenêtre de mécanique, « Rampe gauche » et « Rampe
+  droite » (la **Rampe de l'armée (convoi)**), qu'on ne peut pas démonter. Un convoi neuf arrive rampe gauche
+  baissée. Rampes baissées, le conducteur lit « Rampes baissées : relevez-les avant de rouler. » et, à partir de
+  3 km/h, « Les rampes raclent la route ! », qui attire les zombies à 10 cases.
+- **Le générateur sur le plateau** : tant qu'un générateur est dans le chargement, on le voit sur le plateau de la
+  remorque, entre les caisses et les rampes (une pièce à part, le **Générateur de l'armée (convoi)**, qui ne sert qu'à
+  le montrer) ; quand un joueur l'a pris, il disparaît pour tout le monde.
+- **La cabine** : les deux portes avant s'ouvrent sur une cabine aménagée (sièges, planche de bord, radios de l'armée,
+  casques, carte). La banquette de l'équipage a **4 places** : deux de plus derrière les sièges avant, chacune par la
+  porte avant de son côté ; on peut y dormir.
+- **Le capot** se lève en deux volets (« Ouvrir le capot » au menu radial, ou la fenêtre de mécanique) sur la baie du
+  moteur ; il se démonte avec une clé à molette (Mécanique 3), comme celui d'une voiture. En multijoueur, tout le monde
+  voit le capot et les portières s'ouvrir et se fermer.
+- **Roue de secours** sur le flanc droit du tracteur, le même pneu que les roues : elle se démonte avec une clé en
+  croix (Mécanique 1). Elle ne se gonfle pas en place. La **cheminée** derrière la cabine est la pièce du pot
+  d'échappement.
+- **Radio amateur** : la radio du tracteur va de 10 à 500 MHz ; réglée sur 243,0 MHz, elle capte la
+  [balise de détresse](#la-balise-de-détresse-2430-mhz), pour le conducteur comme pour les passagers.
+- **Gyrophare et sirène** : assis dans le tracteur, menu radial « Gyrophares » : le gyrophare orange du toit clignote
+  et éclaire le sol autour, chez tous les joueurs ; la sirène est celle du jeu, entendue de loin par les joueurs et les
+  zombies. Comme sur une voiture de police, il tire sur la batterie moteur arrêté.
+- **La fenêtre de mécanique** montre le M1070 vu de dessus, chaque pièce de la couleur de son état.
+- **Le treuil en détail** : 0,8 case par seconde ; le même joueur peut tirer encore aussitôt, un autre attend la fin de
+  la traction (« Le treuil tourne déjà. »). La traction s'arrête, et dit pourquoi, si quelqu'un monte dans le véhicule
+  tiré, si le tracteur roule, si le joueur s'éloigne des commandes ou si le véhicule n'avance plus. Attelé, le treuil
+  refuse : « Détachez d'abord la remorque du tracteur. ». Il suit les options de remorquage du serveur : « Ce serveur
+  interdit de remorquer ce véhicule. ». Le tracteur et la remorque ne se tirent pas, et un câble ne reste pas
+  accroché d'une partie à l'autre.
+- **L'essence** : le convoi consomme plus qu'un pick-up et arrive presque vide. Le générateur du chargement peut faire
+  marcher une pompe à essence : posez-le près de la pompe, remplissez-le et branchez-le (Électricité 3 ou la revue,
+  comme tout générateur), puis arrêtez le tracteur la pompe contre son flanc gauche, à hauteur de la portière du
+  conducteur.
 - **Sur un serveur** : une fois démarré aux fils, le tracteur démarre pour n'importe qui. Pour le garder, retirez sa
   batterie quand vous le quittez (un tournevis, depuis la fenêtre de mécanique) et remettez-la pour repartir.
-
-<details><summary>Le tracteur de près</summary>
+- **Un monde plus ancien** : un convoi posé avant la 0.6.1 garde ses deux rampes relevées jusqu'à ce qu'un joueur les
+  abaisse, et reçoit une fois sa roue de secours, ses deux places arrière et la radio amateur (à la place de son poste
+  FM).
 
 <img src="docs/images/rendu_tracteur.png" width="575" alt="Le tracteur M1070 vu de près : nez étroit, calandre haute, camouflage OTAN, feux orange au-dessus du pare-brise, plaque OVERSIZE LOAD sur le pare-chocs, quatre essieux">
 
@@ -371,6 +407,8 @@ revient pas. Détail : [docs/histoire.md](docs/histoire.md#le-pilote).
 
 ### Options de partie (page « Knox Visitor »)
 
+<details><summary>Les 13 options : valeurs par défaut et plages</summary>
+
 | Option | Défaut | Plage, effet |
 |---|---|---|
 | Site du crash (Zone Juliette) | oui | non : ni site, ni Rayon, ni Lame, ni Cœur |
@@ -386,6 +424,7 @@ revient pas. Détail : [docs/histoire.md](docs/histoire.md#le-pilote).
 | Lame du Visiteur : recharge (minutes de jeu) | 120 | 10 à 2 880 |
 | Cœur du Visiteur : énergie sans fin | oui | non : brûle de l'essence et fume |
 | Pile de la balise (jours) | 30 | 0 (jamais) à 365 |
+</details>
 
 La taille et les zombies sont figés dès que le site commence. Détail de chaque option :
 [docs/ou-trouver.md](docs/ou-trouver.md#le-site-du-crash) et [docs/technique.md](docs/technique.md).
@@ -414,15 +453,15 @@ tout.
   dans les SandboxVars, page « Knox Visitor ». Anti-triche : rien à régler.
 - **Conseillé** : `SaveWorldEveryMinutes` au-dessus de 0 (0 par défaut), sinon le retour du Cœur après un incendie
   peut se perdre si le serveur plante.
-- **Remorque qui se décroche** : c'est le jeu du conducteur qui en décide, comme pour toute remorque, et le message ne
-  s'affiche que chez lui ; le serveur note chaque décrochage dans son journal (`convoy: the game unhitched the trailer
-  by itself`).
+- **Le convoi** : le serveur décide des rampes, du chargement et du treuil ; le jeu du joueur qui tire fait glisser le
+  véhicule tiré, et tous les joueurs le voient. Une remorque qui se décroche : c'est le jeu du conducteur qui en
+  décide, comme pour toute remorque (le message ne s'affiche que chez lui, le serveur le note dans son journal). Le
+  chargement se fouille sur le flanc : en multijoueur, le jeu refuse de sortir un objet d'un véhicule à plus de 5 cases
+  de son centre.
 - **Langue de la balise** : celle du serveur (0.5.4). Serveur dédié : langue de Java (`-Duser.language=fr
   -Duser.country=FR`) ; une langue que le mod n'a pas donne l'anglais.
-- **Tests** : solo, puis essais multijoueur locaux depuis le 05/12/2026 (deux jeux, serveur dédié ou partie
-  hébergée, sur une même machine) : corrections de la 0.5.2 revues en jeu, message de la remorque (0.5.3), balise
-  traduite (0.5.4 : serveur en français, espagnol, allemand). Les bancs d'essai simulent un serveur et plusieurs
-  joueurs.
+- **Tests** : à chaque version depuis le 05/12/2026, sur une même machine (deux jeux, serveur dédié et partie
+  hébergée) ; le détail : [docs/essais.md](docs/essais.md).
 
 Qui exécute quoi, comment tester à deux : [docs/multijoueur.md](docs/multijoueur.md).
 
@@ -477,6 +516,8 @@ jeu.
   peut monter l'option « Papiers de l'histoire dans le butin ».
 - **Mon ami n'a pas reçu de Rayon.** Il doit aller lui-même à 3 cases de la caisse K-7 : le Rayon et la Lame arrivent
   dans **son** inventaire. Le Cœur est unique.
+- **Le chargement de la remorque ne s'ouvre pas.** Abaissez une rampe (menu radial, à l'arrière de la remorque),
+  puis placez-vous le long du flanc gauche de la remorque, à hauteur de la soucoupe.
 - **La Lame ne s'allume pas.** Tenez-la en main ; vide, elle se recharge seule (le message dit dans combien de temps).
 - **Mon Cœur a disparu dans un incendie.** Il revient sur sa case une fois le feu éteint, quand vous êtes près.
 

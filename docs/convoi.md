@@ -718,7 +718,9 @@ Essai au banc (16/12/2026, deux convois OTAN et sable) :
   secondes d'écart, de face et de dos) ;
 - ✅ aucune erreur du mod.
 
-### Les rampes animées, le coffre de 200, la roue de secours, la cheminée, le générateur visible et la radio amateur (0.6.1, en préparation)
+### Ce que la 0.6.1 ajoute au convoi (rampes, coffre, générateur, équipement du tracteur, treuil, capot)
+
+En préparation (branche locale `v0.6.1/convoi`), pas encore une version.
 
 Choix du joueur (16/12/2026) : mouvement **B** (gauche puis droite, 1,5 s chacune ; relevées dans l'ordre inverse),
 menu « Abaisser les rampes » / « Relever les rampes », icône de porte du jeu (`media/ui/vehicles/vehicle_exit.png`),
@@ -874,7 +876,7 @@ dessinent chacun une ligne de roues (`TireRearLeft` la 2e, `TireRearRight` la 4e
 
 **Le gyrophare.** Le cylindre orange du toit (gauche de la cabine, `m1070.py`) devient la rampe de feux du jeu :
 `template = lightbar` (la pièce `lightbar` du gabarit `template_lightbar.txt`) et un bloc `lightbar` à l'orange des
-véhicules de rangers du jeu, avec la sirène du jeu. Le jeu fait le reste : menu radial « Rampe de feux », fenêtre « Contrôle des
+véhicules de rangers du jeu, avec la sirène du jeu. Le jeu fait le reste : menu radial « Gyrophares », fenêtre « Contrôle des
 gyrophares » (molette à 3 rythmes, boutons de sirène), envoi de l'état à tous les joueurs par le serveur
 (`VehicleCommands.setLightbarLightsMode`), lumière orange autour du véhicule, batterie qui baisse moteur arrêté
 (`Vehicles.Update.Lightbar`). Sur le modèle, le shader `vehicle_norandom_multiuv` allume les pixels du masque aux gris
@@ -1138,9 +1140,11 @@ l'avant tourné vers elle, attelés :
   deux treuils derrière la cabine, plaque « OVERSIZE LOAD », gros pneus ; un coffre contre la cabine (40 de capacité) ;
   deux portes avant qui s'ouvrent sur une cabine aménagée ;
 - **la semi-remorque porte-char M1000** (« Remorque surbaissée M1000 ») : col de cygne étroit avec marches et
-  rambarde, plateau sur 5 lignes de roues, rampes relevées en plaque ajourée, planches rayées aux coins de l'arrière. Elle
+  rambarde, plateau sur 5 lignes de roues, rampes en plaque ajourée (relevées en 0.6.0, mobiles en 0.6.1), planches
+  rayées aux coins de l'arrière. Elle
   porte **la moitié B de la soucoupe, en long**, et **9 caisses de l'armée** en gradins : les deux font partie de la
-  remorque, on ne peut pas les décharger. Son coffre (« Remorque », 100 de capacité) contient **un générateur**
+  remorque, on ne peut pas les décharger. Son coffre (« Remorque », 100 de capacité ; 200 en 0.6.1, ouvert seulement
+  rampe baissée) contient **un générateur**
   presque sans essence, **deux boîtes de munitions .308** et **une mallette militaire** (clé à molette et tournevis) ;
 - **une peinture** tirée au hasard pour le convoi, la même sur les deux : camouflage OTAN, vert armée ou sable.
 
@@ -1148,6 +1152,22 @@ l'avant tourné vers elle, attelés :
 
 *Le tracteur M1070 en camouflage OTAN : calandre haute, feux orange au-dessus du pare-brise, gyrophare, sellette et
 plateau derrière la cabine, quatre essieux (rendu Blender, pas une capture).*
+
+**Avec la 0.6.1** (en préparation ; le détail et les preuves :
+[ce que la 0.6.1 ajoute au convoi](#ce-que-la-061-ajoute-au-convoi-rampes-coffre-générateur-équipement-du-tracteur-treuil-capot)) :
+
+- **les rampes** s'abaissent et se relèvent au menu radial de la remorque (« Abaisser les rampes », « Relever les
+  rampes »), l'une après l'autre, vues de tous ; le **coffre** (200) ne s'ouvre que rampe baissée et se fouille le long
+  du flanc gauche, à hauteur de la soucoupe (en multijoueur, le jeu refuse un transfert à plus de 5 cases du centre
+  d'un véhicule) ; le **générateur** se voit sur le plateau tant qu'il est dans le coffre ;
+- **le tracteur** reçoit une roue de secours démontable, la cheminée (pièce du pot d'échappement), une radio amateur
+  (10 à 500 MHz : la balise de 243,0 MHz s'y entend), 4 places sur la banquette de l'équipage, son schéma dans la
+  fenêtre de mécanique, le gyrophare orange et la sirène du jeu (menu radial « Gyrophares »), et un capot qui s'ouvre
+  en deux volets ;
+- **le treuil**, tracteur dételé : « Accrocher le câble du treuil » au menu radial d'un véhicule à 20 cases au plus,
+  puis « Treuil : tirer le véhicule » aux commandes, moteur en marche ; 5 cases par traction à 0,8 case/s, jusqu'à
+  6 cases du treuil ; câble tressé avec crochet, vu de tous ;
+- **un jerrycan** (0 à 5 L) au pied des fûts de carburant d'un site neuf.
 
 Ce qu'on trouve en arrivant :
 
@@ -1175,8 +1195,9 @@ va à pied à côté de la sellette. Dételée, la remorque reste à plat sur se
 
 **La cabine** : les deux portes avant s'ouvrent vers l'extérieur, comme les portières des voitures du jeu. Derrière :
 deux sièges, planche de bord et volant, console, deux postes radio, levier de vitesses, banquette de l'équipage, tapis
-de sol, carte pliée, deux casques, gourde et sac. Une porte fermée par un joueur reste dessinée ouverte chez les
-autres joueurs : les voitures du jeu font pareil (42.23).
+de sol, carte pliée, deux casques, gourde et sac. En 0.6.0, une porte fermée par un joueur reste dessinée ouverte
+chez les autres joueurs, comme pour les voitures du jeu (42.23) ; en 0.6.1, les autres joueurs voient les portières
+et le capot s'ouvrir et se fermer.
 
 **La sortie** : le passage du convoi vers la route est dégagé à la construction du site (arbres, végétation, épaves
 brûlées) ; une voiture intacte qui s'y trouverait reste là. Le barrage est du côté extérieur du virage.

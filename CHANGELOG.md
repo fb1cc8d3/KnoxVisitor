@@ -93,7 +93,7 @@ note. Trois versions ont été essayées au banc (captures à trois zooms, zone 
   d'une place à l'autre comme dans une voiture. Chaque place a son siège dans la fenêtre de mécanique (« Siège arrière
   gauche / droit »), et l'on peut y dormir. Un tracteur déjà posé reçoit les deux sièges au chargement.
 - **Gyrophare** : le gyrophare orange du toit de la cabine s'allume. Assis dans le tracteur, menu radial
-  « Rampe de feux », puis la molette de la fenêtre « Contrôle des gyrophares » du jeu (3 rythmes) : la lentille
+  « Gyrophares », puis la molette de la fenêtre « Contrôle des gyrophares » du jeu (3 rythmes) : la lentille
   clignote en orange et éclaire en orange le tracteur et le sol autour, chez tous les joueurs. Comme la rampe des
   véhicules de police, il tire sur la batterie moteur arrêté. La sirène est celle du jeu, avec ses 4 boutons dans la
   même fenêtre : on l'entend de loin, et les zombies aussi (elle les attire, comme celle d'une voiture de police). Un

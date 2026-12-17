@@ -39,7 +39,7 @@ All five in one click: [the Knox series collection](https://steamcommunity.com/s
 - **Loot** the camp's crates and lockers: assault rifle with a magazine, pistol and clip, a box of rounds
   for each, body armour, helmet, full combat uniform, ALICE pack.
 - **Collect** the visitors' three things from the "Evidence K-7" crate. They never wear out.
-- **Drive away** the Army convoy, with the other half of the saucer strapped to the trailer.
+- **Drive away** the Army convoy, with the other half of the saucer strapped to the trailer, and its winch.
 - **Follow** a missing airman's distress beacon on the radio, on 243.0 MHz.
 - **Read** seven papers, from 1954 to 6 July 1993.
 
@@ -289,15 +289,22 @@ At the listening post (size L), parked by the track: the **M1070 Army Tractor**,
 load of Army crates. Each convoy gets one of three paint schemes, the same on both vehicles: NATO camouflage, Army
 green or desert sand.
 
-- **On arrival**: no key (hotwire it), 10 to 25 % fuel (bring a gas can), battery and parts at 55 to 80 %, a little
-  rust. The trailer's trunk holds a generator (almost out of fuel), two boxes of .308 ammunition and a tool case.
-- **Driving**: a heavy truck, slower than a pickup (about 50 km/h at most), with a wide turning circle. The convoy is
-  about 20 squares long and 3.3 wide: mind the trees and narrow streets. The site leaves it a way out: trees and the
-  game's burnt-out wrecks are cleared from its path (a car that still runs is left where it is).
+- **On arrival**: no key (hotwire it), 10 to 25 % fuel, parts at 55 to 80 %. On a new site, a gas can with 0 to 5 L
+  waits by the fuel drums.
+- **Ramps and cargo**: from the trailer's radial menu, near its back, **Lower Ramps** or **Raise Ramps**. The cargo
+  ("Trailer", 200) opens only with a ramp down, and you search it along the trailer's left side, level with the
+  saucer: a generator (almost out of fuel), two boxes of .308 and a tool case. Raise the ramps before driving.
+- **Winch**: the tractor, unhitched, pulls vehicles off the road, wrecks included. A vehicle's radial menu (20
+  squares at most): **Hook the winch cable**; then, the tractor's engine running, at the controls behind the cab:
+  **Winch: pull the vehicle** (5 squares per pull, until 6 squares from the winch). It draws zombies.
+- **Driving**: a heavy truck, about 50 km/h at most, about 20 squares long and 3.3 wide, with a wide turning circle:
+  mind the trees and narrow streets.
+
+<details><summary>More on the convoy: driving, hitching, the tractor's equipment, the winch</summary>
+
 - **Wheels**: every axle turns, the middle ones too, forward and in reverse, and every player sees them turn. The
   tractor's third axle and the trailer's last one are a part of their own, the **Army Axle (convoy)**, which can't be
   taken off.
-- **Cab**: the two front doors open on a furnished cab (seats, dashboard, Army radios, crew bench, helmets, a map).
 - **Tight turns, reversing**: like any trailer in the game, the M1000 comes off after a shock in the hitch. A message
   warns you above the tractor: "The trailer is about to come off: straighten up!" from 50°, or "Back up slowly: the
   trailer is jackknifing!". Past 75° going forward (60° in reverse), the brakes come on by themselves; hitched,
@@ -305,15 +312,42 @@ green or desert sand.
 - **Unhitch and hitch**: from the radial menu of either vehicle, like any trailer in the game: your character walks
   up to the fifth wheel. To hitch, back the fifth wheel under the gooseneck. Unhitched, the trailer stays level on its
   wheels. Park the convoy on flat, clear ground: a trailer resting crooked on cluttered ground can come off as soon as
-  the driver starts.
-- **The load**: the trailer carries its own load only; the game can't carry a vehicle on another one.
-- **Fuel**: the convoy uses more fuel than a pickup and arrives nearly empty. The generator in the trailer's trunk can
-  run a gas pump: place it by the pump, fuel it and connect it (Electrical 3 or the magazine, like any generator), then
-  stop the tractor with the pump beside its left side, by the driver's door.
+  the driver starts. The site leaves the convoy a way out: trees and the game's burnt-out wrecks are cleared from its
+  path (a car that still runs is left where it is).
+- **The ramps**: the left one, then the right one, 1.5 s each (raised in the reverse order); every player nearby sees
+  them move. They are two body parts of the mechanics window, "Left Ramp" and "Right Ramp" (the **Army Ramp
+  (convoy)**), which can't be taken off. A new convoy arrives with its left ramp down. Driving with a ramp down, the
+  driver reads "Ramps down: raise them before driving." and, from 3 km/h, "The ramps are scraping the road!", which
+  draws zombies within 10 squares.
+- **The generator on the deck**: while a generator is in the cargo, you see it on the trailer's deck, between the
+  crates and the ramps (a part of its own, the **Army Generator (convoy)**, only there to show it); once a player
+  takes it, it is gone for everyone.
+- **The cab**: the two front doors open on a furnished cab (seats, dashboard, Army radios, helmets, a map). The crew
+  bench seats **4**: two more seats behind the front ones, each reached by the front door on its side; you can
+  sleep there.
+- **The hood** opens in two flaps ("Open Hood" in the radial menu, or the mechanics window) over the engine bay; it
+  comes off with a wrench (Mechanics 3), like a car's. In multiplayer, everyone sees the hood and doors open and close.
+- **Spare tire** on the tractor's right side, the same tire as the wheels: take it off with a lug wrench
+  (Mechanics 1). It can't be inflated in place. The **exhaust stack** behind the cab is the muffler part.
+- **Ham radio**: the tractor's radio reaches 10 to 500 MHz; tuned to 243.0 MHz, it picks up the
+  [distress beacon](#the-distress-beacon-2430-mhz), for the driver and the passengers.
+- **Lightbar and siren**: seated in the tractor, radial menu "Lightbar": the orange beacon on the roof flashes and
+  lights the ground around, for every player; the siren is the game's, heard from afar by players and zombies. Like a
+  police car's, it drains the battery with the engine off.
+- **The mechanics window** shows the M1070 from above, each part in the color of its condition.
+- **The winch in detail**: 0.8 square per second; the same player can pull again at once, another one waits for the
+  pull to end ("The winch is already turning."). The pull stops, and says why, if someone gets into the pulled
+  vehicle, if the tractor moves, if the player walks away from the controls or if the vehicle stops moving. Hitched,
+  the winch refuses: "Detach the tractor's trailer first.". It follows the server's towing options: "This server does
+  not allow towing this vehicle.". The tractor and the trailer can't be pulled, and a cable doesn't stay hooked from
+  one session to the next.
+- **Fuel**: the convoy uses more fuel than a pickup and arrives nearly empty. The cargo's generator can run a gas
+  pump: place it by the pump, fuel it and connect it (Electrical 3 or the magazine, like any generator), then stop the
+  tractor with the pump beside its left side, by the driver's door.
 - **On a server**: once hotwired, the tractor starts for anyone. To keep it, take its battery out when you leave (a
   screwdriver, from the mechanics window) and put it back to drive off.
-
-<details><summary>The tractor up close</summary>
+- **An older world**: a convoy placed before 0.6.1 keeps both ramps up until a player lowers them, and gets its spare
+  tire, its two back seats and the ham radio (instead of its FM radio) once.
 
 <img src="docs/images/rendu_tracteur.png" width="575" alt="The M1070 tractor up close: narrow nose, tall grille, NATO camouflage, amber lights over the windshield, OVERSIZE LOAD plate on the bumper, four axles">
 
@@ -364,6 +398,8 @@ he vanishes (the game sometimes removes zombies far from players), he doesn't co
 
 ### Sandbox options ("Knox Visitor" page)
 
+<details><summary>The 13 options: defaults and ranges</summary>
+
 | Option | Default | Range, effect |
 |---|---|---|
 | Crash site (Zone Juliet) | on | off: no site, no Ray, Blade or Core |
@@ -379,6 +415,7 @@ he vanishes (the game sometimes removes zombies far from players), he doesn't co
 | Visitor's Blade: recharge (game minutes) | 120 | 10 to 2,880 |
 | Visitor's Core: endless power | on | off: burns fuel and gives off fumes |
 | Beacon battery (days) | 30 | 0 (never) to 365 |
+</details>
 
 Size and zombies are locked as soon as the site starts. Each option in detail (in French):
 [docs/ou-trouver.md](docs/ou-trouver.md#le-site-du-crash) and [docs/technique.md](docs/technique.md).
@@ -405,13 +442,15 @@ their map. The server builds everything and places the convoy already hitched: a
   the SandboxVars, "Knox Visitor" page. Anti-cheat: nothing to set.
 - **Recommended**: `SaveWorldEveryMinutes` above 0 (0 by default), or the Core's return after a fire may be lost if the
   server crashes.
-- **Trailer coming off**: the driver's game decides, as for any trailer, and only the driver sees the warning; the
-  server writes each one in its log (`convoy: the game unhitched the trailer by itself`).
+- **The convoy**: the server decides the ramps, the cargo and the winch; the pulling player's game slides the pulled
+  vehicle and every player sees it. A trailer coming off is decided by the driver's game, as for any trailer (the
+  warning shows to the driver only, the server logs it). The cargo
+  is searched from the side: in multiplayer, the game refuses to take an item out of a vehicle from more than 5
+  squares from its center.
 - **Beacon language**: the server's (0.5.4). Dedicated server: Java's language (`-Duser.language=fr
   -Duser.country=FR`); a language the mod doesn't have gives English.
-- **Testing**: solo, then local multiplayer tests since 2026-12-05 (two games, dedicated server or hosted game, on
-  one machine): the 0.5.2 fixes checked in game, the trailer warning (0.5.3), the translated beacon (0.5.4: server in
-  French, Spanish, German). The test benches simulate a server and several players.
+- **Testing**: every version since 2026-12-05, on one machine (two games, dedicated server and hosted game); the
+  details (in French): [docs/essais.md](docs/essais.md).
 
 Who runs what, how to test with two players (in French): [docs/multijoueur.md](docs/multijoueur.md).
 
@@ -465,6 +504,8 @@ paper fonts have no Chinese characters). Street names stay in English, as on the
   the "Story papers in loot" option.
 - **My friend didn't get a Ray.** He has to get within 3 squares of the K-7 crate himself: the Ray and the Blade go
   into **his** inventory. The Core is unique.
+- **The trailer's cargo won't open.** Lower a ramp (radial menu, at the back of the trailer), then stand along the
+  trailer's left side, level with the saucer.
 - **The Blade won't light.** Hold it in your hands; when empty, it recharges on its own (the message says how long).
 - **My Core vanished in a fire.** It comes back to its square once the fire is out, when you are nearby.
 
