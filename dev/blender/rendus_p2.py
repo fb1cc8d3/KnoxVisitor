@@ -56,6 +56,10 @@ P3 (16/12/2026, pièces qui se démontent) : si le dossier du tracteur a KV_Army
           plateau2_O (zoom 2), generateur_O, generateur_N (le générateur seul, zoom 5), generateur_profil (de
           l'arrière, à hauteur d'œil, zoom 4 : le panneau de commande) ;
   --pleine : textures entières (pas réduites à 512 comme dans le jeu), pour les vues rapprochées.
+0.6.1 (relecture du 17/12/2026, le capot) : si le dossier du tracteur a KV_ArmyTractorHood.fbx, le capot (pièce
+  EngineDoor, deux volets à squelette, shader vehicle) est posé à m1070.CAPOT_OFFSET, fermé ; --capot-ouvert : volets
+  levés (image 0 de KV_Hood_closing) ; --sans=tracteur:EngineDoor : capot déposé. Avant, ces rendus montraient la baie
+  moteur à nu.
 """
 import math, os, sys
 import bpy
@@ -354,6 +358,28 @@ for base, phys, r, dz in (("KV_ArmyTractor", T.PHYS, T.R, 0.0), ("KV_ArmyLowboyT
             if arm:
                 tenir_fermee(arm)
             BILAN[base]["portes"] = BILAN[base].get("portes", 0) + 1
+        # 0.6.1 (relecture du 17/12/2026) : le capot (pièce EngineDoor, modèle à squelette, shader vehicle comme les
+        # portes), posé à m1070.CAPOT_OFFSET, fermé (--capot-ouvert : volets levés, image 0 de KV_Hood_closing) ;
+        # absent avec --sans=tracteur:EngineDoor (capot déposé : le jeu ne dessine pas une pièce sans objet)
+        cap = os.path.join(models, "KV_ArmyTractorHood.fbx")
+        if os.path.exists(cap):
+            if "tracteur:EngineDoor" in SANS:
+                BILAN[base]["capot"] = "déposé"
+            else:
+                neufs = import_fbx(cap)
+                mo = next(o for o in neufs if o.type == "MESH")
+                arm = next((o for o in neufs if o.type == "ARMATURE"), None)
+                mo.data.materials.clear(); mo.data.materials.append(matiere("KV_ArmyTractorHood", P, mo, "vehicle"))
+                vide = bpy.data.objects.new("charniere_capot", None)
+                sc.collection.objects.link(vide)
+                vide.location = Vector(C.to_blender(T.CAPOT_OFFSET))
+                for o in neufs:
+                    if o.parent is None:
+                        o.parent = vide
+                ouvert = "--capot-ouvert" in argv
+                if arm:
+                    tenir_fermee(arm, 0 if ouvert else -1)
+                BILAN[base]["capot"] = "ouvert" if ouvert else "fermé"
         # P3 : roue de secours (modèle de roue, pièce KV_SpareTire) et cheminée (pièce Muffler), modèles statiques
         # au shader vehiclewheel (texture 0), posés à l'offset de leur pièce, rotate 0 ; absents si démontés (--sans)
         chem = os.path.join(models, "KV_ArmyTractorMuffler.fbx")
