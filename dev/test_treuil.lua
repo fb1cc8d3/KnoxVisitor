@@ -364,8 +364,12 @@ local function newGame(w, kind, me)
         end }, "IsoWorld")
     end
     env.getRenderer = function()
-        return strict({ renderlinef = function() g.lines = g.lines + 1 end }, "SpriteRenderer")
+        return strict({ renderlinef = function(_, _, ax, ay, bx, by, r, gr, b, alpha, width)
+            g.lines = g.lines + 1
+            if g.segs then table.insert(g.segs, { a = { ax, ay }, b = { bx, by }, alpha = alpha, w = width }) end
+        end }, "SpriteRenderer")
     end
+    env.getCore = function() return strict({ getZoom = function() return g.zoom or 1 end }, "Core") end
     env.isoToScreenX = function(_, x) return x * 10 end
     env.isoToScreenY = function(_, _, y) return y * 10 end
     if kind ~= "server" then
@@ -1254,6 +1258,65 @@ case("chemin impossible jusqu'au bout du véhicule ou aux commandes : le texte, 
     expect(s.vehicles[250].md[W.KEY.target] == 247, "toujours accroché")
 end)
 
+case("câble C (choix du joueur du 17/12) : par le rouleau du châssis ; lâche, il pend ; tendu en traction ; torons qui défilent ; crochet", function()
+    local w, g = scene("solo")
+    local W, WC, env = g.W, g.WC, g.env
+    hook(w, g, 247)
+    local c = WC.cables[250]
+    expect(c ~= nil and c.v ~= nil, "câble connu du jeu")
+    local function frame(pulling)
+        c.pulling = pulling
+        g.segs = {}
+        WC.draw()
+        local list = g.segs
+        g.segs = nil
+        return list
+    end
+    local function at(p, x, y) return near(p[1], x, 1e-6) and near(p[2], y, 1e-6) end
+    -- à plat (écran = x, y du monde fois 10) : par le rouleau, et le crochet pend sous le point d'attache
+    local rx, ry = W.point(g.vehicles[250], W.ROLLER)
+    local hx, hy = W.hookPos(g.vehicles[247], c.hookEnd)
+    local roller, hookLines = false, 0
+    for _, l in ipairs(frame(false)) do
+        if l.alpha == 1.0 and (at(l.a, rx * 10, ry * 10) or at(l.b, rx * 10, ry * 10)) then roller = true end
+        if l.alpha == 1.0 and at(l.a, hx * 10, hy * 10) and near(l.b[1], hx * 10, 1e-6) and l.b[2] > l.a[2] then
+            hookLines = hookLines + 1
+        end
+    end
+    expect(roller, "le câble passe par le rouleau du bout du châssis")
+    expect(hookLines == 1, "crochet sous le point d'attache : " .. hookLines)
+    -- en hauteur (écran y = étage) : l'acier le plus bas, lâche et tendu
+    env.isoToScreenY = function(_, _, _, z) return z end
+    local function lowest(list)
+        local m = math.huge
+        for _, l in ipairs(list) do
+            if l.alpha == 1.0 then m = math.min(m, l.a[2], l.b[2]) end
+        end
+        return m * W.Z_LEVEL
+    end
+    local slack, taut = lowest(frame(false)), lowest(frame(true))
+    expect(slack < taut - 0.15, string.format("lâche, il pend : %.2f m contre %.2f m tendu", slack, taut))
+    expect(taut > 0.25, string.format("tendu en traction : %.2f m", taut))
+    -- un long câble lâche touche la route
+    local pts = WC.strand(0, 0, { 0, 0, 1.25 }, { 12, 0, 0.4 }, math.min(WC.SAG_SLACK * 12, WC.SAG_MAX), 16, false)
+    local m = math.huge
+    for _, p in ipairs(pts) do m = math.min(m, p[2]) end
+    expect(near(m * W.Z_LEVEL, 0.03, 1e-6), "un câble lâche de 12 m touche la route : " .. m * W.Z_LEVEL)
+    env.isoToScreenY = function(_, _, y) return y * 10 end
+    -- torons : ils défilent en traction, immobiles au repos
+    local function firstStrand(list)
+        for _, l in ipairs(list) do if l.alpha == 0.45 then return l.a[1], l.a[2] end end
+    end
+    local ax, ay = firstStrand(frame(true))
+    w.t = w.t + 100
+    local bx, by = firstStrand(frame(true))
+    expect(ax ~= nil and not (near(ax, bx, 1e-9) and near(ay, by, 1e-9)), "les torons défilent en traction")
+    ax, ay = firstStrand(frame(false))
+    w.t = w.t + 100
+    bx, by = firstStrand(frame(false))
+    expect(near(ax, bx, 1e-9) and near(ay, by, 1e-9), "torons immobiles au repos")
+end)
+
 case("câble d'une autre session : ni dessiné ni entendu chez alice ; un tracteur arrivé avec son câble, sans son", function()
     local far = { id = 260, script = "Base.CarNormal", x = 7600, y = 10812, fx = 1, fy = 0, width = 1.8, length = 4.5 }
     local w, g, s = scene("mp", { far })
@@ -1281,6 +1344,19 @@ end)
 -- ---------------------------------------------------------------- mutations : chaque faute vue doit casser le banc
 
 local MUTATIONS = {
+    { "câble tout droit du treuil au crochet (avant le choix du 17/12, en travers du plateau)", "client",
+        "local rx, ry, rh = W.point(c.t, W.ROLLER)", "local rx, ry, rh = wx, wy, wh" },
+    { "câble lâche qui ne pend pas", "client",
+        "if not c.pulling then sag = math.min(WC.SAG_SLACK * L, WC.SAG_MAX) end", "" },
+    { "câble qui pend même en traction", "client",
+        "if not c.pulling then sag = math.min(WC.SAG_SLACK * L, WC.SAG_MAX) end",
+        "sag = math.min(WC.SAG_SLACK * L, WC.SAG_MAX)" },
+    { "torons figés pendant la traction", "client",
+        "local phase = c.pulling and now() / 1000 * WC.STRAND_SPEED * k or 0", "local phase = 0" },
+    { "pas de crochet au bout du câble", "client",
+        "WC.hook(r, isoToScreenX(n, hx, hy, z), isoToScreenY(n, hx, hy, z), k)", "" },
+    { "le câble lâche reste en l'air (pas de butée au sol)", "client",
+        "if h < 0.03 then h = 0.03 end", "" },
     { "retirer tout de suite : refusé « tourne déjà » (essai du joueur du 17/12)", "server",
         'if old.endAt ~= nil and old.player == player and old.result ~= "stalled" then', "if false then" },
     { "retirer tout de suite : un autre joueur prend la traction d'avant", "server",

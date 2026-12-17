@@ -912,8 +912,15 @@ jeu (brûlée, écrasée) comme un véhicule normal. Le geste du joueur :
    (« Le véhicule bute : il ne passe pas. ») ; on recommence pour tirer plus loin ;
 3. « Décrocher le câble du treuil » aux commandes ou au bout du véhicule.
 
-Le câble est dessiné du treuil au crochet pour chaque joueur à 60 cases au plus (deux traits sur l'écran,
-`renderlinef`, comme le fil de campagne d'un mod d'essai de pz-modkit), avec les sons du jeu : `VehicleTowAttach`,
+Le câble est dessiné pour chaque joueur à 60 cases au plus (traits sur l'écran, `renderlinef`, comme le fil de
+campagne d'un mod d'essai de pz-modkit). Version C, choisie par le joueur le 17/12/2026 entre trois versions filmées
+au banc (A acier tendu, B qui pend, C tressé avec crochet), après sa remarque : le premier dessin, un trait droit du
+treuil au crochet, traversait le plateau et « ne ressemblait pas à un câble ». Le câble va du treuil au rouleau du bout
+du châssis (`W.ROLLER`, 1,25 m de haut), puis descend au crochet en parabole : flèche de 2 % de la longueur tendu
+(traction), 12 % lâche, 1,4 m au plus, et jamais plus bas que 3 cm (il repose sur la route). L'acier est sombre
+(`WC.STEEL`), les torons sont de fins traits clairs en biais tous les 3,5 pixels au zoom 1, qui défilent vers le treuil
+pendant la traction ; l'épaisseur suit le zoom. Son ombre est au sol sous le brin qui descend, et un crochet est dessiné
+au bout. Sons du jeu : `VehicleTowAttach`,
 `VehicleTowDetach`, et `GarageDoorOpen` pour le moteur du treuil (le jeu n'a pas de son de treuil). Treuil en marche :
 un bruit pour les zombies (20 cases) toutes les 2 s. Refus écrits au-dessus du personnage : câble trop court, treuil
 qui tient déjà un autre véhicule ou qui tourne, tracteur attelé à sa remorque, quelqu'un dans le véhicule, véhicule

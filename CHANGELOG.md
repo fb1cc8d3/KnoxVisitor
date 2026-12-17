@@ -93,6 +93,11 @@ une seconde après la fin d'une traction était refusé avec « Le treuil tourne
   (mur, arbre, autre véhicule, personne). « Décrocher le câble du treuil » aux commandes ou au bout du véhicule. Le câble se voit chez tous
   les joueurs ; le treuil qui tourne s'entend et attire les zombies à 20 cases. Le tracteur et la remorque ne se tirent
   pas. Un câble ne reste pas accroché d'une partie à l'autre.
+- **Le câble ressemble à un câble** (remarque du joueur, puis son choix du 17/12/2026 : version C « tressé, avec
+  crochet », entre trois versions montrées en jeu) : il va du treuil au rouleau du bout du châssis, puis descend vers
+  le véhicule. Lâche, il pend jusqu'à toucher la route ; il se tend pendant la traction, et ses torons défilent vers
+  le treuil. Son ombre est au sol, et un crochet est dessiné au bout. Avant, c'était un trait droit et sombre du
+  treuil au crochet, en travers du plateau.
 - **Retirer tout de suite** : à la fin d'une traction, le même joueur peut tirer encore aussitôt. Un autre joueur
   attend toujours la fin de la traction en cours (« Le treuil tourne déjà. »).
 - **Le treuil ne sert que tracteur seul** (choix du joueur du 17/12/2026 : attelé, le câble passerait par la
@@ -131,6 +136,12 @@ une seconde après la fin d'une traction était refusé avec « Le treuil tourne
 
 ### Technique
 
+- Câble du treuil, version C : `client/KnoxVisitor/KV_ConvoyWinchClient.lua`, `WC.draw` avec `WC.strand` (points
+  d'un brin à l'écran, flèche en parabole, butée à 3 cm du sol, ombre au sol), `WC.rope` (acier, puis un toron en biais
+  tous les 3,5 pixels au zoom 1, décalé avec le temps pendant la traction) et `WC.hook` ; épaisseur suivant le zoom
+  (`getCore():getZoom`). Flèche : 2 % de la longueur tendu, 12 % lâche (1,4 m au plus). `W.ROLLER` (rouleau du bout
+  du châssis, `shared/KnoxVisitor/KV_ConvoyWinch.lua`) ne sert qu'au dessin. Mesuré à l'essai : 119 à 120 images par
+  seconde avec le câble dessiné.
 - Treuil, après l'essai filmé : `W.CLOSE` passe de 4 à 6 cases (`shared/KnoxVisitor/KV_ConvoyWinch.lua`, calcul
   expliqué au-dessus de `W.KEY`). Le treuil est à 0,18 case derrière le centre du tracteur, son arrière à 4,28 cases
   du treuil ; `getVehicleContainer` compte une case comme couverte par le tracteur quand son centre est à moins de la
@@ -307,7 +318,8 @@ une seconde après la fin d'une traction était refusé avec « Le treuil tourne
   sien, gabarits du jeu compris ; rien en double ni d'écrasé). `dev/test_convoi.lua` vérifie la rampe de feux du
   tracteur (gabarit, orange, `VehicleSiren`, rien sur la remorque) : 14 cas. `dev/test_treuil.lua` (nouveau) fait
   jouer un serveur et deux joueurs, ou un solo, avec le réseau du jeu (60 ms, positions au plus toutes les 100 ms) :
-  35 cas et 43 mutations attrapées sur 43, dont les fautes du banc, une épave tirée par l'arrière dans l'axe du
+  36 cas et 49 mutations attrapées sur 49, dont les fautes du banc, le câble C (par le rouleau, lâche il pend et
+  touche la route, tendu en traction, torons qui défilent en traction seulement, crochet au bout), une épave tirée par l'arrière dans l'axe du
   tracteur (fin « tout près », à plus d'une case de son arrière, jamais « bute » ; avec l'arrêt à 4 cases : « bute »),
   le retrait tout de suite après la fin (même joueur accepté, autre joueur refusé), le tracteur attelé (refus du jeu et du serveur,
   menu, attelé en route, message dit une fois), un jeu qui allonge les petits pas de 15 % (5 cases réelles, en 6,0 à
@@ -481,7 +493,9 @@ une seconde après la fin d'une traction était refusé avec « Le treuil tourne
     fermé ;
   - gyrophare : fenêtre du jeu, feux allumés, sirène qui sonne, tout éteint ;
   - 119 à 120 images par seconde ; aucune erreur du mod.
-- ⏳ À revoir en jeu : le retrait tout de suite après la fin d'une traction (corrigé et vérifié hors jeu seulement).
+- ⏳ À revoir en jeu : le retrait tout de suite après la fin d'une traction (corrigé et vérifié hors jeu seulement) ;
+  le câble C dans le mod (vu en jeu seulement sous forme d'essai, le 17/12 au soir, filmé), en solo et chez un autre
+  joueur.
 - ⏳ Pas fait au banc : un tracteur attelé pendant une traction (vérifié seulement par `dev/test_treuil.lua`) ;
   la dépose du capot par l'action du jeu (clé à molette, Mécanique 3) ; le capot a été enlevé
   puis remis par les mêmes appels du serveur (`setInventoryItem`, `transmitPartItem`), sans l'action.

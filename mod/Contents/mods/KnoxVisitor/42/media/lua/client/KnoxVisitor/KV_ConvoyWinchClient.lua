@@ -14,8 +14,13 @@
 --    le bord qui avance (mur, arbre, objet plein, autre véhicule, personne), véhicule plus tenu par ce jeu ou coincé
 --    (« n'avance plus »), refus du serveur (véhicule occupé, tracteur qui roule), ou action arrêtée ; winchDone part
 --    alors au serveur.
--- 3. Pour chaque joueur, chaque câble accroché est dessiné du treuil au crochet (renderlinef sur l'écran, comme le fil de
---    campagne d'un mod d'essai de pz-modkit), avec les sons : accroché, décroché, et le moteur du treuil qui tourne.
+-- 3. Pour chaque joueur, chaque câble accroché est dessiné (renderlinef sur l'écran, comme le fil de campagne d'un mod
+--    d'essai de pz-modkit) : version C choisie par le joueur le 17/12/2026, « tressé, avec crochet ». Il va du treuil au
+--    rouleau du bout du châssis (W.ROLLER), puis descend au crochet ; lâche, il pend en chaînette jusqu'à toucher la
+--    route, tendu pendant la traction ; ses torons (fins traits clairs en biais) défilent vers le treuil quand il tire ;
+--    son ombre est au sol sous le brin qui descend, et le crochet est dessiné au bout. Avant : deux traits droits du
+--    treuil au crochet, en travers du plateau (« pas très ressemblant à un câble », remarque du joueur). Sons :
+--    accroché, décroché, et le moteur du treuil qui tourne.
 --    Un câble dont le crochet est plus loin que le câble n'est ni dessiné ni entendu (câble d'une autre session) ; le
 --    son « accroché » n'est joué que pour un câble posé sous les yeux de ce jeu, pas pour un tracteur qui arrive avec
 --    son câble (zone chargée).
@@ -45,8 +50,14 @@ WC.REFRESH_MS = 250           -- câbles et sons revus 4 fois par seconde
 WC.DRAW_RANGE = 60            -- câble dessiné à 60 cases au plus du joueur
 WC.ICON = "media/ui/ZoomIn.png"         -- icône des tranches de remorquage du jeu
 WC.ICON_OFF = "media/ui/ZoomOut.png"
-WC.CABLE = { 0.12, 0.11, 0.10 }         -- acier sombre...
-WC.RIM = { 0.80, 0.78, 0.72 }           -- ... sur un liseré clair, lisible sur le sol sombre comme clair
+WC.STEEL = { 0.20, 0.21, 0.22 }         -- acier du câble et du crochet
+WC.LIGHT = { 0.70, 0.71, 0.72 }         -- torons et reflet du crochet
+WC.SHADOW_ALPHA = 0.22                  -- ombre au sol du brin qui descend
+WC.STRAND_PX = 3.5                      -- un toron tous les 3,5 pixels au zoom 1
+WC.STRAND_SPEED = 24                    -- défilement des torons pendant la traction, pixels par seconde au zoom 1
+WC.SAG_TAUT = 0.02                      -- flèche tendu : 2 % de la longueur du brin
+WC.SAG_SLACK = 0.12                     -- flèche lâche : 12 % de la longueur...
+WC.SAG_MAX = 1.4                        -- ... 1,4 m au plus (le câble touche alors la route)
 
 WC.END_MSG = { stuck = W ~= nil and W.MSG.stuck, close = W ~= nil and W.MSG.close,
     stalled = W ~= nil and W.MSG.stalled }      -- fin d'une traction -> texte au joueur
@@ -542,23 +553,88 @@ function WC.tick()
     WC.refresh(t)
 end
 
+-- ---------------------------------------------------------------- dessin du câble (version C)
+
+local function line(r, a, b, col, alpha, w)
+    r:renderlinef(nil, a[1], a[2], b[1], b[2], col[1], col[2], col[3], alpha, w)
+end
+
+-- les points à l'écran d'un brin de P à Q (x, y, hauteur en m), avec une flèche « sag » au milieu ; au sol : l'ombre
+function WC.strand(n, base, P, Q, sag, steps, ground)
+    local pts = {}
+    for i = 0, steps do
+        local t = i / steps
+        local h = P[3] + (Q[3] - P[3]) * t - sag * 4 * t * (1 - t)
+        if h < 0.03 then h = 0.03 end
+        if ground then h = 0 end
+        local x, y = P[1] + (Q[1] - P[1]) * t, P[2] + (Q[2] - P[2]) * t
+        local z = base + h / W.Z_LEVEL
+        pts[#pts + 1] = { isoToScreenX(n, x, y, z), isoToScreenY(n, x, y, z) }
+    end
+    return pts
+end
+
+-- le câble le long des points : l'acier, puis les torons en biais, décalés de « phase » pixels
+function WC.rope(r, pts, k, phase)
+    local w = math.max(1, math.floor(2 * k + 0.5)) + 1
+    for i = 1, #pts - 1 do line(r, pts[i], pts[i + 1], WC.STEEL, 1.0, w) end
+    local step = WC.STRAND_PX * k
+    local hw = w / 2
+    for i = 1, #pts - 1 do
+        local a, b = pts[i], pts[i + 1]
+        local dx, dy = b[1] - a[1], b[2] - a[2]
+        local len = math.sqrt(dx * dx + dy * dy)
+        if len > 0.01 then
+            local ux, uy = dx / len, dy / len
+            local s = step - (phase % step)
+            while s < len do
+                local cx, cy = a[1] + ux * s, a[2] + uy * s
+                line(r, { cx + uy * hw - ux * hw * 0.9, cy - ux * hw - uy * hw * 0.9 },
+                    { cx - uy * hw + ux * hw * 0.9, cy + ux * hw + uy * hw * 0.9 }, WC.LIGHT, 0.45, 1)
+                s = s + step
+            end
+        end
+    end
+end
+
+-- le crochet, sous le point d'attache (x, y à l'écran)
+function WC.hook(r, x, y, k)
+    local s = 3 * k
+    local P = { { x, y }, { x, y + 2 * s }, { x - 0.6 * s, y + 3 * s }, { x - 1.6 * s, y + 3 * s },
+        { x - 2.2 * s, y + 2.2 * s } }
+    local w = math.max(2, math.floor(2 * k))
+    for i = 1, #P - 1 do line(r, P[i], P[i + 1], WC.STEEL, 1.0, w) end
+    for i = 1, #P - 1 do
+        line(r, { P[i][1] + 0.6, P[i][2] - 0.6 }, { P[i + 1][1] + 0.6, P[i + 1][2] - 0.6 }, WC.LIGHT, 0.7, 1)
+    end
+end
+
 function WC.draw()
     local player = getPlayer()
     if player == nil then return end
     local n = player:getPlayerNum()
     local px, py = player:getX(), player:getY()
     local r = getRenderer()
+    local k = 1 / math.max(getCore():getZoom(n), 0.25)     -- pixels par pixel du zoom 1
     for _, c in pairs(WC.cables) do
         if c.t ~= nil and c.v ~= nil and not W.gone(c.t) and not W.gone(c.v) then
             local wx, wy, wh = W.winch(c.t)
             local hx, hy, hh = W.hookPos(c.v, c.hookEnd)
             if hx ~= nil and W.dist(px, py, wx, wy) <= WC.DRAW_RANGE then
-                local wz = c.t:getZ() + wh / W.Z_LEVEL
-                local hz = c.v:getZ() + math.max(hh, 0.05) / W.Z_LEVEL
-                local ax, ay = isoToScreenX(n, wx, wy, wz), isoToScreenY(n, wx, wy, wz)
-                local bx, by = isoToScreenX(n, hx, hy, hz), isoToScreenY(n, hx, hy, hz)
-                r:renderlinef(nil, ax, ay, bx, by, WC.RIM[1], WC.RIM[2], WC.RIM[3], 0.35, 4)
-                r:renderlinef(nil, ax, ay, bx, by, WC.CABLE[1], WC.CABLE[2], WC.CABLE[3], 0.95, 2)
+                local base = c.t:getZ()
+                local rx, ry, rh = W.point(c.t, W.ROLLER)
+                local Wp, Rp, Hp = { wx, wy, wh }, { rx, ry, rh }, { hx, hy, math.max(hh, 0.05) }
+                local L = W.dist(rx, ry, hx, hy)
+                local sag = WC.SAG_TAUT * L
+                if not c.pulling then sag = math.min(WC.SAG_SLACK * L, WC.SAG_MAX) end
+                local shadow = WC.strand(n, base, Rp, Hp, 0, 12, true)
+                local sw = math.max(2, math.floor(4 * k))
+                for i = 1, #shadow - 1 do line(r, shadow[i], shadow[i + 1], { 0, 0, 0 }, WC.SHADOW_ALPHA, sw) end
+                local phase = c.pulling and now() / 1000 * WC.STRAND_SPEED * k or 0
+                WC.rope(r, WC.strand(n, base, Wp, Rp, 0, 4, false), k, phase)
+                WC.rope(r, WC.strand(n, base, Rp, Hp, sag, 16, false), k, phase)
+                local z = c.v:getZ() + Hp[3] / W.Z_LEVEL
+                WC.hook(r, isoToScreenX(n, hx, hy, z), isoToScreenY(n, hx, hy, z), k)
             end
         end
     end

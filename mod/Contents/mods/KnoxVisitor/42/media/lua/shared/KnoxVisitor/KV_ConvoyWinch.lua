@@ -69,6 +69,7 @@ W.REPLY = {                              -- serveur -> joueur
 W.TRACTOR = "Base.KV_ArmyTractor"
 W.NOT_PULLED = { ["Base.KV_ArmyTractor"] = true, ["Base.KV_ArmyLowboyTrailer"] = true }
 W.WINCH = { 0.0, 1.58, -0.18 }           -- sortie du câble, entre les deux tambours (repère du véhicule)
+W.ROLLER = { 0.0, 1.25, -4.30 }          -- rouleau du bout du châssis, où le câble descend (dessin seulement)
 W.CONTROLS = { 1.80, -0.20 }             -- où se tient le joueur qui manœuvre (x, z) : flanc gauche, derrière la cabine
 W.ENDS = { "trailerfront", "trailer" }   -- points d'attache du véhicule tiré
 W.CABLE = 20.0                           -- longueur du câble : du treuil au crochet, en cases
