@@ -35,6 +35,13 @@ une case comme touchée dès que le tracteur en couvre une partie. Une traction 
 toujours sur « Le véhicule bute », contre le tracteur lui-même, et jamais sur « tout près ». Le second : retirer
 une seconde après la fin d'une traction était refusé avec « Le treuil tourne déjà. », treuil arrêté.
 
+Le câble C a ensuite **figé le jeu** dès le début d'une traction, pendant son essai filmé. Pour faire défiler les
+torons, le dessin prenait le reste de la division de l'horloge du jeu (en millisecondes, plus de mille milliards) :
+l'opérateur `%` du Lua du jeu (Kahlua) se trompe dès que le quotient dépasse 2^31 (mesuré en jeu :
+`2.5e9 % 3.5` donne 1, `1e10 % 3.5` donne près de 2,5 milliards), et la boucle des torons partait pour des milliards
+de tours. Le reste se calcule maintenant avec `math.floor`, sur une horloge ramenée à une minute, et la boucle est
+bornée.
+
 ### Ce qui change pour les joueurs
 
 - **Abaisser les rampes / Relever les rampes** : deux choix du menu radial de la remorque, à 5 cases au plus de
@@ -142,6 +149,10 @@ une seconde après la fin d'une traction était refusé avec « Le treuil tourne
   (`getCore():getZoom`). Flèche : 2 % de la longueur tendu, 12 % lâche (1,4 m au plus). `W.ROLLER` (rouleau du bout
   du châssis, `shared/KnoxVisitor/KV_ConvoyWinch.lua`) ne sert qu'au dessin. Mesuré à l'essai : 119 à 120 images par
   seconde avec le câble dessiné.
+- Câble C, gel du jeu : `WC.rest(a, b)` (`a - math.floor(a / b) * b`) remplace `%`, faux dans Kahlua dès que le
+  quotient dépasse 2^31 ; la phase des torons se prend sur `WC.STRAND_PERIOD_MS` (une minute) de l'horloge, et la
+  boucle des torons s'arrête à `WC.STRANDS_MAX` (2 000). `dev/test_treuil.lua` refuse tout `%` dans le code du treuil
+  (commentaires et chaînes ignorés) et dessine le câble à l'heure réelle de l'horloge (1 797 526 210 000 ms).
 - Treuil, après l'essai filmé : `W.CLOSE` passe de 4 à 6 cases (`shared/KnoxVisitor/KV_ConvoyWinch.lua`, calcul
   expliqué au-dessus de `W.KEY`). Le treuil est à 0,18 case derrière le centre du tracteur, son arrière à 4,28 cases
   du treuil ; `getVehicleContainer` compte une case comme couverte par le tracteur quand son centre est à moins de la
@@ -318,8 +329,9 @@ une seconde après la fin d'une traction était refusé avec « Le treuil tourne
   sien, gabarits du jeu compris ; rien en double ni d'écrasé). `dev/test_convoi.lua` vérifie la rampe de feux du
   tracteur (gabarit, orange, `VehicleSiren`, rien sur la remorque) : 14 cas. `dev/test_treuil.lua` (nouveau) fait
   jouer un serveur et deux joueurs, ou un solo, avec le réseau du jeu (60 ms, positions au plus toutes les 100 ms) :
-  36 cas et 49 mutations attrapées sur 49, dont les fautes du banc, le câble C (par le rouleau, lâche il pend et
-  touche la route, tendu en traction, torons qui défilent en traction seulement, crochet au bout), une épave tirée par l'arrière dans l'axe du
+  37 cas et 50 mutations attrapées sur 50, dont les fautes du banc, le câble C (par le rouleau, lâche il pend et
+  touche la route, tendu en traction, torons qui défilent en traction seulement, crochet au bout, aucun `%` dans le
+  code du treuil, dessin à l'heure réelle de l'horloge du jeu), une épave tirée par l'arrière dans l'axe du
   tracteur (fin « tout près », à plus d'une case de son arrière, jamais « bute » ; avec l'arrêt à 4 cases : « bute »),
   le retrait tout de suite après la fin (même joueur accepté, autre joueur refusé), le tracteur attelé (refus du jeu et du serveur,
   menu, attelé en route, message dit une fois), un jeu qui allonge les petits pas de 15 % (5 cases réelles, en 6,0 à
@@ -493,9 +505,19 @@ une seconde après la fin d'une traction était refusé avec « Le treuil tourne
     fermé ;
   - gyrophare : fenêtre du jeu, feux allumés, sirène qui sonne, tout éteint ;
   - 119 à 120 images par seconde ; aucune erreur du mod.
-- ⏳ À revoir en jeu : le retrait tout de suite après la fin d'une traction (corrigé et vérifié hors jeu seulement) ;
-  le câble C dans le mod (vu en jeu seulement sous forme d'essai, le 17/12 au soir, filmé), en solo et chez un autre
-  joueur.
+- ✅ **Second essai filmé** (17/12/2026 vers 18 h, solo, banc, partie neuve ; câble C, arrêt à 6 cases, retrait tout
+  de suite, gel du `%` corrigé) :
+  - câble C sur une épave : par le rouleau, pendant puis tendu, torons qui défilent pendant la traction ; « tout
+    près » à 6,01 cases du treuil ; retirée 1,5 s après : acceptée, « tout près » redit ;
+  - voiture : moteur coupé, refus dit une fois ; tirée de 5 cases ; retirée une seconde après : acceptée (« pulled
+    again at once » au journal), puis « bute » contre l'épave restée devant (voulu) ;
+  - visuels de près : cheminée, gyrophare, roue de secours, générateur, rampes ; assis à la place 2, fenêtre de la
+    radio ; fenêtre de mécanique ouverte de dehors (4 sièges, gyrophare, radio, roue de secours) ;
+  - conduite attelée au régulateur : 47,5 km/h à 12 s, pointe 51,9 km/h, 450 cases en 36 s ; rampes baissées puis
+    « raclent la route » ; dételé et ratelé par les actions du jeu ;
+  - 119 à 120 images par seconde ; aucune erreur du jeu ni du mod.
+- ⏳ À revoir en dédié et en partie hébergée, filmé : le câble C (chez le joueur qui tire et chez un autre joueur) et
+  le retrait tout de suite.
 - ⏳ Pas fait au banc : un tracteur attelé pendant une traction (vérifié seulement par `dev/test_treuil.lua`) ;
   la dépose du capot par l'action du jeu (clé à molette, Mécanique 3) ; le capot a été enlevé
   puis remis par les mêmes appels du serveur (`setInventoryItem`, `transmitPartItem`), sans l'action.

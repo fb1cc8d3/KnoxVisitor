@@ -920,7 +920,10 @@ du châssis (`W.ROLLER`, 1,25 m de haut), puis descend au crochet en parabole : 
 (traction), 12 % lâche, 1,4 m au plus, et jamais plus bas que 3 cm (il repose sur la route). L'acier est sombre
 (`WC.STEEL`), les torons sont de fins traits clairs en biais tous les 3,5 pixels au zoom 1, qui défilent vers le treuil
 pendant la traction ; l'épaisseur suit le zoom. Son ombre est au sol sous le brin qui descend, et un crochet est dessiné
-au bout. Sons du jeu : `VehicleTowAttach`,
+au bout. Pas d'opérateur `%` dans ce code : dans Kahlua, `a % b` est faux dès que `a / b` dépasse 2^31 (mesuré en
+jeu le 17/12/2026 : `2.5e9 % 3.5` donne 1), et le reste de l'horloge du jeu en millisecondes faisait partir la boucle
+des torons pour des milliards de tours, jeu figé dès le début d'une traction. `WC.rest` calcule le reste avec
+`math.floor`, sur une minute d'horloge, et la boucle est bornée. Sons du jeu : `VehicleTowAttach`,
 `VehicleTowDetach`, et `GarageDoorOpen` pour le moteur du treuil (le jeu n'a pas de son de treuil). Treuil en marche :
 un bruit pour les zombies (20 cases) toutes les 2 s. Refus écrits au-dessus du personnage : câble trop court, treuil
 qui tient déjà un autre véhicule ou qui tourne, tracteur attelé à sa remorque, quelqu'un dans le véhicule, véhicule

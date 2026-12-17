@@ -1258,6 +1258,33 @@ case("chemin impossible jusqu'au bout du véhicule ou aux commandes : le texte, 
     expect(s.vehicles[250].md[W.KEY.target] == 247, "toujours accroché")
 end)
 
+case("Kahlua : aucun opérateur % dans le code du treuil ; phase des torons petite, reste juste", function()
+    -- au banc (17/12/2026), « phase % step » avec une phase tirée de l'horloge a figé le jeu au début d'une traction :
+    -- le % de Kahlua ne vaut pas celui de Lua pour un très grand nombre ; le banc hors jeu (Lua 5.x) ne le voit pas
+    for key, src in pairs(SRC) do
+        local n = 0
+        for line in (src .. "\n"):gmatch("(.-)\n") do
+            n = n + 1
+            local code = line:gsub("%-%-.*$", ""):gsub('"[^"]*"', '""'):gsub("'[^']*'", "''")
+            expect(not code:find("%%"), key .. ", ligne " .. n .. " : opérateur % (" .. line .. ")")
+        end
+    end
+    local w, g = scene("solo")
+    local WC = g.WC
+    expect(near(WC.rest(10.5, 3.5), 0, 1e-9) and near(WC.rest(11, 3.5), 0.5, 1e-9), "reste juste")
+    expect(near(WC.rest(-1, 3.5), 2.5, 1e-9), "reste d'un nombre négatif : positif")
+    w.t = 1797526210000      -- l'horloge du jeu, en ms
+    hook(w, g, 247)
+    local c = WC.cables[250]
+    c.pulling = true
+    g.segs = {}
+    WC.draw()
+    local strands = 0
+    for _, l in ipairs(g.segs) do if l.alpha == 0.45 then strands = strands + 1 end end
+    g.segs = nil
+    expect(strands > 10 and strands < 2000, "torons dessinés avec l'horloge du jeu : " .. strands)
+end)
+
 case("câble C (choix du joueur du 17/12) : par le rouleau du châssis ; lâche, il pend ; tendu en traction ; torons qui défilent ; crochet", function()
     local w, g = scene("solo")
     local W, WC, env = g.W, g.WC, g.env
@@ -1352,7 +1379,9 @@ local MUTATIONS = {
         "if not c.pulling then sag = math.min(WC.SAG_SLACK * L, WC.SAG_MAX) end",
         "sag = math.min(WC.SAG_SLACK * L, WC.SAG_MAX)" },
     { "torons figés pendant la traction", "client",
-        "local phase = c.pulling and now() / 1000 * WC.STRAND_SPEED * k or 0", "local phase = 0" },
+        "if c.pulling then phase = WC.rest(now(), WC.STRAND_PERIOD_MS) / 1000 * WC.STRAND_SPEED * k end", "" },
+    { "« phase % step » sur l'horloge (banc du 17/12 : le jeu figé au début de la traction)", "client",
+        "local s = step - WC.rest(phase, step)", "local s = step - (phase % step)" },
     { "pas de crochet au bout du câble", "client",
         "WC.hook(r, isoToScreenX(n, hx, hy, z), isoToScreenY(n, hx, hy, z), k)", "" },
     { "le câble lâche reste en l'air (pas de butée au sol)", "client",

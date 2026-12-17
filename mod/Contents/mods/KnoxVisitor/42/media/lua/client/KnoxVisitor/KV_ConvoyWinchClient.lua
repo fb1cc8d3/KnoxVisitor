@@ -55,6 +55,8 @@ WC.LIGHT = { 0.70, 0.71, 0.72 }         -- torons et reflet du crochet
 WC.SHADOW_ALPHA = 0.22                  -- ombre au sol du brin qui descend
 WC.STRAND_PX = 3.5                      -- un toron tous les 3,5 pixels au zoom 1
 WC.STRAND_SPEED = 24                    -- défilement des torons pendant la traction, pixels par seconde au zoom 1
+WC.STRAND_PERIOD_MS = 60000             -- la phase repart de 0 chaque minute (un nombre petit, jamais l'horloge entière)
+WC.STRANDS_MAX = 2000                   -- torons au plus par tronçon du câble
 WC.SAG_TAUT = 0.02                      -- flèche tendu : 2 % de la longueur du brin
 WC.SAG_SLACK = 0.12                     -- flèche lâche : 12 % de la longueur...
 WC.SAG_MAX = 1.4                        -- ... 1,4 m au plus (le câble touche alors la route)
@@ -555,6 +557,13 @@ end
 
 -- ---------------------------------------------------------------- dessin du câble (version C)
 
+-- reste de a / b, sans l'opérateur % : au banc (17/12/2026), « phase % step » avec une phase tirée de l'horloge
+-- (getTimestampMs, environ 4e10 une fois mise en pixels) a figé le jeu au premier dessin d'une traction ; la boucle des
+-- torons partait d'un reste énorme. math.floor sur un nombre réel ne déborde pas.
+function WC.rest(a, b)
+    return a - math.floor(a / b) * b
+end
+
 local function line(r, a, b, col, alpha, w)
     r:renderlinef(nil, a[1], a[2], b[1], b[2], col[1], col[2], col[3], alpha, w)
 end
@@ -586,8 +595,10 @@ function WC.rope(r, pts, k, phase)
         local len = math.sqrt(dx * dx + dy * dy)
         if len > 0.01 then
             local ux, uy = dx / len, dy / len
-            local s = step - (phase % step)
-            while s < len do
+            local s = step - WC.rest(phase, step)
+            local count = 0
+            while s < len and count < WC.STRANDS_MAX do      -- borne : jamais une boucle sans fin dans le dessin
+                count = count + 1
                 local cx, cy = a[1] + ux * s, a[2] + uy * s
                 line(r, { cx + uy * hw - ux * hw * 0.9, cy - ux * hw - uy * hw * 0.9 },
                     { cx - uy * hw + ux * hw * 0.9, cy + ux * hw + uy * hw * 0.9 }, WC.LIGHT, 0.45, 1)
@@ -630,7 +641,8 @@ function WC.draw()
                 local shadow = WC.strand(n, base, Rp, Hp, 0, 12, true)
                 local sw = math.max(2, math.floor(4 * k))
                 for i = 1, #shadow - 1 do line(r, shadow[i], shadow[i + 1], { 0, 0, 0 }, WC.SHADOW_ALPHA, sw) end
-                local phase = c.pulling and now() / 1000 * WC.STRAND_SPEED * k or 0
+                local phase = 0
+                if c.pulling then phase = WC.rest(now(), WC.STRAND_PERIOD_MS) / 1000 * WC.STRAND_SPEED * k end
                 WC.rope(r, WC.strand(n, base, Wp, Rp, 0, 4, false), k, phase)
                 WC.rope(r, WC.strand(n, base, Rp, Hp, sag, 16, false), k, phase)
                 local z = c.v:getZ() + Hp[3] / W.Z_LEVEL
