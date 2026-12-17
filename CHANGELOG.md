@@ -180,6 +180,12 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   - alice lit « Les rampes bougent encore. » ;
   - coffre (17/12) : alice sort une boîte de munitions et pose le générateur, caché chez l'hôte et chez elle, puis
     revenu ; avec le vrai modèle, rouge sur le plateau sable, rampes baissées, plateau propre une fois pris ;
+  - banquette (17/12) : alice (invitée) monte du dehors à la place 3, l'hôte à la place 2, chacun vu à sa place par
+    l'autre ; alice quitte la partie assise à la place 3 et revient à la même place pour l'hôte ; l'hôte passe de 2 à 0,
+    alice sort directement de la place 3 ;
+  - fenêtre de mécanique (17/12) : le schéma du tracteur dessiné chez alice, 27 pièces sur 27 avec leur rectangle ;
+  - jerrycan (17/12) : posés à la construction du site (3,1 et 2,4 L) ; alice en ramasse un, 2,4 L d'essence dans son
+    inventaire, chez elle comme chez l'hôte ;
   - roue de secours : alice la démonte (clé en croix, Mécanique 1 ; air gardé, 31/35), l'hôte voit le support
     peint ; elle la remonte, la roue est dessinée à sa place chez l'hôte ;
   - radio amateur (17/12) : poste FM des 2 tracteurs remplacé au chargement de l'hôte ; alice au volant règle 243,0,
@@ -194,10 +200,13 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   - roue de secours démontée puis remontée, support visible sans elle (livrée OTAN) ; pot d'échappement retiré ;
   - radio amateur (17/12) : convoi neuf, le tracteur naît avec la HamRadio1 (rien de remplacé) ; au volant, réglée
     sur 243,0 : l'émission et le « chaud et froid » (« bip. bip. bip. », balise à 260 cases) au-dessus du conducteur ;
+  - banquette (17/12) : tracteur neuf né avec ses 4 sièges ; montée du dehors à la place 3, passages 3 → 1 → 2, lit
+    lu sur chaque siège, sortie de la place 2 ;
+  - fenêtre de mécanique (17/12) : schéma dessiné, 27 pièces sur 27 ;
+  - jerrycan (17/12) : deux posés avec le site (2,9 et 2,6 L) ; ramassé, 2,6 L d'essence dans l'inventaire ;
   - aucune erreur du mod.
   - Le refus « convoi en marche » ne peut pas arriver en solo : le seul joueur conduit, et le menu n'est pas
     proposé depuis un siège.
-- ⏳ Banquette, fenêtre de mécanique et jerrycan en partie hébergée et en solo.
 - ⏳ À écouter et regarder par le joueur : les sons des rampes et du raclement ; l'aspect de la fenêtre de mécanique
   (le survol des pièces à la souris) ; les passagers de la banquette vus du dehors (la cabine aux vitres opaques ne les
   montre pas sur les captures) ; les images par seconde près du convoi ; le générateur vu de près (scintillement aux

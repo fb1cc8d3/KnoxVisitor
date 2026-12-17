@@ -891,11 +891,12 @@ Essai au banc pz-modkit (16/12/2026) :
 - Le 17/12/2026, la radio amateur : poste FM des tracteurs de la 0.6.0 remplacé au chargement (dédié : 4, hébergé :
   2), tracteur neuf né avec elle (solo) ; réglée sur 243,0 par le conducteur ou le passager, les deux écoutent la
   balise et l'émission s'affiche ; sur 98,0 ou éteinte, plus personne ; aucune erreur du mod.
-- Le 17/12/2026, la banquette (dédié) : sièges ajoutés par le jeu aux tracteurs de la 0.6.0 ; montée du dehors aux
-  places 2 et 3 par la porte avant de chaque côté, passages de place, sortie directe ; reconnexion à la place 3 vue à
-  la même place par le serveur et l'autre joueur ; qualité du lit lue sur le siège. La fenêtre de mécanique (dédié) :
-  schéma dessiné, 27 pièces sur 27 avec leur rectangle.
-- ⏳ banquette et fenêtre de mécanique en hébergé et en solo.
+- Le 17/12/2026, la banquette, dans les trois modes : sièges ajoutés par le jeu aux tracteurs de la 0.6.0 (dédié),
+  tracteur neuf né avec ses 4 sièges (solo) ; montée du dehors aux places 2 et 3 par la porte avant de chaque côté,
+  passages de place, sortie directe ; reconnexion à la place 3 vue à la même place par le serveur et l'autre joueur
+  (dédié, et hébergé pour l'invitée) ; qualité du lit lue sur chaque siège. La fenêtre de mécanique : schéma dessiné,
+  27 pièces sur 27 avec leur rectangle (dédié, invitée en hébergé, solo). Le jerrycan : posé avec le site, lu au sol
+  par tous, ramassé avec son essence (dédié, hébergé, solo).
 - ⏳ sons écoutés par le joueur, survol de la fenêtre de mécanique à la souris, images par seconde, générateur vu de
   près, passagers de la banquette vus du dehors.
 - Pas expliqué : une demande d'alice pendant un roulage est restée sans réponse ni texte, une fois. Chaque chemin
