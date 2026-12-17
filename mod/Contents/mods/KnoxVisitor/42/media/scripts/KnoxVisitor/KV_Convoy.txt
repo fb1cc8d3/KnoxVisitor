@@ -276,6 +276,17 @@ module Base
             horn = VehicleHornVan,
             ignitionFail = VehicleIgnitionFailStepVan,
         }
+        /* 0.6.1 : le gyrophare orange du toit (gauche de la cabine, dessiné par m1070.py) s'allume comme la rampe de feux
+           des véhicules de rangers du jeu (vehicle_car_lights_ranger_template.txt : même orange, 1,0 ; 0,73 ; 0,2) :
+           menu radial « Rampe de feux » du jeu, fenêtre et clignotement du jeu, envoyés à tous les joueurs par le
+           serveur (VehicleCommands.setLightbarLightsMode). Le shader du tracteur (vehicle_norandom_multiuv) allume les
+           pixels du masque aux couleurs LightBar L (0,25 gris) et LightBar R (0,75 gris) avec la couleur de la texture
+           des feux (convoi_commun.ZONES bar_L / bar_R, LIT bar). Pas de sirène : le vrai M1070 n'en a pas. */
+        lightbar
+        {
+            leftCol = 1.0;0.73;0.2,
+            rightCol = 1.0;0.73;0.2,
+        }
 
         /* 0.6.0 : 2,60 x 9,19 cases (pick-up : 1,58 x 3,98), cotes du M1070A0 (TM 9-2320-360-10 et planche Oshkosh :
            essieux arrière à 1,524 m, sellette 0,305 devant l'essieu du milieu, voie 2,08 ; rapport du mécanicien du
@@ -525,6 +536,7 @@ module Base
         template = Suspension,
         template = Radio_HAM,
         template = Headlight,
+        template = lightbar,                    /* 0.6.1 : la pièce du gyrophare (voir le bloc lightbar) */
 
         part DoorFrontLeft
         {

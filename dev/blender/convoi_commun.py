@@ -135,9 +135,18 @@ ZONES = {
     "guard_LT": (0, 0, 192), "guard_RT": (192, 192, 0),    # Guard LT / RT (ailes arrière)
     "boot": (0, 255, 127),                                # Boot (coffre, arrière)
     "front": (255, 0, 0),                                 # Head (pare-chocs avant, comme le pick-up du jeu ; pas un feu)
+    # 0.6.1 : le gyrophare (rampe de feux du jeu, bloc lightbar du script) : LightBar L = gris 0,25, R = gris 0,75
+    # (vehicle_common.frag.h, colZone25 et colZone24), allumés tour à tour par le jeu
+    "bar_L": (64, 64, 64), "bar_R": (191, 191, 191),
 }
+# 0.6.1 : zones posées après la cuisson, face par face (convoi_uv_degats.peindre_exactes), jamais par snap_mask : un gris
+# est la couleur la plus proche de pixels de bord mélangés entre deux autres zones (essai du 17/12/2026 : des pixels
+# gris « LightBar R » semés sur la caisse, qui auraient clignoté, alors qu'aucune face n'a cette zone) ; la cuisson
+# les laisse au fond (mask_nodes)
+ZONES_EXACTES = ("bar_L", "bar_R")
 MASK_BG = (0, 0, 0)       # « Roof », jamais utilisée par une pièce (comme vehicle_pickuptruck_mask.png)
-LIT = {"head": (242, 239, 216), "tail": (196, 44, 34), "stop": (236, 56, 42)}
+LIT = {"head": (242, 239, 216), "tail": (196, 44, 34), "stop": (236, 56, 42),
+       "bar": (255, 186, 51)}          # 0.6.1 : l'orange de la rampe de feux des rangers du jeu (1,0 ; 0,73 ; 0,2)
 
 
 # ------------------------------------------------------------------ géométrie (repère du script)
@@ -608,7 +617,7 @@ def noise_nodes(m):
 def mask_nodes(m):
     nt, em = _nodes(m)
     z = m["zone"]
-    em.inputs["Color"].default_value = _c(ZONES[z]) if z else _c(MASK_BG)
+    em.inputs["Color"].default_value = _c(ZONES[z]) if z and z not in ZONES_EXACTES else _c(MASK_BG)
 
 
 PASSES = {"albedo": albedo_nodes, "edge": edge_nodes, "geo": geo_nodes, "noise": noise_nodes, "mask": mask_nodes}
@@ -1141,7 +1150,7 @@ def grain(c, seed=991, amp=5.0):
 
 def snap_mask(m):
     """Chaque pixel du masque -> la couleur de zone la plus proche (ou le fond), valeurs exactes."""
-    cols = np.array([MASK_BG] + list(ZONES.values()), np.float32)
+    cols = np.array([MASK_BG] + [v for k, v in ZONES.items() if k not in ZONES_EXACTES], np.float32)
     d = ((m[..., None, :3] * 255.0 - cols[None, None]) ** 2).sum(-1)
     return cols[d.argmin(-1)]
 

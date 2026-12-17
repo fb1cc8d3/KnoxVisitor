@@ -390,7 +390,8 @@ def cab(g):
         x = -0.88 + k * 0.44
         g.box((x, Y_VISOR - 0.04, vz1 + 0.006), (0.05 * E(0.8), 0.022 * E(0.8), 0.008), "ambre", bevel=0.003)
     g.cyl((0.92, Y_ROOF, 1.20), (0.92, Y_ROOF + 0.06, 1.20), 0.09, "od2", n=16 if g.hi else 8)
-    g.cyl((0.92, Y_ROOF + 0.06, 1.20), (0.92, Y_ROOF + 0.20, 1.20), 0.07, "ambre", n=16 if g.hi else 8)
+    # gyrophare : 0.6.1, zone LightBar L du masque (convoi_commun.ZONES bar_L) : le jeu l'allume en orange
+    g.cyl((0.92, Y_ROOF + 0.06, 1.20), (0.92, Y_ROOF + 0.20, 1.20), 0.07, "ambre", n=16 if g.hi else 8, zone="bar_L")
     # portes avant (porte z 1,66 à 2,66, y 1,62 à 3,06 ; vitre z 1,74 à 2,58, y 2,52 à 3,00), vitre basse de la porte
     # (côté trottoir sur le vrai camion ; des deux côtés ici, un seul modèle), vitre d'équipage, poignées
     for sg in (1, -1):

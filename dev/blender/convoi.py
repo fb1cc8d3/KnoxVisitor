@@ -2116,6 +2116,13 @@ def make_vehicle(key, opts, info):
         # P2 (16/12/2026, banc) : zones du masque des panneaux peints (ailes, capot, coffre), sinon le jeu n'y met ni
         # sang ni bosses (noir = « Roof ») ; avant la séparation des portes (le côté gauche se vérifie sur door_L)
         I["masque_panneaux"] = UVD.masque(body, key, m, C.ZONES, C.MASK_BG)
+        # 0.6.1 : le gyrophare (zones de la rampe de feux, C.ZONES_EXACTES), puis les feux allumés refaits
+        I["masque_exact"] = UVD.peindre_exactes(body, m, C.ZONES, C.ZONES_EXACTES)
+        if I["masque_exact"]:
+            lights = C.lights_from_mask(m)
+            C.save_png(lights, os.path.join(TEXTURES, base + "_lights.png"), alpha=True)
+            I["feux_px"] = int((lights[..., 3] > 0).sum())
+            print("  %s : zones exactes : %s" % (key, I["masque_exact"]))
         C.save_png(m, os.path.join(TEXTURES, base + "_mask.png"))
         I["zones_px"] = {k: int(np.all(m == np.array(v, np.float32), axis=-1).sum()) for k, v in C.ZONES.items()}
         print("  %s : masque des panneaux : %s" % (key, I["masque_panneaux"]))

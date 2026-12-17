@@ -306,7 +306,7 @@ def _remplir(m, tri, col, fond, marge=1.0):
         d = s * (e[0] * (Y - a[1]) - e[1] * (X - a[0])) / L   # distance signée au bord, positive dedans
         dedans &= d >= -marge
     bloc = m[y0:y1 + 1, x0:x1 + 1]
-    libre = np.all(bloc[..., :3] == np.array(fond, np.float32), axis=-1) & dedans
+    libre = dedans if fond is None else np.all(bloc[..., :3] == np.array(fond, np.float32), axis=-1) & dedans
     bloc[libre, :3] = col
     return int(libre.sum())
 
@@ -346,6 +346,26 @@ def masque(ob, key, m, zones, fond):
         raise SystemExit("convoi_uv_degats.masque : door_L n'est pas à x < 0 (%.2f, %.2f) : côté des ailes à revoir"
                          % (np.mean(xs["L"]), np.mean(xs["R"])))
     return {z: {"faces": f, "px": px} for z, (f, px) in sorted(bilan.items())}
+
+
+def peindre_exactes(ob, m, zones, cles):
+    """0.6.1 : pose dans le masque m la zone des faces dont la matière porte une zone de cles (le gyrophare : bar_L,
+    bar_R), par-dessus ce qui y est (la cuisson les laisse au fond : convoi_commun.mask_nodes), sans élargir les
+    triangles (les îles voisines restent intactes). Rend le nombre de pixels posés par zone."""
+    me = ob.data
+    uv = me.uv_layers[0].data
+    mats = me.materials
+    h, w = m.shape[:2]
+    bilan = {}
+    for p in me.polygons:
+        mat = mats[p.material_index] if p.material_index < len(mats) else None
+        mz = mat.get("zone") if mat else None
+        if mz not in cles:
+            continue
+        pts = [(uv[i].uv[0] * w, uv[i].uv[1] * h) for i in p.loop_indices]
+        for k in range(1, len(pts) - 1):
+            bilan[mz] = bilan.get(mz, 0) + _remplir(m, (pts[0], pts[k], pts[k + 1]), zones[mz], None, marge=0.0)
+    return bilan
 
 
 def controle_fbx(geom_uv):

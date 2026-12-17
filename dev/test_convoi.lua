@@ -302,6 +302,25 @@ case("le tracteur tient ses vitesses par son script : maxSpeed = 32 (pointe 52 k
     expect(not trailer:find("maxSpeedReverse", 1, true), "maxSpeedReverse dans la remorque (le jeu ne la conduit pas)")
 end)
 
+case("gyrophare (0.6.1) : la rampe de feux du jeu sur le tracteur seul, orange des deux côtés, sans sirène", function()
+    local txt = readAll(MEDIA .. "/scripts/KnoxVisitor/KV_Convoy.txt")
+    local a = txt:find("vehicle KV_ArmyTractor", 1, true)
+    local b = txt:find("vehicle KV_ArmyLowboyTrailer", 1, true)
+    expect(a and b and a < b, "blocs du tracteur et de la remorque introuvables")
+    local tractor, trailer = txt:sub(a, b - 1):gsub("/%*.-%*/", ""), txt:sub(b):gsub("/%*.-%*/", "")
+    -- la pièce « lightbar » vient du gabarit du jeu (template_lightbar.txt) ; sans elle, hasLightbar() est faux
+    expect(tractor:find("\n%s*template%s*=%s*lightbar%s*,"), "template = lightbar absent du tracteur")
+    local bar = tractor:match("\n%s*lightbar%s*(%b{})")
+    expect(bar, "bloc lightbar absent du tracteur")
+    for _, side in ipairs({ "leftCol", "rightCol" }) do
+        local r, g, bl = bar:match(side .. "%s*=%s*([%d%.]+);([%d%.]+);([%d%.]+)")
+        expect(tonumber(r) == 1.0 and tonumber(g) == 0.73 and tonumber(bl) == 0.2,
+            side .. " : " .. tostring(r) .. ";" .. tostring(g) .. ";" .. tostring(bl) .. " (attendu l'orange des rangers 1.0;0.73;0.2)")
+    end
+    expect(not bar:find("soundSiren", 1, true), "sirène dans le bloc lightbar (le vrai M1070 n'en a pas)")
+    expect(not trailer:find("lightbar", 1, true), "rampe de feux sur la remorque")
+end)
+
 case("au plus un message toutes les 4 s, et le message retardé arrive quand même", function(src)
     local G = newGame(src)
     local p, tr, tl = rig(G)
