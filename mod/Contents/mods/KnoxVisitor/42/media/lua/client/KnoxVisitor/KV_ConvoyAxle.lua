@@ -1,5 +1,6 @@
 -- Knox Visitor 0.6.0 : faire tourner l'essieu du milieu du tracteur M1070 et le dernier essieu de la remorque M1000.
--- 0.6.1 : la même boucle fait aussi le guetteur des rampes de la remorque (A.tick, KV_ConvoyRampsClient.lua).
+-- 0.6.1 : la même boucle fait aussi le guetteur des rampes de la remorque (A.tick, KV_ConvoyRampsClient.lua) et
+-- celui du capot et des portières du tracteur (KV_ConvoyDoorsClient.lua).
 --
 -- Vidéo de l'utilisateur du 14/12/2026 : « la roue du milieu ne fonctionne pas ». Le jeu fait tourner les roues
 -- physiques (4 au plus par véhicule) ; les autres essieux étaient dessinés dans la caisse, donc immobiles. Ils sont
@@ -192,6 +193,8 @@ function A.tick()
     if RC ~= nil then RC.tick(A.list, now) end
     local CV = KV.ConvoyCargoView         -- 0.6.1 : le générateur vu sur le plateau (KV_ConvoyCargoView.lua)
     if CV ~= nil then CV.tick(A.list) end
+    local DV = KV.ConvoyDoorsClient       -- 0.6.1 : capot et portières vus par les autres joueurs (KV_ConvoyDoorsClient.lua)
+    if DV ~= nil then DV.tick(A.list, now) end
 end
 
 if not A.installed then

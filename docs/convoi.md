@@ -937,6 +937,60 @@ Banc hors jeu : `dev/test_treuil.lua` fait jouer un serveur et deux joueurs (ou 
 sur 9, dont les trois fautes vues au banc (raison de l'arrêt perdue, véhicule repris trop tôt, position finale pas
 renvoyée).
 
+**Le capot.** Choix du joueur du 17/12/2026 (version C « Papillon », parmi trois) : le capot est la pièce
+`EngineDoor` du gabarit du jeu, dessinée par un modèle animé comme les portes. Deux volets (le demi-dessus, son
+chanfrein et son flanc jusqu'au dessus des ailes) se lèvent de 75° autour de deux charnières, le long d'une bande
+fixe de 8 cm au milieu du dessus ; les axes sont penchés comme le dessus (10,7°), si bien que tout point d'un volet
+monte et avance : rien ne passe dans la cabine ni la visière. Restent sur la caisse la bande et ses deux tiges, une
+bande de 3 cm derrière la calandre, la calandre, les flancs bas (cachés par les ailes), la baie et le moteur. Le FBX
+`KV_ArmyTractorHood` (56 triangles) a un maillage, deux os debout (`HoodLeft`, `HoodRight`, chacun à sa charnière) et
+une seule action, `KV_Hood_closing` : 48 images à 30 i/s, ouvert à l'image 0, fermé à la dernière (pose de repos).
+Le jeu la joue en 0,8 s à l'ouverture (rate 2,0, à l'envers) et en 0,64 s à la fermeture (rate 2,5), comme le capot
+de la voiture moderne du jeu. Aucune pièce du jeu ne fait bouger deux os dans la même action, mais rien ne l'interdit :
+les véhicules passent par la même chaîne d'animation que les personnages (une piste par os). Cuisson : la caisse est
+cuite volets fermés ; l'occlusion du dessous des volets, de la baie et du moteur est recuite volets ouverts
+(`convoi.recuire_capot`). Le dedans a des poids d'uv réduits (doublure 45 %, baie 30 %, moteur 35 %) : la caisse
+peinte passe de 45,1 à 42,9 px par case. Masque : le dessus des volets est dans la zone `hood` ; la bande du milieu et
+la calandre aussi, et grisent capot démonté, comme sur le pick-up du jeu. Le numéro « 07 » des flancs du capot, que
+les volets emportaient en s'ouvrant, passe sur le pare-chocs avant, à droite de la plaque OVERSIZE LOAD (planche de
+trois places du 17/12/2026, `convoi_finitions.NUMERO_07`). Contrôles : `convoi.controle_capot` à l'écriture (os,
+grappes, angle et axe de chaque image), `relire_capot` (fermé = caisse, course autour des charnières, butées),
+`dev/test_convoi.lua` (script et FBX lu hors jeu), `dev/check_vehicles.py` (règle 11), `convoi_mesures.controle`.
+`--capot-fixe` refait le nez d'un bloc (plan B).
+
+**Le capot et les portières vus par les autres joueurs.** Mesuré au banc le 17/12/2026 (dédié, jeu 42.23) : les
+actions du jeu qui ouvrent et ferment une porte ou un capot (`ISOpenVehicleDoor`, `ISCloseVehicleDoor`) appellent
+`playPartAnim` (« Open » ou « Close ») dans leur `start`, dans le seul jeu de celui qui agit ; le jeu l'écrit lui-même
+dans `ISOpenVehicleDoor.lua` (« TODO: sync part animation + sound »). Les autres joueurs reçoivent l'état de la porte
+(`isOpen`), pas le mouvement : alice ne voyait pas bouger le capot que bob ouvrait. Le jeu ne remet la pose qu'en
+refaisant le modèle : alice partie loin puis revenue voyait le capot ouvert. Les voitures du jeu font pareil.
+`client/KnoxVisitor/KV_ConvoyDoorsClient.lua` : à chaque tour de la boucle des essieux (`KV_ConvoyAxle.lua`), chaque
+jeu lit l'état de `EngineDoor`, `DoorFrontLeft` et `DoorFrontRight` des tracteurs que suit cette boucle, et joue
+« Open » ou « Close » quand il change. Le geste fait dans ce jeu-ci n'est pas rejoué : le `start` des deux actions est
+enveloppé une fois (l'appel du jeu passe d'abord) pour noter la pièce et le sens ; une note sert une fois, pendant 15 s
+au plus (`MINE_MS` : la marche, l'action, la réponse du serveur), et dans le même sens seulement. La première vue
+d'une porte ne joue rien (le jeu a déjà posé le modèle) ; une pièce démontée oublie son état ; un `playPartAnim` refusé
+arrête le guetteur pour ce tracteur, avec une ligne `[KnoxVisitor] doors:` au journal. Au banc : en dédié, alice voit
+le capot s'ouvrir et se fermer, bob ne rejoue rien ; alice ferme puis rouvre la portière gauche, bob joue Close puis
+Open ; en partie hébergée, l'hôte ouvre, le jeu d'alice joue Open, celui de l'hôte rien ; en solo, rien n'est rejoué.
+Banc hors jeu : `dev/test_portes.lua` (deux jeux qui regardent le même tracteur, ou un solo, avec les actions du jeu
+imitées), 13 cas, 8 mutations attrapées sur 8.
+
+Pièges vus au banc le 17/12/2026, qui ne sont pas des défauts du mod :
+
+- fermer la fenêtre de mécanique referme le capot qu'elle a ouvert : `ISVehicleMechanics` note `usedHood` quand le
+  joueur ouvre par la fenêtre (`ISOpenMechanicsUIAction`), puis met en file `ISCloseVehicleDoor` quand la fenêtre se
+  cache, si le joueur est encore dans la zone du moteur. Le premier essai a cru le capot cassé pour cette raison : la
+  sonde fermait la fenêtre avant chaque capture. Pour une capture capot ouvert : `ui.usedHood = nil` avant
+  `ui:close()` ;
+- `ModernCarWithDoors_Martin.fbx` (voiture du jeu, 42.23) écrit 56 fois « Could not find bone index for node name:
+  "Vehicles_ModernCar_mesh" » (`ImportedSkeleton.collectBoneFrames`) : ses courbes visent le maillage au lieu d'un os,
+  et ces voitures restent dans leur pose de repos (portes et capot ouverts), sans animation. Les FBX du mod n'ont pas
+  ce défaut ;
+- `getEmitter():isPlaying("VehicleSiren")` rend faux même pour la voiture du shérif du jeu, sirène en marche : lire
+  `isSirenSounding()`, `isSirening()` et `getLightbarSirenMode()`. Au banc, sirène sur 1, ces lectures donnent la même
+  chose pour le tracteur et pour la voiture du shérif ; pour le tracteur, sur le serveur et dans chaque jeu.
+
 **Pose d'un convoi** : `S.clearRampFoot` enlève les épaves du jeu sur les 5 × 5 cases du pied des rampes, à 10 cases
 derrière l'origine de la remorque. Au banc, une épave brûlée posée par le jeu bloquait le pied.
 

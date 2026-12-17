@@ -2,7 +2,7 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
-## 0.6.1 — en préparation (rampes de la M1000, coffre de 200 en multijoueur, roue de secours, cheminée, générateur, radio amateur, banquette à 4 places, fenêtre de mécanique, jerrycan, gyrophare, treuil)
+## 0.6.1 — en préparation (rampes de la M1000, coffre de 200 en multijoueur, roue de secours, cheminée, générateur, radio amateur, banquette à 4 places, fenêtre de mécanique, jerrycan, gyrophare, treuil, capot)
 
 Pas encore une version : branche locale `v0.6.1/convoi`, ni poussée ni envoyée sur le Workshop.
 
@@ -79,6 +79,13 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   aux commandes ou au bout du véhicule. Le câble se voit chez tous les joueurs ; le treuil qui tourne s'entend et
   attire les zombies à 20 cases. Le tracteur et la remorque ne se tirent pas. Un câble ne reste pas accroché d'une
   partie à l'autre.
+- **Le capot s'ouvre** : le capot du tracteur se lève en deux volets, depuis une bande fixe au milieu du dessus,
+  quand on l'ouvre au menu radial (« Ouvrir le capot ») ou depuis la fenêtre de mécanique, et se referme de même.
+  Dessous, on voit le moteur et la baie. On peut le démonter (clé à molette, Mécanique 3), comme celui d'une voiture.
+  Comme pour les voitures du jeu, fermer la fenêtre de mécanique referme le capot qu'elle a ouvert. En multijoueur,
+  les autres joueurs voient le capot et les portières s'ouvrir et se fermer (le jeu ne le montre qu'à celui qui fait
+  le geste). Le numéro « 07 », qui était peint sur les flancs du capot, est maintenant sur le pare-chocs avant, à
+  droite de la plaque OVERSIZE LOAD. Un tracteur déjà posé a son capot animé dès le chargement.
 
 ### Technique
 
@@ -155,6 +162,28 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   place (« stopped » au lieu de « pulled » ou « close », et pas de message), le véhicule repris par le serveur avant
   la dernière position du joueur (0,09 case d'écart pour de bon), et `getCell():getVehicles()` lu comme une liste
   (relevé par le lint de pz-modkit).
+- Capot (choix du joueur du 17/12/2026, version C « Papillon ») : `KV_Convoy.txt`, tracteur, modèle
+  `KV_ArmyTractorHood` (shader `vehicle`, `static = false`) dessiné par la pièce `EngineDoor` du gabarit du jeu
+  (`model Default`, offset `0.0 2.54 2.88`, rotate 0) ; anims Close, Open, Closed, Opened sur `KV_Hood_closing`, comme
+  le capot de la voiture moderne du jeu (rates 2,5 et 2,0). Le FBX (56 triangles) a deux os, `HoodLeft` et
+  `HoodRight`, un par volet, à sa charnière le long de la bande du milieu, et une seule action de 48 images (ouvert à
+  75° à l'image 0, fermé à la dernière). `dev/blender/m1070.py` découpe le nez (volets, bande, flancs bas, calandre)
+  et ajoute la doublure, la baie et un moteur de 156 triangles ; `convoi.py` cuit les volets fermés, recuit
+  l'occlusion du dessous volets ouverts (`recuire_capot`), exporte et relit le capot (`controle_capot`,
+  `relire_capot`). Caisse : 2519 → 2743 triangles ; densité de la caisse peinte 45,1 → 42,9 px par case (poids d'uv
+  du dedans : 45/30/35 %). Le « 07 » passe sur le pare-chocs (`convoi_finitions.NUMERO_07`). Contrôles :
+  `dev/test_convoi.lua` (cas capot, FBX lu hors jeu), `dev/check_vehicles.py` (règle 11 : une grappe de peau par
+  os), `convoi_mesures.controle` (pièce EngineDoor). Fenêtre de mécanique : le schéma A ne change pas.
+- Capot et portières vus par les autres joueurs : `client/KnoxVisitor/KV_ConvoyDoorsClient.lua` (nouveau). Les
+  actions du jeu (`ISOpenVehicleDoor`, `ISCloseVehicleDoor`) jouent l'animation d'une pièce dans le seul jeu de celui
+  qui fait le geste (le jeu l'écrit lui-même : « TODO: sync part animation + sound ») ; les autres reçoivent l'état
+  de la porte sans le mouvement, et le jeu ne remet la pose qu'en refaisant le modèle (zone déchargée puis rechargée).
+  Mesuré au banc le 17/12 : alice ne voyait pas le capot que bob ouvrait. Chaque jeu regarde donc l'état de
+  `EngineDoor`, `DoorFrontLeft` et `DoorFrontRight` des tracteurs proches et joue Open ou Close quand il change. Le
+  geste fait dans ce jeu-ci est noté par `start` des deux actions (enveloppé une fois, appel du jeu d'abord) et n'est
+  pas rejoué s'il arrive dans les 15 s (`MINE_MS`) et dans le même sens ; la première vue d'une porte ne joue rien, une
+  pièce démontée oublie son état, un `playPartAnim` refusé arrête le guetteur pour ce tracteur avec une ligne au
+  journal. Appelé par la boucle des essieux (`KV_ConvoyAxle.lua`, fin de `A.tick`), comme le guetteur des rampes.
 - `server/KnoxVisitor/KV_SiteServer.lua` : `S.clearRampFoot` enlève les épaves sur les 5 × 5 cases du pied des rampes
   à la pose d'un convoi.
 - `scripts/KnoxVisitor/KV_Convoy.txt` :
@@ -179,7 +208,10 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   sien, gabarits du jeu compris ; rien en double ni d'écrasé). `dev/test_convoi.lua` vérifie la rampe de feux du
   tracteur (gabarit, orange, `VehicleSiren`, rien sur la remorque) : 14 cas. `dev/test_treuil.lua` (nouveau) fait
   jouer un serveur et deux joueurs, ou un solo, avec le réseau du jeu (60 ms, positions au plus toutes les 100 ms) :
-  14 cas et 9 mutations attrapées sur 9, dont les trois fautes du banc ; `dev/test_site.lua` connaît `OnPreUIDraw` et
+  14 cas et 9 mutations attrapées sur 9, dont les trois fautes du banc ; `dev/test_portes.lua` (nouveau) fait jouer
+  deux jeux qui regardent le même tracteur, ou un solo : 13 cas et 8 mutations attrapées sur 8 (geste d'ici rejoué,
+  pose figée jouée à la première vue, geste trop vieux ou dans l'autre sens, pièce démontée, guetteur pas appelé,
+  `start` enveloppé deux fois) ; `dev/test_site.lua` connaît `OnPreUIDraw` et
   l'ensemble `getVehicles`. Les autres bancs restent
   verts, `dev/check_vehicles.py` et `dev/blender/convoi_mesures.py` aussi, et le lint de pz-modkit ne trouve aucune
   erreur.
@@ -224,8 +256,17 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
     décroché aux commandes ; une ambulance tirée deux fois bute contre l'arrière du pick-up garé (« stuck », 0,9 case
     avant) ; menu radial : « Treuil : tirer le véhicule » et « Décrocher le câble du treuil » aux commandes ; câble
     décroché au redémarrage du serveur ;
-  - ⏳ sirène du jeu (`VehicleSiren`) ;
-  - aucune erreur du mod.
+  - capot (17/12) : tracteur posé pour l'essai ; bob l'ouvre par l'action du jeu, les deux volets levés ; fermer la
+    fenêtre de mécanique le referme, comme pour les voitures du jeu ; capot enlevé sur le serveur : baie et moteur
+    visibles chez les deux ; remis : modèle revenu, poses justes ; alice partie loin puis revenue : le jeu remet la
+    pose du capot ouvert ;
+  - capot et portières vus par l'autre (17/12) : sans le guetteur, alice ne voyait pas bouger le capot que bob
+    ouvrait ; avec lui, elle le voit s'ouvrir et se fermer en direct, et bob ne rejoue rien (geste noté chez lui) ;
+    portière avant gauche fermée puis rouverte par alice : bob joue Close puis Open, alice rien de plus ;
+  - sirène du jeu (17/12) : bob au volant la met sur 1 ; mode 1, `hasSiren`, `isSirenSounding` et `isSirening` vrais
+    sur le serveur, chez bob et chez alice (moteur en marche), comme pour la voiture du shérif du jeu ;
+  - aucune erreur du mod ; dans les journaux, seulement le bruit déjà connu (traductions manquantes du serveur) et une
+    erreur d'un modèle de voiture du jeu (`ModernCarWithDoors_Martin.fbx`, voir `docs/convoi.md`).
 - ✅ **Partie hébergée** (hôte et alice) :
   - vieux convois relevés, capacité 160 pour une pièce à 10 % ;
   - l'hôte abaisse, alice relève : le coffre apparaît puis disparaît dans le butin de l'hôte ;
@@ -248,7 +289,10 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
     elle attirait quand même les zombies (12 à 28 cases, à 4,5 cases en 90 s ; coupée, 29,6 cases pendant une minute) ;
   - treuil (17/12) : alice (invitée) accroche une épave brûlée posée pour l'essai et la tire de 5 cases ; l'hôte la voit
     glisser (`Remote`), puis le véhicule revient au serveur, à la même place partout (7643,75 ; 10814,45) ;
-  - ⏳ sirène du jeu (`VehicleSiren`) ;
+  - capot (17/12, partie relancée) : tracteur posé chez l'hôte ; l'hôte ouvre le capot, tous deux le voient ouvert
+    (le guetteur joue Open chez alice, rien chez l'hôte) ; fenêtre de mécanique fermée : alice le voit se refermer ;
+  - sirène du jeu (17/12) : moteur arrêté, mode 1 et `isSirenSounding` sur le serveur de l'hôte, chez l'hôte et chez
+    alice ; coupée partout ;
   - aucune erreur.
 - ✅ **Solo** :
   - convoi neuf posé : quatre épaves enlevées au pied des rampes, capacité 160 pour une pièce à 61 % ;
@@ -265,11 +309,15 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   - jerrycan (17/12) : deux posés avec le site (2,9 et 2,6 L) ; ramassé, 2,6 L d'essence dans l'inventaire ;
   - gyrophare (17/12) : tracteur neuf né avec sa rampe de feux (état 100) ; au volant, mis sur 1, lentille orange ;
   - treuil (17/12) : tracteur et épave posés pour l'essai ; accroché, moteur démarré, tiré de 5 cases (« pulled ») ;
-  - ⏳ sirène du jeu (`VehicleSiren`) ;
+  - capot (17/12) : ouvert par l'action du jeu (volets levés), refermé de même ; le guetteur ne rejoue rien ;
+  - sirène du jeu (17/12) : mise sur 1 (`isSirenSounding`), puis coupée ;
   - aucune erreur du mod.
   - Le refus « convoi en marche » ne peut pas arriver en solo : le seul joueur conduit, et le menu n'est pas
     proposé depuis un siège.
-- ⏳ À écouter et regarder par le joueur : les sons des rampes et du raclement ; les sons du treuil ; le câble dessiné
+- ⏳ Pas fait au banc : la dépose du capot par l'action du jeu (clé à molette, Mécanique 3) ; le capot a été enlevé
+  puis remis par les mêmes appels du serveur (`setInventoryItem`, `transmitPartItem`), sans l'action.
+- ⏳ À écouter et regarder par le joueur : la sirène et le bruit du capot ; le capot vu de près, ouvert et fermé ;
+  les sons des rampes et du raclement ; les sons du treuil ; le câble dessiné
   par-dessus le monde (il passe devant la cabine et se voit dans le brouillard) ; l'aspect de la fenêtre de mécanique
   (le survol des pièces à la souris) ; les passagers de la banquette vus du dehors (la cabine aux vitres opaques ne les
   montre pas sur les captures) ; les images par seconde près du convoi ; le générateur vu de près (scintillement aux
