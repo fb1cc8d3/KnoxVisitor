@@ -1624,7 +1624,11 @@ local function giveState(v, st)
         end                                       -- (shared/KnoxVisitor/KV_ConvoyHam.lua) : le neuf garde la sienne
         if part ~= nil then
             part:setInventoryItem(e.item)         -- nil : pièce enlevée par un joueur, enlevée aussi
-            if e.item ~= nil then
+            -- 0.6.2 : une pièce qui ne porte jamais d'objet (moteur, chauffage, habitacle, gyrophare : itemType vide,
+            -- comme le teste media/lua/server/Vehicles/Vehicles.lua) garde aussi son état ; avant, le moteur d'un
+            -- convoi abîmé repartait à 100 % (banc du 17/12/2026, monde de la 0.5.12 rechargé en 0.6.1 : 63 -> 100)
+            local types = part:getItemType()
+            if e.item ~= nil or types == nil or types:isEmpty() then
                 part:setCondition(e.cond)
                 v:transmitPartCondition(part)     -- comme S.prepareConvoyVehicle, dans le même tick
             end

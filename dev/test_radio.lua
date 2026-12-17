@@ -76,6 +76,7 @@ local HAM_TYPES = { "Base.HamRadio1", "Base.HamRadio2", "Base.HamRadioMakeShift"
 local function javaList(t)
     return strict("ArrayList", {
         size = function() return #t end,
+        isEmpty = function() return #t == 0 end,
         get = function(_, i)
             if i < 0 or i >= #t then error("ArrayList.get hors limites : " .. tostring(i), 2) end
             return t[i + 1]
@@ -172,23 +173,33 @@ local function loadGiveState(H)
     return chunk()
 end
 
-local function newTractor(parts)
-    local V = { parts = {}, md = {} }
-    for id, it in pairs(parts) do
-        local item = it
+-- parts : { id = objet posé (ou false : aucun) } ; itemless : { id = vrai } pour les pièces qui ne portent jamais
+-- d'objet (moteur, chauffage : getItemType rend nil dans le jeu). V.cond[id] : l'état posé ; V.sentCond[id] : envoyé.
+local function newTractor(parts, itemless)
+    local V = { parts = {}, md = {}, cond = {}, sentCond = {} }
+    local function addPart(id, it, never)
+        local item = it or nil
         V.parts[id] = strict("VehiclePart", {
             getInventoryItem = function() return item end,
-            setInventoryItem = function(_, x) item = x end,
-            setCondition = function() end,
+            setInventoryItem = function(_, x)
+                if never and x ~= nil then error("objet posé sur une pièce sans objet : " .. id, 2) end
+                item = x
+            end,
+            setCondition = function(_, c) V.cond[id] = c end,
             getContainerCapacity = function() return 0 end,
             getItemContainer = function() return nil end,
-            getItemType = function() return javaList(id == "Radio" and HAM_TYPES or { "Base.CarBattery1" }) end,
+            getItemType = function()
+                if never then return nil end
+                return javaList(id == "Radio" and HAM_TYPES or { "Base.CarBattery1" })
+            end,
             getId = function() return id end,
         })
     end
+    for id, it in pairs(parts) do addPart(id, it, false) end
+    for id in pairs(itemless or {}) do addPart(id, nil, true) end
     V.v = strict("BaseVehicle", {
         getPartById = function(_, id) return V.parts[id] end,
-        transmitPartCondition = function() end,
+        transmitPartCondition = function(_, p) V.sentCond[p:getId()] = true end,
         getModData = function() return V.md end,
         setRust = function() end, setEngineFeature = function() end, setKeyId = function() end,
         cheatHotwire = function() end, setAlarmed = function() end,
@@ -197,7 +208,7 @@ local function newTractor(parts)
 end
 local function oldState(parts)
     local st = { parts = {}, md = {}, skin = 0, rust = 0, engine = { 50, 50, 50 }, keyId = 1 }
-    for _, p in ipairs(parts) do table.insert(st.parts, { id = p[1], item = p[2], cond = 70 }) end
+    for _, p in ipairs(parts) do table.insert(st.parts, { id = p[1], item = p[2], cond = p[3] or 70 }) end
     return st
 end
 
@@ -302,6 +313,21 @@ case("giveState : le vieux poste FM ne va pas sur la radio amateur du tracteur n
     expect(T3.parts.Radio:getInventoryItem() == nil, "radio enlevée sur le vieux : rendue sur le neuf")
 end)
 
+case("giveState : l'état des pièces sans objet (moteur, chauffage) passe au neuf ; pas celui d'une pièce démontée", function()
+    -- banc en jeu du 17/12/2026 : monde de la 0.5.12 rechargé en 0.6.1, moteur du vieux tracteur à 63, le neuf à 100
+    local giveState = loadGiveState(newGame("server").H)
+    local T = newTractor({ Battery = newItem("Base.CarBattery2") }, { Engine = true, Heater = true })
+    giveState(T.v, oldState({ { "Battery", newItem("Base.CarBattery1"), 55 }, { "Engine", nil, 63 }, { "Heater", nil, 40 } }))
+    expect(T.cond.Engine == 63, "moteur : état " .. tostring(T.cond.Engine) .. " au lieu de 63")
+    expect(T.cond.Heater == 40, "chauffage : état " .. tostring(T.cond.Heater) .. " au lieu de 40")
+    expect(T.cond.Battery == 55, "batterie : état " .. tostring(T.cond.Battery))
+    expect(T.sentCond.Engine and T.sentCond.Heater and T.sentCond.Battery, "état pas envoyé")
+    local T2 = newTractor({ Battery = newItem("Base.CarBattery2") })
+    giveState(T2.v, oldState({ { "Battery", nil, 12 } }))
+    expect(T2.parts.Battery:getInventoryItem() == nil, "batterie démontée : rendue")
+    expect(T2.cond.Battery == nil and not T2.sentCond.Battery, "état recopié sur une pièce démontée")
+end)
+
 case("script : gabarit Radio_HAM et pièce Radio du tracteur (create, init, update)", function()
     local text = stripComments(SRC.script)
     local tractor = block(text, "vehicle%s+KV_ArmyTractor%s*{")
@@ -358,6 +384,8 @@ local MUTATIONS = {
     { "accepts : rien", "lua", "        if types:get(i) == full then return true end", "" },
     { "giveState : poste FM recopié", "site", " and not ham.accepts(part, e.item) then", " and false then" },
     { "giveState : rien recopié pour la radio", "site", " and not ham.accepts(part, e.item) then", " then" },
+    { "giveState : état du moteur perdu (0.6.1)", "site", "if e.item ~= nil or types == nil or types:isEmpty() then", "if e.item ~= nil then" },
+    { "giveState : état recopié sur une pièce démontée", "site", "if e.item ~= nil or types == nil or types:isEmpty() then", "if true then" },
     { "script : gabarit FM", "script", "        template = Radio_HAM,\n", "        template = Radio,\n" },
     { "script : sans init", "script", "                init = KnoxVisitor.ConvoyHam.init,\n", "" },
     { "script : sans update", "script", "                init = KnoxVisitor.ConvoyHam.init,\n                update = Vehicles.Update.Radio,\n",

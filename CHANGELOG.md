@@ -2,6 +2,38 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.6.2 — 17/12/2026 (le tracteur d'un vieux convoi garde l'usure de son moteur)
+
+Publiée sur GitHub le 17/12/2026 ; pas encore envoyée sur le Workshop, qui reste en 0.5.12.
+
+Trouvé pendant la campagne d'essais de la série Knox et de Deadhide (banc multijoueur de pz-modkit, 17/12/2026) : un
+monde commencé en 0.5.12, rechargé en 0.6.1. Le tracteur d'un convoi d'avant la 0.6.0 est remplacé par le M1070 neuf,
+qui reprend ce qu'avait l'ancien : objets, contenu des coffres, essence, peinture, clé… Mais l'état des pièces qui ne
+portent jamais d'objet (moteur, chauffage, habitacle, gyrophare) n'était pas recopié : un moteur usé à 63 % repartait
+à 100 %. Les autres pièces (pneus, sièges, portes, capot, batterie) gardaient déjà le leur. Rien ne change pour un
+convoi posé en 0.6.0 ou après, ni pour un convoi déjà remplacé.
+
+### Ce qui change pour les joueurs
+- Un tracteur d'avant la 0.6.0, remplacé au chargement, garde l'usure de son moteur, de son chauffage, de son
+  habitacle et de son gyrophare.
+
+### Technique
+- `server/KnoxVisitor/KV_SiteServer.lua` (`giveState`) : l'état est recopié aussi quand la pièce n'accepte aucun objet
+  (`getItemType()` nil ou vide, le test de `media/lua/server/Vehicles/Vehicles.lua`) ; une pièce démontée par un joueur
+  reste démontée, sans état recopié.
+- `dev/test_radio.lua` : un cas (moteur 63, chauffage 40, batterie démontée) et deux mutations (13 cas, 17 mutations
+  sur 17).
+- La contenance de la benne d'un tracteur remplacé change avec l'état de sa pièce (dédié : 40 avant, 27 après, pièce à
+  60 %) : c'est le calcul du jeu quand une pièce est reposée, rien n'est perdu ; pas changé.
+
+### Tests en jeu
+- ✅ Serveur dédié (bob et alice, les 6 mods) : monde de la 0.5.12, moteur mis à 63 et chauffage à 40, rechargé en
+  0.6.2 : tracteur avancé de 4 cases et attelé, 63 et 40 sur le serveur et chez bob (fenêtre de mécanique filmée) ;
+  objets et essence recopiés comme avant.
+- ✅ Partie hébergée (admin et alice) : la même chose, 63 et 40 chez l'hôte et chez alice ; aucune erreur.
+- ✅ Solo : le banc ne recharge pas une partie solo (partie neuve à chaque fois) ; `dev/test_site.lua` et
+  `dev/test_radio.lua` couvrent le remplacement.
+
 ## 0.6.1 — 17/12/2026 (rampes de la M1000, coffre de 200 en multijoueur, roue de secours, cheminée, générateur, radio amateur, banquette à 4 places, fenêtre de mécanique, jerrycan, gyrophare, treuil, capot, marque de la Zone Juliette sur la carte)
 
 Publiée sur GitHub le 17/12/2026 ; pas encore envoyée sur le Workshop, qui reste en 0.5.12.

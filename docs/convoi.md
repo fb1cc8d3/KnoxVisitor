@@ -1228,7 +1228,8 @@ le chargement de chaque remorque (`KV_ConvoyCargoPart.lua`, avant le coffre), su
    si la place devant n'est pas libre (case pas chargée, autre véhicule, objet plein : `isFree(false)`) ;
 3. lit l'état du tracteur, l'enlève (`permanentlyRemove`, comme `VehicleCommands.lua`), en pose un neuf, la sellette
    sous le pivot (`S.spawnConvoyVehicle`, cap exact), et lui rend dans le même tick : les objets des pièces (une pièce
-   enlevée par un joueur le reste), leur état, l'essence et l'air des pneus, le contenu des conteneurs (le butin tiré à
+   enlevée par un joueur le reste), leur état (0.6.2 : aussi celui des pièces qui ne portent jamais d'objet, moteur,
+   chauffage, habitacle, gyrophare ; en 0.6.0 et 0.6.1 elles repartaient à 100 %), l'essence et l'air des pneus, le contenu des conteneurs (le butin tiré à
    la création est retiré), la peinture, la rouille, le moteur (`setEngineFeature`), le numéro de clé, les fils, le
    ModData ; portes déverrouillées, pas d'alarme ;
 4. l'attelle (`S.hitchConvoy`) et l'écrit au journal (`convoy from before 0.6.0 … moved 4.0 squares ahead … hitched`).
@@ -1238,6 +1239,15 @@ attelé, tracteur en 7652,10824, remorque en 7652,10829, cap N), rechargé en 0.
 hébergée** ✅ : tracteur remplacé en 7652,10820 et attelé, coffre rempli une fois ensuite, le même convoi et le même
 coffre chez le joueur, aucune erreur. Redémarré encore : le jeu rattelle seul, rien n'est refait. Le solo ne se
 recharge pas sur le banc (partie neuve à chaque fois) : `test_site` le couvre.
+
+Refait le 17/12/2026 avec un monde de la **0.5.12** (tous les mods de la série et Deadhide) : objets de la benne et de
+la boîte à gants, essence (37,5) et coffre rempli une fois ✅, mais l'état du moteur (63) repartait à 100 : `giveState`
+ne recopiait l'état que des pièces qui portaient un objet. Corrigé en 0.6.2 (une pièce dont la liste `itemType` est
+vide, comme le teste `media/lua/server/Vehicles/Vehicles.lua`, reprend aussi son état) ; rechargé en 0.6.2, moteur 63
+et chauffage 40 sur le serveur dédié et chez bob, puis chez l'hôte et chez alice en partie hébergée ✅ (cas ajouté à
+`dev/test_radio.lua`, avec deux mutations). La contenance de la benne change (dédié : 40 avant, 27 après, pièce à
+60 %) : c'est le jeu, qui la recalcule d'après l'état de la pièce quand on la repose (`setInventoryItem`) ; tous les
+objets sont recopiés, rien n'est perdu.
 
 ### Avant la 0.6.0 : le M-994 et la M-377 (historique)
 

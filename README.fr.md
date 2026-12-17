@@ -12,7 +12,7 @@ Trouvez le rapport qui mène au site du crash, traversez un camp de l'armée ten
 volant du convoi qui emportait l'autre moitié de la soucoupe, et rapportez chez vous les trois objets des visiteurs :
 le **Rayon**, la **Lame** et le **Cœur du Visiteur**. Sept papiers racontent ce qui s'est passé cette nuit-là.
 
-Version **0.6.1** (pas encore sur le Workshop) · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.6.2** (pas encore sur le Workshop) · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -355,7 +355,7 @@ les deux véhicules : camouflage OTAN, vert armée ou sable.
   batterie quand vous le quittez (un tournevis, depuis la fenêtre de mécanique) et remettez-la pour repartir.
 - **Un monde plus ancien** : un convoi posé avant la 0.6.1 garde ses deux rampes relevées jusqu'à ce qu'un joueur les
   abaisse, et reçoit une fois sa roue de secours, ses deux places arrière et la radio amateur (à la place de son poste
-  FM).
+  FM). Un tracteur d'avant la 0.6.0, remplacé par le neuf, garde son usure, moteur et chauffage compris (0.6.2).
 
 <img src="docs/images/rendu_tracteur.png" width="575" alt="Le tracteur M1070 vu de près : nez étroit, calandre haute, camouflage OTAN, feux orange au-dessus du pare-brise, plaque OVERSIZE LOAD sur le pare-chocs, quatre essieux">
 
