@@ -886,6 +886,57 @@ posés à 28 cases du tracteur restés vers 29,6 cases pendant une minute sirèn
 pz-modkit le signale depuis la 0.5.97 (`vehicle-lightbar-siren`). Banc : `dev/test_convoi.lua` (gabarit, orange,
 `VehicleSiren`, rien sur la remorque).
 
+**Le treuil.** Les deux tambours derrière la cabine du tracteur tirent un véhicule hors de la route : une épave du
+jeu (brûlée, écrasée) comme un véhicule normal. Le geste du joueur :
+
+1. menu radial d'un véhicule, dehors, à 6 cases au plus, quand le treuil d'un tracteur l'atteint (20 cases du treuil
+   au point d'attache le plus proche) : « Accrocher le câble du treuil ». Le personnage va au bout du véhicule (point
+   `trailerfront` ou `trailer` du jeu, celui qui est le plus près du treuil) et accroche en 2 s ;
+2. moteur du tracteur en marche, rien qui roule : menu radial du tracteur (ou de sa remorque) près des commandes
+   (flanc gauche, derrière la cabine) : « Treuil : tirer le véhicule ». Le véhicule glisse vers le treuil à 0,8 case
+   par seconde, sur 5 cases au plus ; il s'arrête à 4 cases du treuil (« Le véhicule est tout près : le treuil
+   s'arrête. ») ou contre un obstacle devant son bord qui avance : mur, objet plein, arbre, autre véhicule, personne
+   (« Le véhicule bute : il ne passe pas. ») ; on recommence pour tirer plus loin ;
+3. « Décrocher le câble du treuil » aux commandes ou au bout du véhicule.
+
+Le câble est dessiné du treuil au crochet pour chaque joueur à 60 cases au plus (deux traits sur l'écran,
+`renderlinef`, comme le fil de campagne d'un mod d'essai de pz-modkit), avec les sons du jeu : `VehicleTowAttach`,
+`VehicleTowDetach`, et `GarageDoorOpen` pour le moteur du treuil (le jeu n'a pas de son de treuil). Treuil en marche :
+un bruit pour les zombies (20 cases) toutes les 2 s. Refus écrits au-dessus du personnage : câble trop court, treuil
+qui tient déjà un autre véhicule ou qui tourne, quelqu'un dans le véhicule, véhicule attelé, véhicules qui roulent,
+moteur arrêté, trop loin des commandes ou du bout. Le tracteur et la remorque ne se tirent pas.
+
+Comment le véhicule bouge, mesuré au banc le 17/12/2026 (dédié, jeu 42.23) :
+
+- un véhicule garé est tenu par le serveur (`auth=Server static=true`) ; `setPhysicsActive` puis `addImpulse` ne le
+  font pas bouger, ni sur le serveur ni dans un jeu ; `authorizationServerCollide(short, bool)` ne s'appelle pas depuis
+  Kahlua (« expected argument of type short, got Double ») ;
+- `authorizationServerOnSeat(joueur, true)`, sur le serveur, le confie au jeu de ce joueur (`Local` chez lui, `Remote`
+  chez les autres). Dans ce jeu, `getWorldTransform`, origine déplacée (repère physique : x = case x + 64 000,
+  y = hauteur, z = case y + 64 000), `setWorldTransform` : le véhicule bouge, et le serveur suit (position et case).
+  `updatePhysicsNetwork` à chaque pas : les autres le voient glisser avec environ 0,3 s de retard ; sans lui, il saute
+  plusieurs secondes après. `setWorldTransform` ne fait rien dans un jeu qui ne tient pas le véhicule ; `setAngles` non
+  plus : le véhicule glisse sans tourner ;
+- `authorizationServerOnSeat(joueur, false)` le rend au serveur, à sa nouvelle place. Rendu tout de suite à la fin de
+  la traction, le jeu qui tirait gardait 0,09 case d'avance sur le serveur et sur l'autre joueur, pour de bon (un
+  véhicule garé n'est jamais renvoyé par le serveur) : les derniers pas n'étaient pas partis. Le serveur attend donc
+  1 s avant de le reprendre, et le jeu du joueur renvoie sa position pendant 0,8 s : au banc, la même position partout
+  (7649,60 ; 10821,99) ;
+- en solo, `setWorldTransform` suffit.
+
+Le serveur décide de tout ce qui se partage (`server/KnoxVisitor/KV_ConvoyWinchServer.lua`) : le câble est dans le
+ModData du tracteur (`KV_winchTarget`, `KV_winchEnd`, `KV_winchPull`), recopié chez chaque joueur ; une traction sans
+fin au bout de 20 s (joueur parti) est close et le véhicule rendu. Un câble d'avant un démarrage du serveur ou un
+rechargement est décroché : les ids des véhicules ne sont pas sûrs d'une partie à l'autre. Les règles et réglages sont
+dans `shared/KnoxVisitor/KV_ConvoyWinch.lua`, le menu, l'action et le dessin dans
+`client/KnoxVisitor/KV_ConvoyWinchClient.lua`. `IsoCell.getVehicles` rend un ensemble Java, sans `get` : il se
+parcourt avec un itérateur (le lint de pz-modkit l'a relevé avant le premier essai).
+
+Banc hors jeu : `dev/test_treuil.lua` fait jouer un serveur et deux joueurs (ou un solo) avec le réseau du jeu
+(60 ms, positions envoyées au plus toutes les 100 ms, un véhicule garé jamais renvoyé) : 14 cas, 9 mutations attrapées
+sur 9, dont les trois fautes vues au banc (raison de l'arrêt perdue, véhicule repris trop tôt, position finale pas
+renvoyée).
+
 **Pose d'un convoi** : `S.clearRampFoot` enlève les épaves du jeu sur les 5 × 5 cases du pied des rampes, à 10 cases
 derrière l'origine de la remorque. Au banc, une épave brûlée posée par le jeu bloquait le pied.
 

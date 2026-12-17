@@ -1,0 +1,486 @@
+-- Knox Visitor 0.6.1 : le treuil du tracteur, dans le jeu de chaque joueur (et en solo). Le serveur décide
+-- (server/KnoxVisitor/KV_ConvoyWinchServer.lua) ; réglages, règles et mesures du banc : shared/KnoxVisitor/KV_ConvoyWinch.lua.
+--
+-- 1. Le menu radial du véhicule, dehors (ISVehicleMenu.doTowingMenu, enveloppé comme pour les rampes) :
+--      - sur un véhicule que le treuil d'un tracteur atteint : « Accrocher le câble du treuil » ; le joueur va au bout
+--        le plus proche du treuil, puis une action de 2 s ; la demande part à la fin ;
+--      - sur le tracteur (ou sa remorque), câble accroché : « Treuil : tirer le véhicule » (le joueur va aux commandes,
+--        flanc gauche derrière la cabine) et « Décrocher le câble du treuil » ; sur le véhicule accroché : « Décrocher ».
+-- 2. L'action « tirer » : la demande part au début ; quand le serveur a confié le véhicule à ce jeu (winchGo), chaque
+--    image le déplace vers le treuil (setWorldTransform, puis updatePhysicsNetwork en multijoueur : les autres le voient
+--    glisser). Fin : 5 cases tirées, crochet à 4 cases du treuil, obstacle devant le bord qui avance (mur, arbre, objet
+--    plein, autre véhicule, personne), ou action arrêtée ; winchDone part alors au serveur.
+-- 3. Pour chaque joueur, chaque câble accroché est dessiné du treuil au crochet (renderlinef sur l'écran, comme le fil de
+--    campagne d'un mod d'essai de pz-modkit), avec les sons : accroché, décroché, et le moteur du treuil qui tourne.
+--
+-- Preuves (jeu 42.23, media/lua) :
+--   - client/Vehicles/ISUI/ISVehicleMenu.lua : showRadialMenuOutside appelle doTowingMenu(playerObj, vehicle, menu) pour
+--     le véhicule choisi par getVehicleToInteractWith, épaves comprises ;
+--   - client/Vehicles/TimedActions/ISPathFindAction.lua l. 122 : pathToLocationF(personnage, x, y, z) ;
+--   - client/Vehicles/TimedActions/ISAttachTrailerToVehicle.lua : setActionAnim("VehicleTrailer") ;
+--   - scripts/generated/sounds : VehicleTowAttach, VehicleTowDetach, GarageDoorOpen ;
+--   - lua_api de pz-modkit : isoToScreenX/Y(joueur, x, y, z), getRenderer():renderlinef, IsoGridSquare.isSolid,
+--     isSolidTrans, getTree, isBlockedTo, getMovingObjects, getVehicleContainer.
+
+KnoxVisitor = KnoxVisitor or {}
+local KV = KnoxVisitor
+local W = KV.ConvoyWinch
+
+KV.ConvoyWinchClient = KV.ConvoyWinchClient or {}
+local WC = KV.ConvoyWinchClient
+
+WC.HOOK_MS = 2000             -- accrocher ou décrocher : 2 s
+WC.REFRESH_MS = 250           -- câbles et sons revus 4 fois par seconde
+WC.DRAW_RANGE = 60            -- câble dessiné à 60 cases au plus du joueur
+WC.ICON = "media/ui/ZoomIn.png"         -- icône des tranches de remorquage du jeu
+WC.ICON_OFF = "media/ui/ZoomOut.png"
+WC.CABLE = { 0.12, 0.11, 0.10 }         -- acier sombre...
+WC.RIM = { 0.80, 0.78, 0.72 }           -- ... sur un liseré clair, lisible sur le sol sombre comme clair
+
+WC.go = WC.go or {}           -- par id du véhicule tiré : vrai quand le serveur l'a confié à ce jeu
+WC.cables = WC.cables or {}   -- par id de tracteur : { t, v, hookEnd, pulling, motorAt }
+WC.settle = WC.settle or {}   -- par id du véhicule tiré : heure jusqu'à laquelle ce jeu renvoie sa position
+WC.nextRefresh = WC.nextRefresh or 0
+
+local function now() return getTimestampMs() end
+
+function WC.halo(chr, key)
+    if chr ~= nil and key ~= nil and key ~= "bad" then HaloTextHelper.addBadText(chr, getText(key)) end
+end
+
+-- ---------------------------------------------------------------- mouvement et obstacles
+
+-- Déplace le véhicule de (dx, dy) cases. Repère physique : x = case x + 64 000, y = hauteur, z = case y + 64 000.
+function WC.moveBy(v, dx, dy)
+    local tr = v:getWorldTransform(Transform.new())
+    local o = tr:getOrigin()
+    o:set(o:x() + dx, o:y(), o:z() + dy)
+    v:setWorldTransform(tr)
+    if isClient() then v:updatePhysicsNetwork() end
+end
+
+-- Un obstacle devant le bord du véhicule qui avance de d cases dans la direction (ux, uy) ?
+function WC.blocked(v, ux, uy, d)
+    local f = v:getForwardVector(Vector3f.new())
+    local ex = v:getScript():getExtents()
+    local z = math.floor(v:getZ())
+    local cell = getCell()
+    for _, p in ipairs(W.leadingPoints(v:getX(), v:getY(), f:x(), f:z(), ex:x(), ex:z(), ux, uy)) do
+        local ax, ay = p[1] + ux * (d + W.AHEAD), p[2] + uy * (d + W.AHEAD)
+        local sq = cell:getGridSquare(math.floor(ax), math.floor(ay), z)
+        if sq == nil or sq:isSolid() or sq:isSolidTrans() or sq:getTree() ~= nil then return true end
+        local from = cell:getGridSquare(math.floor(p[1]), math.floor(p[2]), z)
+        if from ~= nil and from ~= sq and from:isBlockedTo(sq) then return true end
+        local other = sq:getVehicleContainer()
+        if other ~= nil and other ~= v then return true end
+        local objs = sq:getMovingObjects()
+        for i = 0, objs:size() - 1 do
+            local o = objs:get(i)
+            if (instanceof(o, "BaseVehicle") and o ~= v) or instanceof(o, "IsoPlayer") then return true end
+        end
+    end
+    return false
+end
+
+-- ---------------------------------------------------------------- réponses du serveur
+
+function WC.currentAction(chr)
+    local q = ISTimedActionQueue ~= nil and ISTimedActionQueue.getTimedActionQueue(chr) or nil
+    local cur = q ~= nil and q.current or nil
+    if cur ~= nil and cur.KV_convoyWinch then return cur end
+    return nil
+end
+
+function WC.refused(chr, key)
+    WC.halo(chr, key)
+    local cur = chr ~= nil and WC.currentAction(chr) or nil
+    if cur ~= nil then cur.refused = true end
+end
+
+function WC.onGo(targetId)
+    WC.go[targetId] = true
+end
+
+function WC.onServerCommand(module, command, args)
+    if module ~= W.MODULE or type(args) ~= "table" then return end
+    if command == W.REPLY.no then
+        WC.refused(getPlayer(), args.key)
+    elseif command == W.REPLY.go then
+        WC.onGo(tonumber(args.target))
+    end
+end
+
+-- ---------------------------------------------------------------- actions
+
+local function face(chr, x, y)
+    if x ~= nil then chr:faceLocationF(x, y) end
+end
+
+-- accrocher ou décrocher (au bout du véhicule ou aux commandes) : 2 s, la demande part à la fin
+function WC.hookClass()
+    if WC.HookAction ~= nil then return WC.HookAction end
+    if ISBaseTimedAction == nil then return nil end
+    local Act = ISBaseTimedAction:derive("KV_ConvoyWinchHook")
+
+    function Act:isValidStart()
+        if self.unhook then return W.hooked(self.tractor) ~= nil and not W.pulling(self.tractor) end
+        local why = W.whyNotHook(self.character, self.target)
+        if why ~= nil then
+            WC.halo(self.character, why)
+            return false
+        end
+        return true
+    end
+
+    function Act:isValid()
+        return self.character:getVehicle() == nil
+    end
+
+    function Act:waitToStart()
+        face(self.character, self.fx, self.fy)
+        return self.character:shouldBeTurning()
+    end
+
+    function Act:update()
+        face(self.character, self.fx, self.fy)
+        if now() - self.startMs >= self.durationMs then self:forceComplete() end
+    end
+
+    function Act:start()
+        self:setActionAnim("VehicleTrailer")
+        self.startMs = now()
+        if self.character:isTimedActionInstant() then self.durationMs = 0 end
+    end
+
+    function Act:stop()
+        ISBaseTimedAction.stop(self)
+    end
+
+    function Act:perform()
+        if self.unhook then
+            sendClientCommand(self.character, W.MODULE, W.CMD.unhook, { tractor = self.tractor:getId() })
+        else
+            sendClientCommand(self.character, W.MODULE, W.CMD.hook, { target = self.target:getId() })
+        end
+        ISBaseTimedAction.perform(self)
+    end
+
+    function Act:new(character, target, tractor, unhook, fx, fy)
+        local o = ISBaseTimedAction.new(self, character)
+        o.target, o.tractor, o.unhook = target, tractor, unhook == true
+        o.fx, o.fy = fx, fy
+        o.maxTime = -1
+        o.startMs = 0
+        o.durationMs = WC.HOOK_MS
+        o.KV_convoyWinch = true
+        return o
+    end
+
+    WC.HookAction = Act
+    return Act
+end
+
+-- tirer : la demande part au début ; le véhicule bouge dans ce jeu une fois confié par le serveur
+function WC.pullClass()
+    if WC.PullAction ~= nil then return WC.PullAction end
+    if ISBaseTimedAction == nil then return nil end
+    local Act = ISBaseTimedAction:derive("KV_ConvoyWinchPull")
+
+    function Act:isValidStart()
+        local why = W.whyNotPull(self.character, self.tractor)
+        if why ~= nil then
+            WC.halo(self.character, why)
+            return false
+        end
+        return true
+    end
+
+    function Act:isValid()
+        return self.character:getVehicle() == nil and not W.gone(self.tractor) and not W.gone(self.target)
+    end
+
+    function Act:waitToStart()
+        face(self.character, W.winch(self.tractor))
+        return self.character:shouldBeTurning()
+    end
+
+    function Act:start()
+        self:setActionAnim("VehicleTrailer")
+        self.startMs = now()
+        self.lastMs = self.startMs
+        WC.go[self.target:getId()] = nil
+        sendClientCommand(self.character, W.MODULE, W.CMD.pull,
+            { tractor = self.tractor:getId(), target = self.target:getId() })
+    end
+
+    function Act:update()
+        face(self.character, W.winch(self.tractor))
+        if self.refused then
+            self:forceStop()
+            return
+        end
+        local t = now()
+        if not self.go then
+            if WC.go[self.target:getId()] then
+                self.go = true
+                self.lastMs = t
+            elseif t - self.startMs > W.GO_WAIT_MS then
+                self:forceStop()
+            end
+            return
+        end
+        local dt = (t - self.lastMs) / 1000
+        if dt > 0.1 then dt = 0.1 end
+        self.lastMs = t
+        local wx, wy = W.winch(self.tractor)
+        local hx, hy = W.hookPos(self.target, self.hookEnd)
+        if hx == nil then
+            self:forceStop()
+            return
+        end
+        local dx, dy, why = W.step(hx, hy, wx, wy, self.moved, dt)
+        if dx == nil then
+            self.result = why
+            self:forceComplete()
+            return
+        end
+        local d = math.sqrt(dx * dx + dy * dy)
+        if d <= 0 then return end
+        if WC.blocked(self.target, dx / d, dy / d, d) then
+            self.result = "stuck"
+            self:forceComplete()
+            return
+        end
+        WC.moveBy(self.target, dx, dy)
+        self.moved = self.moved + d
+    end
+
+    function Act:finish()
+        if self.finished then return end
+        self.finished = true
+        WC.go[self.target:getId()] = nil
+        if isClient() and self.go then WC.settle[self.target:getId()] = now() + W.SETTLE_MS end
+        if self.result == "stuck" then
+            WC.halo(self.character, W.MSG.stuck)
+        elseif self.result == "close" then
+            WC.halo(self.character, W.MSG.close)
+        end
+        sendClientCommand(self.character, W.MODULE, W.CMD.done, { tractor = self.tractor:getId(),
+            target = self.target:getId(), moved = self.moved, result = self.result or "stopped" })
+    end
+
+    function Act:stop()
+        if self.startMs > 0 then self:finish() end
+        ISBaseTimedAction.stop(self)
+    end
+
+    function Act:perform()
+        self:finish()
+        ISBaseTimedAction.perform(self)
+    end
+
+    function Act:new(character, tractor, target, hookEnd)
+        local o = ISBaseTimedAction.new(self, character)
+        o.tractor, o.target, o.hookEnd = tractor, target, hookEnd
+        o.maxTime = -1
+        o.startMs = 0
+        o.moved = 0
+        o.KV_convoyWinch = true
+        return o
+    end
+
+    WC.PullAction = Act
+    return Act
+end
+
+-- ---------------------------------------------------------------- menu radial
+
+-- un pas plus loin que le point d'attache, dans l'axe du véhicule (on ne marche pas dans le pare-chocs)
+function WC.standAt(v, hookEnd)
+    local hx, hy = W.hookPos(v, hookEnd)
+    local dx, dy = hx - v:getX(), hy - v:getY()
+    local n = math.sqrt(dx * dx + dy * dy)
+    if n < 0.01 then return hx, hy end
+    return hx + dx / n * 0.8, hy + dy / n * 0.8
+end
+
+function WC.onHook(playerObj, target)
+    local Act = WC.hookClass()
+    if Act == nil then return end
+    -- le joueur choisit depuis le menu, à quelques cases : seule la distance au crochet attend qu'il y soit
+    local why = W.whyNotHook(playerObj, target)
+    if why ~= nil and why ~= W.MSG.farHook then return WC.halo(playerObj, why) end
+    local t, hookEnd = W.tractorFor(target)
+    if t == nil then return WC.halo(playerObj, hookEnd) end
+    local x, y = WC.standAt(target, hookEnd)
+    local hx, hy = W.hookPos(target, hookEnd)
+    ISTimedActionQueue.add(ISPathFindAction:pathToLocationF(playerObj, x, y, target:getZ()))
+    ISTimedActionQueue.add(Act:new(playerObj, target, nil, false, hx, hy))
+end
+
+function WC.onUnhook(playerObj, tractor, target, hookEnd)
+    local Act = WC.hookClass()
+    if Act == nil then return end
+    local fx, fy
+    if target ~= nil and hookEnd ~= nil then
+        fx, fy = W.hookPos(target, hookEnd)
+        local x, y = WC.standAt(target, hookEnd)
+        ISTimedActionQueue.add(ISPathFindAction:pathToLocationF(playerObj, x, y, target:getZ()))
+    else
+        fx, fy = W.winch(tractor)
+        local x, y = W.controls(tractor)
+        ISTimedActionQueue.add(ISPathFindAction:pathToLocationF(playerObj, x, y, tractor:getZ()))
+    end
+    ISTimedActionQueue.add(Act:new(playerObj, target, tractor, true, fx, fy))
+end
+
+function WC.onPull(playerObj, tractor)
+    local Act = WC.pullClass()
+    local v, hookEnd = W.hookedVehicle(tractor)
+    if Act == nil or v == nil then return end
+    local x, y = W.controls(tractor)
+    ISTimedActionQueue.add(ISPathFindAction:pathToLocationF(playerObj, x, y, tractor:getZ()))
+    ISTimedActionQueue.add(Act:new(playerObj, tractor, v, hookEnd))
+end
+
+-- le tracteur dont il s'agit quand le menu vise le tracteur ou sa remorque
+function WC.tractorOf(vehicle)
+    if W.isTractor(vehicle) then return vehicle end
+    local by = vehicle:getVehicleTowedBy()
+    if W.isTractor(by) then return by end
+    return nil
+end
+
+function WC.addSlices(playerObj, vehicle, menu)
+    if playerObj:getVehicle() ~= nil or vehicle == nil then return end
+    local px, py = playerObj:getX(), playerObj:getY()
+    local tractor = WC.tractorOf(vehicle)
+    if tractor ~= nil then
+        local v, hookEnd = W.hookedVehicle(tractor)
+        local cx, cy = W.controls(tractor)
+        if v ~= nil and W.dist(px, py, cx, cy) <= W.MENU_REACH and not W.pulling(tractor) then
+            menu:addSlice(getText(W.MSG.pull), getTexture(WC.ICON), WC.onPull, playerObj, tractor)
+            menu:addSlice(getText(W.MSG.unhook), getTexture(WC.ICON_OFF), WC.onUnhook, playerObj, tractor, nil, nil)
+        end
+        return
+    end
+    if W.NOT_PULLED[vehicle:getScriptName()] then return end
+    local holder = W.holder(vehicle)
+    if holder ~= nil then
+        if not W.pulling(holder) then
+            local _, hookEnd = W.hooked(holder)
+            menu:addSlice(getText(W.MSG.unhook), getTexture(WC.ICON_OFF), WC.onUnhook, playerObj, holder, vehicle,
+                hookEnd)
+        end
+        return
+    end
+    local t = W.tractorFor(vehicle)
+    if t ~= nil and W.dist(px, py, vehicle:getX(), vehicle:getY()) <= W.MENU_REACH then
+        menu:addSlice(getText(W.MSG.hook), getTexture(WC.ICON), WC.onHook, playerObj, vehicle)
+    end
+end
+
+function WC.installMenu()
+    local M = ISVehicleMenu
+    if M == nil or type(M.doTowingMenu) ~= "function" or M.KV_convoyWinch then return false end
+    local original = M.doTowingMenu
+    M.KV_convoyWinch = true
+    M.doTowingMenu = function(playerObj, vehicle, menu)
+        local result = original(playerObj, vehicle, menu)
+        local ok, err = pcall(WC.addSlices, playerObj, vehicle, menu)
+        if not ok then print("[KnoxVisitor] winch: menu failed: " .. tostring(err)) end
+        return result
+    end
+    return true
+end
+
+-- ---------------------------------------------------------------- câbles et sons, pour chaque joueur
+
+function WC.play(x, y, z, name)
+    getWorld():getFreeEmitter(x, y, z):playSound(name)
+end
+
+function WC.refresh(t)
+    local seen = {}
+    for _, tr in ipairs(W.tractors()) do
+        local id = tr:getId()
+        seen[id] = true
+        local v, hookEnd = W.hookedVehicle(tr)
+        local c = WC.cables[id]
+        if v ~= nil and c == nil then
+            -- un câble déjà là quand ce jeu le voit pour la première fois : sans son
+            local hx, hy = W.hookPos(v, hookEnd)
+            if hx ~= nil and WC.primed then WC.play(hx, hy, v:getZ(), W.SOUNDS.hook) end
+            c = { motorAt = 0 }
+            WC.cables[id] = c
+        elseif v == nil and c ~= nil then
+            if c.v ~= nil and not W.gone(c.v) then
+                local hx, hy = W.hookPos(c.v, c.hookEnd)
+                if hx ~= nil then WC.play(hx, hy, c.v:getZ(), W.SOUNDS.unhook) end
+            end
+            WC.cables[id] = nil
+            c = nil
+        end
+        if c ~= nil then
+            c.t, c.v, c.hookEnd = tr, v, hookEnd
+            c.pulling = W.pulling(tr)
+            if c.pulling and t >= c.motorAt then
+                c.motorAt = t + W.MOTOR_EVERY_MS
+                local wx, wy = W.winch(tr)
+                WC.play(wx, wy, tr:getZ(), W.SOUNDS.motor)
+            elseif not c.pulling then
+                c.motorAt = 0
+            end
+        end
+    end
+    for id, _ in pairs(WC.cables) do
+        if not seen[id] then WC.cables[id] = nil end
+    end
+    WC.primed = true
+end
+
+function WC.tick()
+    local t = now()
+    local over = {}
+    for id, untilMs in pairs(WC.settle) do
+        local v = getVehicleById(id)
+        if t > untilMs or W.gone(v) then table.insert(over, id) else v:updatePhysicsNetwork() end
+    end
+    for _, id in ipairs(over) do WC.settle[id] = nil end
+    if t < WC.nextRefresh then return end
+    WC.nextRefresh = t + WC.REFRESH_MS
+    WC.refresh(t)
+end
+
+function WC.draw()
+    local player = getPlayer()
+    if player == nil then return end
+    local n = player:getPlayerNum()
+    local px, py = player:getX(), player:getY()
+    local r = getRenderer()
+    for _, c in pairs(WC.cables) do
+        if c.t ~= nil and c.v ~= nil and not W.gone(c.t) and not W.gone(c.v) then
+            local wx, wy, wh = W.winch(c.t)
+            local hx, hy, hh = W.hookPos(c.v, c.hookEnd)
+            if hx ~= nil and W.dist(px, py, wx, wy) <= WC.DRAW_RANGE then
+                local wz = c.t:getZ() + wh / W.Z_LEVEL
+                local hz = c.v:getZ() + math.max(hh, 0.05) / W.Z_LEVEL
+                local ax, ay = isoToScreenX(n, wx, wy, wz), isoToScreenY(n, wx, wy, wz)
+                local bx, by = isoToScreenX(n, hx, hy, hz), isoToScreenY(n, hx, hy, hz)
+                r:renderlinef(nil, ax, ay, bx, by, WC.RIM[1], WC.RIM[2], WC.RIM[3], 0.35, 4)
+                r:renderlinef(nil, ax, ay, bx, by, WC.CABLE[1], WC.CABLE[2], WC.CABLE[3], 0.95, 2)
+            end
+        end
+    end
+end
+
+if W ~= nil then
+    WC.installMenu()
+    if not WC.installed then
+        WC.installed = true
+        Events.OnGameStart.Add(function() WC.installMenu() end)
+        Events.OnServerCommand.Add(function(module, command, args) return WC.onServerCommand(module, command, args) end)
+        Events.OnTick.Add(function() return WC.tick() end)
+        Events.OnPreUIDraw.Add(function() return WC.draw() end)
+    end
+end

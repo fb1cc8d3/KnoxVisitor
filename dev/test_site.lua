@@ -1368,6 +1368,9 @@ local KNOWN_EVENTS = {
     -- 0.6.1 : le coffre de la remorque dans la fenêtre du butin (KV_ConvoyRampsClient.lua ; ISInventoryPage.lua
     -- l. 1560-1909 du jeu 42.23, triggerEvent ; branché et vu au banc du 16/12/2026)
     OnRefreshInventoryWindowContainers = true,
+    -- 0.6.1 : le câble du treuil dessiné sur l'écran (KV_ConvoyWinchClient.lua ; client/erosion/debug/DebugDemoTime.lua
+    -- du jeu 42.23 s'y branche ; le fil d'un mod d'essai de pz-modkit, vu en jeu)
+    OnPreUIDraw = true,
     -- autres lots (noms vérifiés par leurs bancs : test_blade.lua, test_core.lua, test_saucer.lua ; LuaEventManager)
     OnInitWorld = true, OnLoadedTileDefinitions = true, OnKeyPressed = true, OnPlayerUpdate = true,
     OnEquipSecondary = true, OnObjectAboutToBeRemoved = true, OnFillWorldObjectContextMenu = true,
@@ -1530,6 +1533,14 @@ function Process:makeEnv()
     env.getCell = function()
         return {
             getGridSquare = function(_, x, y, z) return p.world.squares[key(x, y, z)] end,
+            -- IsoCell.getVehicles (0.6.1, le treuil cherche les tracteurs) : un ensemble Java (iterator, size ; pas de get,
+            -- vu en jeu 42.22.2 et relevé par le lint de pz-modkit) ; aucun véhicule sur ce banc
+            getVehicles = function()
+                return {
+                    size = function() return 0 end,
+                    iterator = function() return { hasNext = function() return false end } end,
+                }
+            end,
             -- IsoCell.getZombieList (0.4.0, balayage du site) : les zombies réels de ce jeu, les nôtres et ceux de la région
             getZombieList = function()
                 local all = {}

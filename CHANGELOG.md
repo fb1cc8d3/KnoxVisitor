@@ -2,7 +2,7 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
-## 0.6.1 — en préparation (rampes de la M1000, coffre de 200 en multijoueur, roue de secours, cheminée, générateur, radio amateur, banquette à 4 places, fenêtre de mécanique, jerrycan, gyrophare)
+## 0.6.1 — en préparation (rampes de la M1000, coffre de 200 en multijoueur, roue de secours, cheminée, générateur, radio amateur, banquette à 4 places, fenêtre de mécanique, jerrycan, gyrophare, treuil)
 
 Pas encore une version : branche locale `v0.6.1/convoi`, ni poussée ni envoyée sur le Workshop.
 
@@ -71,6 +71,14 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
 - **Un jerrycan au point de carburant** : sur un site neuf, un jerrycan attend au pied des fûts du point de carburant
   (camp L) et de ceux du poste d'écoute, avec 0 à 5 L d'essence. Un site déjà posé dans un monde n'en reçoit pas.
 - À la construction du site, les épaves que le jeu a posées au pied des rampes sont enlevées, comme celles de la sortie.
+- **Le treuil du tracteur** tire les véhicules hors de la route : les épaves comme les véhicules normaux. Menu radial
+  d'un véhicule à moins de 20 cases du treuil : « Accrocher le câble du treuil » (le personnage va au bout du véhicule
+  le plus proche du tracteur). Puis, moteur du tracteur en marche, près des commandes (flanc gauche, derrière la
+  cabine) : « Treuil : tirer le véhicule ». Le véhicule glisse vers le tracteur, 5 cases par traction, et s'arrête à
+  4 cases du treuil ou contre un obstacle (mur, arbre, autre véhicule, personne). « Décrocher le câble du treuil »
+  aux commandes ou au bout du véhicule. Le câble se voit chez tous les joueurs ; le treuil qui tourne s'entend et
+  attire les zombies à 20 cases. Le tracteur et la remorque ne se tirent pas. Un câble ne reste pas accroché d'une
+  partie à l'autre.
 
 ### Technique
 
@@ -137,6 +145,16 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   `KV_SitePost.lua` ; `KV_SiteServer.lua`, `S.groundFluid` : le `Base.JerryCan` du jeu (né plein, 20 L) est vidé puis
   rempli de 0 à 5 L avant d'être posé. Au sol, c'est l'objet du sol qui tient le liquide (`item:getFluidContainer()`
   rend nil) ; le joueur qui le ramasse retrouve son essence.
+- Treuil : `shared/KnoxVisitor/KV_ConvoyWinch.lua` (nouveau : réglages, refus, pas de la traction, bord qui avance),
+  `server/KnoxVisitor/KV_ConvoyWinchServer.lua` (nouveau : câble dans le ModData du tracteur, traction confiée au jeu
+  du joueur par `authorizationServerOnSeat`, reprise 1 s après la fin, traction abandonnée close au bout de 20 s,
+  câble d'avant un démarrage décroché), `client/KnoxVisitor/KV_ConvoyWinchClient.lua` (nouveau : menu radial enveloppé
+  comme celui des rampes, actions, glissement par `setWorldTransform` et `updatePhysicsNetwork`, obstacles, câble
+  dessiné, sons). 15 textes `IGUI_KV_Winch*` dans les 9 langues. Mesures du banc et preuves : `docs/convoi.md`, « Le
+  treuil ». Trois fautes trouvées au banc puis corrigées avant le commit : la raison de l'arrêt lue à la mauvaise
+  place (« stopped » au lieu de « pulled » ou « close », et pas de message), le véhicule repris par le serveur avant
+  la dernière position du joueur (0,09 case d'écart pour de bon), et `getCell():getVehicles()` lu comme une liste
+  (relevé par le lint de pz-modkit).
 - `server/KnoxVisitor/KV_SiteServer.lua` : `S.clearRampFoot` enlève les épaves sur les 5 × 5 cases du pied des rampes
   à la pose d'un convoi.
 - `scripts/KnoxVisitor/KV_Convoy.txt` :
@@ -159,7 +177,10 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   banquette dessinée, porte avant de chaque côté, pièces de siège). `dev/test_meca.lua` (nouveau) passe 8 cas et attrape
   15 mutations sur 15 (images en 263 × 600, rectangles dans le schéma, chaque pièce du tracteur que le jeu dessine a le
   sien, gabarits du jeu compris ; rien en double ni d'écrasé). `dev/test_convoi.lua` vérifie la rampe de feux du
-  tracteur (gabarit, orange, `VehicleSiren`, rien sur la remorque) : 14 cas. Les autres bancs restent
+  tracteur (gabarit, orange, `VehicleSiren`, rien sur la remorque) : 14 cas. `dev/test_treuil.lua` (nouveau) fait
+  jouer un serveur et deux joueurs, ou un solo, avec le réseau du jeu (60 ms, positions au plus toutes les 100 ms) :
+  14 cas et 9 mutations attrapées sur 9, dont les trois fautes du banc ; `dev/test_site.lua` connaît `OnPreUIDraw` et
+  l'ensemble `getVehicles`. Les autres bancs restent
   verts, `dev/check_vehicles.py` et `dev/blender/convoi_mesures.py` aussi, et le lint de pz-modkit ne trouve aucune
   erreur.
 
@@ -197,6 +218,12 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
     mode 1 sur le serveur et chez alice ; lentille orange (255, 200, 62) et sol éclairé en orange chez bob, tracteur et
     sol orange chez alice ; éteint, lentille sombre et sol plus sombre ; fenêtre « Contrôle des gyrophares » ouverte ;
     serveur redémarré, le gyrophare est resté allumé (mode 1 sauvegardé avec le tracteur) ;
+  - treuil (17/12) : bob accroche une épave brûlée à 17 cases (il y marche), démarre, descend et tire : 5 cases, le
+    serveur et alice la voient glisser (alice à 0,3 s), puis « Le véhicule est tout près » à 4,0 cases du treuil ; un
+    pick-up du convoi tiré de 5 cases, même position chez bob, chez alice et sur le serveur (7649,60 ; 10821,99) ;
+    décroché aux commandes ; une ambulance tirée deux fois bute contre l'arrière du pick-up garé (« stuck », 0,9 case
+    avant) ; menu radial : « Treuil : tirer le véhicule » et « Décrocher le câble du treuil » aux commandes ; câble
+    décroché au redémarrage du serveur ;
   - ⏳ sirène du jeu (`VehicleSiren`) ;
   - aucune erreur du mod.
 - ✅ **Partie hébergée** (hôte et alice) :
@@ -219,6 +246,8 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
     lui et chez alice ; lentille et sol orange chez l'hôte, tracteur et sol orange chez alice ; batterie 0,58 → 0,54 en
     12 heures de jeu moteur arrêté ; éteint partout. Sirène sans `soundSiren` (version de la nuit, retirée) : muette,
     elle attirait quand même les zombies (12 à 28 cases, à 4,5 cases en 90 s ; coupée, 29,6 cases pendant une minute) ;
+  - treuil (17/12) : alice (invitée) accroche une épave brûlée posée pour l'essai et la tire de 5 cases ; l'hôte la voit
+    glisser (`Remote`), puis le véhicule revient au serveur, à la même place partout (7643,75 ; 10814,45) ;
   - ⏳ sirène du jeu (`VehicleSiren`) ;
   - aucune erreur.
 - ✅ **Solo** :
@@ -235,11 +264,13 @@ ouvert si une rampe est baissée » reste. Le solo n'avait pas ce défaut.
   - fenêtre de mécanique (17/12) : schéma dessiné, 27 pièces sur 27 ;
   - jerrycan (17/12) : deux posés avec le site (2,9 et 2,6 L) ; ramassé, 2,6 L d'essence dans l'inventaire ;
   - gyrophare (17/12) : tracteur neuf né avec sa rampe de feux (état 100) ; au volant, mis sur 1, lentille orange ;
+  - treuil (17/12) : tracteur et épave posés pour l'essai ; accroché, moteur démarré, tiré de 5 cases (« pulled ») ;
   - ⏳ sirène du jeu (`VehicleSiren`) ;
   - aucune erreur du mod.
   - Le refus « convoi en marche » ne peut pas arriver en solo : le seul joueur conduit, et le menu n'est pas
     proposé depuis un siège.
-- ⏳ À écouter et regarder par le joueur : les sons des rampes et du raclement ; l'aspect de la fenêtre de mécanique
+- ⏳ À écouter et regarder par le joueur : les sons des rampes et du raclement ; les sons du treuil ; le câble dessiné
+  par-dessus le monde (il passe devant la cabine et se voit dans le brouillard) ; l'aspect de la fenêtre de mécanique
   (le survol des pièces à la souris) ; les passagers de la banquette vus du dehors (la cabine aux vitres opaques ne les
   montre pas sur les captures) ; les images par seconde près du convoi ; le générateur vu de près (scintillement aux
   coins du cadre).
