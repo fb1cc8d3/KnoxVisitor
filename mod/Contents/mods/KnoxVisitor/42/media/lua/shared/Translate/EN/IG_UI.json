@@ -49,7 +49,7 @@
     "IGUI_KV_RampsRolling": "Stop the convoy first.",
     "IGUI_KV_RampsTooFar": "Get closer to the back of the trailer.",
     "IGUI_KV_RampsClosed": "The cargo is closed: lower a ramp, at the back.",
-    "IGUI_KV_RampsCargoSide": "Search the cargo from the side of the trailer, on the driver's side.",
+    "IGUI_KV_CargoInventory": "You can only move cargo to or from your inventory.",
     "IGUI_KV_WinchHook": "Hook the winch cable",
     "IGUI_KV_WinchUnhook": "Unhook the winch cable",
     "IGUI_KV_WinchPull": "Winch: pull the vehicle",

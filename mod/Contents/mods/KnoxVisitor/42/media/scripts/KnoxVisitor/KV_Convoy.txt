@@ -1212,18 +1212,21 @@ module Base
         {
             xywh = 0.0 -10.00 3.20 1.40,
         }
-        /* La zone du coffre (TrailerTrunk). En multijoueur, le jeu refuse tout transfert d'objet d'un conteneur de
-           véhicule quand le joueur est à plus de 5 cases du centre du véhicule (son origine, ici z 0) : mesuré au banc
-           le 16/12/2026, 4,87 accepté, 5,21 refusé, client et serveur (TransactionManager.isConsistent, constante 5.0).
-           Le pied des rampes est à 10 cases : le coffre ne peut pas s'y fouiller. Il se fouille donc sur le flanc gauche
-           (celui de la 0.6.0, que la caméra montre quand le convoi va vers le sud, comme ceux des sites), à hauteur de la
-           soucoupe, entre les zones des roues TireFrontLeft et TireRearLeft : de x 1,60 à 2,30 et de z -2,10 à 0,50,
-           coin le plus loin à 3,11 cases. La règle des rampes reste : ouvert si au moins une rampe est baissée.
-           0.6.0 : plus en arrière sur ce flanc (xywh = 1.95 -4.60 0.70 1.40), de 4,2 à 5,8 cases : à moitié hors de
-           portée en multijoueur. Vérifié par dev/test_rampes.lua. */
+        /* La zone du coffre (TrailerTrunk). 0.6.4 (choix du joueur du 18/12/2026, « le coffre devrait être au niveau des
+           rampes ») : le coffre se fouille à l'arrière, debout au pied des rampes ou juste derrière le plateau, de x -1,80
+           à 1,80 et de z -10,70 à -7,90 (elle contient KV_RampFoot). La règle des rampes reste : ouvert si au moins une
+           rampe est baissée.
+           En multijoueur, le jeu refuse tout transfert d'objet d'un conteneur de véhicule quand le joueur est à plus de
+           5 cases du centre du véhicule (son origine, ici z 0) : mesuré au banc le 17/12/2026, 4,87 accepté, 5,21
+           refusé, client et serveur (TransactionManager.isConsistent, constante 5.0). Ici on est à 8 à 11 cases : chaque
+           transfert avec ce coffre passe donc par le serveur (client/KnoxVisitor/KV_ConvoyCargoClient.lua,
+           server/KnoxVisitor/KV_ConvoyCargoServer.lua) ; en solo, le jeu n'a pas cette limite.
+           0.6.1 à 0.6.3 : sur le flanc gauche, à hauteur de la soucoupe (xywh = 1.95 -0.80 0.70 2.60), pour rester à
+           moins de 5 cases ; on le cherchait à l'arrière (banc du 18/12/2026). 0.6.0 : xywh = 1.95 -4.60 0.70 1.40.
+           Vérifié par dev/test_rampes.lua. */
         area TruckBed
         {
-            xywh = 1.95 -0.80 0.70 2.60,
+            xywh = 0.0 -9.30 3.60 2.80,
         }
 
         template = Tire,

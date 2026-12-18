@@ -744,15 +744,21 @@ d'un autre joueur, `getCurrentSpeedKmHour()` d'un véhicule conduit par quelqu'u
 
 **Ce que fait chaque jeu** (`client/KnoxVisitor/KV_ConvoyRampsClient.lua`) :
 
-- menu radial à 5 cases au plus du pied des rampes ou du centre de la zone du coffre (`R.nearCargo`), jamais depuis
-  un siège ; une demande faite convoi en marche est refusée tout de suite, avec son texte ;
+- menu radial à 5 cases au plus du pied des rampes (`R.near`), jamais depuis un siège ; une demande faite convoi en
+  marche est refusée tout de suite, avec son texte ;
+- touche V au pied des rampes baissées (0.6.4) : le jeu n'y trouve aucun véhicule (`getUseableVehicle` et
+  `getNearVehicle` rendent nil, banc du 18/12/2026 : le menu restait vide, les rampes baissées dépassent la forme de
+  la remorque). `RC.installPick` enveloppe `ISVehicleMenu.getVehicleToInteractWith` : le véhicule du jeu d'abord ;
+  s'il n'y en a aucun, la remorque dont le joueur, à pied, est dans la zone du coffre ou à 2,5 cases au plus du pied
+  des rampes (`RC.trailerBehind`) ;
 - marche jusqu'à la zone `KV_RampFoot` (le pied des rampes), puis l'action (1,5 s par rampe qui bouge) ; chemin
   impossible : le texte du jeu (« Impossible de se frayer un chemin vers la remorque. ») ; action arrêtée en route
   (convoi qui démarre pendant que le personnage se tourne, joueur trop loin) : sa raison, une fois ;
-- à la fin d'un abaissement : « Le chargement se fouille sur le flanc de la remorque, côté conducteur. » ; dans la
-  zone du coffre, rampes relevées : « Le chargement est fermé : abaissez une rampe, à l'arrière. », une fois par
-  entrée dans la zone (`RC.cargoCheck`). Le côté conducteur est bien celui du coffre : au banc, convoi tourné vers
-  le nord, zone `TruckBed` et portière du conducteur à l'ouest ; tourné vers l'est, au nord ;
+- à la fin d'un abaissement, la fenêtre du butin s'ouvre sur le coffre (`RC.showTrunk`, comme
+  `ISOpenVehicleDoor:selectContainerInLootWindow` pour le coffre d'une voiture), sans texte ; dans la zone du
+  coffre, rampes relevées : « Le chargement est fermé : abaissez une rampe, à l'arrière. », une fois par entrée dans
+  la zone (`RC.cargoCheck`), sauf pour le joueur qui vient manœuvrer les rampes (action des rampes en cours ou en
+  file, `RC.handlingRamps`) ;
 - animation et sons à partir de l'état reçu : chaque jeu joue le mouvement une fois, un jeu qui arrive ensuite
   voit la pose finale, sans son ;
 - sons : `TableLegChainDetach` et `MetalGateOpen` à la charnière, puis `MetalBarDrop` au bout de la rampe ; pour
@@ -763,9 +769,12 @@ d'un autre joueur, `getCurrentSpeedKmHour()` d'un véhicule conduit par quelqu'u
 - raclement : `GarageDoorOpen` toutes les 2,5 s dans chaque jeu proche ; le serveur fait un bruit de 10 cases chaque
   seconde.
 
-**Le coffre.** La zone `TruckBed` (le coffre `TrailerTrunk`) est sur le flanc gauche, à hauteur de la soucoupe
-(x 1,60 à 2,30, z −2,10 à 0,50). On n'y a accès que si une rampe est baissée (`canAccessContainer`). Trois règles du
-jeu ont demandé du code ou une place :
+**Le coffre.** Depuis la 0.6.4 (choix du joueur du 18/12/2026 : « le coffre devrait être au niveau des rampes »), la
+zone `TruckBed` (le coffre `TrailerTrunk`) est à l'arrière : x −1,80 à 1,80, z −10,70 à −7,90, soit le pied des
+rampes (zone `KV_RampFoot`) et le bout du plateau, les deux rampes dedans, aucune roue. Des 0.6.1 à 0.6.3 elle était
+sur le flanc gauche, à hauteur de la soucoupe (x 1,60 à 2,30, z −2,10 à 0,50) : au banc du 18/12/2026, le joueur ne
+l'y trouvait pas. On n'y a accès que si une rampe est baissée (`canAccessContainer`). Quatre règles du jeu ont
+demandé du code :
 
 - **Portée d'un transfert en multijoueur** : le jeu refuse tout transfert d'objet d'un conteneur de véhicule quand
   le joueur est à plus de 5 cases du centre du véhicule (sa position, l'origine du modèle, z 0 ici). Mesuré au banc
@@ -774,10 +783,28 @@ jeu ont demandé du code ou une place :
   `zombie.core.TransactionManager` (méthode `isConsistent`) lit la position du véhicule parent du conteneur et
   contient la constante 5.0. Le refus est muet : l'action ne démarre pas, ou démarre sans que rien ne bouge. Le
   solo ne passe pas par là. Le pied des rampes est à 10 cases : le coffre qu'on y fouillait d'abord (choix du
-  16/12) ne rendait rien en multijoueur, et celui du flanc gauche de la 0.6.0 (x 1,95, z −4,60) allait de 4,2 à
-  5,8 cases. La nouvelle zone a son coin le plus loin à 3,11 cases ; `dev/test_rampes.lua` exige 4,7 au plus et
-  aucune zone de roue chevauchée. Le flanc vu par la caméra dépend du sens du convoi : le gauche pour un convoi qui
-  va vers le sud, le droit pour un convoi qui va vers le nord.
+  16/12) ne rendait rien en multijoueur. Les 0.6.1 à 0.6.3 l'ont donc mis sur le flanc (coin le plus loin à 3,11
+  cases) ; la 0.6.4 le remet à l'arrière et fait faire le transfert par le serveur (point suivant).
+- **Transfert par le serveur** (0.6.4, multijoueur seulement) : `client/KnoxVisitor/KV_ConvoyCargoClient.lua`
+  enveloppe `ISInventoryTransferAction.new`. Glisser-déposer, menus de l'objet, « Tout prendre » et « Tout
+  transférer » passent tous par là (`ISInventoryTransferUtil.newInventoryTransferAction`). Un transfert dont un des
+  deux conteneurs est le coffre d'une de nos remorques devient l'action `KV_ConvoyCargoTransfer`, dérivée de celle du
+  jeu. Elle fait le geste du jeu (animation, bruit de fouille, 0,8 s par kilo, entre 0,24 et 2,4 s), sans
+  transaction du jeu, puis envoie `convoyCargo` { remorque, id de l'objet, prendre ou ranger, id du sac porté ou
+  rien }. `server/KnoxVisitor/KV_ConvoyCargoServer.lua` vérifie : convoi arrêté, rampe baissée, joueur à pied à 3
+  cases au plus du centre de la zone, objet encore là, ni porté ni favori pour ranger, place. Il déplace ensuite
+  l'objet lui-même (`DoRemoveItem`, `sendRemoveItemFromContainer`, `AddItem`, `sendAddItemToContainer`, comme
+  `ISTransferAction:transferItem`) et répond `convoyCargoDone` { objet, accord, texte }. L'action finit à la
+  réponse, ou s'arrête avec son texte ; sans réponse en 5 s, elle s'arrête sans rien déplacer. Le jeu du joueur ne
+  déplace rien lui-même : pas d'objet en double si le serveur refuse ou si deux joueurs prennent le même objet (le
+  second reçoit un refus muet). Le coffre ne s'échange qu'avec l'inventaire du joueur et les sacs qu'il porte, sinon
+  « Le chargement s'échange seulement avec votre inventaire. ». Le solo garde le transfert du jeu.
+- **Refus avant le début d'une action** : le jeu retire de la file une action que son `isValid` refuse avant son
+  début, **sans appeler `stop()`**. Mesuré au banc le 18/12/2026 (sonde sur l'action, transfert vers le sol) :
+  `isValid` appelé deux fois, puis plus rien. Le texte du refus, dit dans `stop()`, ne s'affichait jamais. L'action
+  du coffre et celle des rampes le disent donc dans `isValid` quand elles n'ont pas commencé (`self.started`, posé
+  par `start`), et dans `stop()` après. Vu ensuite en jeu, en hébergé puis en dédié : « Le chargement s'échange
+  seulement avec votre inventaire. » au-dessus du joueur.
 
 - **Capacité** : le jeu recalcule la capacité d'une pièce nommée `TrailerTrunk` à chaque changement d'état ou
   d'objet. Il lui donne l'état de la pièce, borné entre 80 et 100, quelle que soit la capacité du script, l'objet
@@ -790,9 +817,8 @@ jeu ont demandé du code ou une place :
   du joueur (`getVehicleContainer()`). Au pied des rampes, à environ 2 cases de la carrosserie, la remorque n'y
   apparaissait donc jamais. Le mod ajoute le bouton du coffre à l'étape `beforeFloor` de
   `OnRefreshInventoryWindowContainers` (avec les sacs qu'il contient) si le jeu ne l'a pas mis, et il redessine les
-  fenêtres (`ISInventoryPage.dirtyUI()`) à chaque mouvement de rampe. Avec le coffre sur le flanc, le jeu le trouve
-  en principe lui-même ; le bouton reste en garde, sans doublon. La fenêtre du butin ne s'ouvre plus sur le coffre
-  à la fin d'un abaissement : le joueur est alors au pied des rampes, loin du coffre.
+  fenêtres (`ISInventoryPage.dirtyUI()`) à chaque mouvement de rampe. Au bout du plateau, le jeu peut le trouver
+  lui-même : pas de doublon (`RC.listed`).
 
 **Le générateur visible.** Choix du joueur (idée 9, B1) : tant qu'un générateur (`Base.Generator*`) est dans le
 coffre, son modèle se voit sur le plateau, entre les caisses et les rampes. La pièce cachée `KV_CargoGenerator`
@@ -1091,10 +1117,28 @@ Pièges vus au banc le 17/12/2026, qui ne sont pas des défauts du mod :
 **Pose d'un convoi** : `S.clearRampFoot` enlève les épaves du jeu sur les 5 × 5 cases du pied des rampes, à 10 cases
 derrière l'origine de la remorque. Au banc, une épave brûlée posée par le jeu bloquait le pied.
 
-Bancs hors jeu : `dev/test_rampes.lua`, 17 cas, 106 mutations attrapées sur 106 (capacité, butin, refus, ordre des
-contrôles, portée du coffre…). `dev/test_secours.lua`, 13 cas. `dev/test_radio.lua`, 12 cas, 15 mutations sur 15.
+Bancs hors jeu : `dev/test_rampes.lua`, 18 cas, 116 mutations attrapées sur 116 en 0.6.4 (capacité, butin, refus,
+ordre des contrôles, zone du coffre à l'arrière, touche V au pied des rampes…). `dev/test_coffre.lua` (0.6.4),
+11 cas, 56 mutations sur 56 : un serveur et deux joueurs (ou un solo), chacun avec ses objets ; prendre, ranger,
+sacs portés, deux joueurs sur le même objet, refus du joueur et du serveur, réponse perdue, équiper après avoir
+pris, et à chaque fois le même objet au même endroit dans tous les jeux, jamais en double. Comme le jeu, les deux
+bancs retirent une action refusée avant son début sans appeler `stop()`. `dev/test_secours.lua`, 13 cas. `dev/test_radio.lua`, 12 cas, 15 mutations sur 15.
 `dev/test_site.lua`, 56 cas, y compris une épave au pied des rampes et les jerrycans. `dev/test_banquette.lua`,
 20 cas, 27 mutations sur 27. `dev/test_meca.lua`, 8 cas, 15 mutations sur 15.
+
+Essai au banc pz-modkit du coffre à l'arrière (0.6.4, 18/12/2026), filmé dans les trois modes :
+
+- ✅ **dédié** (bob, alice) et **hébergé** (admin, alice) : V au pied des rampes (Abaisser, puis Relever au bout du
+  plateau, où le jeu ne trouve aucun véhicule) ; fenêtre du butin ouverte sur le coffre à la fin de l'abaissement ;
+  prendre et ranger une boîte de .308 (geste de 0,8 s, puis le serveur) ; équiper un marteau du coffre ; vers le sol :
+  refusé avec son texte ; la même pomme prise par les deux joueurs (en hébergé, à 2 ms d'écart) : un seul l'a. Le
+  serveur et les jeux voient les mêmes objets ; 0 erreur Lua.
+- ✅ **solo** : les mêmes gestes avec le transfert du jeu (1 s) ; vers le sol, le jeu le permet (pas de limite de
+  portée en solo).
+- Convoi du site du crash (hébergé) : l'arrière de la remorque touche le cordon de grillage (heras) du site, sur la
+  case du pied des rampes. Venu du côté du convoi, le joueur atteint le pied, les rampes s'abaissent et le coffre
+  s'ouvre ; venu de l'autre côté du grillage, la marche échoue (« Impossible de se frayer un chemin… »). Les rampes
+  baissées traversent le grillage : c'est ainsi depuis la 0.6.1 (pas changé en 0.6.4).
 
 Essai au banc pz-modkit (16/12/2026) :
 

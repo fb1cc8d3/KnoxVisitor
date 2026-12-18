@@ -49,7 +49,7 @@
     "IGUI_KV_RampsRolling": "Arrêtez d'abord le convoi.",
     "IGUI_KV_RampsTooFar": "Approchez-vous de l'arrière de la remorque.",
     "IGUI_KV_RampsClosed": "Le chargement est fermé : abaissez une rampe, à l'arrière.",
-    "IGUI_KV_RampsCargoSide": "Le chargement se fouille sur le flanc de la remorque, côté conducteur.",
+    "IGUI_KV_CargoInventory": "Le chargement s'échange seulement avec votre inventaire.",
     "IGUI_KV_WinchHook": "Accrocher le câble du treuil",
     "IGUI_KV_WinchUnhook": "Décrocher le câble du treuil",
     "IGUI_KV_WinchPull": "Treuil : tirer le véhicule",

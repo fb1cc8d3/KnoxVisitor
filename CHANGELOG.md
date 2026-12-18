@@ -2,6 +2,77 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.6.4 — 18/12/2026 (le chargement de la remorque se fouille au pied des rampes ; touche V au pied des rampes)
+
+Publiée sur GitHub le 18/12/2026 ; pas encore envoyée sur le Workshop, qui reste en 0.5.12.
+
+Trouvé par le joueur pendant ses essais à la main du convoi (banc multijoueur de pz-modkit, 18/12/2026). D'abord, il
+n'arrivait pas à refermer les rampes une fois au sol : au pied des rampes baissées, la touche V n'ouvrait aucun menu
+(le jeu n'y trouve aucun véhicule : les rampes baissées dépassent la forme de la remorque). Ensuite, « Le coffre de
+la remorque ne fonctionne pas ?? » : il se fouillait seulement le long du flanc gauche, à hauteur de la soucoupe,
+parce qu'en multijoueur le jeu refuse de déplacer un objet d'un véhicule à plus de 5 cases de son centre. Son choix :
+« le coffre devrait être au niveau des rampes ». Le chargement se fouille donc à l'arrière, et en multijoueur c'est le
+serveur qui déplace ses objets. Rien ne change pour le contenu du chargement, ni pour un monde déjà commencé : le
+convoi garde sa place, ses rampes et ce qu'il transporte.
+
+### Ce qui change pour les joueurs
+- Touche **V** au pied des rampes baissées : le menu de la remorque s'ouvre (**Relever les rampes**).
+- Le chargement (« Remorque ») se fouille à l'arrière : au pied des rampes et au bout du plateau, là où on les baisse,
+  toujours avec au moins une rampe baissée. Il ne se fouille plus sur le flanc.
+- Les rampes baissées, la fenêtre du butin s'ouvre sur le chargement. Le texte « Le chargement se fouille sur le
+  flanc… » disparaît. « Le chargement est fermé… » n'est plus dit au joueur qui vient baisser les rampes.
+- Le menu des rampes s'ouvre seulement à l'arrière (5 cases du pied des rampes), plus le long du flanc.
+- Multijoueur : prendre ou ranger un objet du chargement fait le geste du jeu, puis le serveur déplace l'objet. Le
+  chargement s'échange seulement avec l'inventaire du joueur et les sacs qu'il porte : vers le sol ou un autre
+  meuble, « Le chargement s'échange seulement avec votre inventaire. » (nouveau texte, 9 langues). Deux joueurs qui
+  prennent le même objet : un seul l'a.
+- Solo : le transfert du jeu, comme avant.
+- Un refus dit avant le geste s'affiche enfin : vers le sol, rampes qui bougent, convoi qui roule… Le chargement comme
+  les rampes s'arrêtaient sans un mot (les rampes depuis la 0.6.1).
+
+### Technique
+- `scripts/KnoxVisitor/KV_Convoy.txt` : l'area `TruckBed` passe du flanc gauche (`1.95 -0.80 0.70 2.60`) à l'arrière
+  (`0.0 -9.30 3.60 2.80`) : elle contient l'area `KV_RampFoot`, va jusqu'au bout du plateau et ne touche aucune roue.
+- `shared/KnoxVisitor/KV_ConvoyRamps.lua` : `R.AREA_AT`, `R.CARGO_COMMAND`, `R.CARGO_REPLY`, `R.CARGO_REACH` (3 cases),
+  `R.MSG.inventory` ; `R.MSG.cargoSide` retiré.
+- `client/KnoxVisitor/KV_ConvoyRampsClient.lua` : `RC.installPick` enveloppe `ISVehicleMenu.getVehicleToInteractWith`
+  (le véhicule du jeu d'abord ; sinon la remorque dont le joueur, à pied, est dans la zone du coffre ou à 2,5 cases du
+  pied des rampes) ; `RC.showTrunk` ouvre la fenêtre du butin sur le coffre à la fin d'un abaissement ;
+  `RC.handlingRamps` ; menu à 5 cases du pied des rampes seulement (`R.near`).
+- `client/KnoxVisitor/KV_ConvoyCargoClient.lua` (nouveau) : en multijoueur, `ISInventoryTransferAction.new` enveloppée ;
+  un transfert avec le coffre d'une de nos remorques devient l'action `KV_ConvoyCargoTransfer` (geste du jeu, puis
+  demande `convoyCargo` au serveur, fin à sa réponse, arrêt sans réponse en 5 s).
+- `server/KnoxVisitor/KV_ConvoyCargoServer.lua` (nouveau) : vérifie (convoi arrêté, rampe baissée, joueur à pied à
+  3 cases au plus du centre de la zone, objet encore là, ni porté ni favori pour ranger, place) puis déplace l'objet
+  comme `ISTransferAction:transferItem` et répond `convoyCargoDone`.
+- `Translate/*/IG_UI.json` : `IGUI_KV_RampsCargoSide` remplacée par `IGUI_KV_CargoInventory`.
+- Le jeu retire une action que son `isValid` refuse avant son début **sans appeler `stop()`** (mesuré en jeu le
+  18/12/2026 : `isValid` appelé deux fois, puis plus rien). Le texte du refus partait dans `stop()`, jamais appelé :
+  l'action du chargement et celle des rampes le disent maintenant dans `isValid` quand elles n'ont pas commencé
+  (`self.started`), et dans `stop()` après.
+- `dev/test_rampes.lua` mis à jour (18 cas, 116 mutations sur 116) ; `dev/test_coffre.lua` nouveau (11 cas, 56
+  mutations sur 56 : serveur et deux joueurs avec leurs objets, jamais un objet en double). Les deux bancs retirent
+  maintenant, comme le jeu, une action refusée avant son début sans appeler `stop()`.
+
+### Tests en jeu
+Banc multijoueur de pz-modkit, le 18/12/2026, avec les six mods de la série et Deadhide. Les trois modes sont filmés.
+- ✅ Serveur dédié (bob et alice) :
+  - V au pied des rampes relevées : **Abaisser** ; baissées : **Relever** (au bout du plateau, le jeu ne trouve aucun
+    véhicule ; notre choix trouve la remorque) ;
+  - l'abaissement fini, la fenêtre du butin s'ouvre sur le chargement ;
+  - une boîte de .308 prise puis rangée (0,8 s, le serveur note qui a pris quoi), un marteau équipé depuis le
+    chargement ;
+  - vers le sol : refusé, rien ne bouge, et le texte s'affiche ;
+  - la même pomme prise par les deux joueurs : un seul l'a ;
+  - le serveur et les deux jeux voient les mêmes objets ; 0 erreur Lua.
+- ✅ Partie hébergée (admin et alice) : les mêmes gestes. La pomme est prise par les deux jeux à 2 ms d'écart :
+  admin l'a, alice non, et le serveur et les deux jeux comptent les mêmes 9 objets. 0 erreur Lua.
+- ✅ Solo : abaisser, fenêtre du butin, prendre, ranger, équiper (transfert du jeu, 1 s) ; 0 erreur Lua.
+
+Reste, depuis la 0.6.1 (pas changé ici) : au convoi du site du crash, l'arrière de la remorque touche le cordon de
+grillage. On atteint le pied des rampes du côté du convoi (essayé en hébergé : la marche arrive, les rampes s'abaissent,
+le chargement s'ouvre), mais les rampes baissées traversent le grillage.
+
 ## 0.6.3 — 18/12/2026 (la Lame se vide au bon rythme quand le serveur accélère le temps)
 
 Publiée sur GitHub le 18/12/2026 ; pas encore envoyée sur le Workshop, qui reste en 0.5.12.

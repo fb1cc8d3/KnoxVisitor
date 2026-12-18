@@ -13,9 +13,10 @@
 --     l'autre, « Relever » relève tout ;
 --   - les rampes sont la porte du chargement : le coffre TrailerTrunk (même id, capacité 200, tenue par
 --     R.keepCapacity) ne s'ouvre que si au moins une rampe est baissée ; on manœuvre les rampes à leur pied (area
---     KV_RampFoot) et on fouille le coffre sur le flanc gauche (area TruckBed) : en multijoueur, le jeu refuse un
---     transfert d'objet à plus de 5 cases du centre du véhicule (banc du 16/12/2026, KV_Convoy.txt), et le pied des
---     rampes est à 10 cases ;
+--     KV_RampFoot) et, depuis la 0.6.4 (choix du joueur du 18/12/2026), on fouille le coffre au même endroit (area
+--     TruckBed, à l'arrière : elle contient le pied des rampes). En multijoueur, le jeu refuse un transfert d'objet à
+--     plus de 5 cases du centre du véhicule (banc du 17/12/2026, KV_Convoy.txt) et l'arrière est à 8 à 11 cases :
+--     chaque transfert avec ce coffre passe par le serveur (KV_ConvoyCargoClient.lua, KV_ConvoyCargoServer.lua) ;
 --   - convoi neuf : la rampe gauche baissée, la droite relevée (R.markNew, à la pose) ; convoi déjà posé sans état :
 --     les deux relevées.
 -- Ce fichier : les constantes, l'état lu dans le ModData, le plan d'un mouvement (R.plan), le test d'accès au coffre
@@ -47,11 +48,14 @@ R.REPLY = "convoyRampsNo"                -- serveur -> joueur : refus, { key = c
 R.TRAILER = "Base.KV_ArmyLowboyTrailer"
 R.ITEM = "KnoxVisitor.ConvoyRamp"
 R.CARGO = "TrailerTrunk"                 -- le coffre (S.CONVOY.cargoPart de KV_SiteServer.lua)
-R.AREA = "TruckBed"                      -- sa zone, sur le flanc gauche, côté conducteur (KV_Convoy.txt : x 1,95 comme
-                                         -- SeatFrontLeft du tracteur, x 1,65 ; même repère)
-R.AREA_AT = { 1.95, -0.80 }              -- centre de la zone TruckBed (x, z), vérifié par dev/test_rampes.lua
+R.AREA = "TruckBed"                      -- sa zone, à l'arrière : le pied des rampes et le bout du plateau (0.6.4)
+R.AREA_AT = { 0.0, -9.30 }               -- centre de la zone TruckBed (x, z), vérifié par dev/test_rampes.lua
 R.FOOT_AREA = "KV_RampFoot"              -- le pied des rampes, où on les manœuvre
 R.TRANSFER_REACH = 5.0                   -- jeu, multijoueur : transfert refusé au-delà (centre du véhicule, en cases)
+R.CARGO_COMMAND = "convoyCargo"          -- joueur -> serveur : { vehicle, item, take, bag } (KV_ConvoyCargoServer.lua)
+R.CARGO_REPLY = "convoyCargoDone"        -- serveur -> joueur : { item, ok, key }
+R.CARGO_REACH = 3.0                      -- serveur : à 3 cases au plus du centre de la zone du coffre (la zone, plus
+                                         -- un peu de marge : le serveur voit le joueur avec un léger retard)
 R.SIDES = { "L", "R" }
 R.PART = { L = "KV_RampLeft", R = "KV_RampRight" }
 R.KEY = { L = "KV_rampL", R = "KV_rampR" }      -- ModData de la remorque : true = baissée
@@ -78,7 +82,7 @@ R.MSG = {
     rolling = "IGUI_KV_RampsRolling",    -- refus : le convoi roule
     far = "IGUI_KV_RampsTooFar",         -- refus : trop loin du pied des rampes
     closed = "IGUI_KV_RampsClosed",      -- dans la zone du coffre, rampes relevées : une fois par entrée
-    cargoSide = "IGUI_KV_RampsCargoSide", -- à la fin d'un abaissement : où se fouille le chargement
+    inventory = "IGUI_KV_CargoInventory", -- multijoueur : le coffre ne s'échange qu'avec l'inventaire du joueur
 }
 
 function R.isOurs(vehicle)

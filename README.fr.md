@@ -12,7 +12,7 @@ Trouvez le rapport qui mène au site du crash, traversez un camp de l'armée ten
 volant du convoi qui emportait l'autre moitié de la soucoupe, et rapportez chez vous les trois objets des visiteurs :
 le **Rayon**, la **Lame** et le **Cœur du Visiteur**. Sept papiers racontent ce qui s'est passé cette nuit-là.
 
-Version **0.6.3** (pas encore sur le Workshop) · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.6.4** (pas encore sur le Workshop) · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -294,9 +294,9 @@ les deux véhicules : camouflage OTAN, vert armée ou sable.
 
 - **À l'arrivée** : pas de clé (faites les fils), 10 à 25 % d'essence, pièces à 55 à 80 %. Sur un site neuf, un
   jerrycan de 0 à 5 L attend au pied des fûts de carburant.
-- **Rampes et chargement** : au menu radial de la remorque, près de l'arrière, **Abaisser les rampes** ou **Relever
-  les rampes**. Le chargement (« Remorque », 200) ne s'ouvre qu'avec une rampe baissée, et se fouille le long du flanc
-  gauche de la remorque, à hauteur de la soucoupe : un générateur (presque sans essence), deux boîtes de .308 et une
+- **Rampes et chargement** : à l'arrière de la remorque, touche **V** : **Abaisser les rampes** ou **Relever les
+  rampes**. Le chargement (« Remorque », 200) se fouille au pied des rampes, une rampe baissée : la fenêtre du butin
+  l'ouvre dès qu'elles touchent le sol. Dedans : un générateur (presque sans essence), deux boîtes de .308 et une
   mallette à outils. Relevez les rampes avant de rouler.
 - **Treuil** : le tracteur, dételé, tire les véhicules hors de la route, épaves comprises. Collé au véhicule, touche
   **V** : **Accrocher le câble du treuil** (tracteur à 20 cases au plus) ; puis, moteur du tracteur en marche, **V**
@@ -458,8 +458,8 @@ tout.
 - **Le convoi** : le serveur décide des rampes, du chargement et du treuil ; le jeu du joueur qui tire fait glisser le
   véhicule tiré, et tous les joueurs le voient. Une remorque qui se décroche : c'est le jeu du conducteur qui en
   décide, comme pour toute remorque (le message ne s'affiche que chez lui, le serveur le note dans son journal). Le
-  chargement se fouille sur le flanc : en multijoueur, le jeu refuse de sortir un objet d'un véhicule à plus de 5 cases
-  de son centre.
+  serveur déplace lui-même les objets du chargement, seulement vers ou depuis l'inventaire du joueur et ses sacs
+  portés.
 - **Langue de la balise** : celle du serveur (0.5.4). Serveur dédié : langue de Java (`-Duser.language=fr
   -Duser.country=FR`) ; une langue que le mod n'a pas donne l'anglais.
 - **Tests** : à chaque version depuis le 05/12/2026, sur une même machine (deux jeux, serveur dédié et partie
@@ -518,8 +518,8 @@ jeu.
   peut monter l'option « Papiers de l'histoire dans le butin ».
 - **Mon ami n'a pas reçu de Rayon.** Il doit aller lui-même à 3 cases de la caisse K-7 : le Rayon et la Lame arrivent
   dans **son** inventaire. Le Cœur est unique.
-- **Le chargement de la remorque ne s'ouvre pas.** Abaissez une rampe (menu radial, à l'arrière de la remorque),
-  puis placez-vous le long du flanc gauche de la remorque, à hauteur de la soucoupe.
+- **Le chargement de la remorque ne s'ouvre pas.** Abaissez une rampe (touche V, à l'arrière de la remorque) et
+  restez au pied des rampes. En multijoueur, il s'échange avec votre inventaire et vos sacs portés, pas avec le sol.
 - **La Lame ne s'allume pas.** Tenez-la en main ; vide, elle se recharge seule (le message dit dans combien de temps).
 - **Mon Cœur a disparu dans un incendie.** Il revient sur sa case une fois le feu éteint, quand vous êtes près.
 

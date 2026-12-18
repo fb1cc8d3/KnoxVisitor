@@ -12,7 +12,7 @@ Find the report that leads to the crash site, fight through an Army camp held by
 that was hauling the other half of the saucer, and bring home the visitors' three things: the **Ray**, the **Blade**
 and the **Visitor's Core**. Seven papers tell what happened that night.
 
-Version **0.6.3** (not yet on the Workshop) · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.6.4** (not yet on the Workshop) · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -292,9 +292,10 @@ green or desert sand.
 
 - **On arrival**: no key (hotwire it), 10 to 25 % fuel, parts at 55 to 80 %. On a new site, a gas can with 0 to 5 L
   waits by the fuel drums.
-- **Ramps and cargo**: from the trailer's radial menu, near its back, **Lower Ramps** or **Raise Ramps**. The cargo
-  ("Trailer", 200) opens only with a ramp down, and you search it along the trailer's left side, level with the
-  saucer: a generator (almost out of fuel), two boxes of .308 and a tool case. Raise the ramps before driving.
+- **Ramps and cargo**: at the back of the trailer, press **V**: **Lower Ramps** or **Raise Ramps**. You search the
+  cargo ("Trailer", 200) at the foot of the ramps, with a ramp down: the loot window opens it as soon as they touch the
+  ground. Inside: a generator (almost out of fuel), two boxes of .308 and a tool
+  case. Raise the ramps before driving.
 - **Winch**: the tractor, unhitched, pulls vehicles off the road, wrecks included. Right next to the vehicle, press
   **V**: **Hook the winch cable** (tractor within 20 squares); then, the tractor's engine running, **V** next to the
   tractor: **Winch: pull the vehicle** (5 squares per pull, until 6 squares from the winch). It draws zombies.
@@ -446,9 +447,8 @@ their map. The server builds everything and places the convoy already hitched: a
   server crashes.
 - **The convoy**: the server decides the ramps, the cargo and the winch; the pulling player's game slides the pulled
   vehicle and every player sees it. A trailer coming off is decided by the driver's game, as for any trailer (the
-  warning shows to the driver only, the server logs it). The cargo
-  is searched from the side: in multiplayer, the game refuses to take an item out of a vehicle from more than 5
-  squares from its center.
+  warning shows to the driver only, the server logs it). The
+  server itself moves the cargo's items, only to or from the player's inventory and the bags they carry.
 - **Beacon language**: the server's (0.5.4). Dedicated server: Java's language (`-Duser.language=fr
   -Duser.country=FR`); a language the mod doesn't have gives English.
 - **Testing**: every version since 2026-12-05, on one machine (two games, dedicated server and hosted game); the
@@ -506,8 +506,8 @@ paper fonts have no Chinese characters). Street names stay in English, as on the
   the "Story papers in loot" option.
 - **My friend didn't get a Ray.** He has to get within 3 squares of the K-7 crate himself: the Ray and the Blade go
   into **his** inventory. The Core is unique.
-- **The trailer's cargo won't open.** Lower a ramp (radial menu, at the back of the trailer), then stand along the
-  trailer's left side, level with the saucer.
+- **The trailer's cargo won't open.** Lower a ramp (V key, at the back of the trailer) and stay at the foot of the
+  ramps. In multiplayer, it trades with your inventory and the bags you carry, not with the floor.
 - **The Blade won't light.** Hold it in your hands; when empty, it recharges on its own (the message says how long).
 - **My Core vanished in a fire.** It comes back to its square once the fire is out, when you are nearby.
 

@@ -49,7 +49,7 @@
     "IGUI_KV_RampsRolling": "先把车停下。",
     "IGUI_KV_RampsTooFar": "靠近拖车尾部。",
     "IGUI_KV_RampsClosed": "货物是关着的：在尾部放下一块爬梯。",
-    "IGUI_KV_RampsCargoSide": "货物要从拖车侧面搜，在驾驶员那一侧。",
+    "IGUI_KV_CargoInventory": "货物只能放进或取出你的物品栏。",
     "IGUI_KV_WinchHook": "挂上绞盘钢缆",
     "IGUI_KV_WinchUnhook": "解下绞盘钢缆",
     "IGUI_KV_WinchPull": "绞盘：拖动车辆",

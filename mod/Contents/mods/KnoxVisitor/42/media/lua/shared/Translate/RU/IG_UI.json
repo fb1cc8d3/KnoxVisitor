@@ -49,7 +49,7 @@
     "IGUI_KV_RampsRolling": "Сначала остановите колонну.",
     "IGUI_KV_RampsTooFar": "Подойдите к задней части прицепа.",
     "IGUI_KV_RampsClosed": "Груз закрыт: опустите аппарель сзади.",
-    "IGUI_KV_RampsCargoSide": "Груз обыскивают сбоку прицепа, со стороны водителя.",
+    "IGUI_KV_CargoInventory": "Груз можно перекладывать только в свой инвентарь или из него.",
     "IGUI_KV_WinchHook": "Зацепить трос лебёдки",
     "IGUI_KV_WinchUnhook": "Отцепить трос лебёдки",
     "IGUI_KV_WinchPull": "Лебёдка: тянуть машину",

@@ -24,10 +24,14 @@
 --    relevée) et « Relever les rampes » (si une rampe est baissée), avec l'icône des portières du jeu. Le joueur va au
 --    pied des rampes (ISPathFindAction:pathToVehicleArea, zone KV_RampFoot), puis une action de 1,5 à 3 s, le temps du
 --    mouvement : elle demande au serveur au début et n'anime rien. Un refus du serveur (convoi qui roule, rampes qui
---    bougent, trop loin) affiche son texte et arrête l'action. Le coffre ne s'ouvre pas à la fin d'un abaissement : il
---    se fouille sur le flanc gauche (zone TruckBed), à moins de 5 cases du centre de la remorque, la limite du jeu pour
---    un transfert d'objet en multijoueur (banc du 16/12/2026, KV_Convoy.txt) ; un texte le dit à la fin d'un
---    abaissement. Les tranches sont aussi au menu près de la zone du coffre (le joueur marche jusqu'au pied).
+--    bougent, trop loin) affiche son texte et arrête l'action. Depuis la 0.6.4, le coffre se fouille au même endroit
+--    (zone TruckBed, à l'arrière) : à la fin d'un abaissement, il s'ouvre dans la fenêtre du butin, comme le coffre
+--    d'une voiture quand on ouvre son hayon (ISOpenVehicleDoor:selectContainerInLootWindow). Les transferts en
+--    multijoueur : KV_ConvoyCargoClient.lua.
+--    La touche V au pied des rampes : la rampe baissée dépasse de la forme de la remorque, et le jeu n'y trouve aucun
+--    véhicule (getUseableVehicle et getNearVehicle rendent nil : banc du 18/12/2026, le menu restait vide là où le
+--    joueur va). ISVehicleMenu.getVehicleToInteractWith est enveloppée : quand le jeu ne trouve rien, la remorque dont
+--    le joueur est à l'arrière (zone du coffre ou du pied des rampes) est prise.
 -- 5. Aucun refus muet (2e brainstorm du convoi, 17/12/2026) : l'action arrêtée en route (convoi qui démarre pendant
 --    que le personnage se tourne, joueur trop loin) dit pourquoi, une fois ; une demande faite convoi en marche est
 --    refusée tout de suite, avec son texte ; le chemin impossible jusqu'au pied des rampes a le texte du jeu
@@ -327,7 +331,11 @@ function RC.cargoCheck(list)
             local v = list[j].v
             if R.isOurs(v) then
                 local inside = player ~= nil and player:getVehicle() == nil and v:isInArea(R.AREA, player)
-                if RC.cargoDecide(seen, v:getId(), inside, R.anyDown(v:getModData())) then
+                if inside and RC.handlingRamps(player) then
+                    -- venu manœuvrer les rampes (0.6.4 : la zone du coffre est à leur pied) : rien à dire pendant ce
+                    -- passage, même si la manœuvre est refusée
+                    seen[v:getId()] = true
+                elseif RC.cargoDecide(seen, v:getId(), inside, R.anyDown(v:getModData())) then
                     RC.say(player, R.MSG.closed)
                 end
             end
@@ -366,6 +374,73 @@ function RC.face(chr, v)
     chr:faceLocationF(x, y)
 end
 
+-- Le joueur a-t-il une action des rampes en cours ou en file ?
+function RC.handlingRamps(player)
+    local q = ISTimedActionQueue ~= nil and ISTimedActionQueue.getTimedActionQueue(player) or nil
+    if q == nil then return false end
+    if q.current ~= nil and q.current.KV_convoyRamps then return true end
+    for _, a in ipairs(q.queue or {}) do
+        if a.KV_convoyRamps then return true end
+    end
+    return false
+end
+
+-- Le coffre ouvert dans la fenêtre du butin, s'il est accessible à ce joueur (comme
+-- ISOpenVehicleDoor:selectContainerInLootWindow pour le coffre d'une voiture, à la souris).
+function RC.showTrunk(chr, v)
+    if chr == nil or v == nil or chr:getVehicle() ~= nil or v:isRemovedFromWorld() then return false end
+    local part = v:getPartById(R.CARGO)
+    local cont = part ~= nil and part:getItemContainer() or nil
+    if cont == nil or not v:canAccessContainer(part:getIndex(), chr) then return false end
+    local loot = getPlayerLoot(chr:getPlayerNum())
+    if loot == nil then return false end
+    loot:setForceSelectedContainer(cont, 100)
+    loot:setVisible(true)
+    loot.collapseCounter = 0
+    if loot.isCollapsed then
+        loot.isCollapsed = false
+        loot:clearMaxDrawHeight()
+        loot.collapseCounter = -30
+    end
+    RC.refreshLoot()             -- la relecture qui suit lit le choix forcé (le coffre y est mis par RC.addTrunkButton)
+    return true
+end
+
+-- La remorque dont ce joueur, à pied, est à l'arrière : dans la zone du coffre ou au pied des rampes. Pour la touche V
+-- (RC.installPick) quand le jeu ne trouve aucun véhicule.
+RC.PICK_REACH = 2.5
+function RC.trailerBehind(playerObj)
+    if playerObj == nil or playerObj:getVehicle() ~= nil then return nil end
+    for _, st in pairs(RC.state) do
+        local v = st.v
+        if v ~= nil and not v:isRemovedFromWorld() and R.isOurs(v)
+            and (v:isInArea(R.AREA, playerObj) or R.near(v, playerObj, RC.PICK_REACH)) then
+            return v
+        end
+    end
+    return nil
+end
+
+-- Enveloppe ISVehicleMenu.getVehicleToInteractWith (une seule fois) : le véhicule du jeu d'abord ; s'il n'y en a pas,
+-- la remorque derrière laquelle est le joueur.
+function RC.installPick()
+    local M = ISVehicleMenu
+    if M == nil or type(M.getVehicleToInteractWith) ~= "function" or M.KV_convoyPick then return false end
+    local original = M.getVehicleToInteractWith
+    M.KV_convoyPick = true
+    M.getVehicleToInteractWith = function(playerObj)
+        local v = original(playerObj)
+        if v ~= nil then return v end
+        local ok, t = pcall(RC.trailerBehind, playerObj)
+        if not ok then
+            print("[KnoxVisitor] ramps: pick failed: " .. tostring(t))
+            return nil
+        end
+        return t
+    end
+    return true
+end
+
 -- La fenêtre du butin ne relit ses conteneurs que quand le joueur change de case ou de direction
 -- (ISInventoryPage:update, jeu 42.23) : sans ceci, le coffre n'y entre pas quand une rampe se baisse et n'en sort pas
 -- quand on les relève (banc du 16/12/2026). ISInventoryPage.dirtyUI relit celles de ce jeu, comme le jeu après un
@@ -376,8 +451,9 @@ end
 
 -- La fenêtre du butin ne cherche les véhicules que sur les 3 x 3 cases autour du joueur (ISInventoryPage:refreshBackpacks,
 -- gs:getVehicleContainer()) : au pied des rampes, à 2 cases de la caisse, la remorque n'y était pas (banc du 16/12/2026 :
--- accès vrai, coffre absent de la liste ; le coffre s'y fouillait avant de passer sur le flanc). Sur le flanc, le jeu
--- le trouve en principe lui-même ; ceci reste en garde, sans doublon (RC.listed). L'événement que le jeu donne aux mods (OnRefreshInventoryWindowContainers,
+-- accès vrai, coffre absent de la liste). Depuis la 0.6.4 le coffre se fouille de nouveau à l'arrière : c'est ceci qui
+-- le met dans la fenêtre (au bout du plateau, le jeu peut le trouver lui-même : pas de doublon, RC.listed).
+-- L'événement que le jeu donne aux mods (OnRefreshInventoryWindowContainers,
 -- étape « beforeFloor », juste avant le sol) y ajoute le coffre quand le test d'accès l'ouvre à ce joueur et que le jeu
 -- ne l'a pas déjà mis, avec les sacs qu'il contient, comme le jeu le fait pour un coffre (même fichier, l. 1766-1788).
 function RC.listed(page, cont)
@@ -432,11 +508,18 @@ function RC.actionClass()
         return R.plan(self.vehicle:getModData(), self.lower) ~= nil
     end
 
-    -- vu à chaque image, tour d'avant compris : la raison est gardée et dite une fois, à l'arrêt (stop)
+    -- vu à chaque image, tour d'avant compris. Pas encore commencée (le personnage se tourne), le jeu la retire sans
+    -- appeler stop (banc du 18/12/2026, action du coffre refusée avant son début : isValid faux, puis plus rien) : la
+    -- raison est dite tout de suite. Commencée, elle est gardée et dite une fois, à l'arrêt (stop).
     function Act:isValid()
         local why = RC.whyNot(self.character, self.vehicle)
-        if why ~= nil then self.stopWhy = why end
-        return why == nil
+        if why == nil then return true end
+        if self.started then
+            self.stopWhy = why
+        else
+            RC.say(self.character, why)
+        end
+        return false
     end
 
     function Act:waitToStart()
@@ -456,6 +539,7 @@ function RC.actionClass()
     function Act:start()
         self:setActionAnim("VehicleTrailer")
         local _, total = R.plan(self.vehicle:getModData(), self.lower)
+        self.started = true
         self.startMs = getTimestampMs()
         self.durationMs = math.max(total, R.MOVE_MS)
         if self.character:isTimedActionInstant() then self.durationMs = 0 end
@@ -467,9 +551,10 @@ function RC.actionClass()
         ISBaseTimedAction.stop(self)
     end
 
-    -- rampes baissées : dire où se fouille le chargement (un refus du serveur arrête l'action : stop, pas perform)
+    -- rampes baissées : le coffre s'ouvre dans la fenêtre du butin (un refus du serveur arrête l'action : stop, pas
+    -- perform)
     function Act:perform()
-        if self.lower then RC.say(self.character, R.MSG.cargoSide) end
+        if self.lower then RC.showTrunk(self.character, self.vehicle) end
         ISBaseTimedAction.perform(self)
     end
 
@@ -511,7 +596,7 @@ end
 -- joueur qui cherche le chargement les trouve là où il le cherche).
 function RC.addSlices(playerObj, vehicle, menu)
     if not R.isOurs(vehicle) or playerObj:getVehicle() ~= nil then return end
-    if not R.near(vehicle, playerObj, R.MENU_REACH) and not R.nearCargo(vehicle, playerObj, R.MENU_REACH) then return end
+    if not R.near(vehicle, playerObj, R.MENU_REACH) then return end      -- le coffre est là aussi (0.6.4)
     local md = vehicle:getModData()
     local icon = getTexture(RC.ICON)
     if R.plan(md, true) ~= nil then
@@ -553,9 +638,13 @@ end
 
 if R ~= nil then
     RC.installMenu()
+    RC.installPick()
     if not RC.installed then
         RC.installed = true
-        Events.OnGameStart.Add(function() RC.installMenu() end)
+        Events.OnGameStart.Add(function()
+            RC.installMenu()
+            RC.installPick()
+        end)
         Events.OnServerCommand.Add(function(module, command, args) return RC.onServerCommand(module, command, args) end)
     end
     if not RC.lootHooked and Events.OnRefreshInventoryWindowContainers ~= nil then
