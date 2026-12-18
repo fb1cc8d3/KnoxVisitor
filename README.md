@@ -12,7 +12,7 @@ Find the report that leads to the crash site, fight through an Army camp held by
 that was hauling the other half of the saucer, and bring home the visitors' three things: the **Ray**, the **Blade**
 and the **Visitor's Core**. Seven papers tell what happened that night.
 
-Version **0.6.2** (not yet on the Workshop) · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.6.3** (not yet on the Workshop) · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -255,7 +255,8 @@ Nothing to craft: no recipe. The human copies are crafted in the other mods of t
   hums softly.
 - **Lit and charged, one hit kills the zombie it touches**, up to 3 per swing (sandbox option).
 - **The charge**: lit, it drains in 60 in-game minutes (≈ 3 min 45 s) then goes out ("Blade low", then "Blade
-  depleted"); off, it recharges in 120 in-game minutes, even in a bag. **It never wears out.**
+  depleted"); off, it recharges in 120 in-game minutes, even in a bag. Also when time is sped up.
+  **It never wears out.**
 
 ### Visitor's Core
 

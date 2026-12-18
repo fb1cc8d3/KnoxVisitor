@@ -202,11 +202,13 @@ function B.recharge(item, nowHours)
     return true
 end
 
--- Une minute de lame allumée (recharge d'avant l'allumage comptée d'abord). Retourne la charge d'avant et d'après.
-function B.drainMinute(item, nowHours)
+-- Une minute de lame allumée (recharge d'avant l'allumage comptée d'abord). 0.6.3 : minutes, quand le serveur l'a vue
+-- allumée à son passage d'avant (KV_BladeServer.lua) : le temps écoulé depuis, sans recharge. Retourne la charge
+-- d'avant et d'après.
+function B.drainMinute(item, nowHours, minutes)
     local md = item:getModData()
-    local before = creditBeforeIgnition(md, B.getCharge(item), nowHours)
-    local after = before - 1 / B.litMinutes()
+    local before = minutes and B.getCharge(item) or creditBeforeIgnition(md, B.getCharge(item), nowHours)
+    local after = before - (minutes or 1) / B.litMinutes()
     if after < 0.000001 then after = 0 end
     md[B.KEY_CHARGE] = after
     md[B.KEY_CLOCK] = nowHours

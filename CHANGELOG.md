@@ -2,6 +2,42 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.6.3 — 18/12/2026 (la Lame se vide au bon rythme quand le serveur accélère le temps)
+
+Publiée sur GitHub le 18/12/2026 ; pas encore envoyée sur le Workshop, qui reste en 0.5.12.
+
+Trouvé pendant la campagne d'essais de la série Knox et de Deadhide (banc multijoueur de pz-modkit, 18/12/2026), en
+mesurant d'abord le Ray Saber : quand le temps du serveur va vite (tous les joueurs endormis, ou un administrateur
+qui l'accélère), le jeu saute des appels de la minute de jeu. Mesuré : 93,9 % des minutes sur un serveur dédié à ×40,
+et de 92 à 97 % pendant les essais de la Lame, solo compris. La Lame perdait une minute de charge par appel : une
+minute sautée ne comptait pas. Pire, l'écart de deux minutes passait pour un allumage, et la lame recevait une minute
+de recharge. À ×40, elle tenait ainsi environ 10 % plus longtemps que l'option (calcul). À vitesse normale, aucun
+appel n'est sauté : rien ne change.
+
+### Ce qui change pour les joueurs
+- Allumée, la Lame se vide en 60 minutes de jeu (l'option), même quand le serveur accélère le temps ; elle ne gagne
+  plus de recharge tant qu'elle reste allumée.
+- Rien ne change à vitesse normale, ni pour la recharge d'une lame éteinte.
+
+### Technique
+- `server/KnoxVisitor/KV_BladeServer.lua` (`everyMinute`) : l'heure de chaque lame vue allumée en main est notée
+  (`litAt`). Au passage suivant, la lame perd le temps écoulé depuis, arrondi au millième de minute, de 0 à 10 minutes
+  (`BS.MAX_MINUTES_PER_CALL`). Une lame qu'on vient d'allumer, pas encore vue allumée, garde le calcul d'avant :
+  recharge comptée jusqu'à la minute d'avant, puis une minute. Une lame éteinte, rangée ou posée sort de la table.
+- `shared/KnoxVisitor/KV_Blade.lua` (`drainMinute`) : nouveau paramètre `minutes` ; sans lui, le calcul d'avant.
+- `dev/test_blade.lua` : un cas (31 minutes avec un appel sauté sur trois, un trou de 20 minutes compté 10, lame
+  éteinte 5 minutes puis rallumée) et quatre mutations (12 cas, 47 mutations sur 47).
+- La leçon est gardée dans pz-modkit 0.5.104 (skill `mp-test` : effets « par minute » sur un serveur rapide).
+
+### Tests en jeu
+- ✅ Serveur dédié (bob et alice, les 6 mods), temps à ×40 : 26 minutes de charge perdues en 25,4 minutes de jeu, pour
+  92,5 % des appels. Une lame vidée s'éteint, puis se recharge à 1/120 par minute. La charge arrive chez bob : 0,500
+  chez lui, une minute après 0,517 au serveur. C'était ⏳ depuis la 0.5.2. Filmé.
+- ✅ Partie hébergée (admin et alice), ×40 : 24 minutes en 24,4 minutes de jeu, pour 92,3 % des appels ; charge reçue
+  par l'hôte. Filmé.
+- ✅ Solo, ×40 : 24 minutes en 24,3 minutes de jeu, pour 97,0 % des appels (le solo saute aussi des minutes). Filmé.
+- Aucune erreur Lua du mod, ni sur le serveur ni dans les jeux.
+
 ## 0.6.2 — 17/12/2026 (le tracteur d'un vieux convoi garde l'usure de son moteur)
 
 Publiée sur GitHub le 17/12/2026 ; pas encore envoyée sur le Workshop, qui reste en 0.5.12.

@@ -6,6 +6,16 @@ L'historique des essais, version par version et avec les journaux, est dans le [
 page reprend la liste « Essais en jeu » de l'ancien README et le tableau des bancs d'essai hors jeu, mis à jour pour la
 0.5.6. Le README n'en garde qu'une ligne (section « Multijoueur »).
 
+## Essai de la Lame de la 0.6.3 (2026-12-18, publiée sur GitHub le 18/12/2026)
+
+Banc multijoueur local de pz-modkit, temps du jeu à ×40 pendant environ 25 minutes de jeu, lame neuve allumée en
+main ; les trois essais sont filmés.
+- ✅ **Serveur dédié** : 26 minutes de charge perdues en 25,4 minutes de jeu, pour 92,5 % des appels de la minute ;
+  une lame vidée s'éteint puis se recharge ; la charge arrive chez bob.
+- ✅ **Partie hébergée** : 24 minutes en 24,4 minutes de jeu, pour 92,3 % des appels ; charge reçue par l'hôte.
+- ✅ **Solo** : 24 minutes en 24,3 minutes de jeu, pour 97,0 % des appels.
+- Aucune erreur Lua du mod. Détail : [CHANGELOG](../CHANGELOG.md) (0.6.3).
+
 ## Essai du convoi de la 0.6.0 (2026-12-14 au 16, publiée sur GitHub le 16/12/2026)
 
 Banc multijoueur local de pz-modkit, sans zombies : serveur dédié à deux joueurs, partie hébergée, solo ; aucune
@@ -167,7 +177,7 @@ chaque banc doit attraper) :
 | `lua dev/test_site.lua` (site, cratère, aire, baraque et toit, finition du camp, porte et couloir, guérite et mirador, poste, **convoi** et sa place dans le camp avec la guérite et le mirador, soucoupe, camion, K-7, Rayon, infobulles, menu, intégration ; 0.4.0 : tenues des deux sexes, habillage de nos zombies, zone `KV_Site`, tous les types de militaires, fichiers de la combinaison NBC de l'armée ; les mutations cassent aussi les fichiers de données) | 51 cas | 380 tuées sur 380 (passe complète, 0.5.1) |
 | `lua dev/test_lore.lua mod/Contents/mods/KnoxVisitor/42/media` (papiers, histoire ; langues : les 9 dossiers, mêmes clés, `Mod.json`, copies `ES_MX` / `ES_CL` / `AR`, phrases protégées et mots interdits de chaque langue, hauteur des papiers à l'écran calculée avec les polices du jeu, caractères et tampons, largeur des conseils de chargement, pas de papiers en chinois, affichage dans chaque langue) | 14 102 vérifications | 23 tuées sur 23 |
 | `lua dev/test_effect.lua` (effet du rayon ; 0.5.1 : option « un tir tue » coupée ; 0.5.2 : squelette chez un autre joueur, même tirage chez le tireur et au serveur, coup de crosse jamais compté comme un tir) | 13 cas | 22 tuées sur 22 |
-| `lua dev/test_blade.lua` (Lame du Visiteur ; 0.5.2 : la charge au seul porteur) | 11 cas | 43 tuées sur 43 |
+| `lua dev/test_blade.lua mod/Contents/mods/KnoxVisitor/42/media --mutations` (Lame du Visiteur ; 0.5.2 : la charge au seul porteur ; 0.6.3 : minutes sautées par un serveur rapide) | 12 cas | 47 tuées sur 47 |
 | `lua dev/test_convoi.lua mod/Contents/mods/KnoxVisitor/42/media --mutations` (0.5.3 : message du convoi ; angle, seuils sur la courbe mesurée en jeu, une fois par manœuvre, 4 s, marche arrière, conducteur et convoi seulement, un seul accrochage) | 8 cas | 10 tuées sur 10 |
 | `lua dev/test_saucer.lua` (soucoupe et camion) | 18 cas | 73 tuées sur 73 |
 | `lua dev/test_core.lua` (Cœur du Visiteur) | 16 cas | 70 tuées sur 70 |

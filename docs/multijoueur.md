@@ -36,7 +36,7 @@ un serveur dédié et deux jeux sur le même Mac (voir [État des tests](#état-
 | Dons de la caisse K-7 | le **serveur** (message chez ce joueur seul) |
 | Mort d'un zombie (Rayon, Lame), squelette (Rayon) | le **serveur** décide de la mort ; le serveur et le tireur posent le squelette d'après leur coup ; les autres joueurs, d'après le tueur du paquet de mort, s'il tient le Rayon (0.5.2 ; avant, cadavre normal chez eux) ✅ |
 | Désintégration (tirage sur 100) | chaque côté, même résultat : calculé sur l'identifiant réseau du zombie seul (0.5.2 ; avant, les dégâts du coup, différents chez le tireur et au serveur) ✅ |
-| Charges du Rayon, charge de la Lame | le **serveur** (envoyées au joueur, même arme dans un sac) ; la charge de la Lame part à son seul porteur, commande `bladeCharge` (0.5.2 ; avant, `syncItemModData` à tous les joueurs proches) : ✅ plus d'erreur Java, ⏳ charge reçue par le porteur |
+| Charges du Rayon, charge de la Lame | le **serveur** (envoyées au joueur, même arme dans un sac) ; la charge de la Lame part à son seul porteur, commande `bladeCharge` (0.5.2 ; avant, `syncItemModData` à tous les joueurs proches) : ✅ plus d'erreur Java, ✅ charge reçue par le porteur (18/12/2026, dédié et hébergé) |
 | Allumer / éteindre la Lame | le joueur, relayé par le serveur aux voisins |
 | Bourdonnement de la lame | le jeu du porteur seul (`emitter:playSound`), que le jeu relaie aux joueurs proches ⏳ ; volume réglé par le porteur, 0 = personne ne l'entend |
 | Éclairs, lumière de la lame | chaque joueur ; l'éclair du tir d'un autre joueur à `OnWeaponSwing` (0.5.2 ; avant, seul le tireur le voyait) ✅ |

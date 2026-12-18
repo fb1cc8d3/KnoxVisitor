@@ -4,7 +4,11 @@
 -- eux. En solo, le même code tourne dans le jeu du joueur.
 --
 -- 1. Chaque minute de jeu, pour les lames tenues en main :
---    - allumée : la charge baisse de 1 / BladeLitMinutes ; vide, elle s'éteint ;
+--    - allumée : la charge baisse de 1 / BladeLitMinutes par minute ; vide, elle s'éteint. 0.6.3 : un serveur dont le
+--      temps va vite (tous les joueurs endormis) saute des appels d'EveryOneMinute (mesuré le 18/12/2026, serveur
+--      dédié à x40 : 93,9 % des minutes ; en solo, aucun). Une lame déjà allumée au passage d'avant perd le temps
+--      écoulé depuis (dix minutes au plus) ; avant, un appel sauté passait pour un allumage et lui rendait une
+--      minute de recharge. Une lame qu'on vient d'allumer garde le calcul d'avant (B.drainMinute) ;
 --    - éteinte : la charge revient (à la minute près : une lame qu'on allume n'a pas perdu sa recharge).
 -- 2. Toutes les 10 minutes de jeu, pour toutes les lames que les joueurs portent, même dans un sac :
 --    - la charge revient ; une lame allumée hors des mains s'éteint ; l'état est remis au maximum.
@@ -64,13 +68,29 @@ local function sendCharge(player, blade)
 end
 
 -- 1. Chaque minute : les lames en main.
+BS.MAX_MINUTES_PER_CALL = 10
+local litAt = {}   -- id de la lame -> heure du monde du dernier passage où elle était allumée en main
+
+-- Minutes écoulées, au millième près (une minute de jeu vaut alors 1, pas 0,99999999 : les seuils de 10 % et de 0 %
+-- tombent à la minute près), de 0 à BS.MAX_MINUTES_PER_CALL.
+local function elapsed(last, now)
+    local m = math.floor((now - last) * 60 * 1000 + 0.5) / 1000
+    if m < 0 then return 0 end
+    if m > BS.MAX_MINUTES_PER_CALL then return BS.MAX_MINUTES_PER_CALL end
+    return m
+end
+
 function BS.everyMinute()
     local now = nowHours()
+    local seen = {}
     for _, player in ipairs(players()) do
         if not player:isDead() then
             for _, blade in ipairs(B.handBlades(player)) do
                 if blade:isActivated() then
-                    local before, after = B.drainMinute(blade, now)
+                    local id = blade:getID()
+                    local minutes = litAt[id] and elapsed(litAt[id], now)
+                    litAt[id], seen[id] = now, true
+                    local before, after = B.drainMinute(blade, now, minutes)
                     if math.floor(before * 20) ~= math.floor(after * 20) then
                         B.log(string.format("lit drain: charge %.1f%%", after * 100))   -- tous les 5 %
                     end
@@ -84,6 +104,9 @@ function BS.everyMinute()
                 if isServer() then B.applyState(blade, player) end
             end
         end
+    end
+    for id in pairs(litAt) do
+        if not seen[id] then litAt[id] = nil end   -- éteinte, rangée, posée : elle repartira d'un allumage
     end
 end
 

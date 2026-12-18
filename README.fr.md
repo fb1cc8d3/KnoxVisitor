@@ -12,7 +12,7 @@ Trouvez le rapport qui mène au site du crash, traversez un camp de l'armée ten
 volant du convoi qui emportait l'autre moitié de la soucoupe, et rapportez chez vous les trois objets des visiteurs :
 le **Rayon**, la **Lame** et le **Cœur du Visiteur**. Sept papiers racontent ce qui s'est passé cette nuit-là.
 
-Version **0.6.2** (pas encore sur le Workshop) · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.6.3** (pas encore sur le Workshop) · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -256,7 +256,8 @@ Rien à fabriquer : aucune recette. Les copies humaines se fabriquent dans les a
   bourdonne doucement.
 - **Allumée et chargée, un coup tue le zombie touché**, jusqu'à 3 par coup (option).
 - **La charge** : allumée, elle se vide en 60 minutes de jeu (≈ 3 min 45 s) puis s'éteint (« Lame faible », puis
-  « Lame épuisée ») ; éteinte, elle se recharge en 120 minutes de jeu, même dans un sac. **Elle ne s'use pas.**
+  « Lame épuisée ») ; éteinte, elle se recharge en 120 minutes de jeu, même dans un sac. De même en temps accéléré.
+  **Elle ne s'use pas.**
 
 ### Cœur du Visiteur
 

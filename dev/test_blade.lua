@@ -696,6 +696,21 @@ local function advance(minutes)
     end
 end
 
+-- Un serveur dont le temps va vite saute des appels d'EveryOneMinute (banc de pz-modkit, 18/12/2026, serveur dédié à
+-- x40 : 136 appels pour 144,8 minutes de jeu) : le temps passe, l'appel n'a pas lieu quand skip(k) est vrai.
+local function advanceSkipping(minutes, skip)
+    for k = 1, minutes do
+        WORLD.minute = (WORLD.minute or 0) + 1
+        WORLD.hours = WORLD.hours + 1 / 60
+        for _, p in ipairs(ALL) do
+            if WORLD.minute % 10 == 0 then p:fire("EveryTenMinutes") end
+            if not skip(k) then p:fire("EveryOneMinute") end
+        end
+        flush()
+        ticks(20)
+    end
+end
+
 local function resetWorld()
     NET.toServer = {}
     SERVER, CLIENTS, ALL = nil, {}, {}
@@ -995,6 +1010,33 @@ scenario("solo : recharge lame éteinte, dans un sac, au sol, horloge sauvegard�
     advance(10)
     check(charge(admin) == 1 and admin._md.KV_bladeT ~= nil, "sans données : remplie par le serveur")
     ok("recharge 120 min (défaut), sac, sol + rattrapage, plafond 100 %, horloge future, lame d'administrateur")
+end)
+
+---------------------------------------------------------------------------------------------------
+scenario("solo : serveur rapide, appels d'EveryOneMinute sautés : le temps écoulé compte (0.6.3)", function()
+    local p, pl = solo()
+    local B = p:B()
+    local blade = addTo(pl._inv, makeItem(p, "KnoxVisitor.VisitorBlade"))
+    B.prepareNew(blade, WORLD.hours)
+    pl._prim, pl._sec = blade, blade
+    p:fire("OnEquipPrimary", pl, blade)
+    ignite(p, pl, blade)
+    -- 31 minutes, un appel sur trois sauté : 21 appels ; avant la 0.6.3, 21 minutes retirées et 10 de recharge rendues
+    advanceSkipping(31, function(k) return k % 3 == 0 end)
+    check(near(charge(blade), 1 - 31 / 60, 1e-9), "31 minutes allumée, 21 appels : 31 minutes retirées, vu " .. tostring(charge(blade)))
+    -- un trou de 20 minutes (serveur arrêté) : dix au plus
+    advanceSkipping(20, function() return true end)
+    advance(1)
+    check(near(charge(blade), 1 - 41 / 60, 1e-9), "20 minutes sans appel : dix au plus, vu " .. tostring(charge(blade)))
+    -- éteinte 5 minutes en main, puis rallumée : elle repart d'un allumage (recharge, puis une minute)
+    ignite(p, pl, blade)
+    advance(5)
+    local c0 = charge(blade)
+    check(near(c0, 1 - 41 / 60 + 5 / 120, 1e-9), "éteinte en main : recharge, vu " .. tostring(c0))
+    ignite(p, pl, blade)
+    advance(1)
+    check(near(charge(blade), c0 - 1 / 60, 1e-9), "rallumée : une minute, pas le temps éteint, vu " .. tostring(charge(blade)))
+    ok("appels sautés : temps écoulé (31 minutes en 21 appels), dix au plus, rallumée : une minute")
 end)
 
 ---------------------------------------------------------------------------------------------------
@@ -1326,7 +1368,11 @@ local MUTATIONS = {
     { "server/ ne s'arrête plus chez les joueurs", V, "if isClient() then return end", "" },
     { "le joueur écrit la charge de sa copie", C, "    local litNow = {}\n", "    local litNow = {}\n    for _, x in ipairs(B.handBlades(player)) do if x:isActivated() then B.drainMinute(x, now()) end end\n" },
     { "recharge même allumée", S, "    if item:isActivated() then\n        -- allumée", "    if false then\n        -- allumée" },
-    { "durée allumée fixe (option ignorée)", S, "local after = before - 1 / B.litMinutes()", "local after = before - 1 / 60" },
+    { "durée allumée fixe (option ignorée)", S, "local after = before - (minutes or 1) / B.litMinutes()", "local after = before - (minutes or 1) / 60" },
+    { "0.6.3 : une minute par appel, même quand le serveur en saute", S, "local after = before - (minutes or 1) / B.litMinutes()", "local after = before - 1 / B.litMinutes()" },
+    { "0.6.3 : appel sauté pris pour un allumage (recharge rendue)", S, "local before = minutes and B.getCharge(item) or creditBeforeIgnition", "local before = creditBeforeIgnition" },
+    { "0.6.3 : pas de plafond après un long trou", V, "    if m > BS.MAX_MINUTES_PER_CALL then return BS.MAX_MINUTES_PER_CALL end\n", "" },
+    { "0.6.3 : lame éteinte jamais oubliée (temps éteint compté allumé)", V, "        if not seen[id] then litAt[id] = nil end", "        if false then litAt[id] = nil end" },
     { "recharge fixe (option ignorée)", S, "local gain = (nowHours - last) * 60 / B.rechargeMinutes()", "local gain = (nowHours - last) * 60 / 120" },
     { "recharge au-delà de 100 %", S, "    c = c + gain\n    if c >= B.FULL then c = 1 end", "    c = c + gain" },
     { "charge non envoyée au porteur", V, "    sendServerCommand(player, \"KnoxVisitor\", B.CMD_CHARGE, {", "    if false then sendServerCommand(player, \"KnoxVisitor\", B.CMD_CHARGE, {" },

@@ -338,7 +338,13 @@ moitié B sanglée sur le plateau) reste dans les mondes commencés en 0.1.0 et 
   (`sendToRelative`) : la charge était fausse chez eux, et un joueur qui ne connaissait pas le porteur (administrateur
   invisible) pouvait faire une erreur Java (`SyncItemModDataPacket.parse`, `NullPointerException` : une fois chez le
   joueur 2, dans la première partie de l'essai local du 2026-12-05). ✅ en jeu : plus aucune erreur en 30 minutes de
-  jeu environ ; ⏳ l'arrivée de la charge chez le porteur (restée pleine pendant l'essai).
+  jeu environ ; ✅ l'arrivée de la charge chez le porteur (18/12/2026 : 0,500 chez bob une minute après 0,517 au
+  serveur ; même chose chez l'hôte d'une partie hébergée).
+- Débit (0.6.3) : `BS.everyMinute` note l'heure de chaque lame vue allumée en main (`litAt`) ; au passage suivant, la
+  lame perd le temps écoulé depuis, au millième de minute, de 0 à 10 minutes. Un serveur dont le temps va vite saute
+  des appels d'`EveryOneMinute` (93,9 % des minutes sur un dédié à ×40 ; 97 % en solo à ×40) : jusqu'à la 0.6.2, une
+  minute sautée ne comptait pas, et l'écart de deux minutes passait pour un allumage (recharge créditée par
+  `creditBeforeIgnition`). Une lame qu'on vient d'allumer garde ce calcul-là (`drainMinute` sans `minutes`).
 - Allumer ou éteindre passe par le menu du jeu (`ISInventoryPaneContextMenu.lua:866-872`) et
   `SyncItemActivatedPacket`, qui relaie l'état aux voisins. L'état change le modèle, les dégâts et les sons
   (`KV_Blade.lua`, `applyState`). Le coup tue comme le Rayon, si la lame est allumée **et** chargée ; jusqu'à 3
