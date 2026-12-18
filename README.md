@@ -295,9 +295,9 @@ green or desert sand.
 - **Ramps and cargo**: from the trailer's radial menu, near its back, **Lower Ramps** or **Raise Ramps**. The cargo
   ("Trailer", 200) opens only with a ramp down, and you search it along the trailer's left side, level with the
   saucer: a generator (almost out of fuel), two boxes of .308 and a tool case. Raise the ramps before driving.
-- **Winch**: the tractor, unhitched, pulls vehicles off the road, wrecks included. A vehicle's radial menu (20
-  squares at most): **Hook the winch cable**; then, the tractor's engine running, at the controls behind the cab:
-  **Winch: pull the vehicle** (5 squares per pull, until 6 squares from the winch). It draws zombies.
+- **Winch**: the tractor, unhitched, pulls vehicles off the road, wrecks included. Right next to the vehicle, press
+  **V**: **Hook the winch cable** (tractor within 20 squares); then, the tractor's engine running, **V** next to the
+  tractor: **Winch: pull the vehicle** (5 squares per pull, until 6 squares from the winch). It draws zombies.
 - **Driving**: a heavy truck, about 50 km/h at most, about 20 squares long and 3.3 wide, with a wide turning circle:
   mind the trees and narrow streets.
 

@@ -298,9 +298,10 @@ les deux véhicules : camouflage OTAN, vert armée ou sable.
   les rampes**. Le chargement (« Remorque », 200) ne s'ouvre qu'avec une rampe baissée, et se fouille le long du flanc
   gauche de la remorque, à hauteur de la soucoupe : un générateur (presque sans essence), deux boîtes de .308 et une
   mallette à outils. Relevez les rampes avant de rouler.
-- **Treuil** : le tracteur, dételé, tire les véhicules hors de la route, épaves comprises. Menu radial du véhicule
-  (20 cases au plus) : **Accrocher le câble du treuil** ; puis, moteur du tracteur en marche, aux commandes derrière
-  la cabine : **Treuil : tirer le véhicule** (5 cases par traction, jusqu'à 6 cases du treuil). Il attire les zombies.
+- **Treuil** : le tracteur, dételé, tire les véhicules hors de la route, épaves comprises. Collé au véhicule, touche
+  **V** : **Accrocher le câble du treuil** (tracteur à 20 cases au plus) ; puis, moteur du tracteur en marche, **V**
+  collé au tracteur : **Treuil : tirer le véhicule** (5 cases par traction, jusqu'à 6 cases du treuil). Il attire les
+  zombies.
 - **Conduire** : un camion lourd, 50 km/h environ au plus, environ 20 cases de long et 3,3 de large, au braquage
   large : attention aux arbres et aux rues étroites.
 
