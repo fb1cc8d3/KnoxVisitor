@@ -55,7 +55,7 @@ l'option « Site du crash » est coupée, il dit « Les coordonnées de ce rappo
 
 | Taille | Cases | Zombies (défaut) | Ce qu'on y trouve |
 |---|---|---|---|
-| **S** « le cordon » | 27 × 27 | 40 | la soucoupe entière (les deux moitiés) et les débris, 3 tentes, grillage de chantier, nids de sacs de sable, une guérite à l'entrée, caisses, projecteurs éteints, 2 véhicules de l'armée |
+| **S** « le cordon » | 27 × 27 | 40 | la soucoupe entière (les deux moitiés) et les débris, 3 tentes, grillage de chantier, nids de sacs de sable, une guérite à l'entrée, caisses (dont deux tas au bord du cratère, 0.6.6), projecteurs éteints, 2 véhicules de l'armée |
 | **M** « le camp de crise » | 37 × 37 | 80 | en plus : un mirador métallique près du cratère, l'ambulance du jeu (0.4.0, sans clé), une tente de décontamination, une aire pour hélicoptère |
 | **L** « le camp de campagne » | 51 × 51 | 120 + 60 au poste | en plus : un barbelé sur piquets autour du cratère, coin repas, deux cabines de WC, point de carburant ; au cratère, la grande moitié et les débris ; à côté, **le poste d'écoute de l'armée** |
 
@@ -230,7 +230,22 @@ fois, dans les données du site et dans la caisse elle-même.
 | **Caisse 3** | casque de l'armée, veste et pantalon de camouflage verts, rangers, 2 bouteilles d'eau, 2 conserves de maïs, lampe torche |
 | **Casiers du poste** (L) | 2 pansements, une bouteille d'eau, casque de l'armée, gilet pare-balles |
 
-Sur un site L, cela fait 7 caisses 1, 6 caisses 2 et 6 caisses 3 (essai au banc du 13/12/2026). **Tente médicale** :
+Sur un site L, cela fait 7 caisses 1, 6 caisses 2 et 6 caisses 3 (essai au banc du 13/12/2026), avant les tas.
+
+**Les tas de caisses au bord du cratère** (0.6.6, choix du joueur : « le cas B avec un butin élevé ») : des tas de
+2 × 2 caisses de l'armée (S : 2 caisses par tas), avec le même lot complet, à tour de rôle. Les directions sont
+celles des plans, entrée au sud ; en jeu, le plan tourne avec la piste.
+
+| Taille | Tas | Caisses en plus | Caisses du site (lots 1, 2, 3) |
+|---|---|---|---|
+| **S** | nord-ouest, nord-est | 4 | 8 (3, 3, 2) |
+| **M** | nord-ouest, sud-est | 8 | 17 (6, 6, 5) |
+| **L** | nord-ouest, nord-est, sud-ouest | 12 | 31 avec le poste (11, 10, 10) |
+
+Un site construit avant la 0.6.6 reçoit ses tas une fois, au premier chargement de la zone, sur les cases restées
+vides (pas sur un meuble ou une construction d'un joueur). Une caisse prise ne revient pas.
+
+**Tente médicale** :
 2 pansements, des lingettes alcoolisées, une aiguille de suture, des gants chirurgicaux ; **caisse J-07** du poste
 (L) : la **Note de l'armée du 6 juillet 1993**, le **Cahier de l'opérateur radio** (0.5.0), 2 piles et une lampe
 torche.

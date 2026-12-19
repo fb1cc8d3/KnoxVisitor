@@ -5725,6 +5725,29 @@ local function finitionChecks(P, Site, plan, tag, st, natural)
             end
         end
     end
+    -- 0.6.6 : les tas de caisses au bord du cratère (pile = true) sont tous posés, à chaque endroit et dans chaque
+    -- rotation, avec le lot complet des autres caisses (crate1 à crate3) ; les trois lots y sont
+    local piles, pileLots = 0, {}
+    for _, o in ipairs(layout.objects) do
+        if o.pile then
+            local op, k = L(o.u, o.v)
+            local found
+            for _, ob in ipairs(op and op.objs or {}) do
+                if ob.sprite:find("^location_military_generic_01_[0189]$") then found = ob end
+            end
+            check(found ~= nil and o.kind == "crate", tag .. " : caisse du tas absente en (" .. o.u .. "," .. o.v .. ") " .. k)
+            if found then
+                piles = piles + 1
+                check(found.fill == "crate1" or found.fill == "crate2" or found.fill == "crate3",
+                    tag .. " : caisse du tas sans le lot complet (" .. tostring(found.fill) .. ") en " .. k)
+                pileLots[found.fill or "?"] = true
+            end
+        end
+    end
+    check(piles == ({ S = 4, M = 8, L = 12 })[plan.size], tag .. " : " .. piles .. " caisses dans les tas")
+    check(pileLots.crate1 and pileLots.crate2 and pileLots.crate3, tag .. " : les trois lots dans les tas")
+    st.piles = st.piles or {}
+    st.piles[plan.size] = piles
     -- la trace est la même dans les 4 rotations et aux 9 endroits (repère local), et les abords de la porte nettoyés
     local sig = {}
     for v = cor[2], cor[4] do
@@ -8877,6 +8900,136 @@ do
             "retirés au chargement de la remorque (réserve du plan neuf), journal, marque, une seule fois ; objet d'un joueur " ..
             "gardé ; remorque déplacée, case pas chargée, remorque hors du site : rien")
     end)
+
+    -- 0.6.6 (choix B du joueur, 19/12/2026 : plus de caisses militaires dans la zone du crash, butin élevé) : les tas de
+    -- caisses au bord du cratère. Un site neuf les pose avec ses cases ; un site construit avant la 0.6.6 les reçoit une
+    -- fois, au chargement, sur les cases restées vides.
+    scenario("tas de caisses (0.6.6) : posés dans un site neuf, ajoutés une fois à un site d'avant, cases occupées gardées", function()
+        resetWorld()
+        local PILE_SPR = "^location_military_generic_01_[0189]$"
+        local function crateOn(proc, x, y)
+            local sq, found, n = sqAt(proc, x, y), nil, 0
+            for i, o in ipairs(sq and sq._objects or {}) do
+                if i > 1 and o._md.KV_site and o._sprite._name:find(PILE_SPR) then found = o; n = n + 1 end
+            end
+            return found, n
+        end
+        local function pileCells(plan)
+            local out = {}
+            for k, op in pairs(plan.squares) do
+                for _, def in ipairs(op.objs or {}) do
+                    if def.pile then table.insert(out, { x = op.x, y = op.y, k = k, fill = def.fill }) end
+                end
+            end
+            table.sort(out, function(a, b) return a.k < b.k end)
+            return out
+        end
+        -- 1. le site construit par une version d'avant la 0.6.6 (dispositions sans les tas)
+        local before = newProcess("solo", "avant 0.6.6")
+        forceSpot(before, "H")
+        before.noMapZonesEvent = true
+        before:boot()
+        for _, lay in pairs(before.env.KnoxVisitor.Site.LAYOUTS) do
+            local keep = {}
+            for _, o in ipairs(lay.objects) do if not o.pile then table.insert(keep, o) end end
+            lay.objects = keep
+        end
+        before:fire("OnLoadedMapZones")
+        local old = planOf(before)
+        check(old.size == "L" and #pileCells(old) == 0, "H en L : plan d'avant sans tas de caisses")
+        loadPlan(before, old)
+        before:advance(12)
+        -- 2. le même monde chargé par la 0.6.6
+        local solo = newProcess("solo", "tas")
+        solo.moddata, solo.world, solo.vehicles = deepcopy(before.moddata), before.world, before.vehicles
+        for _, sq in pairs(solo.world.squares) do
+            sq._proc = solo
+            for _, o in ipairs(sq._objects) do o._proc = solo end
+        end
+        for _, v in ipairs(solo.vehicles) do v._proc = solo end
+        solo.hours, solo.minute = before.hours, before.minute
+        solo:boot()
+        local fresh = planOf(solo)
+        local cells = pileCells(fresh)
+        check(#cells == 12, "plan de la 0.6.6 : 12 caisses en tas (" .. #cells .. ")")
+        local built = 0
+        for _, c in ipairs(cells) do
+            local sq = sqAt(solo, c.x, c.y)
+            if sq and sq._md.KV_sq == 1 and not sq._md.KV_pile and crateOn(solo, c.x, c.y) == nil then built = built + 1 end
+        end
+        check(built == 12, "site d'avant : les 12 cases des tas construites, vides, sans marque (" .. built .. ")")
+        -- une case prise par un joueur (une chaise pliante : ne rend pas la case occupée pour isFree), une par un objet du
+        -- site qui bloque, une avec un objet par terre
+        local cMine, cSite, cItem = cells[1], cells[2], cells[3]
+        local mine = newObject(solo, sqAt(solo, cMine.x, cMine.y), "furniture_seating_indoor_01_60")
+        sqAt(solo, cMine.x, cMine.y):AddTileObject(mine)
+        local siteBlock = newObject(solo, sqAt(solo, cSite.x, cSite.y), "location_military_generic_01_6")
+        siteBlock._solid = true
+        siteBlock._md.KV_site = true
+        sqAt(solo, cSite.x, cSite.y):AddTileObject(siteBlock)
+        sqAt(solo, cItem.x, cItem.y):AddWorldInventoryItem("Base.ScrapMetal", 0.5, 0.5, 0)
+        for _, sq in pairs(solo.world.squares) do solo:fire("LoadGridsquare", sq) end   -- le site rechargé
+        solo:advance(3)
+        local added, lots, loot = 0, {}, true
+        for _, c in ipairs(cells) do
+            local o, n = crateOn(solo, c.x, c.y)
+            check(sqAt(solo, c.x, c.y)._md.KV_pile == true, "case du tas marquée en " .. c.k)
+            check(n <= 1, "une seule caisse en " .. c.k)
+            if o then
+                added = added + 1
+                lots[c.fill] = true
+                local items = 0
+                for _, ct in ipairs(o._containers) do items = items + #ct._items end
+                if items < 5 then loot = false end
+            end
+        end
+        check(added == 10 and crateOn(solo, cMine.x, cMine.y) == nil and crateOn(solo, cSite.x, cSite.y) == nil and
+            crateOn(solo, cItem.x, cItem.y) ~= nil, "site d'avant : 10 caisses ajoutées, pas sur la chaise d'un joueur ni sur un " ..
+            "objet du site qui bloque, posée à côté d'un objet par terre (" .. added .. ")")
+        check(loot and lots.crate1 and lots.crate2 and lots.crate3, "caisses ajoutées avec le lot complet, les trois lots")
+        local lines = 0
+        local twice = false
+        for _, l in ipairs(solo.logs) do
+            if l:find("site: 1 pile crate(s) added at", 1, true) then lines = lines + 1 end
+            if l:find("site: site:", 1, true) then twice = true end   -- banc du 19/12/2026 : préfixe du journal en double
+        end
+        check(lines == 10 and not twice, "journal : une ligne par caisse ajoutée (" .. lines .. "), préfixe une seule fois")
+        check(logged(solo, "square " .. cMine.x .. "," .. cMine.y .. " of a crate pile is taken"), "journal : case occupée")
+        -- une seule fois : une caisse prise par un joueur ne revient pas, la case libérée non plus
+        local gone = crateOn(solo, cells[4].x, cells[4].y)
+        sqAt(solo, cells[4].x, cells[4].y):transmitRemoveItemFromSquare(gone)
+        sqAt(solo, cMine.x, cMine.y):transmitRemoveItemFromSquare(mine)
+        for _, sq in pairs(solo.world.squares) do solo:fire("LoadGridsquare", sq) end   -- le site rechargé
+        solo:advance(3)
+        local again = 0
+        for _, c in ipairs(cells) do if crateOn(solo, c.x, c.y) then again = again + 1 end end
+        check(again == 9 and crateOn(solo, cells[4].x, cells[4].y) == nil and crateOn(solo, cMine.x, cMine.y) == nil,
+            "rechargé : rien de reposé (" .. again .. " caisses)")
+        noErrorLogged(solo, "tas d'avant")
+        -- 3. un site neuf : les tas avec les cases, marqués, jamais en double
+        resetWorld()
+        local neuf = newProcess("solo", "tas neufs")
+        forceSpot(neuf, "H")
+        neuf:boot()
+        local np = planOf(neuf)
+        loadPlan(neuf, np)
+        neuf:advance(12)
+        local nc, marked = 0, 0
+        for _, c in ipairs(pileCells(np)) do
+            local o, n = crateOn(neuf, c.x, c.y)
+            if o and n == 1 then nc = nc + 1 end
+            if sqAt(neuf, c.x, c.y)._md.KV_pile then marked = marked + 1 end
+        end
+        check(nc == 12 and marked == 12, "site neuf : 12 caisses en tas, une par case, cases marquées (" .. nc .. "/" .. marked .. ")")
+        for _, sq in pairs(neuf.world.squares) do neuf:fire("LoadGridsquare", sq) end
+        neuf:advance(3)
+        nc = 0
+        for _, c in ipairs(pileCells(np)) do local o, n = crateOn(neuf, c.x, c.y); if o and n == 1 then nc = nc + 1 end end
+        check(nc == 12 and not logged(neuf, "pile crate(s) added at"), "site neuf rechargé : toujours 12, rien d'ajouté")
+        noErrorLogged(neuf, "tas neufs")
+        ok("tas de caisses (solo, H en L) : site neuf, 12 caisses en tas posées avec leurs cases ; site d'avant la 0.6.6 " ..
+            "rechargé : 10 ajoutées (lot complet), case d'un joueur et case bloquée gardées, journal ; une seule fois")
+    end)
 end
 
 local function runAll(quiet)
@@ -8955,6 +9108,18 @@ local MUTATIONS = {
     { "rampes : sacs de sable laissés", "server/KnoxVisitor/KV_SiteServer.lua", " sandbag.N, sandbag.W, { sandbag.corner },", "" },
     { "rampes : panneaux laissés", "server/KnoxVisitor/KV_SiteServer.lua", "    for _, kind in pairs(Plan.SIGNS) do\n", "    for _, kind in pairs({}) do\n" },
     { "rampes : gabions laissés", "server/KnoxVisitor/KV_SiteServer.lua", ", { sandbag.corner }, Plan.HESCO }) do", ", { sandbag.corner } }) do" },
+    -- 0.6.6 : tas de caisses au bord du cratère (KV_SiteLayouts.lua, pile ; S.addPileLate pour un site d'avant)
+    { "tas : une caisse sous la soucoupe (jamais posée)", "shared/KnoxVisitor/KV_SiteLayouts.lua", "{ kind = \"crate\", u = -8, v = -7, w = 1, h = 1, facing = \"\", pile = true }", "{ kind = \"crate\", u = 0, v = 0, w = 1, h = 1, facing = \"\", pile = true }" },
+    { "tas : une caisse de moins en M", "shared/KnoxVisitor/KV_SiteLayouts.lua", "            { kind = \"crate\", u = 6, v = 7, w = 1, h = 1, facing = \"\", pile = true },\n", "" },
+    { "tas : caisses vides", "shared/KnoxVisitor/KV_SitePlan.lua", "fill = \"crate\" .. ((crateN - 1) % 3 + 1),\n                pile = o.pile or nil", "fill = o.pile and \"empty\" or (\"crate\" .. ((crateN - 1) % 3 + 1)),\n                pile = o.pile or nil" },
+    { "tas : drapeau perdu dans le plan", "shared/KnoxVisitor/KV_SitePlan.lua", "                pile = o.pile or nil } })", "                pile = nil } })" },
+    { "tas : jamais ajoutés à un site d'avant", "server/KnoxVisitor/KV_SiteServer.lua", "        S.addPileLate(sq, op)\n        return false\n", "        return false\n" },
+    { "tas : ajoutés à chaque chargement", "server/KnoxVisitor/KV_SiteServer.lua", "    if md[S.PILE_MARK] or md.KV_sq ~= 1 then return 0 end\n", "    if md.KV_sq ~= 1 then return 0 end\n" },
+    { "tas : posés sur l'objet d'un joueur", "server/KnoxVisitor/KV_SiteServer.lua", " and kindOf(obj, false) ~= \"keep\" then return false end", " and false then return false end" },
+    { "tas : posés sur un objet du site qui bloque", "server/KnoxVisitor/KV_SiteServer.lua", "    if not sq:isFree(false) or sq:getVehicleContainer() ~= nil then return false end\n", "    if sq:getVehicleContainer() ~= nil then return false end\n" },
+    { "tas : case occupée pas marquée (caisse posée plus tard)", "server/KnoxVisitor/KV_SiteServer.lua", "    md[S.PILE_MARK] = true\n    if not S.pileSquareFree(sq) then", "    if not S.pileSquareFree(sq) then" },
+    { "tas : case d'un site neuf pas marquée (caisse en double)", "server/KnoxVisitor/KV_SiteServer.lua", "    if pileDefs(op) then md[S.PILE_MARK] = true end", "" },
+    { "tas : pas de journal", "server/KnoxVisitor/KV_SiteServer.lua", "    log(#defs .. \" pile crate(s) added at \" .. sq:getX() .. \",\" .. sq:getY() .. \" (square built before 0.6.6)\")\n", "" },
     { "alarme du tracteur neuf", "server/KnoxVisitor/KV_SiteServer.lua", "    v:setAlarmed(false)\n    return moved\n", "    return moved\n" },
     { "ancien tracteur gardé", "server/KnoxVisitor/KV_SiteServer.lua", "    tractor:permanentlyRemove()\n", "" },
     { "tracteur neuf pas attelé", "server/KnoxVisitor/KV_SiteServer.lua", "    local hitched = S.hitchConvoy(new, trailer)\n", "    local hitched = false\n" },

@@ -12,7 +12,7 @@ Trouvez le rapport qui mène au site du crash, traversez un camp de l'armée ten
 volant du convoi qui emportait l'autre moitié de la soucoupe, et rapportez chez vous les trois objets des visiteurs :
 le **Rayon**, la **Lame** et le **Cœur du Visiteur**. Sept papiers racontent ce qui s'est passé cette nuit-là.
 
-Version **0.6.5** (pas encore sur le Workshop) · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.6.6** (pas encore sur le Workshop) · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -36,7 +36,7 @@ Les cinq d'un coup : [la collection de la série Knox](https://steamcommunity.co
 - **Trouvez** le rapport de la Zone Juliette dans le butin de l'armée ou de la police : il marque le site sur la carte.
 - **Explorez** le site du crash, un seul par monde : un camp de l'armée abandonné, la soucoupe cassée en 3D, et 40 à
   180 zombies, tous militaires.
-- **Fouillez** les caisses et les casiers du camp : fusil d'assaut avec chargeur, pistolet et chargeur, une boîte
+- **Fouillez** les caisses et casiers du camp, et les tas de caisses du cratère : fusil d'assaut avec chargeur, pistolet et chargeur, une boîte
   de cartouches pour chacun, gilet pare-balles, casque, tenue de combat complète, sac ALICE.
 - **Récupérez** dans la caisse « pièces à conviction K-7 » les trois objets du Visiteur, qui ne s'usent pas.
 - **Emmenez** le convoi de l'armée, avec l'autre moitié de la soucoupe sanglée sur la remorque, et son treuil.
@@ -358,8 +358,8 @@ les deux véhicules : camouflage OTAN, vert armée ou sable.
 - **Un monde plus ancien** : un convoi posé avant la 0.6.1 garde ses deux rampes relevées jusqu'à ce qu'un joueur les
   abaisse, et reçoit une fois sa roue de secours, ses deux places arrière et la radio amateur (à la place de son poste
   FM). Un tracteur d'avant la 0.6.0, remplacé par le neuf, garde son usure, moteur et chauffage compris (0.6.2). Un
-  site d'avant la 0.6.5 perd une fois le cordon du camp sous les rampes baissées (rien n'y est posé depuis) ; ce
-  qu'un joueur a construit reste.
+  site d'avant la 0.6.5 perd une fois le cordon du camp sous les rampes baissées (rien n'y est posé depuis) ; un
+  site d'avant la 0.6.6 reçoit une fois ses tas de caisses ; ce qu'un joueur a construit reste.
 
 <img src="docs/images/rendu_tracteur.png" width="575" alt="Le tracteur M1070 vu de près : nez étroit, calandre haute, camouflage OTAN, feux orange au-dessus du pare-brise, plaque OVERSIZE LOAD sur le pare-chocs, quatre essieux">
 

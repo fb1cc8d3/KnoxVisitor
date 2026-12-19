@@ -6,6 +6,17 @@ L'historique des essais, version par version et avec les journaux, est dans le [
 page reprend la liste « Essais en jeu » de l'ancien README et le tableau des bancs d'essai hors jeu, mis à jour pour la
 0.5.6. Le README n'en garde qu'une ligne (section « Multijoueur »).
 
+## Essai des tas de caisses de la 0.6.6 (2026-12-19)
+
+Banc multijoueur local de pz-modkit, avec les six mods de la série et Deadhide ; les trois essais sont filmés.
+- ✅ **Partie hébergée**, monde construit avant la 0.6.6 (endroit H, taille L) : les 12 caisses des tas sont ajoutées au
+  chargement, une ligne de journal chacune ; le serveur et les deux jeux les voient avec leur lot.
+- ✅ **Serveur dédié**, monde neuf : le site pose ses 12 caisses en tas avec ses cases (31 caisses en tout : 11, 10,
+  10 par lot) ; `LoadGridsquare` relancé sur les 12 cases ne repose rien.
+- ✅ **Solo**, partie neuve (site tourné autrement) : 12 caisses ; zone déchargée puis relue depuis la sauvegarde sans
+  rien reposer.
+- Aucune erreur Lua du mod. Détail : [CHANGELOG](../CHANGELOG.md) (0.6.6).
+
 ## Essai de la Lame de la 0.6.3 (2026-12-18, publiée sur GitHub le 18/12/2026)
 
 Banc multijoueur local de pz-modkit, temps du jeu à ×40 pendant environ 25 minutes de jeu, lame neuve allumée en
@@ -174,7 +185,7 @@ chaque banc doit attraper) :
 
 | Banc | Cas | Mutations |
 |---|---|---|
-| `lua dev/test_site.lua` (site, cratère, aire, baraque et toit, finition du camp, porte et couloir, guérite et mirador, poste, **convoi** et sa place dans le camp avec la guérite et le mirador, soucoupe, camion, K-7, Rayon, infobulles, menu, intégration ; 0.4.0 : tenues des deux sexes, habillage de nos zombies, zone `KV_Site`, tous les types de militaires, fichiers de la combinaison NBC de l'armée ; les mutations cassent aussi les fichiers de données) | 51 cas | 380 tuées sur 380 (passe complète, 0.5.1) |
+| `lua dev/test_site.lua` (site, cratère, aire, baraque et toit, finition du camp, porte et couloir, guérite et mirador, poste, **convoi** et sa place dans le camp avec la guérite et le mirador, soucoupe, camion, K-7, Rayon, infobulles, menu, intégration ; 0.4.0 : tenues des deux sexes, habillage de nos zombies, zone `KV_Site`, tous les types de militaires, fichiers de la combinaison NBC de l'armée ; les mutations cassent aussi les fichiers de données ; 0.6.6 : tas de caisses du cratère) | 60 cas (0.6.6) | 380 tuées sur 380 (passe complète, 0.5.1) ; les 11 de la 0.6.6 tuées une à une |
 | `lua dev/test_lore.lua mod/Contents/mods/KnoxVisitor/42/media` (papiers, histoire ; langues : les 9 dossiers, mêmes clés, `Mod.json`, copies `ES_MX` / `ES_CL` / `AR`, phrases protégées et mots interdits de chaque langue, hauteur des papiers à l'écran calculée avec les polices du jeu, caractères et tampons, largeur des conseils de chargement, pas de papiers en chinois, affichage dans chaque langue) | 14 102 vérifications | 23 tuées sur 23 |
 | `lua dev/test_effect.lua` (effet du rayon ; 0.5.1 : option « un tir tue » coupée ; 0.5.2 : squelette chez un autre joueur, même tirage chez le tireur et au serveur, coup de crosse jamais compté comme un tir) | 13 cas | 22 tuées sur 22 |
 | `lua dev/test_blade.lua mod/Contents/mods/KnoxVisitor/42/media --mutations` (Lame du Visiteur ; 0.5.2 : la charge au seul porteur ; 0.6.3 : minutes sautées par un serveur rapide) | 12 cas | 47 tuées sur 47 |

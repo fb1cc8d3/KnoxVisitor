@@ -1355,7 +1355,10 @@ local function stepObjects(B)
             end
         elseif kind == "crate" then
             crateN = crateN + 1
-            table.insert(tiles, { x0, y0, { sprite = P.CRATES[hash(x0, y0, 5) % #P.CRATES + 1], fill = "crate" .. ((crateN - 1) % 3 + 1) } })
+            -- 0.6.6 : pile = caisse d'un tas au bord du cratère (KV_SiteLayouts.lua) ; le serveur la pose aussi, une fois, sur
+            -- une case construite par une version d'avant (KV_SiteServer.lua, S.addPileLate)
+            table.insert(tiles, { x0, y0, { sprite = P.CRATES[hash(x0, y0, 5) % #P.CRATES + 1], fill = "crate" .. ((crateN - 1) % 3 + 1),
+                pile = o.pile or nil } })
         elseif kind == "barrel" then
             table.insert(tiles, { x0, y0, { sprite = P.BARRELS[hash(x0, y0, 6) % #P.BARRELS + 1] } })   -- 1 sur 3 vert clair
         elseif kind == "fuel" then

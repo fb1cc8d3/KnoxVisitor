@@ -109,6 +109,13 @@ KnoxVisitor.Site.LAYOUTS = {
             { kind = "box", u = 7, v = 4, w = 1, h = 1, facing = "" },
             { kind = "box", u = 8, v = 3, w = 1, h = 1, facing = "" },
             { kind = "flood", u = 7, v = 9, w = 1, h = 1, facing = "S" },   -- 0.1.3 : projecteur du nid, contre la guérite
+            -- 0.6.6 : deux tas de 2 caisses au bord du cratère, nord-ouest et nord-est.
+            -- Choix B du joueur, butin élevé : le lot complet (crate1 à crate3, à tour de rôle). En fin de liste,
+            -- pour que les caisses d'avant gardent leur lot.
+            { kind = "crate", u = -8, v = -4, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = -7, v = -4, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = 5, v = -5, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = 6, v = -5, w = 1, h = 1, facing = "", pile = true },
         },
         items = { { "log", -8, -3 }, { "log", -3, -8 }, { "log", -10, -5 }, { "log", -5, -10 }, { "log", -12, -7 }, { "log", -7, -12 }, { "metal", 5, 0 }, { "metal", 3, 3 }, { "metal", 1, 4 }, { "metal", -3, 5 }, { "metal", -5, 2 }, { "metal", -6, -1 }, { "metal", -4, -4 }, { "metal", -1, -6 }, { "metal", 2, -6 }, { "metal", 4, -4 }, { "metal", -6, -5 }, { "metal", -8, -9 } },
         walls = {   -- { famille (KV_SitePlan.lua, P.EDGES), u, v, côté }
@@ -245,6 +252,17 @@ KnoxVisitor.Site.LAYOUTS = {
             { kind = "box", u = -15, v = 7, w = 1, h = 1, facing = "" },
             { kind = "box", u = 14, v = -13, w = 1, h = 1, facing = "" },
             { kind = "flood", u = 7, v = 14, w = 1, h = 1, facing = "S" },   -- 0.1.3 : projecteur du nid, contre la guérite
+            -- 0.6.6 : deux tas de 2 × 2 caisses au bord du cratère, nord-ouest et sud-est.
+            -- Choix B du joueur, butin élevé : le lot complet (crate1 à crate3, à tour de rôle). En fin de liste,
+            -- pour que les caisses d'avant gardent leur lot.
+            { kind = "crate", u = -7, v = -7, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = -6, v = -7, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = -7, v = -6, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = -6, v = -6, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = 5, v = 6, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = 6, v = 6, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = 5, v = 7, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = 6, v = 7, w = 1, h = 1, facing = "", pile = true },
         },
         items = { { "log", -3, -9 }, { "log", -11, -6 }, { "log", -5, -11 }, { "log", -13, -8 }, { "log", -8, -13 }, { "log", -15, -10 }, { "log", -10, -15 }, { "log", -17, -12 }, { "log", -12, -17 }, { "metal", 6, 0 }, { "metal", 4, 3 }, { "metal", 3, 5 }, { "metal", 0, 6 }, { "metal", -3, 5 }, { "metal", -5, 3 }, { "metal", -7, 1 }, { "metal", -6, -3 }, { "metal", -5, -4 }, { "metal", -2, -7 }, { "metal", 1, -7 }, { "metal", 4, -5 }, { "metal", 5, -3 }, { "metal", -9, -9 }, { "metal", -12, -11 }, { "metal", -7, -6 } },
         walls = {   -- { famille (KV_SitePlan.lua, P.EDGES), u, v, côté }
@@ -440,6 +458,22 @@ KnoxVisitor.Site.LAYOUTS = {
             { kind = "crate", u = 6, v = -21, w = 1, h = 1, facing = "" },
             { kind = "crate", u = 6, v = -20, w = 1, h = 1, facing = "" },
             { kind = "flood", u = 7, v = 21, w = 1, h = 1, facing = "S" },   -- 0.1.3 : projecteur du nid, contre la guérite
+            -- 0.6.6 : trois tas de 2 × 2 caisses au bord du cratère, nord-ouest, nord-est et sud-ouest,
+            -- comme la maquette B du banc.
+            -- Choix B du joueur, butin élevé : le lot complet (crate1 à crate3, à tour de rôle). En fin de liste,
+            -- pour que les caisses d'avant gardent leur lot.
+            { kind = "crate", u = -8, v = -7, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = -7, v = -7, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = -8, v = -6, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = -7, v = -6, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = 5, v = -8, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = 6, v = -8, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = 5, v = -7, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = 6, v = -7, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = -8, v = 7, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = -7, v = 7, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = -8, v = 8, w = 1, h = 1, facing = "", pile = true },
+            { kind = "crate", u = -7, v = 8, w = 1, h = 1, facing = "", pile = true },
         },
         items = { { "log", -9, -3 }, { "log", -4, -9 }, { "log", -11, -5 }, { "log", -5, -11 }, { "log", -13, -8 }, { "log", -8, -13 }, { "log", -15, -10 }, { "log", -10, -15 }, { "log", -17, -12 }, { "log", -12, -17 }, { "log", -20, -14 }, { "log", -14, -19 }, { "log", -22, -16 }, { "log", -16, -21 }, { "metal", 6, 0 }, { "metal", 6, 2 }, { "metal", 4, 5 }, { "metal", 1, 6 }, { "metal", -1, 7 }, { "metal", -4, 6 }, { "metal", -6, 4 }, { "metal", -7, 2 }, { "metal", -8, -1 }, { "metal", -6, -3 }, { "metal", -4, -5 }, { "metal", -3, -7 }, { "metal", 0, -7 }, { "metal", 2, -6 }, { "metal", 4, -5 }, { "metal", 6, -2 }, { "metal", -10, -9 }, { "metal", -13, -12 }, { "metal", -16, -15 }, { "metal", 4, -9 } },
         walls = {   -- { famille (KV_SitePlan.lua, P.EDGES), u, v, côté }

@@ -703,11 +703,57 @@ function S.clearWreck(sq)
     return false
 end
 
+-- 0.6.6 (choix B du joueur, 19/12/2026) : les tas de caisses au bord du cratère (KV_SiteLayouts.lua, pile = true), avec
+-- le lot complet des autres caisses du site. Un site neuf les pose avec ses cases (S.processSquare) et marque chaque case
+-- d'un tas (KV_pile). Une case construite par une version d'avant (marque KV_sq : jamais reconstruite) reçoit sa caisse
+-- une fois, à son chargement, si elle est restée vide : son sol, des objets posés par terre, des objets du site qui ne
+-- bloquent pas (bords, herbe) ; pas si un joueur y a construit ou posé quelque chose, ni sous un véhicule. Marquée dans
+-- les deux cas : une caisse prise par un joueur ne revient pas, une case occupée reste comme elle est.
+S.PILE_MARK = "KV_pile"
+local function pileDefs(op)
+    local list
+    for _, def in ipairs(op and op.objs or {}) do
+        if def.pile then
+            list = list or {}
+            table.insert(list, def)
+        end
+    end
+    return list
+end
+
+function S.pileSquareFree(sq)
+    if not sq:isFree(false) or sq:getVehicleContainer() ~= nil then return false end
+    local floor = sq:getFloor()
+    local objects = sq:getObjects()
+    for i = 0, objects:size() - 1 do
+        local obj = objects:get(i)
+        if obj ~= floor and not instanceof(obj, "IsoWorldInventoryObject") and kindOf(obj, false) ~= "keep" then return false end
+    end
+    return true
+end
+
+-- Retourne le nombre de caisses posées (0 : rien à faire, déjà fait ou case occupée).
+function S.addPileLate(sq, op)
+    local defs = pileDefs(op)
+    if defs == nil then return 0 end
+    local md = sq:getModData()
+    if md[S.PILE_MARK] or md.KV_sq ~= 1 then return 0 end
+    md[S.PILE_MARK] = true
+    if not S.pileSquareFree(sq) then
+        log("square " .. sq:getX() .. "," .. sq:getY() .. " of a crate pile is taken, left as it is")
+        return 0
+    end
+    for _, def in ipairs(defs) do place(sq, def) end
+    log(#defs .. " pile crate(s) added at " .. sq:getX() .. "," .. sq:getY() .. " (square built before 0.6.6)")
+    return #defs
+end
+
 -- Construit une case du plan. Retourne vrai si la case a été traitée maintenant (faux : déjà faite).
 function S.processSquare(sq, op)
     local d = data()
     if sq:hasModData() and sq:getModData().KV_sq then
         if not d.started then S.markStarted(d, true, sq) end
+        S.addPileLate(sq, op)
         return false
     end
     local before = planCache
@@ -720,6 +766,7 @@ function S.processSquare(sq, op)
     end
     local md = sq:getModData()
     if d.roadblock then md.KV_rb = true end   -- 0.4.0 : case d'un site commencé avec le barrage (S.markStarted)
+    if pileDefs(op) then md[S.PILE_MARK] = true end   -- 0.6.6 : la caisse du tas vient avec la case (S.addPileLate)
     S.stats.squares = S.stats.squares + 1
     local floor = sq:getFloor()
     if floor == nil or not sq:isOutside() then

@@ -2,6 +2,68 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.6.6 — 19/12/2026 (plus de caisses militaires au bord du cratère)
+
+Demande du joueur, le 19/12/2026 : plus de caisses militaires dans la zone du crash. Trois dispositions de 12 caisses
+ont été posées en jeu, à l'endroit H, et montrées dans une page : A, éparpillées autour du cratère ; B, trois tas de
+récupération ; C, un dépôt en rangées au pied du mirador. Trois contenus étaient proposés : vides, butin léger, ou le
+lot complet des caisses du site. Choix du joueur : « le cas B avec un butin élevé ». Rien d'autre ne change dans le
+camp.
+
+### Ce qui change pour les joueurs
+- Des tas de caisses de l'armée au bord du cratère, de 2 × 2 caisses (S : 2 caisses par tas). Taille L : trois tas,
+  au nord-ouest, au nord-est et au sud-ouest de la soucoupe. M : deux tas, au nord-ouest et au sud-est. S : deux tas,
+  au nord-ouest et au nord-est.
+- Chaque caisse d'un tas a le lot complet des autres caisses du site, à tour de rôle : fusil d'assaut, pistolet et
+  gilet pare-balles, ou tenue de combat complète. Un site L passe de 19 à 31 caisses (lots 1, 2 et 3 : 11, 10 et 10),
+  un M de 9 à 17, un S de 4 à 8.
+- Un site déjà construit reçoit ses tas une fois, au premier chargement de la zone. Une case où un joueur a construit
+  ou posé un meuble reste comme elle est ; une caisse prise par un joueur ne revient pas.
+
+### Technique
+- `shared/KnoxVisitor/KV_SiteLayouts.lua` : 4, 8 et 12 caisses `pile = true` en fin de liste des tailles S, M et L ;
+  les caisses d'avant gardent leur lot.
+- `shared/KnoxVisitor/KV_SitePlan.lua` : la caisse d'un tas garde `pile` dans le plan.
+- `server/KnoxVisitor/KV_SiteServer.lua` :
+  - `S.processSquare` marque la case d'un tas (`KV_pile`) quand il la construit ;
+  - une case construite par une version d'avant (marque `KV_sq`) reçoit sa caisse par `S.addPileLate`, une seule fois
+    (`KV_pile`), si `S.pileSquareFree` la trouve libre : pas d'objet solide, pas de véhicule. Sont acceptés le sol, un
+    objet par terre (`IsoWorldInventoryObject`) et un objet du site qui ne bloque pas. Une case occupée est marquée
+    sans caisse ;
+  - journal : `site: 1 pile crate(s) added at X,Y (square built before 0.6.6)`, ou `square X,Y of a crate pile is
+    taken, left as it is`.
+- `docs/images/plan_site_*.png` : plans S, M et L redessinés avec le code de la 0.6.6
+  (`docs/outils/readme/images_readme.py plans`).
+- `dev/test_site.lua` (60 cas) :
+  - « finition » : les caisses des tas sont toutes posées dans les 27 plans, en miroir, en véhicules et dans les
+    4 rotations, avec les trois lots ;
+  - nouveau cas « tas de caisses (0.6.6) » : un site neuf pose ses 12 caisses et marque leurs cases. L'endroit H,
+    construit sans les tas puis rechargé par la 0.6.6, reçoit 10 caisses : la case d'un joueur et une case bloquée
+    sont gardées, et rien n'est reposé au chargement suivant ;
+  - 11 mutations nouvelles, toutes tuées. Les autres bancs `dev/test_*.lua` sont verts.
+
+### Tests en jeu
+Banc multijoueur de pz-modkit, le 19/12/2026, avec les six mods de la série et Deadhide. Les trois modes sont filmés.
+- ✅ Partie hébergée (admin et alice), le monde de l'aperçu, construit avant la 0.6.6 (endroit H, taille L) :
+  - au chargement, le serveur ajoute les 12 caisses des tas (12 lignes au journal) ;
+  - le serveur et les deux jeux voient une caisse sur chacune des 12 cases, avec 9 à 11 objets (4 caisses de chaque
+    lot) ; les trois lots sont ouverts dans la fenêtre du butin ;
+  - un objet posé par terre est bien parmi les objets de sa case (`getObjects`), et `S.pileSquareFree` accepte la case ;
+  - 0 erreur Lua.
+  - Le préfixe du journal était écrit deux fois (`site: site:`) : corrigé, puis contrôlé dans `test_site`.
+- ✅ Serveur dédié (bob et alice), monde neuf (endroit H, taille L) :
+  - le site se construit avec ses 12 caisses en tas, toutes marquées. Le plan compte 31 caisses (lots 1, 2 et 3 :
+    11, 10 et 10), dont 4 de chaque lot dans les tas ;
+  - le serveur et les deux jeux voient les 12 caisses avec leur lot ; aucune ligne « added » au journal ;
+  - `LoadGridsquare` relancé sur les 12 cases : rien n'est reposé ;
+  - 0 erreur Lua (un serveur dédié ne lit pas les traductions des mods : 3 lignes connues).
+- ✅ Solo, partie neuve (site L à 11440,8416, tourné autrement que H) :
+  - 12 caisses en tas, marquées, 31 caisses en tout (11, 10, 10) ; les trois lots ouverts dans la fenêtre du butin ;
+  - zone déchargée (personnage à 3 000 cases) puis rechargée depuis la sauvegarde : une caisse par case, contenu
+    intact, rien de reposé ;
+  - 0 erreur Lua. Une ligne du jeu (`ImportedSkeleton.collectBoneFrames`, `F_ALICE_PackODD`) arrive quand les soldats
+    du site apparaissent, avant toute caisse : elle ne vient pas du mod.
+
 ## 0.6.5 — 19/12/2026 (plus de grillage sous les rampes baissées du convoi du site)
 
 Vu sur le banc multijoueur de pz-modkit le 19/12/2026 : à l'endroit H, les rampes baissées de la remorque du site
