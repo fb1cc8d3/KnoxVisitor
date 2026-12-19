@@ -52,6 +52,7 @@ Fichiers :
 | `dev/convoi/` | le prototype Python du design B (histoire, planche avant/après) ; il n'écrit plus dans le mod |
 | `dev/test_site.lua` | le banc : convoi posé, tourné, attelé, état de départ, replis, multijoueur, debug, mutations |
 | `dev/blender/m1070.py`, `m1000.py`, `convoi_chargement.py`, `convoi_livrees.py` | 0.6.0 : le M1070, la M1000, les caisses du plateau, les trois peintures (même commande `convoi.py`) |
+| `dev/blender/convoi_generateur.py`, `rendus_generateurs.py` | 0.6.7 : le générateur du plateau refait d'après celui du jeu, et la maquette des quatre générateurs du jeu |
 | `dev/test_convoi.lua`, `dev/test_hitch.lua`, `dev/test_axle.lua` | bancs hors jeu de l'alerte et des freins, de l'attelage, des essieux animés |
 
 ## Comment le convoi arrive dans le monde
@@ -845,8 +846,9 @@ porte l'objet `KnoxVisitor.ConvoyCargoView` (posé par init, comme les essieux) 
 `client/KnoxVisitor/KV_ConvoyCargoView.lua` lit le coffre dans chaque jeu, depuis la boucle des essieux, et appelle
 `part:setModelVisible("Default", …)` seulement quand l'état change. Rien n'est envoyé ni sauvegardé : le serveur
 envoie déjà le contenu du coffre. Un générateur posé au sol depuis le coffre devient un générateur du monde
-(`IsoGenerator`), comme dans le jeu. Le modèle `KV_ConvoyGenerator` (216 triangles, `m1000.generateur`) : réservoir
-rouge, cadre tubulaire noir, moteur gris, alternateur rouge, panneau de prises tourné vers les rampes ; shader
+(`IsoGenerator`), comme dans le jeu. Le modèle `KV_ConvoyGenerator` de la 0.6.1 (216 triangles, `m1000.generateur`) :
+réservoir rouge, cadre tubulaire noir, moteur gris, alternateur rouge, panneau de prises tourné vers les rampes ; en
+0.6.7, celui du jeu refait (134 triangles, voir [plus bas](#ce-que-la-067-change-le-générateur-et-les-caisses-comme-ceux-du-jeu)) ; shader
 `vehiclewheel` et mêmes couleurs dans les trois planches, comme les roues. Origine au milieu de son pied ;
 `offset = 0.0 1.10 -6.90` (dessus du plateau, à mi-chemin entre le dos des caisses, z −6,15, et l'avant des rampes
 relevées, z −7,65) ; `m1000.controle_generateur` vérifie qu'aucune position des rampes ne le touche (0,88 au plus
@@ -1200,6 +1202,50 @@ Essai au banc pz-modkit (16/12/2026) :
 - Une demande d'alice pendant un roulage est restée sans réponse ni texte, une fois (16/12). Probable : l'action
   arrêtée par `isValid` pendant que le personnage se tournait, sans texte. Corrigé le 17/12 (aucun refus muet) : la
   raison est gardée et dite à l'arrêt, et la demande faite convoi en marche est refusée tout de suite.
+
+### Ce que la 0.6.7 change (le générateur et les caisses comme ceux du jeu)
+
+Demande du joueur du 19/12/2026 : le générateur du plateau et les caisses de la remorque doivent ressembler à ceux du
+jeu. Trois versions de chacun ont été montrées sur une page de choix ; le joueur a choisi le générateur A et les
+caisses B. Seuls les modèles et les planches changent : ni `KV_Convoy.txt` ni le Lua.
+
+**Ce que le jeu a.** Posés, les générateurs (`Base.Generator`, `_Yellow`, `_Blue`, `_Old`) sont des tuiles
+(`appliances_misc_01_0`, `_8`, `_12`, `_4`), et les caisses militaires aussi (`location_military_generic_01_0`/`_1`
+vertes, `_8`/`_9` gris-olive). Les fichiers du jeu contiennent un générateur 3D, `media/models_X/WorldItems/Generator.fbx`
+(386 triangles, une seule couche d'uv, texture `WorldItems/Generator.png` de 128 px), cité par aucun script. Essai en
+jeu (solo) : un modèle de pièce de véhicule qui pointe vers ce maillage, avec `shader = vehicle`, prend sa forme mais
+est peint avec la texture de la remorque (le jeu donne la texture du véhicule à tous ses modèles à ce shader) ; avec
+`vehiclewheel`, il lirait ses uv à l'attribut 3 alors que ce FBX n'a qu'une couche (`dev/check_vehicles.py`, règle 8).
+Il aurait fallu le copier dans le mod : rien n'est copié, tout est refait.
+
+**Le générateur** (`dev/blender/convoi_generateur.py`, version A « Le rouge du jeu ») : capot rouge fermé aux arêtes
+du dessus arrondies, posé sur un moteur gris ; deux arceaux noirs en tube cintré, un à chaque bout, reliés en bas par
+deux longerons ; ouïes à lamelles ; panneau de commande vers les rampes (deux prises, un cadran, un interrupteur) ;
+étiquette claire de l'autre côté ; bouchon noir sur le dessus. 134 triangles dans le modèle du jeu, hors tout
+0,744 × 0,64 × 0,488. Même pièce `KV_CargoGenerator`, même modèle `KV_ConvoyGenerator`, même offset
+`0.0 1.10 -6.90` ; `m1000.controle_generateur` le trouve à 0,506 du dos des caisses et à 0,869 des rampes au plus près.
+Ses îles fines (tubes, détails) ont plus de place dans l'atlas (drapeau `uvk` des parties). Les tubes du modèle
+détaillé ont 16 côtés et pas de biseau : un biseau de 0,00425 sur un tube de 12 côtés de rayon 0,017 repliait ses faces.
+
+**Les caisses** (`convoi_chargement.caisse_jeu`, version B « En relief, vertes et grises ») : corps, socle débordant,
+couvercle débordant avec son panneau, quatre poteaux de coin (faces extérieures seules), nervures (3 horizontales sur
+les grands côtés, 2 verticales sur les petits), deux loquets noirs par face et attaches de coin dans le modèle
+détaillé. Vertes et gris-olive en damier, comme en 0.6.6 ; 448 triangles pour les neuf (142 avant). Le poids d'uv du
+chargement reste celui de la 0.6.6 (`UV_CAISSES`, 0,36) : à 0,6, le reste de la remorque passait de 48,5 à 41 px par
+case. Le relief est dans la forme ; de près, loquets et nervures peints sont flous.
+
+**Le biseau qui donnait du camouflage.** `bmesh.ops.bevel`, appelé depuis Python, prend `material = 0` par défaut :
+chaque face de biseau du modèle détaillé recevait la matière 0, le camouflage, et la cuisson recopiait ce vert sur les
+arêtes des caisses, du générateur et des petites pièces (feux, catadioptres, plaques) dans toutes les versions depuis
+la 0.6.0. `convoi_commun.make_object` passe `material=-1` (la face de biseau prend la matière de ses voisines). Une
+sonde compte les matières des faces du modèle détaillé, zone par zone : avant, 2 732 faces camouflage dans la zone du
+générateur et 3 228 dans celle des caisses ; après, aucune. Tracteur et remorque sont recuits dans
+leurs trois peintures.
+
+**Les autres versions** restent dans les scripts : `convoi.py --generateur=B` (sanglé, deux sangles orange à cliquet),
+`--generateur=C` (le générateur visible suivrait celui du coffre ; seule la maquette des quatre existe,
+`rendus_generateurs.py`), `--caisses=A` (toutes vertes), `--caisses=C` (cubes simples, détail peint, poids d'uv 1,0) ;
+et celles d'avant : `--generateur=0.6.1`, `--caisses=0.6.6`.
 
 <!-- ajout refonte README 2026-12-04 -->
 ## Le convoi en jeu

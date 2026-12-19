@@ -175,6 +175,21 @@ EDGE_GEN = {"gen_rouge": 0.010, "gen_cadre": 0.004, "gen_moteur": 0.008, "gen_pa
             "gen_cadran": 0.003, "gen_prise": 0.003}
 MATIERES_GEN = ("gen_rouge", "gen_cadre", "gen_moteur", "gen_panneau", "gen_pot")   # celles du modèle du jeu
 BILAN_GEN = {}                          # triangles du modèle du jeu, par morceau (rempli par generateur)
+# 19/12/2026 : générateur refait d'après celui du jeu (convoi_generateur.py) ; le joueur a choisi A (convoi.py le pose
+# par défaut ; --generateur=B|C les autres) ; None : celui de la 0.6.1 ci-dessous (convoi.py --generateur=0.6.1)
+GEN_STYLE = None
+
+
+def configure_generateur(style):
+    """--generateur=A|B|C : le générateur d'après celui du jeu (convoi_generateur.VERSIONS) ; ses matières en plus."""
+    global GEN_STYLE, GEN_DIM
+    import convoi_generateur as CG
+    if style not in CG.VERSIONS:
+        raise SystemExit("générateur inconnu : %s (%s)" % (style, ", ".join(CG.VERSIONS)))
+    GEN_STYLE = style
+    GEN_DIM = CG.DIM
+    CATS_GEN.update(CG.CATS)
+    EDGE_GEN.update(CG.EDGE)
 
 
 def configure(v, travers=False, chargement=False):
@@ -566,6 +581,15 @@ def generateur(g):
         return (ox + p[0], oy + p[1], oz + p[2])
     hi = g.hi
     n0, t0 = len(g.parts), g.tris()
+    if GEN_STYLE:
+        import convoi_generateur as CG
+        bil = CG.build(g, T, GEN_STYLE)
+        for P in g.parts[n0:]:
+            P["piece"] = 1
+        if not hi:
+            BILAN_GEN.clear()
+            BILAN_GEN.update(bil, total=g.tris() - t0)
+        return
     SX, SZ, H = 0.342, 0.222, GEN_DIM[1]        # axes des montants ; hauteur hors tout
     TP, TR, TZ = 0.017, 0.019, 0.015            # demi-côtés : montants, patins et longerons, traverses
     bil = {}

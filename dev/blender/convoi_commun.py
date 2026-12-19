@@ -383,8 +383,11 @@ def make_object(geo, name, coll, hi=False, smooth_angle=35.0):
         if hi and part["bevel"] > 0:
             edges = [e for e in pb.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(25)]
             if edges:
+                # 19/12/2026 : material=-1, la matière des faces voisines. Le défaut de bmesh.ops.bevel est 0 : chaque
+                # face de biseau prenait la 1re matière de l'objet (« camo » pour la remorque et le tracteur), cuite
+                # ensuite sur les arêtes des caisses, du générateur et de toute pièce qui n'est pas en camouflage
                 bmesh.ops.bevel(pb, geom=edges, offset=part["bevel"], offset_type='OFFSET', segments=2, profile=0.5,
-                                affect='EDGES', clamp_overlap=True)
+                                affect='EDGES', clamp_overlap=True, material=-1)
         # ajoute la pièce au maillage commun
         tmp = bpy.data.meshes.new("tmp")
         pb.to_mesh(tmp); pb.free()

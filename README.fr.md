@@ -12,7 +12,7 @@ Trouvez le rapport qui mène au site du crash, traversez un camp de l'armée ten
 volant du convoi qui emportait l'autre moitié de la soucoupe, et rapportez chez vous les trois objets des visiteurs :
 le **Rayon**, la **Lame** et le **Cœur du Visiteur**. Sept papiers racontent ce qui s'est passé cette nuit-là.
 
-Version **0.6.6** (pas encore sur le Workshop) · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.6.7** (pas encore sur le Workshop) · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -288,9 +288,9 @@ qui entend une balise sur 243,0 MHz. Textes complets : [docs/histoire.md](docs/h
 ### Le convoi de l'armée
 
 Au poste d'écoute (taille L), garé au bord de la piste : le **Tracteur de l'armée M1070**, le porte-char 8x8 de
-l'armée américaine de 1993, attelé à la **Remorque surbaissée M1000**, qui porte l'autre moitié de la soucoupe (elle ne
-se décharge pas) et un chargement de caisses de l'armée. Chaque convoi reçoit l'une des trois peintures, la même sur
-les deux véhicules : camouflage OTAN, vert armée ou sable.
+l'armée américaine de 1993, attelé à la **Remorque surbaissée M1000**, qui porte l'autre moitié de la soucoupe (fixée
+au plateau) et des caisses militaires comme celles du jeu. Chaque convoi reçoit l'une des trois peintures, la même
+sur les deux véhicules : camouflage OTAN, vert armée ou sable.
 
 - **À l'arrivée** : pas de clé (faites les fils), 10 à 25 % d'essence, pièces à 55 à 80 %. Sur un site neuf, un
   jerrycan de 0 à 5 L attend au pied des fûts de carburant.
@@ -325,9 +325,9 @@ les deux véhicules : camouflage OTAN, vert armée ou sable.
   droite » (la **Rampe de l'armée (convoi)**), qu'on ne peut pas démonter. Un convoi neuf arrive rampe gauche
   baissée. Rampes baissées, le conducteur lit « Rampes baissées : relevez-les avant de rouler. » et, à partir de
   3 km/h, « Les rampes raclent la route ! », qui attire les zombies à 10 cases.
-- **Le générateur sur le plateau** : tant qu'un générateur est dans le chargement, on le voit sur le plateau de la
-  remorque, entre les caisses et les rampes (une pièce à part, le **Générateur de l'armée (convoi)**, qui ne sert qu'à
-  le montrer) ; quand un joueur l'a pris, il disparaît pour tout le monde.
+- **Le générateur sur le plateau** : tant qu'un générateur est dans le chargement, on le voit sur le plateau, rouge
+  comme celui du jeu, entre les caisses et les rampes (une pièce à part, le **Générateur de l'armée (convoi)**, qui sert
+  à le montrer) ; quand un joueur l'a pris, il disparaît pour tout le monde.
 - **La cabine** : les deux portes avant s'ouvrent sur une cabine aménagée (sièges, planche de bord, radios de l'armée,
   casques, carte). La banquette de l'équipage a **4 places** : deux de plus derrière les sièges avant, chacune par la
   porte avant de son côté ; on peut y dormir.

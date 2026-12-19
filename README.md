@@ -12,7 +12,7 @@ Find the report that leads to the crash site, fight through an Army camp held by
 that was hauling the other half of the saucer, and bring home the visitors' three things: the **Ray**, the **Blade**
 and the **Visitor's Core**. Seven papers tell what happened that night.
 
-Version **0.6.6** (not yet on the Workshop) · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.6.7** (not yet on the Workshop) · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -287,8 +287,8 @@ of "toys"; the visitors' logbook, who came as neighbors; the name badge of "Juni
 
 At the listening post (size L), parked by the track: the **M1070 Army Tractor**, the Army's 8x8 tank transporter of
 1993, hitched to the **M1000 Lowboy Trailer**, which carries the other half of the saucer (it can't be unloaded) and a
-load of Army crates. Each convoy gets one of three paint schemes, the same on both vehicles: NATO camouflage, Army
-green or desert sand.
+load of military crates made like the game's. Each convoy gets one of three paint schemes, the same on both
+vehicles: NATO camouflage, Army green or desert sand.
 
 - **On arrival**: no key (hotwire it), 10 to 25 % fuel, parts at 55 to 80 %. On a new site, a gas can with 0 to 5 L
   waits by the fuel drums.
@@ -321,8 +321,8 @@ green or desert sand.
   (convoy)**), which can't be taken off. A new convoy arrives with its left ramp down. Driving with a ramp down, the
   driver reads "Ramps down: raise them before driving." and, from 3 km/h, "The ramps are scraping the road!", which
   draws zombies within 10 squares.
-- **The generator on the deck**: while a generator is in the cargo, you see it on the trailer's deck, between the
-  crates and the ramps (a part of its own, the **Army Generator (convoy)**, only there to show it); once a player
+- **The generator on the deck**: while a generator is in the cargo, you see it on the trailer's deck, red like the
+  game's own, between the crates and the ramps (a part of its own, the **Army Generator (convoy)**, only there to show it); once a player
   takes it, it is gone for everyone.
 - **The cab**: the two front doors open on a furnished cab (seats, dashboard, Army radios, helmets, a map). The crew
   bench seats **4**: two more seats behind the front ones, each reached by the front door on its side; you can

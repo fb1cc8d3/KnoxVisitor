@@ -144,6 +144,17 @@ export FBX (réglages du calibrage : calibrage.py, docs/convoi.md), fichier .ble
               retiré).
     blender -b --factory-startup -P dev/blender/convoi.py -- tracteur --livrees=otan,vert,sable --finition=B \
               --sortie=<dossier> --cache=<dossier>
+19/12/2026, 0.6.7, le générateur et les caisses de la remorque comme ceux du jeu (choix du joueur : générateur A,
+              caisses B) : le générateur rouge du jeu (convoi_generateur.py : capot fermé, deux arceaux en tube cintré,
+              ouïes, panneau, bouchon ; 134 triangles), même pièce et même place que celui de la 0.6.1 ; les neuf
+              caisses d'après les tuiles location_military_generic_01 (convoi_chargement.caisse_jeu : couvercle
+              débordant, coins, socle, nervures, loquets ; vertes et grises en damier ; 448 triangles), à la part de
+              texture de la 0.6.6 (UV_CAISSES). --generateur=B|C, --caisses=A|C : les autres versions de la page de
+              choix ; --generateur=0.6.1, --caisses=0.6.6 : celles d'avant (plan B). Corrigé en même temps : les faces
+              de biseau du modèle détaillé prenaient la matière 0 (convoi_commun.make_object, material=-1) ; tracteur
+              et remorque recuits.
+    blender -b --factory-startup -P dev/blender/convoi.py -- remorque --livrees=otan,vert,sable --finition=B
+    blender -b --factory-startup -P dev/blender/convoi.py -- tracteur --livrees=otan,vert,sable --finition=B
 0.4.0 : les FBX des roues et des essieux (shader vehiclewheel) ont deux couches d'uv identiques, sinon le jeu lit les
 uv du pneu dans un autre modèle (pneus camouflés en jeu, invisibles dans Blender : convoi_commun.export_fbx ;
 contrôle : dev/check_vehicles.py, règle 8). Petites pièces sombres de la caisse : règle en tête de convoi_remorque.py.
@@ -258,6 +269,7 @@ PIECES_ECARTEES_PARTOUT = ("remorque",)
 # générateur (m1000.MATIERES_GEN), à teintes fixes
 FIXES = ("acier", "acier2", "noir", "chaine", "jante", "pneu", "trou",
          "gen_rouge", "gen_cadre", "gen_moteur", "gen_panneau", "gen_pot")
+FIXES_EN_PLUS = []      # 19/12/2026 : matières fixes ajoutées par une option (--generateur : gen_sangle)
 # 0.6.1 : poids des îles d'uv du générateur (convoi_commun.unwrap, weights) : un peu plus de texels que la caisse (1),
 # pour ses petites pièces (panneau, lanceur) ; mesuré à la construction (infos.json, remorque.generateur)
 UV_GEN = 1.25
@@ -1362,7 +1374,7 @@ def controle_piece_statique(path, cats, attendu):
         d = np.abs(np.sort(v, axis=0) - np.sort(att, axis=0)).max()
         if d > 1e-4:
             ecarts.append("sommets décalés de %.4f (repère du fichier)" % d)
-    mauvaises = [c for c in cats if c not in FIXES]
+    mauvaises = [c for c in cats if c not in FIXES and c not in FIXES_EN_PLUS]
     if mauvaises:
         ecarts.append("matières repeintes par la livrée dans un modèle vehiclewheel : %s" % mauvaises)
     return {"fichier": os.path.basename(path), "triangles": int(ntri), "couches_uv": len(couches),
@@ -2778,6 +2790,24 @@ def main():
         _R.M1000 = m10   # 0.5.0 : version B « Peinture d'époque », choisie par le joueur le 03/12/2026
         # 0.6.1 : matières du générateur du plateau (teintes fixes), arêtes fines ; --sans-generateur : la remorque
         # sans lui (ni pièce ni FBX), comme avant
+        # 19/12/2026 : les caisses militaires refaites d'après les tuiles du jeu (convoi_chargement.caisse_jeu) ; le
+        # joueur a choisi B « En relief, vertes et grises » (page de choix du 19/12/2026) : version par défaut ;
+        # --caisses=A|C les deux autres, --caisses=0.6.6 les caisses lisses d'avant (plan B)
+        cai = opt(opts, "--caisses", "B")
+        if cai != "0.6.6":
+            import convoi_chargement as CH
+            if cai not in CH.VERSIONS_CAISSES:
+                sys.exit("convoi.py : caisses inconnues %s (%s, 0.6.6)" % (cai, ", ".join(CH.VERSIONS_CAISSES)))
+            CH.CAISSES = cai
+            global UV_CHARGEMENT
+            UV_CHARGEMENT = CH.UV_CAISSES[CH.CAISSES]
+        # 19/12/2026 : le générateur refait d'après celui du jeu (convoi_generateur.py) ; le joueur a choisi A « Le
+        # rouge du jeu » : version par défaut ; --generateur=B|C les deux autres, --generateur=0.6.1 celui à cadre
+        # ouvert d'avant (plan B)
+        gen = opt(opts, "--generateur", "A")
+        if gen != "0.6.1":
+            m1000.configure_generateur(gen)
+            FIXES_EN_PLUS.extend(m for m in m1000.CATS_GEN if m not in FIXES)
         CATS0.update(m1000.CATS_GEN)
         C.CATS.update(m1000.CATS_GEN)
         C.EDGE_R.update(m1000.EDGE_GEN)

@@ -38,6 +38,20 @@ MATIERES = ("caisse_v", "caisse_g", "gen_r", "bois_c", "fut")    # matières pro
 RINGS = (-4.71, -5.69)                  # anneaux d'arrimage du tablier (m1000.deck) : les deux rangées
 X3 = (-0.92, 0.0, 0.92)                 # trois caisses côte à côte (0,06 entre elles)
 H_MIL, H_BOIS = 0.86, 0.84              # côtés des caisses du jeu
+# 19/12/2026 (demande du joueur : les caisses de la remorque comme celles du jeu) : la caisse militaire refaite d'après
+# les tuiles location_military_generic_01_0 (verte) et _8 (gris-olive) : couvercle débordant à panneau en relief,
+# quatre coins renforcés, socle, nervures (trois en long sur deux faces, deux en hauteur sur les deux autres), deux
+# loquets noirs par face sous le couvercle, attaches noires aux coins. None : la caisse de la 0.6.6 (caisse_militaire).
+#   A « En relief, vertes »                 couvercle, coins et socle dans le modèle du jeu ; toutes vertes (_0) ;
+#   B « En relief, vertes et grises »       la même, en damier des deux teintes du jeu (comme en 0.6.6) ;
+#   C « Peintes, vertes et grises »         cube simple, tout le détail cuit dans une texture plus fine.
+# convoi.py --caisses=A|B|C ; UV_CAISSES : poids des îles du chargement (convoi.UV_CHARGEMENT, 0,36 en 0.6.6). Mesuré
+# le 19/12/2026 (infos.json, texture de 1 024) : à 0,6, A et B font passer le reste de la remorque de 48,5 à 41 px par
+# case ; A et B restent donc à 0,36 (le relief est dans la forme) ; C à 1,0 (le détail n'est que peint) : 42,7.
+# Le joueur a choisi B le 19/12/2026 : convoi.py la pose par défaut (--caisses=0.6.6 : celles d'avant).
+CAISSES = None
+VERSIONS_CAISSES = {"A": "En relief, vertes", "B": "En relief, vertes et grises", "C": "Peintes, vertes et grises"}
+UV_CAISSES = {"A": 0.36, "B": 0.36, "C": 1.0}
 
 
 def _id(p):
@@ -47,6 +61,8 @@ def _id(p):
 def caisse_militaire(g, p, teinte="caisse_v", T=None):
     """Military Crate du jeu : cube de 0,86 ; coins renforcés, bord du couvercle, nervure, poignées noires."""
     T = T or _id
+    if CAISSES:
+        return caisse_jeu(g, p, teinte, T, relief=CAISSES != "C")
     x, y, z = p
     h = H_MIL / 2
     g.box((x, y + h, z), (h, h, h), teinte, skip=("-y",), M=T, bevel=0.02)
@@ -60,6 +76,47 @@ def caisse_militaire(g, p, teinte="caisse_v", T=None):
     g.box((x, y + 0.30, z), (h + 0.008, 0.025, h + 0.008), teinte, M=T, bevel=0.004)           # nervure
     for sz in (1, -1):                                                         # poignées
         g.box((x, y + 0.55, z + sz * (h + 0.02)), (0.12, 0.02, 0.012), "noir", M=T, bevel=0.004)
+
+
+def caisse_jeu(g, p, teinte, T, relief=True):
+    """19/12/2026 : la caisse militaire d'après les tuiles du jeu (voir CAISSES). Côté 0,86, posée par le milieu de son
+    dessous p. relief : couvercle débordant, socle et coins renforcés dans le modèle du jeu (46 triangles) ; sinon un
+    cube (10 triangles) et tout le reste cuit. Aucune face de l'un dans le plan d'une face de l'autre : socle 0,425,
+    corps 0,415, coins 0,440, couvercle 0,446 (demi-côtés)."""
+    x, y, z = p
+
+    def box(c, h, mat, **kw):              # biseau borné à 30 % du plus petit demi-côté (convoi_generateur.bv)
+        kw["bevel"] = min(kw.get("bevel", 0.0), 0.3 * min(h))
+        return g.box(c, h, mat, **kw)
+    if not relief and not g.hi:
+        h = H_MIL / 2
+        g.box((x, y + h, z), (h, h, h), teinte, skip=("-y",), M=T, bevel=0.02)
+        return
+    box((x, y + 0.40, z), (0.415, 0.37, 0.415), teinte, skip=("-y", "+y"), M=T, bevel=0.01)          # corps
+    box((x, y + 0.025, z), (0.425, 0.025, 0.425), teinte, skip=("-y",), M=T, bevel=0.006)           # socle
+    box((x, y + 0.805, z), (0.446, 0.055, 0.446), teinte, skip=("-y",), M=T, bevel=0.014)           # couvercle
+    for sx in (1, -1):                                                                                 # coins
+        for sz in (1, -1):
+            sk = ("-y", "+y", "-x" if sx > 0 else "+x", "-z" if sz > 0 else "+z")
+            box((x + sx * 0.395, y + 0.41, z + sz * 0.395), (0.045, 0.34, 0.045), teinte, skip=sk, M=T,
+                  bevel=0.008)
+    if not g.hi:
+        return
+    box((x, y + 0.866, z), (0.330, 0.006, 0.330), teinte, M=T, bevel=0.004)                         # panneau
+    for k in (0.21, 0.41, 0.61):                                                                       # nervures
+        for sx in (1, -1):
+            box((x + sx * 0.421, y + k, z), (0.006, 0.052, 0.325), teinte, M=T, bevel=0.005)
+    for dx in (-0.115, 0.115):
+        for sz in (1, -1):
+            box((x + dx, y + 0.41, z + sz * 0.421), (0.040, 0.315, 0.006), teinte, M=T, bevel=0.005)
+    for d in (-0.20, 0.20):                                                                            # loquets
+        for s in (1, -1):
+            box((x + s * 0.452, y + 0.745, z + d), (0.012, 0.042, 0.038), "noir", M=T, bevel=0.004)
+            box((x + d, y + 0.745, z + s * 0.452), (0.038, 0.042, 0.012), "noir", M=T, bevel=0.004)
+    for sx in (1, -1):                                                                                 # attaches
+        for sz in (1, -1):
+            for yy in (0.10, 0.68):
+                box((x + sx * 0.397, y + yy, z + sz * 0.397), (0.047, 0.018, 0.047), "noir", M=T, bevel=0.004)
 
 
 def caisse_bois(g, p, T=None):
@@ -156,6 +213,8 @@ def _poser(g, which, y0):
         # lisible de dessus ; damier des deux teintes du jeu (une caisse toute verte se fond dans la livrée verte)
         bas = ("caisse_v", "caisse_g", "caisse_v")
         haut = ("caisse_g", "caisse_v", "caisse_g")
+        if CAISSES == "A":
+            bas = haut = ("caisse_v",) * 3
         for i, x in enumerate(X3):
             caisse_militaire(g, (x, y0, RINGS[0]), bas[i])
             caisse_militaire(g, (x, y0 + H_MIL, RINGS[0]), haut[i])

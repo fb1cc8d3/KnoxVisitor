@@ -2,6 +2,65 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.6.7 — 19/12/2026 (le générateur et les caisses de la remorque comme ceux du jeu)
+
+Demande du joueur, le 19/12/2026 : le générateur posé sur la remorque du convoi et les caisses qu'elle porte doivent
+ressembler à ceux du jeu. Trois versions de chacun ont été refaites dans Blender, rendues sur la remorque et montrées
+dans une page. Choix du joueur : le générateur A « Le rouge du jeu » et les caisses B « En relief, vertes et grises ».
+Rien d'autre ne change : le coffre, son contenu et le générateur visible marchent comme avant, et les convois d'une
+partie en cours prennent les nouveaux modèles.
+
+### Ce qui change pour les joueurs
+- Le générateur qu'on voit sur le plateau de la remorque, tant qu'un générateur est dans le coffre, a la forme du
+  générateur rouge du jeu : capot rouge fermé, deux arceaux noirs, ouïes, panneau avec deux prises et un cadran,
+  bouchon sur le dessus. Il reste à la même place et disparaît toujours quand un joueur le prend.
+- Les neuf caisses de l'armée de la remorque ont la forme des caisses militaires du jeu : couvercle qui déborde,
+  quatre coins renforcés, socle, nervures et loquets noirs. Elles restent vertes et gris-olive, en damier.
+- Les arêtes des caisses et du générateur, et les petites pièces des deux véhicules (feux, catadioptres, plaques), ne
+  sont plus teintées de camouflage.
+
+### Technique
+- Le générateur 3D des fichiers du jeu (`WorldItems/Generator`) n'est cité par aucun script. Essai en jeu : un modèle
+  de pièce de véhicule qui pointe vers lui, avec `shader = vehicle`, prend sa forme mais est peint avec la texture de
+  la remorque. Il aurait fallu le copier dans le mod : rien n'est copié du jeu, tout est refait.
+- `dev/blender/convoi_generateur.py` (nouveau) : le générateur, 134 triangles au lieu de 216. Même pièce
+  `KV_CargoGenerator`, même modèle `KV_ConvoyGenerator`, même offset ; ses îles d'uv fines ont plus de place (`uvk`).
+  Les autres versions de la page : `--generateur=B|C` ; celui de la 0.6.1 : `--generateur=0.6.1`.
+- `dev/blender/convoi_chargement.py` : `caisse_jeu`, les caisses d'après les tuiles `location_military_generic_01`,
+  448 triangles pour les neuf au lieu de 142, à la même part de la texture qu'en 0.6.6. Les autres versions :
+  `--caisses=A|C` ; celles d'avant : `--caisses=0.6.6`. Dans ces deux fichiers, chaque biseau est borné à 30 % de la
+  plus petite cote de sa pièce : un biseau plus large qu'une face la repliait.
+- `dev/blender/convoi_commun.py` : `bmesh.ops.bevel` donnait la matière 0, le camouflage, à chaque face de biseau du
+  modèle détaillé (valeur par défaut de Blender), et la cuisson recopiait ce vert sur les arêtes. Avec `material=-1`,
+  la face de biseau prend la matière de ses voisines.
+- Tracteur et remorque recuits dans leurs trois peintures (`convoi.py remorque` puis `tracteur`, finition B) : tous
+  leurs FBX et toutes leurs planches changent. Le contrôle de `KV_Convoy.txt` et `dev/check_vehicles.py` passent
+  (0 erreur) ; aucun script ni fichier Lua ne change. Remorque : 4 082 triangles (3 858 avant).
+- `dev/blender/rendus_generateurs.py` (nouveau) : la maquette des quatre générateurs du jeu (version C de la page).
+- Les 19 bancs `dev/test_*.lua` sont verts.
+
+### Tests en jeu
+Banc multijoueur de pz-modkit, le 19/12/2026, avec les six mods de la série et Deadhide. Un convoi neuf est posé par
+le serveur dans un champ près du site (`S.placeConvoy`). Les trois modes sont filmés.
+- ✅ Solo, partie neuve :
+  - le générateur se voit sur le plateau ;
+  - les trois peintures (sable, OTAN, vert) passent sur les deux véhicules ;
+  - le joueur sort le générateur du coffre (3,1 s) et il disparaît du plateau ;
+  - aucune erreur Lua du mod (une seule, d'une sonde d'essai).
+- ✅ Serveur dédié (bob et alice), monde neuf :
+  - les deux jeux voient le générateur ;
+  - les peintures sont changées par le serveur, et bob les voit passer ;
+  - alice prend le générateur au pied des rampes (transfert par le serveur, 2,4 s) : il disparaît chez bob et chez
+    elle ;
+  - 0 erreur Lua (un serveur dédié ne lit pas les traductions des mods : 3 lignes connues).
+- ✅ Partie hébergée (admin et alice) : peintures changées par l'hôte, générateur pris par alice et disparu chez les
+  deux ; 0 erreur Lua.
+- Avant le choix, en solo : les caisses B et le générateur B vus en jeu au zoom normal, couvercle et coins visibles.
+
+Reste : les images du convoi dans le README (`rendu_convoi.png`, `rendu_tracteur.png`) datent de la 0.6.0.
+`dev/blender/rendus.py` montre aujourd'hui les portes de la cabine ouvertes ; elles seront refaites avec le modèle
+du convoi.
+
 ## 0.6.6 — 19/12/2026 (plus de caisses militaires au bord du cratère)
 
 Demande du joueur, le 19/12/2026 : plus de caisses militaires dans la zone du crash. Trois dispositions de 12 caisses

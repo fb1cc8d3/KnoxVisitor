@@ -1,1372 +1,1346 @@
 {
-    "tracteur": {
-        "triangles": {
-            "body": 3219,
-            "wheel": 84,
-            "axle": 168,
-            "total": 3891
-        },
-        "triangles_detail": {
-            "body": 31310,
-            "wheel": 6136,
-            "axle": 10192
-        },
-        "boite": [
-            [
-                -1.59,
-                1.59
-            ],
-            [
-                0.26,
-                3.58
-            ],
-            [
-                -4.858,
-                4.353
-            ]
-        ],
-        "col_de_cygne": {
-            "points": 0,
-            "enfoncement": 0.0,
-            "lacet": 0.0,
-            "tangage": 0.0,
-            "poses": [],
-            "points_testes": 408774,
-            "rayon_min_sous_1_42": 3.753,
-            "lacet_max": 80,
-            "tangages": [
-                0,
-                3,
-                -3
-            ],
-            "chargement": "A"
-        },
-        "portes": {
-            "interieur": "C",
-            "nom": "En mission",
-            "ouverture_degres": 70.0,
-            "charniere_gauche_script": [
-                1.23,
-                1.62,
-                2.67
-            ],
-            "triangles": {
-                "porte_L": 188,
-                "porte_R": 188,
-                "trou_encadrement_cavite": 44,
-                "interieur_A": 192,
-                "en_plus_B": 176,
-                "en_plus_C": 141,
-                "caisse_d_avant": 2576,
-                "caisse_sans_portes": 2843,
-                "caisse_ajoutes": 267
-            },
-            "fbx": {
-                "KV_ArmyTractorDoorFrontLeft": {
-                    "fichier": "KV_ArmyTractorDoorFrontLeft.fbx",
-                    "os": "DoorFrontLeft",
-                    "piles": [
-                        "KV_DoorFrontLeft_closing"
-                    ],
-                    "images": 15,
-                    "ips": 30,
-                    "courbe": "d|Z",
-                    "rotation": [
-                        -70.0,
-                        0.0
-                    ],
-                    "triangles": 188,
-                    "couches_uv": 1,
-                    "version_fbx": 7400,
-                    "ecarts": [],
-                    "ecart_ferme": 0.0,
-                    "angle_ouvert": -70.0,
-                    "sommets_dans_la_cabine": 0,
-                    "ouverte_sommets_en_dedans_de_la_peau": 0,
-                    "images_relues": 16
-                },
-                "KV_ArmyTractorDoorFrontRight": {
-                    "fichier": "KV_ArmyTractorDoorFrontRight.fbx",
-                    "os": "DoorFrontRight",
-                    "piles": [
-                        "KV_DoorFrontRight_closing"
-                    ],
-                    "images": 15,
-                    "ips": 30,
-                    "courbe": "d|Z",
-                    "rotation": [
-                        70.0,
-                        0.0
-                    ],
-                    "triangles": 188,
-                    "couches_uv": 1,
-                    "version_fbx": 7400,
-                    "ecarts": [],
-                    "ecart_ferme": 0.0,
-                    "angle_ouvert": 70.0,
-                    "sommets_dans_la_cabine": 0,
-                    "ouverte_sommets_en_dedans_de_la_peau": 0,
-                    "images_relues": 16
-                }
-            }
-        },
-        "capot": {
-            "version": "C",
-            "nom": "Papillon",
-            "piece": "EngineDoor",
-            "modele": "KV_ArmyTractorHood",
-            "os": {
-                "1": "HoodLeft",
-                "2": "HoodRight"
-            },
-            "action": "KV_Hood_closing",
-            "ouverture_degres": 75.0,
-            "images": 48,
-            "ips": 30,
-            "offset_script": [
-                0.0,
-                2.54,
-                2.88
-            ],
-            "charnieres_script": {
-                "1": {
-                    "point": [
-                        0.04,
-                        2.54,
-                        2.88
-                    ],
-                    "axe": [
-                        0.0,
-                        -0.18585,
-                        0.98258
-                    ],
-                    "signe": 1.0
-                },
-                "2": {
-                    "point": [
-                        -0.04,
-                        2.54,
-                        2.88
-                    ],
-                    "axe": [
-                        0.0,
-                        -0.18585,
-                        0.98258
-                    ],
-                    "signe": -1.0
-                }
-            },
-            "angles_action": [
-                75.0,
-                74.92,
-                74.679,
-                74.279,
-                73.722,
-                73.01,
-                72.145,
-                71.133,
-                69.976,
-                68.68,
-                67.251,
-                65.694,
-                64.017,
-                62.225,
-                60.329,
-                58.334,
-                56.25,
-                54.086,
-                51.851,
-                49.554,
-                47.206,
-                44.816,
-                42.395,
-                39.953,
-                37.5,
-                35.047,
-                32.605,
-                30.184,
-                27.794,
-                25.446,
-                23.149,
-                20.914,
-                18.75,
-                16.666,
-                14.671,
-                12.775,
-                10.983,
-                9.306,
-                7.749,
-                6.32,
-                5.024,
-                3.867,
-                2.855,
-                1.99,
-                1.278,
-                0.721,
-                0.321,
-                0.08,
-                0.0
-            ],
-            "triangles": {
-                "volets": 56,
-                "peau_fixe": 42,
-                "baie": 36,
-                "moteur": 156,
-                "volet_1": 28,
-                "volet_2": 28,
-                "caisse_nez_d_un_bloc": 2939,
-                "caisse_sans_volets": 3163,
-                "caisse_ajoutes": 224
-            },
-            "iles_dessous_px": 37700,
-            "fbx": {
-                "fichier": "KV_ArmyTractorHood.fbx",
-                "os": [
-                    "HoodLeft",
-                    "HoodRight"
-                ],
-                "piles": [
-                    "KV_Hood_closing"
-                ],
-                "images": 48,
-                "ips": 30,
-                "triangles": 56,
-                "couches_uv": 1,
-                "version_fbx": 7400,
-                "sommets_par_os": {
-                    "HoodLeft": 24,
-                    "HoodRight": 24
-                },
-                "ecart_angle_courbes_degres": {
-                    "HoodLeft": 2.5e-05,
-                    "HoodRight": 1.9e-05
-                },
-                "ecart_axe_courbes": {
-                    "HoodLeft": 1.1e-05,
-                    "HoodRight": 1.1e-05
-                },
-                "ecarts": [],
-                "ecart_ferme": 0.0,
-                "angle_ouvert": {
-                    "HoodLeft": 75.0,
-                    "HoodRight": 75.0
-                },
-                "ecart_course": 1e-06,
-                "ouvert_y_min": 2.307,
-                "ouvert_x_max": 1.204,
-                "z_min_course": 2.905,
-                "x_max_course": 1.274,
-                "images_relues": 49,
-                "offset_script": [
-                    0.0,
-                    2.54,
-                    2.88
-                ],
-                "ouverture_degres": 75.0
-            }
-        },
-        "p3": {
-            "triangles": {
-                "support": 76,
-                "troncon": 16,
-                "cheminee": 44,
-                "caisse_d_avant": 3191,
-                "caisse_avec_cheminee": 3219,
-                "caisse_sans_cheminee": 3175,
-                "roue_de_secours_jeu": 84
-            },
-            "secours": {
-                "roue": {
-                    "centre_avant": [
-                        -1.02,
-                        0.92,
-                        0.55
-                    ],
-                    "centre_jeu": [
-                        -1.02,
-                        0.92,
-                        0.55
-                    ],
-                    "rayon_avant": 0.62,
-                    "rayon_jeu": 0.62,
-                    "largeur_avant": 0.418,
-                    "largeur_jeu": 0.44,
-                    "x_avant": [
-                        -1.229,
-                        -0.811
-                    ],
-                    "x_jeu": [
-                        -1.24,
-                        -0.8
-                    ],
-                    "faces_avant": 19,
-                    "faces_jeu": 24
-                },
-                "support": {
-                    "plateau": {
-                        "points": 441,
-                        "caches_roue_montee": 1.0
-                    },
-                    "tete": {
-                        "points": 343,
-                        "caches_roue_montee": 1.0
-                    },
-                    "poteau": {
-                        "points": 196,
-                        "caches_roue_montee": 1.0
-                    },
-                    "berceau": {
-                        "points": 245,
-                        "caches_roue_montee": 0.143
-                    },
-                    "joue_avant": {
-                        "points": 245,
-                        "caches_roue_montee": 0.771
-                    },
-                    "joue_arriere": {
-                        "points": 245,
-                        "caches_roue_montee": 0.771
-                    }
-                },
-                "z_min_pieces": -0.064,
-                "z_bloc": -0.78,
-                "x_min_pieces": -1.24,
-                "demi_largeur": 1.295,
-                "ecarts": [],
-                "piece": "KV_SpareTire",
-                "modele": "KV_ArmyTractorWheel",
-                "offset_script": [
-                    -1.02,
-                    0.92,
-                    0.55
-                ],
-                "rotate": [
-                    0.0,
-                    0.0,
-                    0.0
-                ]
-            },
-            "cheminee": {
-                "piece": "Muffler",
-                "modele": "KV_ArmyTractorMuffler",
-                "offset_script": [
-                    -1.06,
-                    2.3,
-                    0.4
-                ],
-                "rotate": [
-                    0.0,
-                    0.0,
-                    0.0
-                ],
-                "fbx": {
-                    "KV_ArmyTractorMuffler": {
-                        "fichier": "KV_ArmyTractorMuffler.fbx",
-                        "triangles": 44,
-                        "couches_uv": 2,
-                        "uv_identiques": true,
-                        "matieres": [
-                            "acier2",
-                            "noir"
-                        ],
-                        "boite_fichier": [
-                            [
-                                -0.139,
-                                -0.0,
-                                -0.139
-                            ],
-                            [
-                                0.139,
-                                1.28,
-                                0.139
-                            ]
-                        ],
-                        "version_fbx": 7400,
-                        "ecarts": [],
-                        "piece": "Muffler",
-                        "offset_script": [
-                            -1.06,
-                            2.3,
-                            0.4
-                        ],
-                        "rotate": [
-                            0.0,
-                            0.0,
-                            0.0
-                        ]
-                    }
-                }
-            },
-            "couleurs": {
-                "otan": {
-                    "cheminee_ecart_max_avec_livree_0": 0,
-                    "acier_nu": [
-                        114,
-                        110,
-                        95
-                    ],
-                    "rouille": [
-                        89,
-                        81,
-                        62
-                    ],
-                    "jambe": [
-                        96,
-                        95,
-                        74
-                    ]
-                },
-                "vert": {
-                    "cheminee_ecart_max_avec_livree_0": 0,
-                    "acier_nu": [
-                        114,
-                        110,
-                        95
-                    ],
-                    "rouille": [
-                        89,
-                        81,
-                        62
-                    ],
-                    "jambe": [
-                        96,
-                        95,
-                        74
-                    ]
-                },
-                "sable": {
-                    "cheminee_ecart_max_avec_livree_0": 0,
-                    "acier_nu": [
-                        135,
-                        126,
-                        107
-                    ],
-                    "rouille": [
-                        128,
-                        109,
-                        83
-                    ],
-                    "jambe": [
-                        148,
-                        132,
-                        102
-                    ]
-                }
-            },
-            "triangles_exportes": {
-                "caisse": 2743,
-                "cheminee": 44,
-                "roue_de_secours": 84
-            }
-        },
-        "moyeux": {
-            "triangles": 220,
-            "controle": {
-                "+0_cm": {
-                    "profondeur_min": 0.0349,
-                    "ou": [
-                        "FrontLeft",
-                        -0.9,
-                        [
-                            0.975,
-                            0.543,
-                            2.925
-                        ]
-                    ]
-                },
-                "-2_cm": {
-                    "profondeur_min": 0.0349,
-                    "ou": [
-                        "FrontLeft",
-                        -0.9,
-                        [
-                            0.975,
-                            0.543,
-                            2.925
-                        ]
-                    ]
-                },
-                "+2_cm": {
-                    "profondeur_min": 0.0349,
-                    "ou": [
-                        "FrontLeft",
-                        -0.9,
-                        [
-                            0.975,
-                            0.543,
-                            2.925
-                        ]
-                    ]
-                },
-                "-5_cm": {
-                    "profondeur_min": 0.0054,
-                    "ou": [
-                        "RearLeft",
-                        0.0,
-                        [
-                            -0.15,
-                            0.759,
-                            -0.887
-                        ]
-                    ]
-                },
-                "+5_cm": {
-                    "profondeur_min": 0.0054,
-                    "ou": [
-                        "RearLeft",
-                        0.0,
-                        [
-                            -0.15,
-                            0.481,
-                            -0.773
-                        ]
-                    ]
-                },
-                "braquages_rad": [
-                    -0.9,
-                    0.9
-                ]
-            }
-        },
-        "style": {
-            "style": "M1070B",
-            "peinture": "otan",
-            "nom": "M1070A0 — En mission"
-        },
-        "densite_px_par_case": 37.5,
-        "densite_peinte_px_par_case": 42.9,
-        "livree": {
-            "livree": "otan",
-            "nom": "Camouflage OTAN",
-            "couverture": {
-                "vert": 0.49,
-                "brun": 0.376,
-                "noir": 0.133
-            }
-        },
-        "iles_roues_px": 35797,
-        "livrees": {
-            "otan": {
-                "nom": "Camouflage OTAN",
-                "texture": "KV_ArmyTractor.png"
-            },
-            "vert": {
-                "nom": "Vert armée 383",
-                "texture": "KV_ArmyTractor_Vert.png"
-            },
-            "sable": {
-                "nom": "Sable CARC 686",
-                "texture": "KV_ArmyTractor_Sable.png"
-            }
-        },
-        "feux_px": 3164,
-        "zones_px": {
-            "head_L": 117,
-            "head_R": 1194,
-            "tail_L": 1475,
-            "tail_R": 62,
-            "stop_L": 32,
-            "stop_R": 110,
-            "door_L": 11637,
-            "door_R": 11543,
-            "win_L": 7501,
-            "win_R": 7346,
-            "windshield": 8890,
-            "hood": 20672,
-            "guard_LH": 8706,
-            "guard_RH": 8397,
-            "guard_LT": 38534,
-            "guard_RT": 52445,
-            "boot": 35848,
-            "front": 7437,
-            "bar_L": 174,
-            "bar_R": 0
-        },
-        "masque_panneaux": {
-            "boot": {
-                "faces": 109,
-                "px": 35848
-            },
-            "front": {
-                "faces": 13,
-                "px": 7437
-            },
-            "guard_LH": {
-                "faces": 27,
-                "px": 8062
-            },
-            "guard_LT": {
-                "faces": 122,
-                "px": 38534
-            },
-            "guard_RH": {
-                "faces": 27,
-                "px": 7923
-            },
-            "guard_RT": {
-                "faces": 123,
-                "px": 52445
-            },
-            "hood": {
-                "faces": 44,
-                "px": 15258
-            }
-        },
-        "masque_exact": {
-            "bar_L": 174
-        },
-        "uv_degats": {
-            "couche": "UV_degats",
-            "densite_uv_par_case": 0.17,
-            "coins_hors_0_1": 0,
-            "ecrasees": 91,
-            "ecrasement_min": 0.117,
-            "zones": {
-                "arriere": {
-                    "faces": 95,
-                    "aire_cases2": 10.49,
-                    "uv_par_case": 0.119
-                },
-                "calandre": {
-                    "faces": 93,
-                    "aire_cases2": 12.4,
-                    "uv_par_case": 0.137
-                },
-                "calme": {
-                    "faces": 656,
-                    "aire_cases2": 76.82,
-                    "uv_par_case": 0.107
-                },
-                "capot": {
-                    "faces": 48,
-                    "aire_cases2": 2.99,
-                    "uv_par_case": 0.132
-                },
-                "flanc": {
-                    "faces": 226,
-                    "aire_cases2": 25.9,
-                    "uv_par_case": 0.136
-                },
-                "pare_brise": {
-                    "faces": 3,
-                    "aire_cases2": 2.49,
-                    "uv_par_case": 0.146
-                },
-                "pare_chocs": {
-                    "faces": 26,
-                    "aire_cases2": 5.33,
-                    "uv_par_case": 0.12
-                },
-                "toit": {
-                    "faces": 66,
-                    "aire_cases2": 23.47,
-                    "uv_par_case": 0.099
-                },
-                "toit_cab": {
-                    "faces": 14,
-                    "aire_cases2": 6.92,
-                    "uv_par_case": 0.097
-                },
-                "vitre": {
-                    "faces": 4,
-                    "aire_cases2": 0.36,
-                    "uv_par_case": 0.459
-                }
-            },
-            "fbx": {
-                "couches_uv": 2,
-                "triangles": 2743,
-                "ecarts": []
-            }
-        },
-        "finition": {
-            "finition": "B",
-            "nom": "En service",
-            "rivets": 821,
-            "joints": 32
-        },
-        "essieu_anime": {
-            "fichier": "KV_ArmyTractorMidAxle.fbx",
-            "os": "Axle",
-            "piles": [
-                "KV_MidAxle_Roll"
-            ],
-            "images": 30,
-            "ips": 30,
-            "courbes_qui_bougent": 1,
-            "rotation": [
-                90.0,
-                -270.0
-            ],
-            "cles": 31,
-            "triangles": 168,
-            "couches_uv": 2,
-            "version_fbx": 7400,
-            "ecarts": []
-        },
-        "triangles_exportes": {
-            "KV_ArmyTractor": 2743,
-            "KV_ArmyTractorWheel": 84,
-            "KV_ArmyTractorAxle": 168,
-            "KV_ArmyTractorMidAxle": 168,
-            "KV_ArmyTractorDoorFrontLeft": 188,
-            "KV_ArmyTractorDoorFrontRight": 188,
-            "KV_ArmyTractorHood": 56,
-            "KV_ArmyTractorMuffler": 44
-        },
-        "duree_s": 122
+ "tracteur": {
+  "triangles": {
+   "body": 3219,
+   "wheel": 84,
+   "axle": 168,
+   "total": 3891
+  },
+  "triangles_detail": {
+   "body": 31310,
+   "wheel": 6136,
+   "axle": 10192
+  },
+  "boite": [
+   [
+    -1.59,
+    1.59
+   ],
+   [
+    0.26,
+    3.58
+   ],
+   [
+    -4.858,
+    4.353
+   ]
+  ],
+  "col_de_cygne": {
+   "points": 0,
+   "enfoncement": 0.0,
+   "lacet": 0.0,
+   "tangage": 0.0,
+   "poses": [],
+   "points_testes": 408774,
+   "rayon_min_sous_1_42": 3.753,
+   "lacet_max": 80,
+   "tangages": [
+    0,
+    3,
+    -3
+   ],
+   "chargement": "A"
+  },
+  "portes": {
+   "interieur": "C",
+   "nom": "En mission",
+   "ouverture_degres": 70.0,
+   "charniere_gauche_script": [
+    1.23,
+    1.62,
+    2.67
+   ],
+   "triangles": {
+    "porte_L": 188,
+    "porte_R": 188,
+    "trou_encadrement_cavite": 44,
+    "interieur_A": 192,
+    "en_plus_B": 176,
+    "en_plus_C": 141,
+    "caisse_d_avant": 2576,
+    "caisse_sans_portes": 2843,
+    "caisse_ajoutes": 267
+   },
+   "fbx": {
+    "KV_ArmyTractorDoorFrontLeft": {
+     "fichier": "KV_ArmyTractorDoorFrontLeft.fbx",
+     "os": "DoorFrontLeft",
+     "piles": [
+      "KV_DoorFrontLeft_closing"
+     ],
+     "images": 15,
+     "ips": 30,
+     "courbe": "d|Z",
+     "rotation": [
+      -70.0,
+      0.0
+     ],
+     "triangles": 188,
+     "couches_uv": 1,
+     "version_fbx": 7400,
+     "ecarts": [],
+     "ecart_ferme": 0.0,
+     "angle_ouvert": -70.0,
+     "sommets_dans_la_cabine": 0,
+     "ouverte_sommets_en_dedans_de_la_peau": 0,
+     "images_relues": 16
     },
-    "remorque": {
-        "triangles": {
-            "body": 1338,
-            "wheel": 68,
-            "axle": 158,
-            "moitie_B": 1730,
-            "total": 3858,
-            "dont_chargement": 142,
-            "dont_generateur": 216
-        },
-        "triangles_detail": {
-            "body": 33224,
-            "wheel": 9544,
-            "axle": 38314
-        },
-        "chargement": {
-            "chargement": "A",
-            "nom": "Caisses de l'armée"
-        },
-        "boite": [
-            [
-                -1.655,
-                1.655
-            ],
-            [
-                0.178,
-                3.389
-            ],
-            [
-                -8.198,
-                7.532
-            ]
-        ],
-        "densite_moitie_B_px_par_case": 46.0,
-        "peinture": {
-            "peinture": "otan",
-            "nom": "Tout en OTAN"
-        },
-        "generateur": {
-            "piece": "KV_CargoGenerator",
-            "modele": "KV_ConvoyGenerator",
-            "offset_script": [
-                0.0,
-                1.1,
-                -6.9
-            ],
-            "rotate": [
-                0.0,
-                0.0,
-                0.0
-            ],
-            "poids_uv": 1.25,
-            "triangles": {
-                "cadre": 84,
-                "plaque": 2,
-                "reservoir": 18,
-                "bouchon": 16,
-                "moteur": 58,
-                "alternateur": 28,
-                "panneau": 10,
-                "total": 216
-            },
-            "place": {
-                "boite_jeu": [
-                    [
-                        -0.361,
-                        0.361
-                    ],
-                    [
-                        1.1,
-                        1.76
-                    ],
-                    [
-                        -7.141,
-                        -6.659
-                    ]
-                ],
-                "boite_detail": [
-                    [
-                        -0.361,
-                        0.361
-                    ],
-                    [
-                        1.1018,
-                        1.7582
-                    ],
-                    [
-                        -7.1392,
-                        -6.6608
-                    ]
-                ],
-                "dimensions_hors_tout": [
-                    0.722,
-                    0.66,
-                    0.482
-                ],
-                "chargement": {
-                    "chargement": "A",
-                    "ecart_min": 0.507,
-                    "point_le_plus_proche": [
-                        0.12,
-                        1.638,
-                        -6.152
-                    ],
-                    "dos_du_chargement_z": -6.152,
-                    "vide_en_z": 0.507
-                },
-                "rampes": {
-                    "jeu": {
-                        "ecart_min": 0.877,
-                        "a_l_angle": 0.0,
-                        "point_le_plus_proche": [
-                            0.9,
-                            2.003,
-                            -7.788
-                        ],
-                        "relevees_z_avant": -7.65,
-                        "x_interieur": 0.9,
-                        "vide_en_z_relevees": 0.509,
-                        "vide_en_x": 0.539
-                    },
-                    "detail": {
-                        "ecart_min": 0.877,
-                        "a_l_angle": 0.0,
-                        "point_le_plus_proche": [
-                            0.9,
-                            2.003,
-                            -7.788
-                        ],
-                        "relevees_z_avant": -7.65,
-                        "x_interieur": 0.9,
-                        "vide_en_z_relevees": 0.509,
-                        "vide_en_x": 0.539
-                    }
-                },
-                "arriere_fixe": {
-                    "jeu": {
-                        "ecart_min": 0.91,
-                        "point_le_plus_proche": [
-                            -0.32,
-                            0.8,
-                            -8.0
-                        ]
-                    },
-                    "detail": {
-                        "ecart_min": 0.91,
-                        "point_le_plus_proche": [
-                            -0.32,
-                            0.8,
-                            -8.0
-                        ]
-                    }
-                },
-                "offset": [
-                    0.0,
-                    1.1,
-                    -6.9
-                ],
-                "ecarts": []
-            },
-            "couleurs": {
-                "otan": {
-                    "ecart_max_avec_livree_0": 0,
-                    "gen_rouge": [
-                        131,
-                        57,
-                        45
-                    ],
-                    "gen_cadre": [
-                        38,
-                        36,
-                        32
-                    ],
-                    "gen_moteur": [
-                        86,
-                        79,
-                        69
-                    ],
-                    "gen_panneau": [
-                        57,
-                        54,
-                        47
-                    ],
-                    "gen_pot": [
-                        69,
-                        67,
-                        57
-                    ]
-                },
-                "vert": {
-                    "ecart_max_avec_livree_0": 0,
-                    "gen_rouge": [
-                        131,
-                        57,
-                        45
-                    ],
-                    "gen_cadre": [
-                        38,
-                        36,
-                        32
-                    ],
-                    "gen_moteur": [
-                        86,
-                        79,
-                        69
-                    ],
-                    "gen_panneau": [
-                        57,
-                        54,
-                        47
-                    ],
-                    "gen_pot": [
-                        69,
-                        67,
-                        57
-                    ]
-                },
-                "sable": {
-                    "ecart_max_avec_livree_0": 0,
-                    "gen_rouge": [
-                        131,
-                        57,
-                        45
-                    ],
-                    "gen_cadre": [
-                        38,
-                        36,
-                        32
-                    ],
-                    "gen_moteur": [
-                        86,
-                        79,
-                        69
-                    ],
-                    "gen_panneau": [
-                        57,
-                        54,
-                        47
-                    ],
-                    "gen_pot": [
-                        69,
-                        67,
-                        57
-                    ]
-                }
-            },
-            "iles_px": 13547,
-            "densite_px_par_case": 69.7,
-            "fbx": {
-                "KV_ConvoyGenerator": {
-                    "fichier": "KV_ConvoyGenerator.fbx",
-                    "triangles": 216,
-                    "couches_uv": 2,
-                    "uv_identiques": true,
-                    "matieres": [
-                        "gen_cadre",
-                        "gen_moteur",
-                        "gen_panneau",
-                        "gen_pot",
-                        "gen_rouge"
-                    ],
-                    "boite_fichier": [
-                        [
-                            -0.361,
-                            0.0,
-                            -0.241
-                        ],
-                        [
-                            0.361,
-                            0.66,
-                            0.241
-                        ]
-                    ],
-                    "version_fbx": 7400,
-                    "ecarts": [],
-                    "piece": "KV_CargoGenerator",
-                    "offset_script": [
-                        0.0,
-                        1.1,
-                        -6.9
-                    ],
-                    "rotate": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ]
-                }
-            }
-        },
-        "moyeux": {
-            "triangles": 224,
-            "controle": {
-                "+0_cm": {
-                    "profondeur_min": 0.03,
-                    "ou": [
-                        "FrontLeft",
-                        0.0,
-                        [
-                            1.57,
-                            0.178,
-                            1.092
-                        ]
-                    ]
-                },
-                "-2_cm": {
-                    "profondeur_min": 0.03,
-                    "ou": [
-                        "FrontLeft",
-                        0.0,
-                        [
-                            1.57,
-                            0.178,
-                            1.092
-                        ]
-                    ]
-                },
-                "+2_cm": {
-                    "profondeur_min": 0.03,
-                    "ou": [
-                        "FrontLeft",
-                        0.0,
-                        [
-                            1.57,
-                            0.178,
-                            1.092
-                        ]
-                    ]
-                },
-                "-5_cm": {
-                    "profondeur_min": 0.03,
-                    "ou": [
-                        "FrontLeft",
-                        0.0,
-                        [
-                            1.57,
-                            0.178,
-                            1.092
-                        ]
-                    ]
-                },
-                "+5_cm": {
-                    "profondeur_min": 0.03,
-                    "ou": [
-                        "FrontLeft",
-                        0.0,
-                        [
-                            1.57,
-                            0.178,
-                            1.092
-                        ]
-                    ]
-                },
-                "braquages_rad": null
-            }
-        },
-        "rampes": {
-            "boite": [
-                [
-                    -1.52,
-                    1.52
-                ],
-                [
-                    1.088,
-                    3.389
-                ],
-                [
-                    -8.198,
-                    -7.65
-                ]
-            ],
-            "z_sans_ressorts": [
-                -8.079,
-                -7.65
-            ],
-            "dans_RAMP_BOX": true,
-            "marge": 0.005,
-            "triangles": 104,
-            "triangles_arriere": 228,
-            "fbx": {
-                "KV_ArmyLowboyTrailerRampLeft": {
-                    "fichier": "KV_ArmyLowboyTrailerRampLeft.fbx",
-                    "os": "RampLeft",
-                    "piles": [
-                        "KV_RampLeft_closing"
-                    ],
-                    "images": 45,
-                    "ips": 30,
-                    "courbe": "d|X",
-                    "rotation": [
-                        215.46,
-                        90.0
-                    ],
-                    "triangles": 52,
-                    "couches_uv": 1,
-                    "version_fbx": 7400,
-                    "ecarts": [],
-                    "ecart_courbe_degres": 2.2e-05,
-                    "ecart_relevee": 0.0,
-                    "ecart_abaissee": 0.0,
-                    "angle_abaissee": 125.46,
-                    "y_min_abaissee": -0.04,
-                    "bout_z_abaissee": -10.026,
-                    "y_min_course": -0.04,
-                    "marge_flanc": 0.005,
-                    "sous_le_tablier": 0,
-                    "relevee_dans_le_tablier": {
-                        "sommets": 6,
-                        "profondeur_max": 0.0122
-                    },
-                    "course_dans_le_tablier": {
-                        "profondeur_max": 0.235,
-                        "image": 11
-                    },
-                    "images_relues": 46
-                },
-                "KV_ArmyLowboyTrailerRampRight": {
-                    "fichier": "KV_ArmyLowboyTrailerRampRight.fbx",
-                    "os": "RampRight",
-                    "piles": [
-                        "KV_RampRight_closing"
-                    ],
-                    "images": 45,
-                    "ips": 30,
-                    "courbe": "d|X",
-                    "rotation": [
-                        215.46,
-                        90.0
-                    ],
-                    "triangles": 52,
-                    "couches_uv": 1,
-                    "version_fbx": 7400,
-                    "ecarts": [],
-                    "ecart_courbe_degres": 2.2e-05,
-                    "ecart_relevee": 0.0,
-                    "ecart_abaissee": 0.0,
-                    "angle_abaissee": 125.46,
-                    "y_min_abaissee": -0.04,
-                    "bout_z_abaissee": -10.026,
-                    "y_min_course": -0.04,
-                    "marge_flanc": 0.005,
-                    "sous_le_tablier": 0,
-                    "relevee_dans_le_tablier": {
-                        "sommets": 6,
-                        "profondeur_max": 0.0122
-                    },
-                    "course_dans_le_tablier": {
-                        "profondeur_max": 0.235,
-                        "image": 11
-                    },
-                    "images_relues": 46
-                }
-            },
-            "triangles_caisse": {
-                "avec_rampes": 2852,
-                "sans_rampes": 2748,
-                "rampes": [
-                    52,
-                    52
-                ]
-            }
-        },
-        "atlas": {
-            "taille": [
-                1024,
-                1024
-            ],
-            "carre_moitie_B": [
-                0.5,
-                0.5,
-                1.0,
-                1.0
-            ]
-        },
-        "densite_px_par_case": 44.2,
-        "densite_peinte_px_par_case": 54.0,
-        "densite_chargement_px_par_case": 20.3,
-        "densite_sans_chargement_px_par_case": 48.5,
-        "livree": {
-            "livree": "otan",
-            "nom": "Camouflage OTAN",
-            "couverture": {
-                "vert": 0.502,
-                "brun": 0.346,
-                "noir": 0.152
-            }
-        },
-        "iles_roues_px": 59278,
-        "livrees": {
-            "otan": {
-                "nom": "Camouflage OTAN",
-                "texture": "KV_ArmyLowboyTrailer.png"
-            },
-            "vert": {
-                "nom": "Vert armée 383",
-                "texture": "KV_ArmyLowboyTrailer_Vert.png"
-            },
-            "sable": {
-                "nom": "Sable CARC 686",
-                "texture": "KV_ArmyLowboyTrailer_Sable.png"
-            }
-        },
-        "moitie_B_luminance": {
-            "avant": {
-                "p5": 47.3,
-                "p50": 82.9,
-                "p95": 142.9,
-                "p99": 152.1,
-                "texels": 241968
-            },
-            "apres": {
-                "p5": 33.6,
-                "p50": 62.6,
-                "p95": 127.9,
-                "p99": 139.6,
-                "texels": 241968
-            }
-        },
-        "feux_px": 264,
-        "zones_px": {
-            "head_L": 0,
-            "head_R": 0,
-            "tail_L": 81,
-            "tail_R": 77,
-            "stop_L": 52,
-            "stop_R": 54,
-            "door_L": 0,
-            "door_R": 0,
-            "win_L": 0,
-            "win_R": 0,
-            "windshield": 0,
-            "hood": 34038,
-            "guard_LH": 10452,
-            "guard_RH": 10400,
-            "guard_LT": 29663,
-            "guard_RT": 29422,
-            "boot": 34011,
-            "front": 4201
-        },
-        "masque_panneaux": {
-            "boot": {
-                "faces": 54,
-                "px": 34011
-            },
-            "front": {
-                "faces": 9,
-                "px": 4201
-            },
-            "guard_LH": {
-                "faces": 11,
-                "px": 10452
-            },
-            "guard_LT": {
-                "faces": 62,
-                "px": 29663
-            },
-            "guard_RH": {
-                "faces": 11,
-                "px": 10400
-            },
-            "guard_RT": {
-                "faces": 61,
-                "px": 29422
-            },
-            "hood": {
-                "faces": 50,
-                "px": 34038
-            }
-        },
-        "uv_degats": {
-            "couche": "UV_degats",
-            "densite_uv_par_case": 0.17,
-            "coins_hors_0_1": 0,
-            "ecrasees": 79,
-            "ecrasement_min": 0.097,
-            "zones": {
-                "arriere": {
-                    "faces": 39,
-                    "aire_cases2": 4.53,
-                    "uv_par_case": 0.103
-                },
-                "calandre": {
-                    "faces": 42,
-                    "aire_cases2": 5.92,
-                    "uv_par_case": 0.118
-                },
-                "calme": {
-                    "faces": 1916,
-                    "aire_cases2": 118.55,
-                    "uv_par_case": 0.095
-                },
-                "flanc": {
-                    "faces": 129,
-                    "aire_cases2": 29.08,
-                    "uv_par_case": 0.114
-                },
-                "pare_chocs": {
-                    "faces": 20,
-                    "aire_cases2": 2.9,
-                    "uv_par_case": 0.137
-                },
-                "toit": {
-                    "faces": 63,
-                    "aire_cases2": 45.5,
-                    "uv_par_case": 0.054
-                }
-            },
-            "fbx": {
-                "couches_uv": 2,
-                "triangles": 2748,
-                "ecarts": []
-            }
-        },
-        "finition": {
-            "finition": "B",
-            "nom": "En service",
-            "rivets": 746,
-            "joints": 62
-        },
-        "essieu_anime": {
-            "fichier": "KV_ArmyLowboyTrailerLastAxle.fbx",
-            "os": "Axle",
-            "piles": [
-                "KV_LastAxle_Roll"
-            ],
-            "images": 30,
-            "ips": 30,
-            "courbes_qui_bougent": 1,
-            "rotation": [
-                90.0,
-                -270.0
-            ],
-            "cles": 31,
-            "triangles": 158,
-            "couches_uv": 2,
-            "version_fbx": 7400,
-            "ecarts": []
-        },
-        "triangles_exportes": {
-            "KV_ArmyLowboyTrailer": 2748,
-            "KV_ArmyLowboyTrailerWheel": 68,
-            "KV_ArmyLowboyTrailerAxle": 158,
-            "KV_ArmyLowboyTrailerLastAxle": 158,
-            "KV_ArmyLowboyTrailerRampLeft": 52,
-            "KV_ArmyLowboyTrailerRampRight": 52,
-            "KV_ConvoyGenerator": 216
-        },
-        "duree_s": 79
-    },
-    "rendus": {
-        "pickup_vanilla_triangles": 1102,
-        "pz_style_rendu": 100,
-        "pz_style_tracteur": 100
+    "KV_ArmyTractorDoorFrontRight": {
+     "fichier": "KV_ArmyTractorDoorFrontRight.fbx",
+     "os": "DoorFrontRight",
+     "piles": [
+      "KV_DoorFrontRight_closing"
+     ],
+     "images": 15,
+     "ips": 30,
+     "courbe": "d|Z",
+     "rotation": [
+      70.0,
+      0.0
+     ],
+     "triangles": 188,
+     "couches_uv": 1,
+     "version_fbx": 7400,
+     "ecarts": [],
+     "ecart_ferme": 0.0,
+     "angle_ouvert": 70.0,
+     "sommets_dans_la_cabine": 0,
+     "ouverte_sommets_en_dedans_de_la_peau": 0,
+     "images_relues": 16
     }
+   }
+  },
+  "capot": {
+   "version": "C",
+   "nom": "Papillon",
+   "piece": "EngineDoor",
+   "modele": "KV_ArmyTractorHood",
+   "os": {
+    "1": "HoodLeft",
+    "2": "HoodRight"
+   },
+   "action": "KV_Hood_closing",
+   "ouverture_degres": 75.0,
+   "images": 48,
+   "ips": 30,
+   "offset_script": [
+    0.0,
+    2.54,
+    2.88
+   ],
+   "charnieres_script": {
+    "1": {
+     "point": [
+      0.04,
+      2.54,
+      2.88
+     ],
+     "axe": [
+      0.0,
+      -0.18585,
+      0.98258
+     ],
+     "signe": 1.0
+    },
+    "2": {
+     "point": [
+      -0.04,
+      2.54,
+      2.88
+     ],
+     "axe": [
+      0.0,
+      -0.18585,
+      0.98258
+     ],
+     "signe": -1.0
+    }
+   },
+   "angles_action": [
+    75.0,
+    74.92,
+    74.679,
+    74.279,
+    73.722,
+    73.01,
+    72.145,
+    71.133,
+    69.976,
+    68.68,
+    67.251,
+    65.694,
+    64.017,
+    62.225,
+    60.329,
+    58.334,
+    56.25,
+    54.086,
+    51.851,
+    49.554,
+    47.206,
+    44.816,
+    42.395,
+    39.953,
+    37.5,
+    35.047,
+    32.605,
+    30.184,
+    27.794,
+    25.446,
+    23.149,
+    20.914,
+    18.75,
+    16.666,
+    14.671,
+    12.775,
+    10.983,
+    9.306,
+    7.749,
+    6.32,
+    5.024,
+    3.867,
+    2.855,
+    1.99,
+    1.278,
+    0.721,
+    0.321,
+    0.08,
+    0.0
+   ],
+   "triangles": {
+    "volets": 56,
+    "peau_fixe": 42,
+    "baie": 36,
+    "moteur": 156,
+    "volet_1": 28,
+    "volet_2": 28,
+    "caisse_nez_d_un_bloc": 2939,
+    "caisse_sans_volets": 3163,
+    "caisse_ajoutes": 224
+   },
+   "iles_dessous_px": 37700,
+   "fbx": {
+    "fichier": "KV_ArmyTractorHood.fbx",
+    "os": [
+     "HoodLeft",
+     "HoodRight"
+    ],
+    "piles": [
+     "KV_Hood_closing"
+    ],
+    "images": 48,
+    "ips": 30,
+    "triangles": 56,
+    "couches_uv": 1,
+    "version_fbx": 7400,
+    "sommets_par_os": {
+     "HoodLeft": 24,
+     "HoodRight": 24
+    },
+    "ecart_angle_courbes_degres": {
+     "HoodLeft": 2.5e-05,
+     "HoodRight": 1.9e-05
+    },
+    "ecart_axe_courbes": {
+     "HoodLeft": 1.1e-05,
+     "HoodRight": 1.1e-05
+    },
+    "ecarts": [],
+    "ecart_ferme": 0.0,
+    "angle_ouvert": {
+     "HoodLeft": 75.0,
+     "HoodRight": 75.0
+    },
+    "ecart_course": 1e-06,
+    "ouvert_y_min": 2.307,
+    "ouvert_x_max": 1.204,
+    "z_min_course": 2.905,
+    "x_max_course": 1.274,
+    "images_relues": 49,
+    "offset_script": [
+     0.0,
+     2.54,
+     2.88
+    ],
+    "ouverture_degres": 75.0
+   }
+  },
+  "p3": {
+   "triangles": {
+    "support": 76,
+    "troncon": 16,
+    "cheminee": 44,
+    "caisse_d_avant": 3191,
+    "caisse_avec_cheminee": 3219,
+    "caisse_sans_cheminee": 3175,
+    "roue_de_secours_jeu": 84
+   },
+   "secours": {
+    "roue": {
+     "centre_avant": [
+      -1.02,
+      0.92,
+      0.55
+     ],
+     "centre_jeu": [
+      -1.02,
+      0.92,
+      0.55
+     ],
+     "rayon_avant": 0.62,
+     "rayon_jeu": 0.62,
+     "largeur_avant": 0.418,
+     "largeur_jeu": 0.44,
+     "x_avant": [
+      -1.229,
+      -0.811
+     ],
+     "x_jeu": [
+      -1.24,
+      -0.8
+     ],
+     "faces_avant": 19,
+     "faces_jeu": 24
+    },
+    "support": {
+     "plateau": {
+      "points": 441,
+      "caches_roue_montee": 1.0
+     },
+     "tete": {
+      "points": 343,
+      "caches_roue_montee": 1.0
+     },
+     "poteau": {
+      "points": 196,
+      "caches_roue_montee": 1.0
+     },
+     "berceau": {
+      "points": 245,
+      "caches_roue_montee": 0.143
+     },
+     "joue_avant": {
+      "points": 245,
+      "caches_roue_montee": 0.771
+     },
+     "joue_arriere": {
+      "points": 245,
+      "caches_roue_montee": 0.771
+     }
+    },
+    "z_min_pieces": -0.064,
+    "z_bloc": -0.78,
+    "x_min_pieces": -1.24,
+    "demi_largeur": 1.295,
+    "ecarts": [],
+    "piece": "KV_SpareTire",
+    "modele": "KV_ArmyTractorWheel",
+    "offset_script": [
+     -1.02,
+     0.92,
+     0.55
+    ],
+    "rotate": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "cheminee": {
+    "piece": "Muffler",
+    "modele": "KV_ArmyTractorMuffler",
+    "offset_script": [
+     -1.06,
+     2.3,
+     0.4
+    ],
+    "rotate": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "fbx": {
+     "KV_ArmyTractorMuffler": {
+      "fichier": "KV_ArmyTractorMuffler.fbx",
+      "triangles": 44,
+      "couches_uv": 2,
+      "uv_identiques": true,
+      "matieres": [
+       "acier2",
+       "noir"
+      ],
+      "boite_fichier": [
+       [
+        -0.139,
+        -0.0,
+        -0.139
+       ],
+       [
+        0.139,
+        1.28,
+        0.139
+       ]
+      ],
+      "version_fbx": 7400,
+      "ecarts": [],
+      "piece": "Muffler",
+      "offset_script": [
+       -1.06,
+       2.3,
+       0.4
+      ],
+      "rotate": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    }
+   },
+   "couleurs": {
+    "otan": {
+     "cheminee_ecart_max_avec_livree_0": 0,
+     "acier_nu": [
+      126,
+      120,
+      106
+     ],
+     "rouille": [
+      114,
+      83,
+      60
+     ],
+     "jambe": [
+      99,
+      98,
+      76
+     ]
+    },
+    "vert": {
+     "cheminee_ecart_max_avec_livree_0": 0,
+     "acier_nu": [
+      126,
+      120,
+      106
+     ],
+     "rouille": [
+      114,
+      83,
+      60
+     ],
+     "jambe": [
+      99,
+      98,
+      76
+     ]
+    },
+    "sable": {
+     "cheminee_ecart_max_avec_livree_0": 0,
+     "acier_nu": [
+      138,
+      130,
+      113
+     ],
+     "rouille": [
+      127,
+      93,
+      67
+     ],
+     "jambe": [
+      153,
+      136,
+      105
+     ]
+    }
+   },
+   "triangles_exportes": {
+    "caisse": 2743,
+    "cheminee": 44,
+    "roue_de_secours": 84
+   }
+  },
+  "moyeux": {
+   "triangles": 220,
+   "controle": {
+    "+0_cm": {
+     "profondeur_min": 0.0349,
+     "ou": [
+      "FrontLeft",
+      -0.9,
+      [
+       0.975,
+       0.543,
+       2.925
+      ]
+     ]
+    },
+    "-2_cm": {
+     "profondeur_min": 0.0349,
+     "ou": [
+      "FrontLeft",
+      -0.9,
+      [
+       0.975,
+       0.543,
+       2.925
+      ]
+     ]
+    },
+    "+2_cm": {
+     "profondeur_min": 0.0349,
+     "ou": [
+      "FrontLeft",
+      -0.9,
+      [
+       0.975,
+       0.543,
+       2.925
+      ]
+     ]
+    },
+    "-5_cm": {
+     "profondeur_min": 0.0054,
+     "ou": [
+      "RearLeft",
+      0.0,
+      [
+       -0.15,
+       0.759,
+       -0.887
+      ]
+     ]
+    },
+    "+5_cm": {
+     "profondeur_min": 0.0054,
+     "ou": [
+      "RearLeft",
+      0.0,
+      [
+       -0.15,
+       0.481,
+       -0.773
+      ]
+     ]
+    },
+    "braquages_rad": [
+     -0.9,
+     0.9
+    ]
+   }
+  },
+  "style": {
+   "style": "M1070B",
+   "peinture": "otan",
+   "nom": "M1070A0 — En mission"
+  },
+  "densite_px_par_case": 37.5,
+  "densite_peinte_px_par_case": 42.9,
+  "livree": {
+   "livree": "otan",
+   "nom": "Camouflage OTAN",
+   "couverture": {
+    "vert": 0.504,
+    "brun": 0.352,
+    "noir": 0.144
+   }
+  },
+  "iles_roues_px": 35797,
+  "livrees": {
+   "otan": {
+    "nom": "Camouflage OTAN",
+    "texture": "KV_ArmyTractor.png"
+   },
+   "vert": {
+    "nom": "Vert armée 383",
+    "texture": "KV_ArmyTractor_Vert.png"
+   },
+   "sable": {
+    "nom": "Sable CARC 686",
+    "texture": "KV_ArmyTractor_Sable.png"
+   }
+  },
+  "feux_px": 7340,
+  "zones_px": {
+   "head_L": 1200,
+   "head_R": 3069,
+   "tail_L": 2060,
+   "tail_R": 262,
+   "stop_L": 171,
+   "stop_R": 404,
+   "door_L": 17963,
+   "door_R": 17027,
+   "win_L": 8144,
+   "win_R": 7631,
+   "windshield": 9152,
+   "hood": 21781,
+   "guard_LH": 8968,
+   "guard_RH": 8539,
+   "guard_LT": 38323,
+   "guard_RT": 52334,
+   "boot": 35543,
+   "front": 7437,
+   "bar_L": 174,
+   "bar_R": 0
+  },
+  "masque_panneaux": {
+   "boot": {
+    "faces": 109,
+    "px": 35543
+   },
+   "front": {
+    "faces": 13,
+    "px": 7437
+   },
+   "guard_LH": {
+    "faces": 27,
+    "px": 8050
+   },
+   "guard_LT": {
+    "faces": 122,
+    "px": 38323
+   },
+   "guard_RH": {
+    "faces": 27,
+    "px": 7903
+   },
+   "guard_RT": {
+    "faces": 123,
+    "px": 52334
+   },
+   "hood": {
+    "faces": 44,
+    "px": 15071
+   }
+  },
+  "masque_exact": {
+   "bar_L": 174
+  },
+  "uv_degats": {
+   "couche": "UV_degats",
+   "densite_uv_par_case": 0.17,
+   "coins_hors_0_1": 0,
+   "ecrasees": 91,
+   "ecrasement_min": 0.117,
+   "zones": {
+    "arriere": {
+     "faces": 95,
+     "aire_cases2": 10.49,
+     "uv_par_case": 0.119
+    },
+    "calandre": {
+     "faces": 93,
+     "aire_cases2": 12.4,
+     "uv_par_case": 0.137
+    },
+    "calme": {
+     "faces": 656,
+     "aire_cases2": 76.82,
+     "uv_par_case": 0.107
+    },
+    "capot": {
+     "faces": 48,
+     "aire_cases2": 2.99,
+     "uv_par_case": 0.132
+    },
+    "flanc": {
+     "faces": 226,
+     "aire_cases2": 25.9,
+     "uv_par_case": 0.136
+    },
+    "pare_brise": {
+     "faces": 3,
+     "aire_cases2": 2.49,
+     "uv_par_case": 0.146
+    },
+    "pare_chocs": {
+     "faces": 26,
+     "aire_cases2": 5.33,
+     "uv_par_case": 0.12
+    },
+    "toit": {
+     "faces": 66,
+     "aire_cases2": 23.47,
+     "uv_par_case": 0.099
+    },
+    "toit_cab": {
+     "faces": 14,
+     "aire_cases2": 6.92,
+     "uv_par_case": 0.097
+    },
+    "vitre": {
+     "faces": 4,
+     "aire_cases2": 0.36,
+     "uv_par_case": 0.459
+    }
+   },
+   "fbx": {
+    "couches_uv": 2,
+    "triangles": 2743,
+    "ecarts": []
+   }
+  },
+  "finition": {
+   "finition": "B",
+   "nom": "En service",
+   "rivets": 821,
+   "joints": 32
+  },
+  "essieu_anime": {
+   "fichier": "KV_ArmyTractorMidAxle.fbx",
+   "os": "Axle",
+   "piles": [
+    "KV_MidAxle_Roll"
+   ],
+   "images": 30,
+   "ips": 30,
+   "courbes_qui_bougent": 1,
+   "rotation": [
+    90.0,
+    -270.0
+   ],
+   "cles": 31,
+   "triangles": 168,
+   "couches_uv": 2,
+   "version_fbx": 7400,
+   "ecarts": []
+  },
+  "triangles_exportes": {
+   "KV_ArmyTractor": 2743,
+   "KV_ArmyTractorWheel": 84,
+   "KV_ArmyTractorAxle": 168,
+   "KV_ArmyTractorMidAxle": 168,
+   "KV_ArmyTractorDoorFrontLeft": 188,
+   "KV_ArmyTractorDoorFrontRight": 188,
+   "KV_ArmyTractorHood": 56,
+   "KV_ArmyTractorMuffler": 44
+  },
+  "duree_s": 91
+ },
+ "remorque": {
+  "triangles": {
+   "body": 1562,
+   "wheel": 68,
+   "axle": 158,
+   "moitie_B": 1730,
+   "total": 4082,
+   "dont_chargement": 448,
+   "dont_generateur": 134
+  },
+  "triangles_detail": {
+   "body": 50168,
+   "wheel": 9544,
+   "axle": 38314
+  },
+  "chargement": {
+   "chargement": "A",
+   "nom": "Caisses de l'armée"
+  },
+  "boite": [
+   [
+    -1.655,
+    1.655
+   ],
+   [
+    0.178,
+    3.389
+   ],
+   [
+    -8.198,
+    7.532
+   ]
+  ],
+  "densite_moitie_B_px_par_case": 46.0,
+  "peinture": {
+   "peinture": "otan",
+   "nom": "Tout en OTAN"
+  },
+  "generateur": {
+   "piece": "KV_CargoGenerator",
+   "modele": "KV_ConvoyGenerator",
+   "offset_script": [
+    0.0,
+    1.1,
+    -6.9
+   ],
+   "rotate": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "poids_uv": 1.25,
+   "triangles": {
+    "cadre": 92,
+    "capot": 18,
+    "moteur": 8,
+    "details": 16,
+    "total": 134
+   },
+   "place": {
+    "boite_jeu": [
+     [
+      -0.372,
+      0.372
+     ],
+     [
+      1.1,
+      1.74
+     ],
+     [
+      -7.144,
+      -6.656
+     ]
+    ],
+    "boite_detail": [
+     [
+      -0.372,
+      0.372
+     ],
+     [
+      1.1004,
+      1.7397
+     ],
+     [
+      -7.1436,
+      -6.6564
+     ]
+    ],
+    "dimensions_hors_tout": [
+     0.744,
+     0.64,
+     0.488
+    ],
+    "chargement": {
+     "chargement": "A",
+     "ecart_min": 0.506,
+     "point_le_plus_proche": [
+      -0.223,
+      1.803,
+      -6.154
+     ],
+     "dos_du_chargement_z": -6.154,
+     "vide_en_z": 0.502
+    },
+    "rampes": {
+     "jeu": {
+      "ecart_min": 0.869,
+      "a_l_angle": 0.0,
+      "point_le_plus_proche": [
+       0.9,
+       1.546,
+       -7.835
+      ],
+      "relevees_z_avant": -7.65,
+      "x_interieur": 0.9,
+      "vide_en_z_relevees": 0.506,
+      "vide_en_x": 0.528
+     },
+     "detail": {
+      "ecart_min": 0.869,
+      "a_l_angle": 0.0,
+      "point_le_plus_proche": [
+       0.9,
+       1.546,
+       -7.835
+      ],
+      "relevees_z_avant": -7.65,
+      "x_interieur": 0.9,
+      "vide_en_z_relevees": 0.506,
+      "vide_en_x": 0.528
+     }
+    },
+    "arriere_fixe": {
+     "jeu": {
+      "ecart_min": 0.907,
+      "point_le_plus_proche": [
+       -0.32,
+       0.8,
+       -8.0
+      ]
+     },
+     "detail": {
+      "ecart_min": 0.907,
+      "point_le_plus_proche": [
+       -0.32,
+       0.8,
+       -8.0
+      ]
+     }
+    },
+    "offset": [
+     0.0,
+     1.1,
+     -6.9
+    ],
+    "ecarts": []
+   },
+   "couleurs": {
+    "otan": {
+     "ecart_max_avec_livree_0": 0,
+     "gen_rouge": [
+      143,
+      53,
+      44
+     ],
+     "gen_cadre": [
+      34,
+      33,
+      31
+     ],
+     "gen_moteur": [
+      105,
+      100,
+      93
+     ],
+     "gen_panneau": null,
+     "gen_pot": null
+    },
+    "vert": {
+     "ecart_max_avec_livree_0": 0,
+     "gen_rouge": [
+      143,
+      53,
+      44
+     ],
+     "gen_cadre": [
+      34,
+      33,
+      31
+     ],
+     "gen_moteur": [
+      105,
+      100,
+      93
+     ],
+     "gen_panneau": null,
+     "gen_pot": null
+    },
+    "sable": {
+     "ecart_max_avec_livree_0": 0,
+     "gen_rouge": [
+      143,
+      53,
+      44
+     ],
+     "gen_cadre": [
+      34,
+      33,
+      31
+     ],
+     "gen_moteur": [
+      105,
+      100,
+      93
+     ],
+     "gen_panneau": null,
+     "gen_pot": null
+    }
+   },
+   "iles_px": 24743,
+   "densite_px_par_case": 110.6,
+   "fbx": {
+    "KV_ConvoyGenerator": {
+     "fichier": "KV_ConvoyGenerator.fbx",
+     "triangles": 134,
+     "couches_uv": 2,
+     "uv_identiques": true,
+     "matieres": [
+      "gen_cadre",
+      "gen_moteur",
+      "gen_rouge"
+     ],
+     "boite_fichier": [
+      [
+       -0.372,
+       0.0,
+       -0.244
+      ],
+      [
+       0.372,
+       0.64,
+       0.244
+      ]
+     ],
+     "version_fbx": 7400,
+     "ecarts": [],
+     "piece": "KV_CargoGenerator",
+     "offset_script": [
+      0.0,
+      1.1,
+      -6.9
+     ],
+     "rotate": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  "moyeux": {
+   "triangles": 224,
+   "controle": {
+    "+0_cm": {
+     "profondeur_min": 0.03,
+     "ou": [
+      "FrontLeft",
+      0.0,
+      [
+       1.57,
+       0.178,
+       1.092
+      ]
+     ]
+    },
+    "-2_cm": {
+     "profondeur_min": 0.03,
+     "ou": [
+      "FrontLeft",
+      0.0,
+      [
+       1.57,
+       0.178,
+       1.092
+      ]
+     ]
+    },
+    "+2_cm": {
+     "profondeur_min": 0.03,
+     "ou": [
+      "FrontLeft",
+      0.0,
+      [
+       1.57,
+       0.178,
+       1.092
+      ]
+     ]
+    },
+    "-5_cm": {
+     "profondeur_min": 0.03,
+     "ou": [
+      "FrontLeft",
+      0.0,
+      [
+       1.57,
+       0.178,
+       1.092
+      ]
+     ]
+    },
+    "+5_cm": {
+     "profondeur_min": 0.03,
+     "ou": [
+      "FrontLeft",
+      0.0,
+      [
+       1.57,
+       0.178,
+       1.092
+      ]
+     ]
+    },
+    "braquages_rad": null
+   }
+  },
+  "rampes": {
+   "boite": [
+    [
+     -1.52,
+     1.52
+    ],
+    [
+     1.088,
+     3.389
+    ],
+    [
+     -8.198,
+     -7.65
+    ]
+   ],
+   "z_sans_ressorts": [
+    -8.079,
+    -7.65
+   ],
+   "dans_RAMP_BOX": true,
+   "marge": 0.005,
+   "triangles": 104,
+   "triangles_arriere": 228,
+   "fbx": {
+    "KV_ArmyLowboyTrailerRampLeft": {
+     "fichier": "KV_ArmyLowboyTrailerRampLeft.fbx",
+     "os": "RampLeft",
+     "piles": [
+      "KV_RampLeft_closing"
+     ],
+     "images": 45,
+     "ips": 30,
+     "courbe": "d|X",
+     "rotation": [
+      215.46,
+      90.0
+     ],
+     "triangles": 52,
+     "couches_uv": 1,
+     "version_fbx": 7400,
+     "ecarts": [],
+     "ecart_courbe_degres": 2.2e-05,
+     "ecart_relevee": 0.0,
+     "ecart_abaissee": 0.0,
+     "angle_abaissee": 125.46,
+     "y_min_abaissee": -0.04,
+     "bout_z_abaissee": -10.026,
+     "y_min_course": -0.04,
+     "marge_flanc": 0.005,
+     "sous_le_tablier": 0,
+     "relevee_dans_le_tablier": {
+      "sommets": 6,
+      "profondeur_max": 0.0122
+     },
+     "course_dans_le_tablier": {
+      "profondeur_max": 0.235,
+      "image": 11
+     },
+     "images_relues": 46
+    },
+    "KV_ArmyLowboyTrailerRampRight": {
+     "fichier": "KV_ArmyLowboyTrailerRampRight.fbx",
+     "os": "RampRight",
+     "piles": [
+      "KV_RampRight_closing"
+     ],
+     "images": 45,
+     "ips": 30,
+     "courbe": "d|X",
+     "rotation": [
+      215.46,
+      90.0
+     ],
+     "triangles": 52,
+     "couches_uv": 1,
+     "version_fbx": 7400,
+     "ecarts": [],
+     "ecart_courbe_degres": 2.2e-05,
+     "ecart_relevee": 0.0,
+     "ecart_abaissee": 0.0,
+     "angle_abaissee": 125.46,
+     "y_min_abaissee": -0.04,
+     "bout_z_abaissee": -10.026,
+     "y_min_course": -0.04,
+     "marge_flanc": 0.005,
+     "sous_le_tablier": 0,
+     "relevee_dans_le_tablier": {
+      "sommets": 6,
+      "profondeur_max": 0.0122
+     },
+     "course_dans_le_tablier": {
+      "profondeur_max": 0.235,
+      "image": 11
+     },
+     "images_relues": 46
+    }
+   },
+   "triangles_caisse": {
+    "avec_rampes": 3158,
+    "sans_rampes": 3054,
+    "rampes": [
+     52,
+     52
+    ]
+   }
+  },
+  "atlas": {
+   "taille": [
+    1024,
+    1024
+   ],
+   "carre_moitie_B": [
+    0.5,
+    0.5,
+    1.0,
+    1.0
+   ]
+  },
+  "densite_px_par_case": 39.4,
+  "densite_peinte_px_par_case": 48.3,
+  "densite_chargement_px_par_case": 18.2,
+  "densite_sans_chargement_px_par_case": 44.6,
+  "livree": {
+   "livree": "otan",
+   "nom": "Camouflage OTAN",
+   "couverture": {
+    "vert": 0.47,
+    "brun": 0.353,
+    "noir": 0.177
+   }
+  },
+  "iles_roues_px": 71663,
+  "livrees": {
+   "otan": {
+    "nom": "Camouflage OTAN",
+    "texture": "KV_ArmyLowboyTrailer.png"
+   },
+   "vert": {
+    "nom": "Vert armée 383",
+    "texture": "KV_ArmyLowboyTrailer_Vert.png"
+   },
+   "sable": {
+    "nom": "Sable CARC 686",
+    "texture": "KV_ArmyLowboyTrailer_Sable.png"
+   }
+  },
+  "moitie_B_luminance": {
+   "avant": {
+    "p5": 47.3,
+    "p50": 82.9,
+    "p95": 142.9,
+    "p99": 152.1,
+    "texels": 241968
+   },
+   "apres": {
+    "p5": 33.6,
+    "p50": 62.6,
+    "p95": 127.9,
+    "p99": 139.6,
+    "texels": 241968
+   }
+  },
+  "feux_px": 1711,
+  "zones_px": {
+   "head_L": 0,
+   "head_R": 67,
+   "tail_L": 577,
+   "tail_R": 290,
+   "stop_L": 322,
+   "stop_R": 455,
+   "door_L": 0,
+   "door_R": 0,
+   "win_L": 0,
+   "win_R": 0,
+   "windshield": 107,
+   "hood": 28307,
+   "guard_LH": 8389,
+   "guard_RH": 8490,
+   "guard_LT": 24870,
+   "guard_RT": 24751,
+   "boot": 27964,
+   "front": 3324,
+   "bar_L": 0,
+   "bar_R": 0
+  },
+  "masque_panneaux": {
+   "boot": {
+    "faces": 54,
+    "px": 27964
+   },
+   "front": {
+    "faces": 9,
+    "px": 3324
+   },
+   "guard_LH": {
+    "faces": 11,
+    "px": 8389
+   },
+   "guard_LT": {
+    "faces": 62,
+    "px": 24870
+   },
+   "guard_RH": {
+    "faces": 11,
+    "px": 8490
+   },
+   "guard_RT": {
+    "faces": 61,
+    "px": 24751
+   },
+   "hood": {
+    "faces": 50,
+    "px": 28307
+   }
+  },
+  "masque_exact": {},
+  "uv_degats": {
+   "couche": "UV_degats",
+   "densite_uv_par_case": 0.17,
+   "coins_hors_0_1": 0,
+   "ecrasees": 79,
+   "ecrasement_min": 0.097,
+   "zones": {
+    "arriere": {
+     "faces": 39,
+     "aire_cases2": 4.53,
+     "uv_par_case": 0.103
+    },
+    "calandre": {
+     "faces": 42,
+     "aire_cases2": 5.92,
+     "uv_par_case": 0.118
+    },
+    "calme": {
+     "faces": 2069,
+     "aire_cases2": 130.51,
+     "uv_par_case": 0.1
+    },
+    "flanc": {
+     "faces": 129,
+     "aire_cases2": 29.08,
+     "uv_par_case": 0.114
+    },
+    "pare_chocs": {
+     "faces": 20,
+     "aire_cases2": 2.9,
+     "uv_par_case": 0.137
+    },
+    "toit": {
+     "faces": 63,
+     "aire_cases2": 45.5,
+     "uv_par_case": 0.054
+    }
+   },
+   "fbx": {
+    "couches_uv": 2,
+    "triangles": 3054,
+    "ecarts": []
+   }
+  },
+  "finition": {
+   "finition": "B",
+   "nom": "En service",
+   "rivets": 746,
+   "joints": 62
+  },
+  "essieu_anime": {
+   "fichier": "KV_ArmyLowboyTrailerLastAxle.fbx",
+   "os": "Axle",
+   "piles": [
+    "KV_LastAxle_Roll"
+   ],
+   "images": 30,
+   "ips": 30,
+   "courbes_qui_bougent": 1,
+   "rotation": [
+    90.0,
+    -270.0
+   ],
+   "cles": 31,
+   "triangles": 158,
+   "couches_uv": 2,
+   "version_fbx": 7400,
+   "ecarts": []
+  },
+  "triangles_exportes": {
+   "KV_ArmyLowboyTrailer": 3054,
+   "KV_ArmyLowboyTrailerWheel": 68,
+   "KV_ArmyLowboyTrailerAxle": 158,
+   "KV_ArmyLowboyTrailerLastAxle": 158,
+   "KV_ArmyLowboyTrailerRampLeft": 52,
+   "KV_ArmyLowboyTrailerRampRight": 52,
+   "KV_ConvoyGenerator": 134
+  },
+  "duree_s": 76
+ },
+ "rendus": {
+  "pickup_vanilla_triangles": 1102,
+  "pz_style_rendu": 100,
+  "pz_style_tracteur": 100
+ }
 }
