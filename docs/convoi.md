@@ -53,6 +53,7 @@ Fichiers :
 | `dev/test_site.lua` | le banc : convoi posé, tourné, attelé, état de départ, replis, multijoueur, debug, mutations |
 | `dev/blender/m1070.py`, `m1000.py`, `convoi_chargement.py`, `convoi_livrees.py` | 0.6.0 : le M1070, la M1000, les caisses du plateau, les trois peintures (même commande `convoi.py`) |
 | `dev/blender/convoi_generateur.py`, `rendus_generateurs.py` | 0.6.7 : le générateur du plateau refait d'après celui du jeu, et la maquette des quatre générateurs du jeu |
+| `dev/blender/convoi_roues.py`, `rendus_roues.py` | 0.6.8 : les roues du tracteur et de la remorque (versions A, B, C de la page de choix et celles de la 0.6.7), et leurs rendus |
 | `dev/test_convoi.lua`, `dev/test_hitch.lua`, `dev/test_axle.lua` | bancs hors jeu de l'alerte et des freins, de l'attelage, des essieux animés |
 
 ## Comment le convoi arrive dans le monde
@@ -1246,6 +1247,67 @@ leurs trois peintures.
 `--generateur=C` (le générateur visible suivrait celui du coffre ; seule la maquette des quatre existe,
 `rendus_generateurs.py`), `--caisses=A` (toutes vertes), `--caisses=C` (cubes simples, détail peint, poids d'uv 1,0) ;
 et celles d'avant : `--generateur=0.6.1`, `--caisses=0.6.6`.
+
+### Ce que la 0.6.8 change (des roues plus réalistes)
+
+Demande du joueur du 19/12/2026 : les roues du convoi doivent paraître plus réalistes. Avant, une roue était un
+cylindre de 12 côtés ; ses sculptures, sa jante et son moyeu n'étaient que peints. Trois versions ont été faites par
+`dev/blender/convoi_roues.py`, posées sur le convoi dans le jeu (solo, zoom 1 et 0,5) et montrées dans une page à côté
+des roues d'avant. Choix du joueur : A « Crantées ». Seuls les modèles et les planches changent : ni `KV_Convoy.txt`
+ni le Lua.
+
+**La forme** (`convoi_roues.tire`, cotes dans `COTES`). Le pneu est un profil de révolution : bande de roulement,
+épaule arrondie (deux pans au tracteur, un à la remorque), flanc, puis la jante, un cône qui descend dans le pneu
+jusqu'au moyeu, et le moyeu, dont la face remonte de 55 % de la profondeur du creux. Le creux de la jante fait 7,5 cm au tracteur et 4 cm à la
+remorque. Au tracteur, deux rangées de douze crampons de 3,2 cm de haut, décalées d'un demi-pas, sont posées sur la
+bande. La remorque n'a pas de crampons (A et B y sont pareilles) ; ses quatre sillons sont peints. Le flanc caché
+(côté châssis) va jusqu'au rayon de la jante : la boîte de la roue de secours reste celle de l'ancienne roue (contrôle
+`controle_secours`). Les modèles de roue et d'essieu sont lissés à 50° (35° pour la caisse).
+
+**Les autres versions** restent dans le script. B « Creuses » : la même forme, crampons peints (340 triangles par
+roue de tracteur). C « Peintes » : l'ancien cylindre, seule la texture est refaite. `convoi.py --roues=B|C` les
+construit, `--roues=0.6.7` reconstruit les roues d'avant.
+
+**Les tambours dans la jante creuse.** Les tambours de frein sont dans la caisse, au bout des essieux. Avec une jante
+creusée, ils perçaient la roue : on voyait un anneau vert sombre dans chaque jante, et le tambour avant, braqué à
+0,9 rad, sortait du moyeu d'environ 1 cm. `controle_moyeux` ne le voyait pas, car il compare à l'enveloppe convexe
+de la roue, qui bouche le creux. Corrections dans `m1070.moyeux()` et `m1000.moyeux()` :
+- les tambours arrière s'arrêtent 1 cm avant le fond de la jante : `TRACK + fond - 0,01` = 1,175 m de l'axe au
+  tracteur, `X_OUT + (TW + GAP) / 2 + fond - 0,01` = 1,55 m à la remorque ;
+- le tambour avant est plus petit, `MOYEU_AV_CREUX = (0,13 ; 0,05)` au lieu de (0,20 ; 0,065).
+
+Le nouveau contrôle `convoi.controle_jante_creuse` prend chaque face des tambours sur une grille de 6 × 6 points.
+Il fait braquer la roue comme `controle_moyeux`, puis compare chaque point au profil de la jante (`convoi_roues.profil`).
+Marge la plus faible : 1,06 cm (tracteur, arrière gauche) et 1,28 cm (remorque). Avec les anciens tambours, il refuse
+le modèle (−3,44 cm et −0,72 cm). Un pneu avant démonté en jeu laisse voir ce petit tambour et le bout de la poutre
+d'essieu.
+
+**Le coût.** Triangles dessinés en jeu :
+
+| Modèle | 0.6.7 | 0.6.8 |
+|---|---|---|
+| Roue du tracteur | 84 | 580 |
+| Essieu du tracteur | 168 | 968 |
+| Essieu de la remorque | 158 | 542 |
+| Toutes les roues du convoi | 1 546 | 7 354 |
+| Tout le convoi, roue de secours comprise | 8 057 | 13 865 |
+
+Pour comparer, le pick-up du jeu en a 1 102. Le jeu réduit les textures de véhicule à 512 px : le relief des
+crampons se voit, leurs arêtes peintes non.
+
+**Les rendus.** `rendus.py` pose maintenant les pièces du script, lues dans `KV_Convoy.txt` (`script_pieces`) :
+- portes et capot fermés (dernière image de leur action `*_closing`), roue de secours, cheminée, rampes levées,
+  générateur ;
+- les pièces `Tire*` ne sont pas reprises : avec leur offset relatif, elles posaient une demi-roue de trop.
+
+Les images du README (`rendu_convoi.png`, `rendu_tracteur.png`) sont refaites ; elles dataient de la 0.6.0.
+`rendus_roues.py` fait les rendus de la page de choix (texture réduite à 512 px).
+
+**Essais en jeu** (19/12/2026, films `Films/KnoxVisitor/2026-12-19_v068_*`). Ils sont faits en solo, en dédié et en
+partie hébergée, sur un convoi neuf. Chaque essai change les trois peintures, fait rouler le convoi à 6 km/h, puis
+démonte et remonte un pneu avant. Tout est ✅ et aucune erreur Lua (détail dans le CHANGELOG). Dans le monde neuf du
+dédié, le site du crash est tiré au point H (10192,14032), sur le champ du solo. L'essai multijoueur se fait donc sur
+la route à l'est du site (10282,14116, cap à l'est).
 
 <!-- ajout refonte README 2026-12-04 -->
 ## Le convoi en jeu

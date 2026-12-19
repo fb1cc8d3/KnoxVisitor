@@ -11,10 +11,10 @@ l'échelle, dans les rendus : il n'est jamais copié dans le mod.
   --planche=<fichier.png> --prototype=<dossier des .x et .png du prototype> : planche avant / après (prototype rendu
   de la même façon à gauche, Blender à droite), écrite hors du dépôt avec ses rendus du prototype.
 """
-import json, math, os, subprocess, sys
+import json, math, os, re, subprocess, sys
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -26,6 +26,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 MEDIA = os.path.join(ROOT, "mod", "Contents", "mods", "KnoxVisitor", "42", "media")
 MODELS = os.path.join(MEDIA, "models_X", "vehicles")
 TEXTURES = os.path.join(MEDIA, "textures", "Vehicles")
+SCRIPT = os.path.join(MEDIA, "scripts", "KnoxVisitor", "KV_Convoy.txt")
+TEX_MAX = None      # 19/12/2026 : côté maximal des textures dans les rendus (le jeu les réduit à 512 px), None = telles quelles
 OUT = os.path.join(HERE, "rendus")
 GAME = os.path.expanduser("~/Library/Application Support/Steam/steamapps/common/ProjectZomboid/"
                           "Project Zomboid.app/Contents/Java/media")
@@ -77,6 +79,8 @@ def material(name, png, flip_v=False):
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = bpy.data.images.load(png, check_existing=True)
     tex.image.colorspace_settings.name = "sRGB"
+    if TEX_MAX and max(tex.image.size) > TEX_MAX:
+        tex.image.scale(TEX_MAX, TEX_MAX)
     nt.links.new(tex.outputs["Color"], bsdf.inputs["Color"])
     nt.links.new(bsdf.outputs[0], out.inputs["Surface"])
     return m
@@ -154,10 +158,67 @@ def vehicle(key, origin, heading, files=None):
         o = instance(models["Axle"], "%s_%s" % (key, an[1]))
         o.location = Vector(C.to_blender((0.0, an[3], an[4])))
         o.parent = root
+    if files is None:
+        pieces(key, root, mat, models)
     for m in models.values():
         m.hide_render = True
     place(root, origin, heading)
     return root
+
+
+def script_pieces(key):
+    """Les pièces à modèle du véhicule dans KV_Convoy.txt : [(pièce, fichier, offset)] (rotate est 0 partout)."""
+    s = re.sub(r"/\*.*?\*/", "", open(SCRIPT, encoding="utf-8").read(), flags=re.S)
+    out, veh, part = [], None, None
+    for m in re.finditer(r"vehicle\s+(\w+)|part\s+(\w+)\s*\{|model\s+\w+\s*\{\s*file\s*=\s*(\w+),\s*offset\s*=\s*([-\d. ]+),",
+                         s):
+        if m.group(1):
+            veh = m.group(1)
+        elif m.group(2):
+            part = m.group(2)
+        elif veh == NAMES[key]:
+            out.append((part, m.group(3), tuple(float(v) for v in m.group(4).split())))
+    return out
+
+
+def pieces(key, root, mat, models):
+    """19/12/2026 : les pièces à modèle du script (tracteur : portes, capot, cheminée, roue de secours ; remorque :
+    rampes, générateur), à leur place et fermées. Avant, les rendus n'avaient que la caisse, les roues et les essieux :
+    les trous des portes et du capot avaient l'air ouverts. Un modèle animé est figé à la dernière image de son action
+    (« _closing » : portes et capot fermés, rampes relevées) ; les essieux animés (CM.ANIM) restent posés par vehicle()."""
+    sc = bpy.context.scene
+    for part, f, off in script_pieces(key):
+        if part == CM.ANIM[key][1] or part.startswith("Tire"):     # roues (Tire*, offset relatif) : posées par vehicle()
+            continue
+        T = Matrix.Translation(Vector(C.to_blender(off)))
+        if f in (NAMES[key] + "Wheel", NAMES[key] + "Axle"):
+            o = instance(models[f[len(NAMES[key]):]], "%s_%s" % (key, part))
+            o.location = T.to_translation()
+            o.parent = root
+            continue
+        path = os.path.join(MODELS, f + ".fbx")
+        if not os.path.exists(path):
+            print("  rendus : %s absent" % path)
+            continue
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.fbx(filepath=path)
+        new = [o for o in bpy.data.objects if o not in before]
+        arm = next((o for o in new if o.type == "ARMATURE"), None)
+        act = arm.animation_data.action if arm and arm.animation_data else None
+        sc.frame_set(int(act.frame_range[1]) if act else 0)
+        dg = bpy.context.evaluated_depsgraph_get()
+        for o in new:
+            if o.type != "MESH":
+                continue
+            me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+            me.materials.clear(); me.materials.append(mat)
+            ob = bpy.data.objects.new("%s_%s" % (key, part), me)
+            sc.collection.objects.link(ob)
+            ob.matrix_world = T @ o.matrix_world
+            ob.parent = root                  # root encore à l'origine, sans rotation : la place ne bouge pas
+        for o in new:
+            bpy.data.objects.remove(o, do_unlink=True)
+    sc.frame_set(0)
 
 
 def proto_x(path, mat):

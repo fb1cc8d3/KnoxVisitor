@@ -123,6 +123,8 @@ PHYS = {
 # sous tous les angles. L'essieu animé (Z_ANIME) n'en a pas : sa pièce n'a pas de table uninstall, son modèle est
 # toujours dessiné ; un moyeu derrière lui serait toujours caché.
 MOYEU_AV = (0.20, 0.065)            # tambour avant : rayon, demi-largeur (centré sur la roue, x TRACK)
+MOYEU_AV_CREUX = (0.13, 0.05)       # 19/12/2026 : le même, roues à jante creuse (convoi_roues A et B) : braqué à 0,9 rad,
+                                    # il reste derrière le fond de la jante (l'autre sortait de 1 cm par le moyeu)
 MOYEU_AR = (0.26, 0.86, 1.22)       # tambour arrière : rayon, x intérieur, x extérieur (pneu : 0,82 à 1,26)
 MOYEU_HUB = 0.015                   # saillie du moyeu (détaillé seulement : cuit sur le fond du tambour)
 ESSIEU_R = 0.06                     # tube des essieux 2 et 4 (modèle de l'essieu : 0,085, mêmes 6 côtés)
@@ -320,7 +322,11 @@ def mirror_x(pts):
 # ------------------------------------------------------------------ roues
 def wheel_tire(g, xc, outer, n_lo=22, M=None, w=TW):
     """Un pneu du M1070 : petite jante (RIM_K) à la teinte neutre des trois livrées (les modèles de roue lisent la
-    texture 0)."""
+    texture 0). 19/12/2026 : convoi.py --roues=A|B|C, les roues refaites (convoi_roues.py)."""
+    import convoi_roues as CR
+    if CR.ROUES:
+        CR.tire(g, xc, w, R, outer=outer, n_lo=n_lo, M=M, kind="tracteur")
+        return
     from convoi_tracteur import tire
     tire(g, xc, w, R, outer=outer, n_lo=n_lo, M=M, rim_k=RIM_K, rim_mat="jante", hub_mat="jante")
 
@@ -1129,7 +1135,8 @@ def moyeux(g):
         part["uvk"] = uvk
         return part
     # avant : un tambour au centre de chaque roue (qui braque), la poutre de l'essieu entre les deux
-    z, (r, e) = Z_AXLES[0], MOYEU_AV
+    import convoi_roues as CR
+    z, (r, e) = Z_AXLES[0], (MOYEU_AV_CREUX if CR.creuses() else MOYEU_AV)
     for s, roue in ((1, "FrontLeft"), (-1, "FrontRight")):
         P(g.cyl((s * (TRACK - e), R, z), (s * (TRACK + e), R, z), r, "tambour", n=n_t, caps=(False, True)), roue, kt)
         if g.hi:
@@ -1137,6 +1144,8 @@ def moyeux(g):
     P(g.box((0, R, z), (TRACK - 0.05, POUTRE_AV, POUTRE_AV), "tambour", skip=("+x", "-x")), "visible", ke)
     # essieux 2 et 4 (dessinés par RearLeft et RearRight) : tambours, tube, pont
     r, x0, x1 = MOYEU_AR
+    if CR.creuses():                # 19/12/2026 : jante creuse : le tambour s'arrête 1 cm derrière son fond
+        x1 = min(x1, TRACK + CR.fond("tracteur", TW) - 0.01)
     for z, roue in ((Z_AXLES[1], "RearLeft"), (Z_AXLES[3], "RearRight")):
         for s in (1, -1):
             P(g.cyl((s * x0, R, z), (s * x1, R, z), r, "tambour", n=n_t, caps=(False, True)), roue, kt)
@@ -1148,6 +1157,7 @@ def moyeux(g):
         MOYEUX.clear()
         MOYEUX["tracteur"] = g.tris() - t0
         MOYEUX["pieces"] = [(q["moyeu"], [v for f in q["faces"] for v in f[0]]) for q in g.parts if "moyeu" in q]
+        MOYEUX["faces"] = [(q["moyeu"], [f[0] for f in q["faces"]]) for q in g.parts if "moyeu" in q]
 
 
 def build_body(g):

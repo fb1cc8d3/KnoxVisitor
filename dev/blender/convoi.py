@@ -155,6 +155,16 @@ export FBX (réglages du calibrage : calibrage.py, docs/convoi.md), fichier .ble
               et remorque recuits.
     blender -b --factory-startup -P dev/blender/convoi.py -- remorque --livrees=otan,vert,sable --finition=B
     blender -b --factory-startup -P dev/blender/convoi.py -- tracteur --livrees=otan,vert,sable --finition=B
+19/12/2026, 0.6.8, les roues plus réalistes (choix du joueur : A « Crantées ») : convoi_roues.py refait le pneu du
+              modèle du jeu (bande, épaule arrondie, flanc, jante creuse, moyeu en relief ; au tracteur, deux rangées de
+              pavés en relief qui dentellent le contour) et le modèle détaillé de la cuisson ; roues et essieux lissés
+              jusqu'à 50°. Les tambours de la caisse s'arrêtent 1 cm derrière le fond de la jante (sinon ils sortaient
+              par le cône : anneau vert sombre ; à l'avant, roue braquée, par le moyeu) ; controle_jante_creuse le
+              vérifie (points sur les faces, à chaque braquage). --roues=B|C : les autres versions de la page de choix ;
+              --roues=0.6.7 : les roues d'avant (plan B). rendus.py pose aussi les pièces du script (portes et capot
+              fermés, roue de secours, cheminée, rampes, générateur) ; rendus_roues.py : les rendus de la page de choix.
+    blender -b --factory-startup -P dev/blender/convoi.py -- remorque --livrees=otan,vert,sable --finition=B
+    blender -b --factory-startup -P dev/blender/convoi.py -- tracteur --livrees=otan,vert,sable --finition=B
 0.4.0 : les FBX des roues et des essieux (shader vehiclewheel) ont deux couches d'uv identiques, sinon le jeu lit les
 uv du pneu dans un autre modèle (pneus camouflés en jeu, invisibles dans Blender : convoi_commun.export_fbx ;
 contrôle : dev/check_vehicles.py, règle 8). Petites pièces sombres de la caisse : règle en tête de convoi_remorque.py.
@@ -524,7 +534,11 @@ def build(key, hi, col, hb=None):
         if part != "body" and variante(key):
             import convoi_tracteur_variantes as VA
             VA.wheel_uvk(g)
-        out[part] = C.make_object(g, "%s_%s_%s" % (key, part, "detail" if hi else "jeu"), col, hi=hi)
+        # 19/12/2026 (--roues) : roues et essieux lissés jusqu'à 50° (épaule des pneus en pans de 45°)
+        import convoi_roues as CR
+        lisse = CR.LISSAGE if CR.ROUES and part != "body" else 35.0
+        out[part] = C.make_object(g, "%s_%s_%s" % (key, part, "detail" if hi else "jeu"), col, hi=hi,
+                                  smooth_angle=lisse)
         out[part + "_tris"] = g.tris()
     if hi:
         g = C.Geo(True)
@@ -778,7 +792,49 @@ def controle_moyeux(key, low):
     res["braquages_rad"] = [round(braq[0], 2), round(braq[-1], 2)] if key == "tracteur" else None
     if res["+0_cm"]["profondeur_min"] < 0:
         sys.exit("convoi.py : %s : un moyeu sort de sa roue montée (%s)" % (key, res["+0_cm"]))
+    res["jante_creuse"] = controle_jante_creuse(key, MOD, braq)
     return res
+
+
+def controle_jante_creuse(key, MOD, braq):
+    """19/12/2026 (roues A et B de convoi_roues : jante et moyeu en retrait du flanc) : l'enveloppe convexe de
+    controle_moyeux comble le creux de la jante ; elle ne voit pas un tambour qui sort par le cône ou par le moyeu.
+    Ici, des points pris sur les faces des tambours (grille de 6 x 6 par triangle, pas seulement les sommets : le
+    milieu du couvercle d'un tambour n'en a pas), dans le repère de la roue (braquée pour l'avant), du côté extérieur de
+    chaque pneu, comparés au profil du modèle du jeu (convoi_roues.profil). Rend la marge minimale (m) ; sort en erreur
+    si un point dépasse."""
+    import convoi_roues as CR
+    if not CR.creuses():
+        return None
+    sorte = "tracteur" if key == "tracteur" else "remorque"
+    w = MOD.TW
+    centres = {"Wheel": 0.0, "Axle": MOD.TRACK if key == "tracteur" else MOD.X_OUT + (MOD.TW + MOD.GAP) / 2}
+    pire = (9.0, None)
+    for roue, faces in MOD.MOYEUX.get("faces", []):
+        if roue == "visible":
+            continue
+        x, z, model, mx = MOD.PHYS[roue]
+        tc = centres[model]
+        for a in (braq if roue.startswith("Front") else [0.0]):
+            ca, sa = math.cos(a), math.sin(a)
+            for f in faces:
+                for k in range(1, len(f) - 1):
+                    A, B, Cc = (np.array(f[0]), np.array(f[k]), np.array(f[k + 1]))
+                    for i in range(7):
+                        for j in range(7 - i):
+                            v = A + (B - A) * i / 6 + (Cc - A) * j / 6
+                            px, py, pz = v[0] - x, v[1] - MOD.R, v[2] - z
+                            qx = px * ca - pz * sa + x - (x + mx)
+                            qz = px * sa + pz * ca
+                            xo = abs(qx) - tc                       # depuis le milieu du pneu, vers l'extérieur
+                            if xo <= 0:
+                                continue
+                            d = CR.profil(sorte, w, MOD.R, math.hypot(py, qz)) - xo
+                            if d < pire[0]:
+                                pire = (d, (roue, round(a, 2), tuple(round(float(c), 3) for c in v)))
+    if pire[0] < 0:
+        sys.exit("convoi.py : %s : un tambour sort par la jante creuse (%.4f, %s)" % (key, pire[0], pire[1]))
+    return {"marge_min": round(pire[0], 4), "ou": pire[1]}
 
 
 def tri_count(ob):
@@ -2783,6 +2839,13 @@ def main():
         C.PASSES["albedo"] = albedo_portes
         if not opt(opts, "--sortie") and "--apercu" not in opts:
             print("  portes %s sans --sortie : les fichiers du tracteur du mod sont remplacés" % m1070.PORTES)
+    # 19/12/2026, 0.6.8 : les roues refaites (convoi_roues.py) ; le joueur a choisi A « Crantées » (page de choix du
+    # 19/12/2026) : version par défaut du M1070 et de la M1000 ; --roues=B|C les deux autres, --roues=0.6.7 celles
+    # d'avant (plan B ; l'ancien convoi M-994 les garde)
+    roues = opt(opts, "--roues", "A" if style.startswith("M1070") or m10 else "0.6.7")
+    if roues != "0.6.7":
+        import convoi_roues as CR
+        CR.configure(roues)
     if m10:
         import m1000
         ch = opt(opts, "--chargement", "A")

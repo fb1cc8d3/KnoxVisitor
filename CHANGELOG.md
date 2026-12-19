@@ -2,6 +2,73 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.6.8 — 19/12/2026 (des roues plus réalistes pour le convoi)
+
+Demande du joueur, le 19/12/2026 : les roues du convoi doivent paraître plus réalistes. Trois versions ont été faites
+dans Blender, posées sur le convoi dans le jeu et montrées dans une page avec les roues d'avant : A « Crantées »
+(crampons en relief, jante creusée dans le pneu), B « Creuses » (la même forme, crampons peints), C « Peintes »
+(l'ancien cylindre, texture refaite). Choix du joueur : A. Seuls les modèles et les planches changent : ni
+`KV_Convoy.txt` ni le Lua. Les convois d'une partie en cours prennent les nouvelles roues.
+
+### Ce qui change pour les joueurs
+- Tracteur : de vrais pneus tout-terrain. Deux rangées de douze crampons en relief, décalées, sur une épaule
+  arrondie ; la jante est creusée de 7,5 cm dans le pneu, avec un moyeu qui ressort. La roue de secours est la même.
+- Remorque : des pneus plus petits, sculptures peintes, jante creusée de 4 cm, avec son moyeu.
+- Un pneu avant du tracteur démonté laisse voir un tambour plus petit qu'avant et le bout de l'essieu. Le tambour a
+  été réduit pour rester dans la jante creuse quand la roue braque.
+
+### Technique
+- `dev/blender/convoi_roues.py` (nouveau) : la forme des roues des trois versions. On y trouve le profil de
+  révolution (pneu, épaule, flanc, cône de la jante, moyeu), les crampons et les cotes de chaque véhicule (`COTES`) ;
+  les modèles de roue et d'essieu sont lissés à 50°. A est la version par défaut. `convoi.py --roues=B|C` donne les
+  autres versions, `--roues=0.6.7` les roues d'avant.
+- `m1070.py`, `m1000.py` : les roues passent par `convoi_roues.tire`. Au premier essai, les tambours de frein de la
+  carrosserie perçaient les jantes creuses (un anneau vert sombre), et le tambour avant, braqué à 0,9 rad,
+  sortait du moyeu d'environ 1 cm. Les tambours arrière s'arrêtent maintenant 1 cm avant le fond de la jante (1,175 m
+  de l'axe pour le tracteur, 1,55 m pour la remorque). Le tambour avant est plus petit (`MOYEU_AV_CREUX` : rayon 0,13,
+  épaisseur 0,05 au lieu de 0,20 et 0,065).
+- `convoi.py` : nouveau contrôle `controle_jante_creuse`. Il échantillonne les faces des tambours, roue braquée ou
+  non, contre le profil de la jante. Marge la plus faible : 1,06 cm (tracteur), 1,28 cm (remorque). L'ancien
+  contrôle `controle_moyeux` prend l'enveloppe convexe de la roue, qui bouche le creux : il ne voyait pas le défaut.
+- Triangles dessinés en jeu :
+
+  | Modèle | Avant | Après |
+  |---|---|---|
+  | Roue du tracteur | 84 | 580 |
+  | Essieu du tracteur | 168 | 968 |
+  | Essieu de la remorque | 158 | 542 |
+  | Toutes les roues du convoi | 1 546 | 7 354 |
+  | Tout le convoi, roue de secours comprise | 8 057 | 13 865 |
+
+  Pour comparer, le pick-up du jeu en a 1 102.
+- Tracteur et remorque recuits dans leurs trois peintures (`convoi.py remorque` puis `tracteur`, finition B) : tous
+  leurs FBX et toutes leurs planches changent. Le contrôle de `KV_Convoy.txt` et `dev/check_vehicles.py` passent
+  (0 erreur).
+- `dev/blender/rendus.py` : les images du README (`rendu_convoi.png`, `rendu_tracteur.png`) sont refaites. Elles dataient de
+  la 0.6.0. Le rendu pose maintenant les pièces du script : portes et capot fermés, roue de secours, cheminée,
+  rampes levées, générateur. Les pièces `Tire*` ne sont pas reprises : elles en ajoutaient une demi-roue de trop.
+- `dev/blender/rendus_roues.py` (nouveau) : les rendus de la page de choix (versions côte à côte, texture réduite à
+  512 px comme dans le jeu).
+
+### Tests en jeu
+Banc multijoueur de pz-modkit, le 19/12/2026, avec les six mods de la série et Deadhide. Le serveur pose un convoi
+neuf (`S.placeConvoy`). Les trois modes sont filmés, sur un écran propre.
+- ✅ Solo, partie neuve, dans un champ près du site :
+  - les roues A sont vues de près, dans les trois peintures, sur le tracteur et sur la remorque ;
+  - le convoi roule à 6 km/h (régulateur) sur 15 cases ;
+  - le pneu avant gauche est démonté (on voit le petit tambour et le bout de l'essieu), puis remonté ;
+  - 0 erreur Lua.
+- ✅ Serveur dédié (bob et alice), monde neuf : le site du crash de ce monde est tombé sur le champ du solo, alors
+  le convoi est posé sur la route à l'est du site, cap à l'est.
+  - Le serveur change les peintures, et alice les voit passer.
+  - bob conduit à 6 km/h pendant qu'alice filme.
+  - Le serveur démonte le pneu avant droit puis le remonte, et alice le voit chez elle.
+  - 0 erreur Lua (un serveur dédié ne lit pas les traductions des mods : 3 lignes connues).
+- ✅ Partie hébergée (admin et alice), même scène : l'hôte change les peintures et démonte le pneu, admin conduit,
+  alice filme ; 0 erreur Lua.
+- Avant le choix, en solo : les versions A, B et C et les roues d'avant, capturées au zoom 1 et 0,5 sur le tracteur et
+  la remorque (images de la page de choix).
+
 ## 0.6.7 — 19/12/2026 (le générateur et les caisses de la remorque comme ceux du jeu)
 
 Demande du joueur, le 19/12/2026 : le générateur posé sur la remorque du convoi et les caisses qu'elle porte doivent

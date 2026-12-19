@@ -219,9 +219,13 @@ def dual(g, xc, M=None, n_lo=12):
     """Paire jumelée centrée en x = xc (flanc extérieur visible des deux côtés : le même modèle sert à gauche et à
     droite). Jantes à la teinte neutre des trois livrées (les modèles de roue lisent la texture 0)."""
     from convoi_tracteur import tire
+    import convoi_roues as CR
+    if CR.ROUES:                    # 19/12/2026 : convoi.py --roues=A|B|C, les roues refaites (convoi_roues.py)
+        tire = CR.tire
+    kw = {"kind": "remorque"} if CR.ROUES else {"rim_mat": "jante", "hub_mat": "jante"}
     d = (TW + GAP) / 2
-    tire(g, xc + d, TW, R, outer=(1,), n_lo=n_lo, M=M, rim_mat="jante", hub_mat="jante")
-    tire(g, xc - d, TW, R, outer=(-1,), n_lo=n_lo, M=M, rim_mat="jante", hub_mat="jante")
+    tire(g, xc + d, TW, R, outer=(1,), n_lo=n_lo, M=M, **kw)
+    tire(g, xc - d, TW, R, outer=(-1,), n_lo=n_lo, M=M, **kw)
 
 
 def build_wheel(g):
@@ -484,8 +488,11 @@ def moyeux(g):
     """Moyeux sombres (16/12/2026, voir MOYEU) : à chaque ligne portée par une roue physique (LIGNES_PHYS), deux
     tambours (fermés côté roue ; détaillé : le moyeu en saillie, pour la cuisson) et le corps d'essieu à l'axe du tube
     du modèle (mêmes 6 côtés, même phase). Chaque pièce porte « moyeu » = la roue physique qui la cache."""
+    import convoi_roues as CR
     t0 = g.tris()
     r, x0, x1 = MOYEU
+    if CR.creuses():                # 19/12/2026 : jante creuse : le tambour s'arrête 1 cm derrière son fond
+        x1 = min(x1, X_OUT + (TW + GAP) / 2 + CR.fond("remorque", TW) - 0.01)
     roues = {z: w for w, (_, z, _, _) in PHYS.items()}
     for i in LIGNES_PHYS:
         z = Z_AXLES[i]
@@ -502,6 +509,7 @@ def moyeux(g):
         MOYEUX.clear()
         MOYEUX["remorque"] = g.tris() - t0
         MOYEUX["pieces"] = [(q["moyeu"], [v for f in q["faces"] for v in f[0]]) for q in g.parts if "moyeu" in q]
+        MOYEUX["faces"] = [(q["moyeu"], [f[0] for f in q["faces"]]) for q in g.parts if "moyeu" in q]
 
 
 # ------------------------------------------------------------------ chargement
