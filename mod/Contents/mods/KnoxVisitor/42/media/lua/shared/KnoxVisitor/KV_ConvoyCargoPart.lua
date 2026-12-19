@@ -41,6 +41,8 @@ function P.fillOnce(vehicle)
     if not stillThere(vehicle) then return end    -- pas marquée : on réessaiera au prochain chargement
     local S = KV.Site and KV.Site.server
     if S ~= nil and type(S.refitOldConvoy) == "function" then S.refitOldConvoy(vehicle) end
+    -- 0.6.5 : le grillage du site sous les rampes baissées, retiré une fois (KV_SiteServer.lua, S.clearRampLanding)
+    if S ~= nil and type(S.clearRampLanding) == "function" then S.clearRampLanding(vehicle) end
     local md = vehicle:getModData()
     if md[P.MARK] then return end                  -- convoi neuf : chargement mis à la pose
     local part = vehicle:getPartById(P.PART)

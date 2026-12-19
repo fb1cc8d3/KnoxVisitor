@@ -466,6 +466,21 @@ function Vehicle.methods:getForwardVector(out)
     out._x, out._y, out._z = math.sin(t), 0, math.cos(t)
     return out
 end
+-- 0.6.5 : BaseVehicle.getZ (niveau) et getWorldPos(x, y, z, Vector3f) : un point du repère du véhicule (x : +gauche,
+-- y : hauteur, z : +avant) dans le monde, x() et y() = x, y du monde (KV_ConvoyRamps.lua, R.world ; même convention que
+-- dev/test_rampes.lua). La gauche d'un véhicule qui roule vers le sud (+y) est l'est (+x).
+function Vehicle.methods:getZ() return self._z or 0 end
+function Vehicle.methods:getWorldPos(lx, ly, lz, out)
+    if type(lx) ~= "number" or type(ly) ~= "number" or type(lz) ~= "number" or out == nil then
+        error("getWorldPos : arguments", 2)
+    end
+    local t = math.rad(self._yaw or 0)
+    local fx, fy = math.sin(t), math.cos(t)
+    out._x = self._x + fx * lz + fy * lx
+    out._y = self._y + fy * lz - fx * lx
+    out._z = ly
+    return out
+end
 function Vehicle.methods:getMaxPassengers() return 2 end
 function Vehicle.methods:getCharacter(seat) return self._seats ~= nil and self._seats[seat] or nil end
 function Vehicle.methods:isEngineRunning() return self._engineRunning == true end
@@ -5252,12 +5267,72 @@ scenario("toit de la baraque (0.1.2) : après la baraque, une seule fois, le pla
 end)
 
 scenario("piste libre (revue M-6) : 3 cases pour les véhicules, 9 endroits, en miroir ou non, taille L", function()
+    -- 0.6.5 : ce que la réserve des rampes baissées (P.RAMP_LANDING, plan.convoy.landing) retire d'un plan. build() refait
+    -- le même plan ; refait sans la réserve, il est comparé case par case : une case qui change doit être sous les rampes,
+    -- et n'y perdre que des bords heras ou de sacs de sable, des gabions (P.HESCO) et des panneaux ; rien n'y reste. Renvoie les objets, bords
+    -- et panneaux retirés (comptés comme le test de la piste) et la liste des fautes.
+    local function landingDrop(P, plan, build)
+        local saved = P.RAMP_LANDING
+        P.RAMP_LANDING = 0
+        local bare = build()
+        P.RAMP_LANDING = saved
+        local land, drop = {}, { objs = 0, fence = 0, signs = 0, n = 0, bad = {} }
+        for _, k in ipairs(plan.convoy and plan.convoy.landing or {}) do land[k] = true end
+        local ok = {}
+        for _, s in ipairs(P.EDGES.heras.N) do ok[s] = true end
+        for _, s in ipairs(P.EDGES.heras.W) do ok[s] = true end
+        ok[P.EDGES.heras.corner] = true
+        for _, s in ipairs(P.EDGES.sandbag.N) do ok[s] = true end
+        for _, s in ipairs(P.EDGES.sandbag.W) do ok[s] = true end
+        ok[P.EDGES.sandbag.corner] = true
+        for _, s in ipairs(P.HESCO) do ok[s] = true end
+        for _, kind in pairs(P.SIGNS) do for _, list in pairs(kind) do for _, s in ipairs(list) do ok[s] = true end end end
+        local function sig(op)
+            local t = {}
+            for _, o in ipairs(op and op.objs or {}) do table.insert(t, o.sprite .. ":" .. tostring(o.edge)) end
+            table.sort(t)
+            return table.concat(t, ";")
+        end
+        for k, op in pairs(bare.squares) do
+            local now = plan.squares[k]
+            if land[k] then
+                if now and now.objs then table.insert(drop.bad, k .. " : " .. now.objs[1].sprite .. " reste sous les rampes") end
+                for _, o in ipairs(op.objs or {}) do
+                    drop.n = drop.n + 1
+                    if not ok[o.sprite] then table.insert(drop.bad, k .. " : " .. o.sprite .. " retiré sous les rampes") end
+                    if o.edge then
+                        if o.edge ~= "P" and not o.bld then drop.fence = drop.fence + #o.edge end
+                    elseif o.sign then drop.signs = drop.signs + 1
+                    elseif not o.sprite:find("^d_generic_1_") then drop.objs = drop.objs + 1 end
+                end
+            elseif sig(op) ~= sig(now) then
+                -- l'autre moitié d'une pancarte de 2 cases (posée en entier ou pas du tout), sur une case voisine
+                local near, only = false, true
+                for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+                    if land[(op.x + d[1]) .. "," .. (op.y + d[2])] then near = true end
+                end
+                local keep = {}
+                for _, o in ipairs(op.objs or {}) do
+                    if o.sign then
+                        drop.signs = drop.signs + 1
+                        drop.n = drop.n + 1
+                    else table.insert(keep, o) end
+                end
+                if sig({ objs = keep }) ~= sig(now) then only = false end
+                if not (near and only) then
+                    table.insert(drop.bad, k .. " : change hors des rampes (" .. sig(op) .. " -> " .. sig(now) .. ")")
+                end
+            end
+        end
+        return drop
+    end
     resetWorld()
     local solo = newProcess("solo", "piste"):boot()
     local KVp = solo.env.KnoxVisitor
     local P = KVp.Site.Plan
     local ref = nil
     local combos = 0
+    local landingDrops, landingSpots = 0, {}
     for _, spot in ipairs(KVp.Site.SPOTS) do
         for _, mirror in ipairs({ false, true }) do
             for _, convoy in ipairs({ "props", "vehicles", "none" }) do
@@ -5321,6 +5396,21 @@ scenario("piste libre (revue M-6) : 3 cases pour les véhicules, 9 endroits, en 
                         if o.sprite:find("^fixtures_doors_fences_01_") then gate = gate + 1 end
                     end
                 end
+                -- 0.6.5 : sous les rampes baissées du convoi en véhicules, des morceaux du cordon retirés exprès
+                if convoy == "vehicles" then
+                    local drop = landingDrop(P, plan, function()
+                        P.POST_MIRROR[spot.id] = mirror
+                        local p2 = P.build(spot.id, "L", 120, { saucer = KVp.Saucer, post = true, postZombies = 60, props = KVp.Props,
+                            convoy = convoy })
+                        P.POST_MIRROR[spot.id] = saved
+                        return p2
+                    end)
+                    check(#drop.bad == 0, tag .. " : sous les rampes, " .. tostring(drop.bad[1]))
+                    check(#(plan.convoy.landing or {}) == 12, tag .. " : 12 cases sous les rampes (" .. #(plan.convoy.landing or {}) .. ")")
+                    objs, fence, signs = objs + drop.objs, fence + drop.fence, signs + drop.signs
+                    landingDrops = landingDrops + drop.n
+                    if drop.n > 0 then table.insert(landingSpots, tag) end
+                end
                 ref = ref or { objs = objs, fence = fence, signs = signs }
                 check(gate == 2 and fence == ref.fence and objs == ref.objs and signs == ref.signs,
                     tag .. " : bords, portail, panneaux et objets au complet (" .. objs .. "/" .. ref.objs .. ", bords " .. fence ..
@@ -5351,7 +5441,9 @@ scenario("piste libre (revue M-6) : 3 cases pour les véhicules, 9 endroits, en 
     end
     ok("piste libre : 3 cases sans rien dessus de la route à l'entrée, " .. combos .. " plans L (9 endroits, miroir ou non, " ..
         "camion en accessoire, en véhicules ou moitié B au sol) ; grillage, portail et objets au complet ; le convoi en " ..
-        "véhicules tient dans sa voie, hors de la piste")
+        "véhicules tient dans sa voie, hors de la piste ; sous ses rampes baissées (0.6.5), " .. landingDrops ..
+        " morceau(x) du cordon retiré(s) exprès (" .. (#landingSpots > 0 and table.concat(landingSpots, ", ") or "aucun") ..
+        "), rien d'autre")
 end)
 
 ---------------------------------------------------------------------------------------------------
@@ -5389,6 +5481,18 @@ end
 -- Tous les contrôles d'un plan. st : cumuls (largeurs, zombies, poteaux...). natural : endroit et côté d'origine (la
 -- piste du monde arrive au bout du couloir).
 local function finitionChecks(P, Site, plan, tag, st, natural)
+    -- 0.6.5 : un bord entre deux cases du repère local dont l'une est sous les rampes baissées du convoi (plan.convoy.landing) :
+    -- le cordon y est ouvert exprès (KV_SitePlan.lua, réserve « ramps »)
+    local function underRamps(plan, u1, v1, u2, v2)
+        local land = plan.convoy and plan.convoy.landing
+        if not land then return false end
+        local x1, y1 = plan.world(u1, v1)
+        local x2, y2 = plan.world(u2, v2)
+        for _, k in ipairs(land) do
+            if k == x1 .. "," .. y1 or k == x2 .. "," .. y2 then return true end
+        end
+        return false
+    end
     local layout = Site.LAYOUTS[plan.size]
     local c, cor, sq = layout.cordon, layout.corridor, plan.squares
     local unitOf = {}
@@ -5439,17 +5543,22 @@ local function finitionChecks(P, Site, plan, tag, st, natural)
     -- complet (C2) ; les battants rabattus le long de la clôture, dehors
     local lo, hi = 0, 0
     check(not localEdge(plan, 0, c, 0, c + 1), tag .. " : porte fermée")
-    while lo > -c and not localEdge(plan, lo - 1, c, lo - 1, c + 1) do lo = lo - 1 end
-    while hi < c and not localEdge(plan, hi + 1, c, hi + 1, c + 1) do hi = hi + 1 end
+    -- 0.6.5 : le trou des rampes baissées du convoi, s'il touche la porte, n'en fait pas partie
+    while lo > -c and not localEdge(plan, lo - 1, c, lo - 1, c + 1) and not underRamps(plan, lo - 1, c, lo - 1, c + 1) do lo = lo - 1 end
+    while hi < c and not localEdge(plan, hi + 1, c, hi + 1, c + 1) and not underRamps(plan, hi + 1, c, hi + 1, c + 1) do hi = hi + 1 end
     check(lo == -hi and hi - lo + 1 >= cor[3] - cor[1] + 1, tag .. " : porte de " .. (hi - lo + 1) .. " cases, de " .. lo .. " à " .. hi)
     st.gate = math.min(st.gate or 99, hi - lo + 1)
+    local function heras(u1, v1, u2, v2)
+        if localEdge(plan, u1, v1, u2, v2) == "heras" then return true end
+        if underRamps(plan, u1, v1, u2, v2) then st.landing = (st.landing or 0) + 1; return true end
+        return false
+    end
     for i = -c, c do
-        check(localEdge(plan, i, -c - 1, i, -c) == "heras" and localEdge(plan, -c - 1, i, -c, i) == "heras" and
-            localEdge(plan, c, i, c + 1, i) == "heras", tag .. " : cordon troué en " .. i)
-        check((i >= lo and i <= hi) or localEdge(plan, i, c, i, c + 1) == "heras", tag .. " : cordon troué au sud en " .. i)
+        check(heras(i, -c - 1, i, -c) and heras(-c - 1, i, -c, i) and heras(c, i, c + 1, i), tag .. " : cordon troué en " .. i)
+        check((i >= lo and i <= hi) or heras(i, c, i, c + 1), tag .. " : cordon troué au sud en " .. i)
     end
     for _, u in ipairs({ lo - 3, lo - 2, lo - 1, hi + 1, hi + 2, hi + 3 }) do
-        check(localEdge(plan, u, c + 1, u, c + 2) == "heras", tag .. " : battant de la porte pas rabattu en u = " .. u)
+        check(heras(u, c + 1, u, c + 2), tag .. " : battant de la porte pas rabattu en u = " .. u)
     end
     if layout.walls then
         local inner = false
@@ -5648,6 +5757,23 @@ local function finitionChecks(P, Site, plan, tag, st, natural)
     local want = 0
     for _, sg in ipairs(layout.signs or {}) do want = want + #P.SIGNS[sg[4]].N end
     if plan.post then for _, sg in ipairs(Site.POST.signs or {}) do want = want + #P.SIGNS[sg[4]].N end end
+    -- 0.6.5 : sauf une pancarte dont une case est sous les rampes baissées du convoi (son bord n'y est pas posé)
+    local land = {}
+    for _, k in ipairs(plan.convoy and plan.convoy.landing or {}) do land[k] = true end
+    local signLists = { layout.signs or {} }
+    if plan.post then table.insert(signLists, P.postLayer(Site.POST, plan.post.mirror, plan.spot).signs or {}) end
+    for _, list in ipairs(signLists) do
+        for _, sg in ipairs(list) do
+            local n2, hit = #P.SIGNS[sg[4]].N, false
+            for i2 = 1, n2 do
+                local du, dv = 0, 0
+                if sg[3] == "N" then du = i2 - 1 else dv = i2 - 1 end
+                local wx, wy = P.rotEdge(plan.side, sg[1] + du, sg[2] + dv, sg[3])
+                if land[(plan.x + wx) .. "," .. (plan.y + wy)] then hit = true end
+            end
+            if hit then want = want - n2; st.landingSigns = (st.landingSigns or 0) + n2 end
+        end
+    end
     check(nSigns == want, tag .. " : panneaux " .. nSigns .. "/" .. want)
     st.signs = (st.signs or 0) + nSigns
     check(radios == ((plan.size == "S") and 0 or 1) + (plan.post and 1 or 0) + 1, tag .. " : radios sur leur table " .. radios .. " (dont la guérite)")
@@ -8626,6 +8752,131 @@ do
         ok("épaves (solo, G) : épave sur la place du convoi, sur la sortie et au pied des rampes enlevées, une fois, journal ; " ..
             "véhicule intact laissé et noté ; convoi posé")
     end)
+
+    -- 0.6.5 (choix A du joueur, banc du 19/12/2026 : les rampes baissées de la remorque du site traversaient le cordon
+    -- heras et le vantail plié du portail, endroit H) : un site construit avant la 0.6.5 (plan sans la réserve « ramps »)
+    -- perd ces objets au chargement de sa remorque, une fois ; mêmes cases que la réserve du plan neuf.
+    scenario("rampes et cordon (0.6.5) : grillage, gabion et panneau sous les rampes retirés une fois, objets d'un joueur gardés", function()
+        resetWorld()
+        -- 1. le site construit par une version d'avant la 0.6.5
+        local before = newProcess("solo", "avant 0.6.5")
+        forceSpot(before, "H")
+        before.noMapZonesEvent = true            -- le plan se fait à OnLoadedMapZones : d'abord l'ancienne réserve
+        before:boot()
+        before.env.KnoxVisitor.Site.Plan.RAMP_LANDING = 0
+        before:fire("OnLoadedMapZones")
+        local old = planOf(before)
+        check(old.size == "L" and convoyUnit(old) and old.truck == "vehicles" and not old.convoy.landing,
+            "H en L : convoi en véhicules, plan sans réserve des rampes")
+        loadPlan(before, old)
+        before:advance(12)
+        local _, tl0 = convoyOf(before)
+        check(#tl0 == 1, "remorque posée")
+        tl0[1]._md.KV_rampLanding = nil         -- une version d'avant la 0.6.5 ne marque pas
+        -- 2. le même monde chargé par la 0.6.5
+        local solo = newProcess("solo", "rampes")
+        solo.moddata, solo.world, solo.vehicles = deepcopy(before.moddata), before.world, before.vehicles
+        for _, sq in pairs(solo.world.squares) do
+            sq._proc = solo
+            for _, o in ipairs(sq._objects) do o._proc = solo end
+        end
+        for _, v in ipairs(solo.vehicles) do v._proc = solo end
+        solo.hours, solo.minute = before.hours, before.minute
+        solo:boot()
+        local KVr = solo.env.KnoxVisitor
+        local S = srvOf(solo)
+        local fresh = planOf(solo)
+        check(fresh.convoy and fresh.convoy.landing and #fresh.convoy.landing == 12, "plan de la 0.6.5 : 12 cases sous les rampes")
+        local land = {}
+        for _, k in ipairs(fresh.convoy.landing) do land[k] = true end
+        -- les sortes à retirer, prises dans le plan (pas dans S.rampLandingSprites, qui est essayée)
+        local sprites, Pl = {}, KVr.Site.Plan
+        for _, e in ipairs({ Pl.EDGES.heras, Pl.EDGES.sandbag }) do
+            for _, l in ipairs({ e.N, e.W, { e.corner } }) do for _, sp in ipairs(l) do sprites[sp] = true end end
+        end
+        for _, sp in ipairs(Pl.HESCO) do sprites[sp] = true end
+        for _, kind in pairs(Pl.SIGNS) do for _, l in pairs(kind) do for _, sp in ipairs(l) do sprites[sp] = true end end end
+        local function fenceOn()
+            local n = 0
+            for k in pairs(land) do
+                local x, y = k:match("^(%-?%d+),(%-?%d+)$")
+                local sq = sqAt(solo, tonumber(x), tonumber(y))
+                for i, o in ipairs(sq and sq._objects or {}) do
+                    if i > 1 and o._md.KV_site and sprites[o._sprite._name] then n = n + 1 end
+                end
+            end
+            return n
+        end
+        local want = fenceOn()
+        check(want >= 5, "le site d'avant la 0.6.5 a du cordon sous les rampes (" .. want .. " objets)")
+        local _, tl = convoyOf(solo)
+        local trailer = tl[1]
+        local cells = S.rampLandingSquares(trailer)
+        local same = type(cells) == "table" and #cells == 12
+        for _, c in ipairs(type(cells) == "table" and cells or {}) do if not land[c[1] .. "," .. c[2]] then same = false end end
+        check(same, "S.rampLandingSquares : la réserve du plan, remorque à sa place")
+        -- chargement de la remorque : l'init de la pièce du coffre, puis fillOnce une centaine de ticks plus tard
+        local P = KVr.ConvoyCargoPart
+        P.init(trailer, trailer:getPartById("TrailerTrunk"))
+        solo:advance(15)
+        local md = trailer:getModData()
+        check(fenceOn() == 0 and md.KV_rampLanding == true, "chargement de la remorque : plus rien du cordon sous les rampes, " ..
+            "remorque marquée (" .. fenceOn() .. " restants)")
+        check(logged(solo, want .. " fence piece(s) removed under the ramps of trailer"), "journal : " .. want .. " morceaux retirés")
+        -- hors des rampes, le cordon reste
+        local sandbags, heras = 0, 0
+        for _, sq in pairs(solo.world.squares) do
+            for _, o in ipairs(sq._objects) do
+                if o._md.KV_site then
+                    local nm = o._sprite._name
+                    if nm:find("^carpentry_02_1[234]$") then sandbags = sandbags + 1 end
+                    if nm:find("^fencing_01_") then heras = heras + 1 end
+                end
+            end
+        end
+        check(sandbags > 20 and heras > 50, "le reste du cordon est là (" .. heras .. " heras, " .. sandbags .. " sacs)")
+        -- marquée : plus rien n'est retiré
+        local k1 = fresh.convoy.landing[1]
+        local x1, y1 = k1:match("^(%-?%d+),(%-?%d+)$")
+        local sq1 = sqAt(solo, tonumber(x1), tonumber(y1))
+        local again = newObject(solo, sq1, "fencing_01_88")
+        again._md.KV_site = true
+        sq1:AddTileObject(again)
+        P.init(trailer, trailer:getPartById("TrailerTrunk"))
+        solo:advance(15)
+        check(S.clearRampLanding(trailer) == 0 and fenceOn() == 1, "remorque déjà marquée : rien de retiré")
+        -- sans la marque : le morceau du site part, celui d'un joueur (sans KV_site) reste
+        local mine = newObject(solo, sq1, "fencing_01_89")
+        sq1:AddTileObject(mine)
+        md.KV_rampLanding = nil
+        check(S.clearRampLanding(trailer) == 1 and fenceOn() == 0, "objet du site retiré")
+        local kept = false
+        for _, o in ipairs(sq1._objects) do if o == mine then kept = true end end
+        check(kept, "le grillage posé par un joueur sous les rampes reste")
+        -- remorque déplacée : rien de retiré ni de marqué (nouvel essai au prochain chargement)
+        md.KV_rampLanding = nil
+        again = newObject(solo, sq1, "fencing_01_88")
+        again._md.KV_site = true
+        sq1:AddTileObject(again)
+        trailer._x = trailer._x + 6
+        check(S.rampLandingSquares(trailer) == false and S.clearRampLanding(trailer) == 0 and md.KV_rampLanding == nil and
+            fenceOn() == 1, "remorque déplacée : rien de retiré ni de marqué")
+        trailer._x = trailer._x - 6
+        -- case pas chargée : rien de marqué
+        local saved = solo.world.squares[key(tonumber(x1), tonumber(y1), 0)]
+        solo.world.squares[key(tonumber(x1), tonumber(y1), 0)] = nil
+        check(S.clearRampLanding(trailer) == nil and md.KV_rampLanding == nil, "case pas chargée : rien de marqué")
+        solo.world.squares[key(tonumber(x1), tonumber(y1), 0)] = saved
+        -- une remorque qui n'est pas celle du site (pas KV_site) : rien
+        md.KV_site = nil
+        check(S.clearRampLanding(trailer) == 0 and md.KV_rampLanding == nil and fenceOn() == 1, "remorque hors du site : rien")
+        md.KV_site = true
+        check(S.clearRampLanding(trailer) == 1 and fenceOn() == 0 and md.KV_rampLanding == true, "remise à sa place : retiré")
+        noErrorLogged(solo, "rampes")
+        ok("rampes et cordon (solo, H en L) : site d'avant la 0.6.5 rechargé, " .. want .. " morceaux du cordon sous les rampes " ..
+            "retirés au chargement de la remorque (réserve du plan neuf), journal, marque, une seule fois ; objet d'un joueur " ..
+            "gardé ; remorque déplacée, case pas chargée, remorque hors du site : rien")
+    end)
 end
 
 local function runAll(quiet)
@@ -8688,6 +8939,22 @@ local MUTATIONS = {
     { "moteur du tracteur perdu", "server/KnoxVisitor/KV_SiteServer.lua", "    v:setEngineFeature(st.engine[1], st.engine[2], st.engine[3])\n", "" },
     { "numéro de clé perdu", "server/KnoxVisitor/KV_SiteServer.lua", "    v:setKeyId(st.keyId)\n", "" },
     { "fils du tracteur perdus", "server/KnoxVisitor/KV_SiteServer.lua", "    if st.hotwired then v:cheatHotwire(true, st.hotwiredBroken) end\n", "" },
+    -- 0.6.5 : rien sous les rampes baissées de la remorque du site (réserve « ramps » du plan, S.clearRampLanding)
+    { "rampes : pas de réserve dans le plan", "shared/KnoxVisitor/KV_SitePlan.lua", "        if d[1] == 0 and P.RAMP_LANDING > 0 then\n", "        if false then\n" },
+    { "rampes : grillage posé sur la réserve", "shared/KnoxVisitor/KV_SitePlan.lua", " and res ~= \"ramps\" and ", " and " },
+    { "rampes : réserve d'une rangée de moins", "shared/KnoxVisitor/KV_SitePlan.lua", "P.RAMP_LANDING = 3\n", "P.RAMP_LANDING = 2\n" },
+    { "rampes : réserve devant la place", "shared/KnoxVisitor/KV_SitePlan.lua", "(d[2] > 0) and (v0 - P.RAMP_LANDING) or (v0 + t.length)", "(d[2] > 0) and (v0 + t.length) or (v0 - P.RAMP_LANDING)" },
+    { "rampes : cordon pas retiré au chargement", "shared/KnoxVisitor/KV_ConvoyCargoPart.lua", "    if S ~= nil and type(S.clearRampLanding) == \"function\" then S.clearRampLanding(vehicle) end\n", "" },
+    { "rampes : objet d'un joueur retiré", "server/KnoxVisitor/KV_SiteServer.lua", "if name and sprites[name] and obj:hasModData() and obj:getModData().KV_site then", "if name and sprites[name] then" },
+    { "rampes : retiré à chaque chargement", "server/KnoxVisitor/KV_SiteServer.lua", "    if md[S.RAMP_LANDING_MARK] or not md.KV_site then return 0 end\n", "    if not md.KV_site then return 0 end\n" },
+    { "rampes : remorque hors du site nettoyée", "server/KnoxVisitor/KV_SiteServer.lua", "    if md[S.RAMP_LANDING_MARK] or not md.KV_site then return 0 end\n", "    if md[S.RAMP_LANDING_MARK] then return 0 end\n" },
+    { "rampes : case pas chargée marquée", "server/KnoxVisitor/KV_SiteServer.lua", "        if sq == nil then return nil end\n        table.insert(squares, sq)\n", "        if sq ~= nil then table.insert(squares, sq) end\n" },
+    { "rampes : remorque déplacée nettoyée", "server/KnoxVisitor/KV_SiteServer.lua", "    if not atPlace then return false end\n", "" },
+    { "rampes : remorque déplacée marquée", "server/KnoxVisitor/KV_SiteServer.lua", "    if cells == false then return 0 end\n", "    if cells == false then cells = {} end\n" },
+    { "rampes : pas de journal", "server/KnoxVisitor/KV_SiteServer.lua", "    if n > 0 then log(\"convoy: \" .. n", "    if false then log(\"convoy: \" .. n" },
+    { "rampes : sacs de sable laissés", "server/KnoxVisitor/KV_SiteServer.lua", " sandbag.N, sandbag.W, { sandbag.corner },", "" },
+    { "rampes : panneaux laissés", "server/KnoxVisitor/KV_SiteServer.lua", "    for _, kind in pairs(Plan.SIGNS) do\n", "    for _, kind in pairs({}) do\n" },
+    { "rampes : gabions laissés", "server/KnoxVisitor/KV_SiteServer.lua", ", { sandbag.corner }, Plan.HESCO }) do", ", { sandbag.corner } }) do" },
     { "alarme du tracteur neuf", "server/KnoxVisitor/KV_SiteServer.lua", "    v:setAlarmed(false)\n    return moved\n", "    return moved\n" },
     { "ancien tracteur gardé", "server/KnoxVisitor/KV_SiteServer.lua", "    tractor:permanentlyRemove()\n", "" },
     { "tracteur neuf pas attelé", "server/KnoxVisitor/KV_SiteServer.lua", "    local hitched = S.hitchConvoy(new, trailer)\n", "    local hitched = false\n" },

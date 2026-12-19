@@ -67,6 +67,14 @@ Fichiers :
    deux véhicules. Avec la guérite et le mirador de la 0.1.3 (dans le cordon) : le même cas vérifie qu'aucune de leurs
    cases ne touche la voie ni les boîtes (3 cases libres au moins), ni le couloir, ni la porte, que la voie et le
    pare-chocs sont les mêmes sans eux, et qu'aucun zombie qu'ils déplacent ne naît contre le convoi.
+   **Sous les rampes (0.6.5)** : `P.RAMP_LANDING` = 3 rangées derrière la voie, sur ses 4 colonnes, réservées
+   « ramps » : ni objet, ni clôture, ni panneau. Les rampes baissées vont de la charnière (z −7,98 dans le repère de la
+   remorque) au sol (z −10,03), au-delà du bout de la voie. Banc du 19/12/2026 : à l'endroit H, elles traversaient le
+   cordon heras et le vantail plié du portail. Choix A du joueur : retirer ce qui est dessous ; les deux autres
+   options (convoi à 5 cases vers l'est, l'arrière dans l'entrée, ou reculé de 3 cases) ne changeaient que les sites
+   neufs. Le cas « piste libre » de `test_site` compare chacun des 54 plans L avec et sans la réserve : seuls des
+   morceaux du cordon (heras, sacs de sable, gabions, panneaux) disparaissent, et seulement sur la réserve, soit 204
+   morceaux sur les 18 plans en véhicules (les 9 endroits, en miroir ou non).
 2. **Quand toutes les cases de la voie sont chargées et construites**, le serveur appelle
    `S.placeConvoy(fx, fy, z, heading)` (`KV_SiteServer.lua`).
 3. **Les places** (`S.convoyLayout`) : l'origine du tracteur à `ceil(3,34) = 4` cases derrière le point du
@@ -129,6 +137,17 @@ Fichiers :
    mêmes. Pour voir le convoi qui roule : une nouvelle partie, ou le menu de debug.
 9. **Après un arrêt brutal**, l'unité n'est pas reposée : des véhicules sur la voie (`IsoGridSquare.getVehicleContainer`)
    ou des morceaux marqués `KV_site` suffisent à dire « déjà là ».
+10. **Un site construit avant la 0.6.5** garde son cordon sous les rampes jusqu'au premier chargement de sa remorque :
+    `P.fillOnce` (`KV_ConvoyCargoPart.lua`, une centaine de ticks après l'init de la pièce du coffre, sur le serveur
+    ou en solo) appelle alors `S.clearRampLanding` (`KV_SiteServer.lua`). Les cases sont la réserve « ramps » du plan,
+    les mêmes que pour un site neuf, si la remorque est encore à sa place (le pied de ses rampes, `R.FOOT`, à une
+    case près de la réserve). Retirés (`transmitRemoveItemFromSquare`) : les objets `KV_site` de ces sortes, grillage
+    heras, murets de sacs de sable, gabions et panneaux ; jamais un objet d'un joueur (sans `KV_site`). Puis la
+    remorque est marquée (`KV_rampLanding`, `transmitModData`) : une seule fois. Remorque déplacée ou case pas encore
+    chargée : rien de retiré ni de marqué, nouvel essai au chargement suivant. Journal :
+    `[KnoxVisitor] site: convoy: N fence piece(s) removed under the ramps of trailer ID`. Le cas « rampes et cordon
+    (0.6.5) » de `test_site` construit l'endroit H sans la réserve, puis recharge ce monde avec la 0.6.5 : 13 morceaux
+    retirés, la marque, le journal, l'objet d'un joueur gardé, la remorque déplacée laissée.
 
 ## Multijoueur
 
@@ -1138,7 +1157,19 @@ Essai au banc pz-modkit du coffre à l'arrière (0.6.4, 18/12/2026), filmé dans
 - Convoi du site du crash (hébergé) : l'arrière de la remorque touche le cordon de grillage (heras) du site, sur la
   case du pied des rampes. Venu du côté du convoi, le joueur atteint le pied, les rampes s'abaissent et le coffre
   s'ouvre ; venu de l'autre côté du grillage, la marche échoue (« Impossible de se frayer un chemin… »). Les rampes
-  baissées traversent le grillage : c'est ainsi depuis la 0.6.1 (pas changé en 0.6.4).
+  baissées traversent le grillage : c'est ainsi depuis la 0.6.1 (pas changé en 0.6.4). Corrigé en 0.6.5 (essai
+  ci-dessous).
+
+Essai au banc pz-modkit de la 0.6.5 (19/12/2026), filmé dans les trois modes :
+
+- ✅ **hébergé** (admin, alice) : le monde de l'essai d'avant, construit en 0.6.4. Au chargement de la remorque,
+  13 morceaux du cordon retirés (journal), remorque marquée ; plus aucun morceau sur les 12 cases de la réserve, ni au
+  serveur ni dans les deux jeux ; rampes relevées puis baissées sur un sol libre.
+- ✅ **dédié** (bob, alice), monde neuf, endroit H : le site de la 0.6.5 ne pose rien sur la réserve ; remorque marquée
+  sans rien retirer.
+- ✅ **solo**, partie neuve, endroit D (convoi tourné vers l'ouest, réserve à l'est de la remorque) : réserve vide,
+  remorque reconnue à sa place.
+- 0 erreur Lua du mod dans les trois modes.
 
 Essai au banc pz-modkit (16/12/2026) :
 

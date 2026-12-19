@@ -1733,6 +1733,92 @@ function S.clearRampFoot(trailerOrigin, h, z)
     return n
 end
 
+-- 0.6.5 : sous les rampes baissées, ni grillage, ni gabion, ni panneau du site (banc du 19/12/2026 : les rampes de la
+-- remorque du site traversaient le cordon heras et le vantail plié du portail ; choix A du joueur). Un site neuf ne les
+-- pose plus (KV_SitePlan.lua, réserve « ramps » : P.RAMP_LANDING rangées derrière la place, sur ses 4 colonnes). Un
+-- site déjà construit les perd une fois, au chargement de sa remorque (KV_ConvoyCargoPart.lua, P.fillOnce) ; une
+-- remorque d'un monde de la 0.5 reste où elle était (S.refitOldConvoy ne remplace que le tracteur) : mêmes rampes, même
+-- nettoyage. Seulement sous la remorque du site (marquée KV_site), et seulement les objets du site (KV_site) de ces
+-- sortes (grillage heras, murets de sacs de sable, gabions, panneaux) : jamais un objet d'un joueur (un muret de sacs
+-- qu'il a construit reste). Les cases sont celles de la réserve du plan (plan.convoy.landing), les mêmes que pour un
+-- site neuf, et seulement si la remorque est encore à sa place : le pied de ses rampes (KV_ConvoyRamps.lua, R.FOOT)
+-- tombe dans la réserve, à S.RAMP_LANDING_SLACK case près. Remorque déplacée : rien de retiré ni de marqué (nouvel
+-- essai au prochain chargement, si elle est revenue). Une case pas encore chargée : rien de marqué non plus. Renvoie le
+-- nombre d'objets retirés, ou nil (pas encore possible).
+S.RAMP_LANDING_MARK = "KV_rampLanding"
+S.RAMP_LANDING_SLACK = 1
+function S.rampLandingSprites()
+    local set = {}
+    local heras, sandbag = Plan.EDGES.heras, Plan.EDGES.sandbag
+    for _, list in ipairs({ heras.N, heras.W, { heras.corner }, sandbag.N, sandbag.W, { sandbag.corner }, Plan.HESCO }) do
+        for _, s in ipairs(list) do set[s] = true end
+    end
+    for _, kind in pairs(Plan.SIGNS) do
+        for _, list in pairs(kind) do
+            for _, s in ipairs(list) do set[s] = true end
+        end
+    end
+    return set
+end
+
+-- Les cases {x, y, z} de la réserve du plan sous les rampes de cette remorque ; {} si le plan n'en a pas (convoi en
+-- objets), false si la remorque n'est plus à sa place, nil si le plan ou les rampes manquent encore.
+function S.rampLandingSquares(trailer)
+    local R = KV.ConvoyRamps
+    if R == nil or type(R.world) ~= "function" or R.FOOT == nil then return nil end
+    local plan = S.plan()
+    if plan == nil then return nil end
+    local landing = plan.convoy and plan.convoy.landing
+    if landing == nil or #landing == 0 then return {} end
+    local fx, fy = R.world(trailer, { R.FOOT[1], 0, R.FOOT[2] })
+    local z = math.floor(trailer:getZ())
+    local slack = S.RAMP_LANDING_SLACK
+    local list, atPlace = {}, false
+    for _, k in ipairs(landing) do
+        local xs, ys = k:match("^(%-?%d+),(%-?%d+)$")
+        local x, y = tonumber(xs), tonumber(ys)
+        if x ~= nil and y ~= nil then
+            table.insert(list, { x, y, z })
+            if fx >= x - slack and fx <= x + 1 + slack and fy >= y - slack and fy <= y + 1 + slack then atPlace = true end
+        end
+    end
+    if not atPlace then return false end
+    return list
+end
+
+function S.clearRampLanding(trailer)
+    if trailer == nil then return nil end
+    local md = trailer:getModData()
+    if md[S.RAMP_LANDING_MARK] or not md.KV_site then return 0 end
+    local cells = S.rampLandingSquares(trailer)
+    if cells == nil then return nil end
+    if cells == false then return 0 end
+    local squares = {}
+    for _, c in ipairs(cells) do
+        local sq = getCell():getGridSquare(c[1], c[2], c[3])
+        if sq == nil then return nil end
+        table.insert(squares, sq)
+    end
+    local sprites = S.rampLandingSprites()
+    local n = 0
+    for _, sq in ipairs(squares) do
+        local objects = sq:getObjects()
+        for i = objects:size() - 1, 0, -1 do
+            local obj = objects:get(i)
+            local spr = obj:getSprite()
+            local name = spr and spr:getName()
+            if name and sprites[name] and obj:hasModData() and obj:getModData().KV_site then
+                sq:transmitRemoveItemFromSquare(obj)
+                n = n + 1
+            end
+        end
+    end
+    md[S.RAMP_LANDING_MARK] = true
+    if isServer() then trailer:transmitModData() end
+    if n > 0 then log("convoy: " .. n .. " fence piece(s) removed under the ramps of trailer " .. tostring(trailer:getId())) end
+    return n
+end
+
 function S.placeConvoy(fx, fy, z, heading, only)
     if S.convoyMode() ~= "vehicles" then return "none" end
     local trailerScript = S.CONVOY.trailer

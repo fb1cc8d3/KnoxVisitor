@@ -2,6 +2,54 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.6.5 — 19/12/2026 (plus de grillage sous les rampes baissées du convoi du site)
+
+Vu sur le banc multijoueur de pz-modkit le 19/12/2026 : à l'endroit H, les rampes baissées de la remorque du site
+traversaient le cordon de grillage et le vantail plié du portail. Trois solutions ont été montrées en jeu dans une page :
+A, retirer ce qui est sous les rampes ; B, garer le convoi 5 cases plus à l'est, l'arrière dans l'entrée ; C, le reculer
+de 3 cases. Choix du joueur : « Go pour le A ». B et C n'auraient changé que les sites neufs : un monde déjà commencé
+garde sa remorque où elle est. Rien d'autre ne change : le convoi, sa place, son chargement et le reste du camp.
+
+### Ce qui change pour les joueurs
+- Un site neuf ne pose plus rien sous les rampes baissées : ni grillage, ni sacs de sable, ni gabion, ni panneau.
+- Un site déjà construit perd une fois ces morceaux du camp, au premier chargement de sa remorque, si elle est encore à
+  sa place. Ce qu'un joueur a construit là reste. Selon l'endroit, ce sont le grillage, le vantail plié du portail ou un
+  muret de sacs de sable.
+
+### Technique
+- `shared/KnoxVisitor/KV_SitePlan.lua` : `P.RAMP_LANDING` (3) rangées derrière la voie du convoi, sur ses 4 colonnes,
+  réservées `ramps` (convoi en véhicules, voie nord-sud) : aucun objet, aucun bord, aucun poteau ; `plan.convoy.landing`
+  donne ces cases. Un panneau dont une case tombe dessus n'est pas posé.
+- `server/KnoxVisitor/KV_SiteServer.lua` : `S.clearRampLanding(remorque)` retire des cases de `plan.convoy.landing` les
+  objets `KV_site` du grillage heras, des sacs de sable, des gabions et des panneaux (`S.rampLandingSprites`), si le
+  pied des rampes tombe sur la réserve à une case près (`S.rampLandingSquares`). Il marque ensuite la remorque
+  (`KV_rampLanding`, envoyé aux joueurs). Remorque déplacée ou case pas encore chargée : rien de marqué, nouvel essai au
+  chargement suivant. Journal : `convoy: N fence piece(s) removed under the ramps of trailer ID`.
+- `shared/KnoxVisitor/KV_ConvoyCargoPart.lua` : `P.fillOnce` l'appelle après `S.refitOldConvoy`.
+- `dev/test_site.lua` (59 cas) :
+  - « piste libre » : chacun des 54 plans L comparé avec et sans la réserve ; seuls des morceaux du cordon
+    disparaissent, et seulement sur la réserve (204 morceaux sur les 18 plans en véhicules) ;
+  - nouveau cas « rampes et cordon (0.6.5) » : l'endroit H construit sans la réserve, puis rechargé par la 0.6.5
+    (13 morceaux retirés, une seule fois ; objet d'un joueur gardé ; remorque déplacée laissée) ;
+  - 15 mutations nouvelles, toutes tuées. Les autres bancs `dev/test_*.lua` sont verts.
+
+### Tests en jeu
+Banc multijoueur de pz-modkit, le 19/12/2026, avec les six mods de la série et Deadhide. Les trois modes sont filmés.
+- ✅ Partie hébergée (admin et alice), le monde de l'aperçu, construit avant la 0.6.5 (endroit H) :
+  - au chargement de la remorque, le serveur retire 13 morceaux du cordon et marque la remorque (journal :
+    `convoy: 13 fence piece(s) removed under the ramps of trailer 254`) ;
+  - sur les 12 cases sous les rampes, le serveur et les deux jeux ne comptent plus aucun morceau ; le reste du cordon
+    est là ;
+  - rampes relevées puis baissées : elles tombent sur un sol libre ;
+  - 0 erreur Lua du mod (deux erreurs viennent des sondes du banc).
+- ✅ Serveur dédié (bob et alice), monde neuf (endroit H) :
+  - le site construit par la 0.6.5 ne pose rien sur les 12 cases (serveur et deux jeux) ;
+  - la remorque est marquée sans rien retirer : aucune ligne au journal ;
+  - rampes baissées, relevées, baissées ; 0 erreur Lua.
+- ✅ Solo, partie neuve (endroit D, convoi tourné vers l'ouest) :
+  - réserve de 12 cases vide ; la remorque est reconnue à sa place et marquée ;
+  - rampes baissées, relevées, baissées ; 0 erreur Lua.
+
 ## 0.6.4 — 18/12/2026 (le chargement de la remorque se fouille au pied des rampes ; touche V au pied des rampes)
 
 Publiée sur GitHub le 18/12/2026 ; pas encore envoyée sur le Workshop, qui reste en 0.5.12.

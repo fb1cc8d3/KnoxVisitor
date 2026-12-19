@@ -104,7 +104,8 @@
 --     decor } }, edges = { N = famille, W = famille } (bords posés), items = { type complet }, fluids = { { type complet,
 --     liquide, litres au plus } } (0.6.1 : le jerrycan), zombies = { { tenue, femmes % } },
 --     saucer = { { groupe, x centre, y centre, rotation } }, props = { { nom, x centre, y centre, rotation } },
---     reserved = "saucer" | "vehicle" | "convoy" | "k7" | "building", bld = vrai (case de la guérite ou du mirador) }
+--     reserved = "saucer" | "vehicle" | "convoy" | "ramps" (0.6.5 : sous les rampes baissées) | "k7" | "building",
+--     bld = vrai (case de la guérite ou du mirador) }
 --   plan.blocks[« bx,by »] = { clés des cases } (blocs de 8 x 8 cases du monde, ceux du chargement du jeu)
 --   plan.units = { { id, kind = "k7" | "vehicle" | "convoy" | "roof" | "building", keys = {...}, ... } } : ce qui prend
 --     plusieurs cases ; le serveur le pose quand toutes ses cases sont chargées et construites. « roof » : un toit plat,
@@ -263,6 +264,9 @@ P.SIGNS = {
 }
 -- Gabions « Military Barrier » (solidtrans : bloquent comme une caisse ; Louisville en a 264, aucun bloc de béton)
 P.HESCO = { "fencing_01_96", "fencing_01_96", "fencing_01_96", "fencing_01_97", "fencing_01_96", "fencing_01_100" }
+-- 0.6.5 : rangées derrière la place du convoi où tombent ses rampes baissées (charnière z -7,98, pied z -10, dans le
+-- repère de la remorque : KV_ConvoyRamps.lua) ; rien n'y est posé (stepConvoy, réserve « ramps »)
+P.RAMP_LANDING = 3
 -- Décor et désordre, une tuile au hasard fixe (tuiles relevées au camp de Louisville)
 P.DECOR = {
     drum = { "street_decoration_01_27" },                        -- fût de balisage orange et noir
@@ -1088,6 +1092,24 @@ local function stepConvoy(B)
             table.insert(plan.units, unit)
             plan.convoy = { fx = unit.fx, fy = unit.fy, heading = heading }
             plan.truck = "vehicles"
+            -- 0.6.5 : là où tombent les rampes baissées, P.RAMP_LANDING rangées derrière la place, sur ses 4 colonnes :
+            -- ni grillage, ni gabion, ni panneau (banc du 19/12/2026 : les rampes de la remorque du site traversaient le
+            -- cordon heras et le vantail plié du portail ; choix A du joueur). Réservé « ramps » : rien du plan n'y est
+            -- posé (free, stepEdges) ; pas dans unit.keys (la pose du convoi ne l'attend pas). Un site déjà construit perd
+            -- ces objets au chargement de sa remorque (KV_SiteServer.lua, S.clearRampLanding).
+            if d[1] == 0 and P.RAMP_LANDING > 0 then
+                local v0 = t.v - math.floor(t.length / 2)
+                local lv = (d[2] > 0) and (v0 - P.RAMP_LANDING) or (v0 + t.length)
+                local rdx, rdy, rw, rh = P.rotRect(side, t.u - 1, lv, t.width, P.RAMP_LANDING)
+                plan.convoy.landing = {}
+                for ix = 0, rw - 1 do
+                    for iy = 0, rh - 1 do
+                        local x, y = cx + rdx + ix, cy + rdy + iy
+                        reserve(x, y, "ramps")
+                        table.insert(plan.convoy.landing, key(x, y))
+                    end
+                end
+            end
         elseif mode ~= "props" then
             -- pas de convoi : la moitié B posée au sol à sa place (lot « soucoupe »), ou des débris
             if plan.saucer == "model" then
@@ -1398,7 +1420,8 @@ local function stepEdges(B)
         local k = key(x, y)
         local res = squares[k] and squares[k].reserved
         -- 0.1.3 : ni sur une case de la guérite ou du mirador, ni sur un mur de la guérite (KV_SiteBuildings.lua)
-        if res ~= "vehicle" and res ~= "convoy" and res ~= "building" and not (B.bldEdges and B.bldEdges[k .. ":" .. side2])
+        if res ~= "vehicle" and res ~= "convoy" and res ~= "ramps" and res ~= "building"
+            and not (B.bldEdges and B.bldEdges[k .. ":" .. side2])
             and P.EDGES[e[4]] then
             if not onSquare[k] then onSquare[k] = { x = x, y = y }; table.insert(order, k) end
             onSquare[k][side2] = e[4]
@@ -1454,7 +1477,7 @@ local function stepEdges(B)
         if f.post and endOrCorner(p) and not drawn[pk] then
             local sq = squares[key(p.x, p.y)]
             local busy = sq ~= nil and (sq.reserved == "vehicle" or sq.reserved == "convoy" or sq.reserved == "saucer"
-                or sq.reserved == "building")
+                or sq.reserved == "building" or sq.reserved == "ramps")
             for _, o in ipairs(sq and sq.objs or {}) do
                 if not o.edge and not o.sign and not o.decor then busy = true end
             end

@@ -12,7 +12,7 @@ Find the report that leads to the crash site, fight through an Army camp held by
 that was hauling the other half of the saucer, and bring home the visitors' three things: the **Ray**, the **Blade**
 and the **Visitor's Core**. Seven papers tell what happened that night.
 
-Version **0.6.4** (not yet on the Workshop) · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.6.5** (not yet on the Workshop) · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -350,7 +350,8 @@ green or desert sand.
   screwdriver, from the mechanics window) and put it back to drive off.
 - **An older world**: a convoy placed before 0.6.1 keeps both ramps up until a player lowers them, and gets its spare
   tire, its two back seats and the ham radio (instead of its FM radio) once. A tractor from before 0.6.0, swapped for
-  the new one, keeps its wear, engine and heater included (0.6.2).
+  the new one, keeps its wear, engine and heater included (0.6.2). A site from before 0.6.5 loses, once, the
+  camp's fencing under the lowered ramps (nothing is placed there any more); what a player built stays.
 
 <img src="docs/images/rendu_tracteur.png" width="575" alt="The M1070 tractor up close: narrow nose, tall grille, NATO camouflage, amber lights over the windshield, OVERSIZE LOAD plate on the bumper, four axles">
 
