@@ -467,8 +467,9 @@ Who runs what, how to test with two players (in French): [docs/multijoueur.md](d
 
 ## Compatibility
 
-- **Existing save**: the mod can be added mid-game; papers only show up in containers not yet searched. A site already
-  built keeps its squares through every update.
+- **Older save**: the convoy has changed a lot since 0.5.12 and may give you trouble there; a site already built
+  doesn't get new features. Back up first; a new game has it all.
+- **Existing save**: the mod can be added mid-game; papers only show up in containers not yet searched.
 - **Removing the mod** (back up your save first): the mod's items disappear, rocks stay where the saucer was; tents,
   fences and crates stay.
 - **Game files**: none replaced; a few functions wrapped, only for the mod's items
@@ -493,11 +494,10 @@ The details, with the game code checked for every point (in French): [docs/techn
 
 - The beacon gives no direction (on purpose); a radio in a bag or a vehicle doesn't count.
 - A Core caught in a fire blows up like a full generator, then comes back.
-- A site already built doesn't get the new features of later versions: a new world has everything.
 - The camp fence can't be climbed: use the gate.
 - A player with several accounts gets one Ray and one Blade per account.
-- In a turn that is too tight or when reversing fast, the convoy's trailer can still come off, like any trailer in
-  the game: a message warns you first, and the brakes come on past 75° (60° in reverse).
+- In a turn that is too tight or when reversing fast, the convoy's trailer can still come off: a message warns
+  you first, and the brakes come on past 75° (60° in reverse).
 
 Full list (in French): [docs/technique.md](docs/technique.md#limites-connues); tests: [docs/essais.md](docs/essais.md).
 

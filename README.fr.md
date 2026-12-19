@@ -478,8 +478,10 @@ Qui exécute quoi, comment tester à deux : [docs/multijoueur.md](docs/multijoue
 
 ## Compatibilité
 
+- **Ancienne sauvegarde** : le convoi a beaucoup changé depuis la 0.5.12 et peut y poser des soucis ; un site déjà
+  construit ne reçoit pas les nouveautés. Copiez-la d'abord ; une nouvelle partie a tout.
 - **Partie existante** : le mod s'ajoute en cours de partie ; les papiers n'arrivent que dans les meubles pas encore
-  fouillés. Un site déjà construit garde ses cases à chaque mise à jour.
+  fouillés.
 - **Retirer le mod** (copiez la sauvegarde d'abord) : les objets du mod disparaissent, des rochers restent à la place
   de la soucoupe ; tentes, clôtures et caisses restent.
 - **Fichiers du jeu** : aucun remplacé ; quelques fonctions enveloppées, seulement pour les objets du mod
@@ -504,11 +506,10 @@ Le détail, avec le code du jeu vérifié pour chaque point : [docs/technique.md
 
 - La balise n'indique pas de direction (voulu) ; une radio dans un sac ou un véhicule ne compte pas.
 - Le Cœur pris dans un incendie explose comme un générateur plein, puis revient.
-- Un site déjà construit ne reçoit pas les nouveautés des versions suivantes : un nouveau monde a tout.
 - Le grillage du camp ne s'escalade pas : on passe par la porte.
 - Un joueur qui a plusieurs comptes reçoit un Rayon et une Lame par compte.
-- Dans un virage trop serré ou en marche arrière rapide, la remorque du convoi peut encore se décrocher, comme toute
-  remorque du jeu : un message prévient avant, et les freins se serrent au-delà de 75° (60° en marche arrière).
+- Dans un virage trop serré ou en marche arrière rapide, la remorque du convoi peut encore se décrocher : un
+  message prévient avant, et les freins se serrent au-delà de 75° (60° en marche arrière).
 
 Liste complète : [docs/technique.md](docs/technique.md#limites-connues) ; essais : [docs/essais.md](docs/essais.md).
 
