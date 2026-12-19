@@ -27,8 +27,9 @@ convoi garde sa place, ses rampes et ce qu'il transporte.
   meuble, « Le chargement s'échange seulement avec votre inventaire. » (nouveau texte, 9 langues). Deux joueurs qui
   prennent le même objet : un seul l'a.
 - Solo : le transfert du jeu, comme avant.
-- Un refus dit avant le geste s'affiche enfin : vers le sol, rampes qui bougent, convoi qui roule… Le chargement comme
-  les rampes s'arrêtaient sans un mot (les rampes depuis la 0.6.1).
+- Un refus dit avant le geste s'affiche enfin : vers le sol, rampes qui bougent, convoi qui roule… Le chargement
+  s'arrêtait sans un mot ; les rampes aussi, pour un refus pendant que le joueur se tourne vers la remorque (depuis la
+  0.6.1 ; un refus juste après la marche avait déjà son texte).
 
 ### Technique
 - `scripts/KnoxVisitor/KV_Convoy.txt` : l'area `TruckBed` passe du flanc gauche (`1.95 -0.80 0.70 2.60`) à l'arrière
@@ -49,7 +50,9 @@ convoi garde sa place, ses rampes et ce qu'il transporte.
 - Le jeu retire une action que son `isValid` refuse avant son début **sans appeler `stop()`** (mesuré en jeu le
   18/12/2026 : `isValid` appelé deux fois, puis plus rien). Le texte du refus partait dans `stop()`, jamais appelé :
   l'action du chargement et celle des rampes le disent maintenant dans `isValid` quand elles n'ont pas commencé
-  (`self.started`), et dans `stop()` après.
+  (`self.started`), et dans `stop()` après. Le jeu ne demande `isValidStart` qu'à une action qui en suit une autre
+  dans la file (`ISTimedActionQueue:onCompleted`) : celui des rampes, après la marche, couvrait ce moment-là seulement.
+  pz-modkit 0.5.119 signale ce cas (`action-refusal-text`).
 - `dev/test_rampes.lua` mis à jour (18 cas, 116 mutations sur 116) ; `dev/test_coffre.lua` nouveau (11 cas, 56
   mutations sur 56 : serveur et deux joueurs avec leurs objets, jamais un objet en double). Les deux bancs retirent
   maintenant, comme le jeu, une action refusée avant son début sans appeler `stop()`.
