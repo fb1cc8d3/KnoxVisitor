@@ -12,7 +12,7 @@ Find the report that leads to the crash site, fight through an Army camp held by
 that was hauling the other half of the saucer, and bring home the visitors' three things: the **Ray**, the **Blade**
 and the **Visitor's Core**. Seven papers tell what happened that night.
 
-Version **0.6.8** (not yet on the Workshop) · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.6.9** (not yet on the Workshop) · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -308,6 +308,10 @@ vehicles: NATO camouflage, Army green or desert sand.
   smaller tires have deep-set rims too. Every axle turns, the middle ones too, forward and in reverse, and every
   player sees them turn. The tractor's third axle and the trailer's last one are a part of their own, the **Army
   Axle (convoy)**, which can't be taken off.
+- **Equipment**, modeled on photos of the real truck: a louvered grille in relief, a roof hatch and work lights,
+  small convex mirrors under the big ones, grab handles, vents, two whip antennas, coiled air hoses behind the cab,
+  a toolbox; on the trailer, stake pockets and tie-down rings along the deck, mud flaps, a chain box and air hoses on
+  the gooseneck. It is all for show: none of it can be taken.
 - **Tight turns, reversing**: like any trailer in the game, the M1000 comes off after a shock in the hitch. A message
   warns you above the tractor: "The trailer is about to come off: straighten up!" from 50°, or "Back up slowly: the
   trailer is jackknifing!". Past 75° going forward (60° in reverse), the brakes come on by themselves; hitched,

@@ -2,6 +2,81 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.6.9 — 19/12/2026 (un convoi plus détaillé)
+
+Demande du joueur, le 19/12/2026 : améliorer le modèle 3D du convoi avec Blender. Comparé aux photos du vrai M1070,
+le modèle avait les bonnes cotes, mais vu par la caméra du jeu il restait lisse : calandre plate aux lames peintes,
+toit de la cabine vide, plateau et col de la remorque nus. Trois versions de l'équipement ont été faites dans
+Blender, rendues à la caméra du jeu et montrées dans une page à côté du convoi d'avant : A « L'essentiel », B
+« Complet », C « En campagne ». Choix du joueur : B. Seuls les modèles et les planches changent : ni `KV_Convoy.txt`
+ni le Lua. Les convois d'une partie en cours prennent le nouveau modèle.
+
+### Ce qui change pour les joueurs
+- Tracteur : calandre à lames en relief, trappe d'observation et deux phares de travail sur le toit, petits
+  rétroviseurs bombés sous les grands, poignées de montée devant les portes, grilles d'aération, chapes du
+  pare-chocs, sangles du réservoir, coffre à outils, deux antennes fouet, flexibles d'air spiralés (rouge et noir)
+  au dos de la cabine.
+- Remorque : poches de ridelles et anneaux d'arrimage le long du plateau, bavettes, coffre à chaînes et prises au
+  nez du col, flexibles le long du col.
+- Tout est du décor : rien ne se démonte ni ne se prend, et les portes, le capot, les rampes et l'attelage marchent
+  comme avant.
+- La nuit, phares allumés, seuls les feux s'allument. Avant, quelques points blancs ou rouges s'allumaient aussi au
+  bord des portières, du capot et de la cabine du tracteur. Ce défaut était là depuis la 0.6.1 ; il a été trouvé
+  pendant les essais de cette version.
+
+### Technique
+- `dev/blender/convoi_equipement.py` (nouveau) : l'équipement des trois versions, appelé à la fin de
+  `m1070.build_body` et de `m1000.build_body`. B est la version par défaut ; `convoi.py --equipement=A|C` donne les
+  autres, `--equipement=0.6.8` le convoi d'avant.
+- `m1070.py` : la calandre du modèle du jeu est creusée de 3 cm, avec 14 lames et 6 montants en relief
+  (`convoi_equipement.calandre_jeu`). Un premier creux sans lames sortait tout noir à la cuisson : les lames du
+  modèle détaillé n'étaient pas peintes sur le fond du creux.
+- `dev/blender/convoi_uv_degats.py` : nouvelle fonction `feux_des_faces`, appelée par `convoi.py`. La texture des feux
+  venait du seul masque de zones cuit. Au bord d'une île, ce masque mêle la zone et le fond noir, et le mélange tombe
+  parfois pile sur une couleur de feu : le pare-chocs (255, 0, 0) au quart donne exactement le phare droit (64, 0, 0),
+  le pare-brise (0, 127, 0) à moitié exactement le feu arrière gauche (0, 64, 0). Les feux ne s'allument plus que sur
+  les faces de feux : celles dont la matière porte une zone de feu, et celles sans zone allumées à moitié au moins
+  (les lentilles des phares du modèle du jeu). Jamais sur une face d'une autre zone, ni sur une porte, le capot, une
+  rampe ou une pièce séparée. Mesure faite sur les FBX exportés : avant, 9 faces de la portière droite en rouge, 12
+  de la gauche en blanc, 3 du capot, 6 de la cabine (en 0.6.8 : 4 et 4 aux portières) ; après, 0 hors des
+  feux. Les phares, les feux arrière et le gyrophare
+  gardent toutes leurs faces pleines (142 et 4 au tracteur, 4 à la remorque).
+- Contrôles du modèle repassés : portes ouvertes à 70° (0 sommet dans la cabine), volets du capot, rampes dans leur
+  boîte, tambours dans les jantes creuses, col de la remorque en virage (0 point du tracteur dedans).
+- Triangles dessinés en jeu : caisse du tracteur 3 219 → 3 931, caisse de la remorque 1 562 → 2 152, tout le convoi
+  13 865 → 15 167. La peinture perd un peu de finesse : 32,7 → 30,1 pixels par case au tracteur, 38,0 → 35,5 à la
+  remorque.
+- Tracteur et remorque recuits dans leurs trois peintures (finition B) : tous leurs FBX et toutes leurs planches
+  changent. Les images du README (`rendu_convoi.png`, `rendu_tracteur.png`) sont refaites.
+- `dev/blender/rendus.py` : `rendu_convoi.png` gardait l'échelle de l'ancien convoi et coupait l'avant du tracteur
+  et l'arrière de la remorque. L'image (900 × 560) se cadre maintenant sur le convoi entier et le pick-up.
+- `dev/blender/rendus_equipement.py` (nouveau) : les rendus de la page de choix (vues de la caméra du jeu et gros
+  plans, texture réduite à 512 px).
+
+### Tests en jeu
+Banc multijoueur de pz-modkit, le 19/12/2026, avec les six mods de la série et Deadhide. Le serveur pose un convoi
+neuf (`S.placeConvoy`). Les trois modes sont filmés, sur un écran propre (ni pointeur, ni fenêtre du butin, ni
+tableau de bord).
+- ✅ Solo, partie neuve, dans le champ près du site :
+  - les trois peintures, puis le tour de l'équipement : cabine, dos de la cabine, col, chargement, arrière ;
+  - portières et capot ouverts puis refermés : rien ne les traverse ;
+  - rampes baissées puis relevées par le menu du mod, puis le convoi roule à 6 km/h (régulateur) ;
+  - au crépuscule, phares allumés : seuls les phares s'allument, plus rien sur les portières ;
+  - 0 erreur Lua.
+- ✅ Serveur dédié (bob et alice), monde neuf. Le convoi est posé sur la route à l'est du site, cap à l'est.
+  - Le serveur change les peintures, ouvre puis ferme portières et capot, et alice voit tout chez elle.
+  - bob baisse puis relève les rampes : le serveur écrit « lower by bob », puis « raise by bob », et alice voit le
+    même état que lui.
+  - bob conduit à 6 km/h, sans alerte de rampe.
+  - 0 erreur Lua (un serveur dédié ne lit pas les traductions des mods : 3 lignes connues).
+- ✅ Partie hébergée (admin et alice), même scène : l'hôte change les peintures, baisse et relève les rampes, conduit ;
+  alice filme ; 0 erreur Lua.
+- Vu pendant les essais, sans lien avec le modèle : les marques rouges sur le capot d'un convoi neuf sont l'usure que
+  le jeu peint sur un capot abîmé (55 %). Elles disparaissent à 100 %.
+- Le premier film du dédié ne montrait pas les rampes. Le script d'essai faisait marcher bob depuis le tracteur, et
+  la marche dépassait l'attente : rien n'était demandé au serveur. Le script pose maintenant le conducteur au pied
+  des rampes, et le film a été refait.
+
 ## 0.6.8 — 19/12/2026 (des roues plus réalistes pour le convoi)
 
 Demande du joueur, le 19/12/2026 : les roues du convoi doivent paraître plus réalistes. Trois versions ont été faites

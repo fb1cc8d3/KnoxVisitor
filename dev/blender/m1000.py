@@ -828,11 +828,14 @@ def controle_generateur(pas=1.0, marge=0.10):
 
 
 def build_body(g, hb=None):
+    import convoi_equipement as EQ
+    EQ.vider(g, "r.")
     neck(g)
     garde_corps(g)
     deck(g)
     moyeux(g)                 # 16/12/2026 : ce qui reste quand les pneus sont démontés (0.6.0)
     rear(g)
+    EQ.remorque(g)            # 19/12/2026 : l'équipement (convoi.py --equipement=A|B|C ; rien par défaut)
     if hb is None:
         hb = half_b()
     chains(g, hb)

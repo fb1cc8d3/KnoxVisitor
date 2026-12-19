@@ -406,14 +406,18 @@ def main(opts=()):
     proto_dir = next((o.split("=", 1)[1] for o in opts if o.startswith("--prototype=")), None)
     S = 24 if "--vite" in opts else 96
     res = {}
-    # 1. le convoi et le pick-up, cadrage et échelle de l'ancien rendu (900 x 560, 1,6 x 1 case = 64 px)
+    # 1. le convoi et le pick-up, 900 x 560. Jusqu'à la 0.6.8, l'échelle de l'ancien rendu (1,6 x 1 case = 64 px)
+    # coupait l'avant du tracteur et l'arrière de la remorque du convoi M1070 + M1000 (la calandre ne se voyait pas) :
+    # depuis la 0.6.9 (19/12/2026) l'échelle est celle où le convoi entier et le pick-up tiennent dans l'image
     scene(); ground()
     objs = convoy()
     pk, npk = pickup((3.3, 1.2, 0), 270)
     W, H = 900, 560
-    x0, x1, y0, y1 = bounds(objs)
+    x0, x1, y0, y1 = bounds(objs + [pk])
     right, up = view_axes()
-    camera(right * ((x0 + x1) / 2) + up * ((y0 + y1) / 2), PX_PER_CASE_1X * 1.6, W, H)
+    px = min((W - 2 * 16) / (x1 - x0), (H - 2 * 16) / (y1 - y0))
+    camera(right * ((x0 + x1) / 2) + up * ((y0 + y1) / 2), px, W, H)
+    res["convoi_px_par_metre"] = round(px, 2)
     render(os.path.join(ROOT, "docs", "images", "rendu_convoi.png"), S)
     res["pickup_vanilla_triangles"] = npk
     # 2. gros plan du tracteur (128 px par case : zoom 1 du jeu)

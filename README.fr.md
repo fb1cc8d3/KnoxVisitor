@@ -12,7 +12,7 @@ Trouvez le rapport qui mène au site du crash, traversez un camp de l'armée ten
 volant du convoi qui emportait l'autre moitié de la soucoupe, et rapportez chez vous les trois objets des visiteurs :
 le **Rayon**, la **Lame** et le **Cœur du Visiteur**. Sept papiers racontent ce qui s'est passé cette nuit-là.
 
-Version **0.6.8** (pas encore sur le Workshop) · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.6.9** (pas encore sur le Workshop) · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -311,6 +311,10 @@ sur les deux véhicules : camouflage OTAN, vert armée ou sable.
   les pneus plus petits de la remorque ont aussi des jantes creusées. Tous les essieux tournent, ceux du milieu aussi,
   en avant comme en arrière, et chaque joueur les voit tourner. Le troisième essieu du tracteur et le dernier de la
   remorque sont une pièce à part, l'**Essieu de l'armée (convoi)**, qu'on ne peut pas démonter.
+- **Équipement**, d'après des photos du vrai camion : calandre à lames en relief, trappe et phares de travail sur le
+  toit, petits rétroviseurs bombés sous les grands, poignées de montée, grilles d'aération, deux antennes fouet,
+  flexibles d'air spiralés au dos de la cabine, coffre à outils ; sur la remorque, poches de ridelles et anneaux
+  d'arrimage le long du plateau, bavettes, coffre à chaînes et flexibles sur le col. C'est du décor : rien ne se prend.
 - **Virages serrés, marche arrière** : comme toute remorque du jeu, la M1000 se décroche après un choc dans
   l'attelage. Un message vous prévient au-dessus du tracteur : « La remorque va se décrocher : redressez ! » dès 50°,
   ou « Reculez doucement : la remorque se met en travers ! ». Au-delà de 75° en avançant (60° en marche arrière), les

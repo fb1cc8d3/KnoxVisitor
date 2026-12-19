@@ -2644,10 +2644,15 @@ def make_vehicle(key, opts, info):
         # 0.6.1 : le gyrophare (zones de la rampe de feux, C.ZONES_EXACTES), puis les feux allumés refaits
         I["masque_exact"] = UVD.peindre_exactes(body, m, C.ZONES, C.ZONES_EXACTES)
         if I["masque_exact"]:
-            lights = C.lights_from_mask(m)
-            C.save_png(lights, os.path.join(TEXTURES, base + "_lights.png"), alpha=True)
-            I["feux_px"] = int((lights[..., 3] > 0).sum())
             print("  %s : zones exactes : %s" % (key, I["masque_exact"]))
+        # 0.6.9 : les feux allumés refaits, seulement sur les faces de feux (des pixels de bord du masque s'allumaient
+        # sur les portes, la nuit : convoi_uv_degats.feux_des_faces)
+        lights = C.lights_from_mask(m)
+        I["feux_eteints_px"], I["feux_faces"] = UVD.feux_des_faces(body, lights, C.LIT)
+        C.save_png(lights, os.path.join(TEXTURES, base + "_lights.png"), alpha=True)
+        I["feux_px"] = int((lights[..., 3] > 0).sum())
+        print("  %s : feux : %d px allumés sur %d faces, %d px éteints hors des faces de feux" % (
+            key, I["feux_px"], I["feux_faces"], I["feux_eteints_px"]))
         C.save_png(m, os.path.join(TEXTURES, base + "_mask.png"))
         I["zones_px"] = {k: int(np.all(m == np.array(v, np.float32), axis=-1).sum()) for k, v in C.ZONES.items()}
         print("  %s : masque des panneaux : %s" % (key, I["masque_panneaux"]))
@@ -2846,6 +2851,16 @@ def main():
     if roues != "0.6.7":
         import convoi_roues as CR
         CR.configure(roues)
+    # 19/12/2026, 0.6.9 (point 6 : le modèle du convoi amélioré) : l'équipement du M1070 et de la M1000
+    # (convoi_equipement.py) ; le joueur a choisi B « Complet » (page de choix du 19/12/2026) : version par défaut du
+    # M1070 et de la M1000 ; --equipement=A|C les deux autres, --equipement=0.6.8 le convoi d'avant (plan B ; l'ancien
+    # convoi M-994 n'en a pas)
+    equip = opt(opts, "--equipement", "B" if style.startswith("M1070") or m10 else "0.6.8")
+    if equip != "0.6.8":
+        if not (style.startswith("M1070") or m10):
+            sys.exit("convoi.py : --equipement va avec le convoi 0.6.0 (M1070 + M1000)")
+        import convoi_equipement as EQ
+        EQ.configure(equip)
     if m10:
         import m1000
         ch = opt(opts, "--chargement", "A")

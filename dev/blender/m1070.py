@@ -559,8 +559,13 @@ def nose(g):
     depth = 0.05 * E(1.6)
     if not g.hi:
         # modèle du jeu : face plate ; les fentes y sont peintes par la cuisson (un creux plus profond que la portée
-        # des rayons de cuisson, 0,035, sortait tout noir)
-        g.quad([(x, y, Z_GRILLE) for x, y in front], (0, 0, 1), "camo")
+        # des rayons de cuisson, 0,035, sortait tout noir). 19/12/2026 (convoi.py --equipement) : creux de 0,03 et
+        # montants en relief (convoi_equipement.calandre_jeu)
+        import convoi_equipement as EQ
+        if EQ.EQUIPEMENT:
+            EQ.calandre_jeu(g, front)
+        else:
+            g.quad([(x, y, Z_GRILLE) for x, y in front], (0, 0, 1), "camo")
         return
     VA.recess(g, front, (-gx, gx, gy0, gy1), Z_GRILLE, depth, "camo", "noir")
     cols = 4 if VARIANT == "C" else 5
@@ -1165,6 +1170,8 @@ def build_body(g):
         BILAN.clear()
     if P3 and not g.hi:
         BILAN_P3.clear()
+    import convoi_equipement as EQ
+    EQ.vider(g, "t.")
     chassis(g)
     bumper(g)
     nose(g)
@@ -1173,6 +1180,7 @@ def build_body(g):
     tanks(g)
     behind_cab(g)
     rear(g)
+    EQ.tracteur(g)            # 19/12/2026 : l'équipement (convoi.py --equipement=A|B|C ; rien par défaut)
     # 13/12/2026 : l'essieu du milieu du groupe arrière n'a pas de roue physique (le jeu n'en prend que quatre) ; il
     # était dessiné dans la caisse, fixe. 14/12/2026 : c'est une pièce animée (ANIME) ; fixe seulement en plan B.
     if not ANIME:

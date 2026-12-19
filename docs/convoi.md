@@ -54,6 +54,7 @@ Fichiers :
 | `dev/blender/m1070.py`, `m1000.py`, `convoi_chargement.py`, `convoi_livrees.py` | 0.6.0 : le M1070, la M1000, les caisses du plateau, les trois peintures (même commande `convoi.py`) |
 | `dev/blender/convoi_generateur.py`, `rendus_generateurs.py` | 0.6.7 : le générateur du plateau refait d'après celui du jeu, et la maquette des quatre générateurs du jeu |
 | `dev/blender/convoi_roues.py`, `rendus_roues.py` | 0.6.8 : les roues du tracteur et de la remorque (versions A, B, C de la page de choix et celles de la 0.6.7), et leurs rendus |
+| `dev/blender/convoi_equipement.py`, `rendus_equipement.py` | 0.6.9 : l'équipement du tracteur et de la remorque (versions A, B, C de la page de choix ; `--equipement=0.6.8` : le convoi d'avant), et leurs rendus |
 | `dev/test_convoi.lua`, `dev/test_hitch.lua`, `dev/test_axle.lua` | bancs hors jeu de l'alerte et des freins, de l'attelage, des essieux animés |
 
 ## Comment le convoi arrive dans le monde
@@ -1308,6 +1309,92 @@ partie hébergée, sur un convoi neuf. Chaque essai change les trois peintures, 
 démonte et remonte un pneu avant. Tout est ✅ et aucune erreur Lua (détail dans le CHANGELOG). Dans le monde neuf du
 dédié, le site du crash est tiré au point H (10192,14032), sur le champ du solo. L'essai multijoueur se fait donc sur
 la route à l'est du site (10282,14116, cap à l'est).
+
+### Ce que la 0.6.9 change (un convoi plus détaillé)
+
+Demande du joueur du 19/12/2026 : améliorer le modèle 3D du convoi avec Blender. Le modèle, comparé aux photos du
+vrai M1070 (Wikimedia Commons, photos de l'U.S. Army), avait les bonnes cotes, mais vu par la caméra du jeu il restait
+lisse : la calandre du modèle du jeu était une face plate dont les lames n'étaient que peintes, le toit de la cabine
+(la plus grande surface que voit la caméra) était vide, et le plateau et le col de la remorque étaient nus. Trois
+versions de l'équipement ont été faites par `dev/blender/convoi_equipement.py`, rendues à la caméra du jeu
+(`rendus_equipement.py`, texture réduite à 512 px) et montrées dans une page à côté du convoi d'avant. Choix du
+joueur : B « Complet ». Seuls les modèles et les planches changent : ni `KV_Convoy.txt` ni le Lua.
+
+**Ce que B ajoute** (dans le modèle du jeu et dans le détaillé ; `tracteur(g)` et `remorque(g)`, appelés à la fin
+de `m1070.build_body` et de `m1000.build_body`) :
+- tracteur : calandre en creux de 3 cm (`PROF_CALANDRE`), 14 lames et 6 montants en relief (`calandre_jeu`, appelée
+  par `m1070.nose` pour le modèle du jeu) ; trappe d'observation sur le toit, côté droit ; deux phares de travail aux
+  coins arrière du toit ; petits rétroviseurs bombés sous les grands ; poignées de montée verticales devant les
+  portes ; chapes du pare-chocs ; coffre à outils à gauche, derrière le réservoir ; grilles d'aération devant les
+  portes ; sangles du réservoir ; deux antennes fouet à l'arrière du toit ; flexibles d'air spiralés (rouge et noir)
+  pendus au dos de la cabine, entre elle et le bloc des treuils ;
+- remorque : poches de ridelles le long du plateau, bavettes derrière la dernière ligne, coffre à chaînes sur le col
+  (repère `m1000.col_T`), prises d'air et d'éclairage au nez du col, anneaux d'arrimage sur le bord du plateau,
+  flexibles le long du flanc gauche du col, en bas (le pochoir U.S. ARMY est en haut).
+
+**La calandre.** Un premier creux avec les seuls montants sortait tout noir à la cuisson : les lames du modèle
+détaillé n'étaient pas peintes sur le fond du creux du modèle du jeu. Les lames sont donc en relief dans les deux
+modèles, aux mêmes places : la cuisson les peint. Parois et fond du creux ont peu de texels (`uvk` 40), lames et
+montants la moitié (`uvk` 50).
+
+**Les règles tenues.** Rien ne gêne la porte (70° autour de sa charnière, contrôle relu : 0 sommet dans la cabine)
+ni les volets du capot ; rien du bloc des treuils derrière `m1070.Z_BLOC` ; rien de la remorque sous y 1,42 à moins
+de 3,15 m du pivot ; les rampes tiennent dans leur boîte. Le col de la remorque en virage (lacet jusqu'à 80°, tangage
+±3°) : 0 point du tracteur dedans.
+
+**Les autres versions** restent dans le script : A « L'essentiel » (sans les grilles d'aération, les sangles, les
+antennes, les flexibles ni les anneaux), C « En campagne » (B, plus un filet de camouflage roulé sur le toit, des
+bidons, une pelle et une hache au dos de la cabine, une bâche roulée et des bidons sur le col). `convoi.py
+--equipement=A|C` les construit, `--equipement=0.6.8` reconstruit le convoi d'avant.
+
+**Le coût.** Triangles dessinés en jeu :
+
+| Modèle | 0.6.8 | 0.6.9 |
+|---|---|---|
+| Caisse du tracteur | 3 219 | 3 931 |
+| Caisse de la remorque | 1 562 | 2 152 |
+| Tout le convoi, roues et moitié de la soucoupe comprises | 13 865 | 15 167 |
+
+La peinture perd un peu de finesse : 32,7 → 30,1 pixels par case au tracteur, 38,0 → 35,5 à la remorque (mesure de
+`infos.json`). Baisser le poids des îles des petites pièces n'en regagne presque rien : la perte vient du nombre
+d'îles (chacune garde sa marge dans la texture), pas de leur taille.
+
+**Les feux, la nuit.** Pendant les essais, des faces des portières tombaient sur des pixels de feu. La texture des
+feux (`_lights.png`) venait du seul masque de zones cuit (`convoi_commun.lights_from_mask`). Au bord d'une île, ce
+masque mêle la zone et le fond noir, et `snap_mask` range le mélange dans la zone la plus proche, parfois une zone de
+feu : le pare-chocs (255, 0, 0) au quart donne exactement le phare droit (64, 0, 0), le pare-brise (0, 127, 0) à
+moitié exactement le feu arrière gauche (0, 64, 0). Le défaut était là depuis la 0.6.1 (4 faces de chaque portière en
+0.6.8). `convoi_uv_degats.feux_des_faces` n'allume plus, dans le masque final, que :
+- les faces dont la matière porte une zone de feu (`head`, `tail`, `stop`, `bar`) ;
+- les faces sans zone allumées à moitié au moins (les lentilles des phares du modèle du jeu reçoivent leur zone par
+  la cuisson) ;
+
+jamais une face d'une autre zone ni d'une pièce séparée (`kv_porte`, `kv_capot`, `kv_rampe`, `kv_piece`).
+
+La mesure se fait sur les FBX exportés, en lisant la texture des feux par leurs uv. Après : 0 face allumée hors des
+feux (avant : 9 sur la portière droite, 12 sur la gauche, 3 sur le capot, 6 sur la cabine). Les faces pleines des
+phares, des feux arrière et du gyrophare sont toutes gardées (142 et 4 au tracteur, 4 à la remorque).
+
+**Les rendus du README.** `rendu_convoi.png` gardait l'échelle de l'ancien convoi (1,6 × 64 px par case) : le
+M1070 et la M1000 n'y tenaient pas, et l'avant du tracteur, avec sa calandre, était coupé. `rendus.py` cadre
+maintenant l'image (toujours 900 × 560) sur le convoi entier et le pick-up (48 px par mètre, noté dans `infos.json`).
+
+**Les essais** (19/12/2026, banc multijoueur de pz-modkit, six mods de la série et Deadhide, convoi neuf posé par
+le serveur). Chaque mode est filmé : les trois peintures, le tour de l'équipement de près, les portières et le capot
+ouverts puis refermés, les rampes baissées puis relevées, le convoi qui roule à 6 km/h.
+
+| Mode | Ce qui est vu | Erreurs Lua |
+|---|---|---|
+| Solo, partie neuve | Tout le tour ; au crépuscule, phares allumés, plus rien ne s'allume sur les portières. | 0 |
+| Serveur dédié (bob, alice), monde neuf | Le serveur peint et ouvre les portes, bob manœuvre les rampes (« lower by bob », « raise by bob » au serveur) et conduit ; alice voit les mêmes états. | 0 |
+| Partie hébergée (admin, alice) | La même scène : l'hôte peint, manœuvre les rampes et conduit, alice filme. | 0 |
+
+Deux pièges du banc, qui ne sont pas des défauts du modèle :
+- Les marques rouges sur le capot d'un convoi neuf sont l'usure que le jeu peint sur un capot abîmé (55 %) ; elles
+  disparaissent à 100 %.
+- En multijoueur, le conducteur part du tracteur. La marche jusqu'au pied des rampes, à 10 m derrière le centre de
+  la remorque (`R.FOOT`), dépassait l'attente du script d'essai, qui ne demandait donc rien au serveur. Le script
+  pose maintenant le joueur au pied des rampes avant la demande.
 
 <!-- ajout refonte README 2026-12-04 -->
 ## Le convoi en jeu

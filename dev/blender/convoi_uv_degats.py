@@ -372,6 +372,90 @@ def peindre_exactes(ob, m, zones, cles):
     return bilan
 
 
+def _dedans(tri, w, h, marge):
+    """Pixels d'une image w x h (ligne 0 = bas) dont le centre est dans le triangle tri (pixels) élargi de marge px :
+    (x0, y0, tableau booléen) ou None (comme _remplir)."""
+    P = np.array(tri, np.float64)
+    x0, y0 = np.floor(P.min(0) - marge - 0.5).astype(int)
+    x1, y1 = np.ceil(P.max(0) + marge + 0.5).astype(int)
+    x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, w - 1), min(y1, h - 1)
+    if x1 < x0 or y1 < y0:
+        return None
+    X, Y = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+    aire = (P[1, 0] - P[0, 0]) * (P[2, 1] - P[0, 1]) - (P[2, 0] - P[0, 0]) * (P[1, 1] - P[0, 1])
+    if abs(aire) < 1e-9:
+        return None
+    s = 1.0 if aire > 0 else -1.0
+    dedans = np.ones(X.shape, bool)
+    for i in range(3):
+        a, b = P[i], P[(i + 1) % 3]
+        e = b - a
+        L = math.hypot(e[0], e[1])
+        if L < 1e-9:
+            continue
+        dedans &= s * (e[0] * (Y - a[1]) - e[1] * (X - a[0])) / L >= -marge
+    return x0, y0, dedans
+
+
+def feux_des_faces(ob, lights, kinds, marge=1.0):
+    """0.6.9 (19/12/2026) : la texture des feux venait du seul masque (convoi_commun.lights_from_mask). Le masque
+    cuit mêle le bord d'une île au fond noir, et snap_mask range ce mélange dans la zone la plus proche, parfois une
+    zone de feu : le pare-chocs (255, 0, 0) au quart donne exactement head_R (64, 0, 0), le pare-brise (0, 127, 0) à
+    moitié exactement tail_L (0, 64, 0), une porte (255, 0, 255) au quart (64, 0, 64), à égale distance de head_R. La
+    nuit, ces pixels s'allumaient au bord des portes (sur le tracteur de la 0.6.9 : 9 faces de la porte droite en
+    rouge, 12 de la gauche en blanc, 3 du capot ; 4 et 4 en 0.6.8) et de la cabine. Garde allumés, face par face (couche d'uv 0,
+    l'atlas ; marge px autour) :
+    - les pixels des faces dont la matière porte une zone de feu (kinds : head, tail, stop, bar) ;
+    - ceux des faces sans zone dont la moitié au moins des pixels est allumée (les lentilles des phares du modèle du
+      jeu n'ont pas de zone : la cuisson la leur donne) ;
+    jamais ceux d'une face d'une autre zone (porte, vitre, capot, aile, pare-chocs), ni d'une pièce qui sera séparée
+    (attributs kv_porte, kv_capot, kv_rampe, kv_piece : aucune ne porte de feu ; une petite face de bord de la porte
+    gauche, sans zone, était toute dans un mélange de bord). Modifie lights en place ; rend (pixels éteints, faces
+    gardées)."""
+    me = ob.data
+    uv = me.uv_layers[0].data
+    mats = me.materials
+    pieces = [me.attributes[n].data for n in ("kv_porte", "kv_capot", "kv_rampe", "kv_piece") if n in me.attributes]
+    h, w = lights.shape[:2]
+    allume = lights[..., 3] > 0
+    garde = np.zeros((h, w), bool)
+    gardees = 0
+    for p in me.polygons:
+        if any(a[p.index].value for a in pieces):
+            continue
+        mat = mats[p.material_index] if p.material_index < len(mats) else None
+        mz = mat.get("zone") if mat else None
+        feu = bool(mz) and mz.split("_")[0] in kinds
+        if mz and not feu:
+            continue
+        pts = [(uv[i].uv[0] * w, uv[i].uv[1] * h) for i in p.loop_indices]
+        tris = [(pts[0], pts[k], pts[k + 1]) for k in range(1, len(pts) - 1)]
+        if not feu:
+            n = n_on = 0
+            for t in tris:
+                r = _dedans(t, w, h, 0.0)
+                if r is None:
+                    continue
+                x0, y0, d = r
+                n += int(d.sum())
+                n_on += int((allume[y0:y0 + d.shape[0], x0:x0 + d.shape[1]] & d).sum())
+            if n == 0:          # face plus petite qu'un pixel : le pixel de son centre
+                cx = min(w - 1, max(0, int(sum(q[0] for q in pts) / len(pts))))
+                cy = min(h - 1, max(0, int(sum(q[1] for q in pts) / len(pts))))
+                n, n_on = 1, int(allume[cy, cx])
+            if 2 * n_on < n:
+                continue
+        gardees += 1
+        for t in tris:
+            r = _dedans(t, w, h, marge)
+            if r is not None:
+                x0, y0, d = r
+                garde[y0:y0 + d.shape[0], x0:x0 + d.shape[1]] |= d
+    hors = allume & ~garde
+    lights[hors] = 0
+    return int(hors.sum()), gardees
+
+
 def controle_fbx(geom_uv):
     """Contrôle d'une couche d'uv 1 lue dans un FBX (liste d'uv par coin) : tout dans [0, 1] et dans une zone."""
     ecarts = []
