@@ -202,11 +202,12 @@ def controle_sources(quiet=False):
     return ok
 
 
-def controle(script=SCRIPT, quiet=False, p3=None, gen=None, capot=None):
+def controle(script=SCRIPT, quiet=False, p3=None, gen=None, capot=None, soucoupe=None):
     """KV_Convoy.txt dit-il la même chose que ces mesures (roues, attaches, décalages des essieux, noms) ?
     p3 : le tracteur a-t-il sa roue de secours et sa cheminée en pièces (None : m1070.P3 lu dans m1070.py) ?
     gen (0.6.1) : la remorque a-t-elle le générateur du plateau (None : m1000.GENERATEUR lu dans m1000.py) ?
-    capot (0.6.1) : le tracteur a-t-il son capot en deux volets (None : m1070.CAPOT lu dans m1070.py) ?"""
+    capot (0.6.1) : le tracteur a-t-il son capot en deux volets (None : m1070.CAPOT lu dans m1070.py) ?
+    soucoupe (0.7.0) : la moitié B de la soucoupe est-elle une pièce à part (None : oui si son FBX est dans le mod) ?"""
     say = (lambda *a: None) if quiet else print
     if not os.path.exists(script):
         say("  contrôle : KV_Convoy.txt absent")
@@ -318,6 +319,37 @@ def controle(script=SCRIPT, quiet=False, p3=None, gen=None, capot=None):
                 or any(abs(a - b) > 1e-6 for a, b in zip(o, want)) or any(abs(a) > 1e-6 for a in r)):
             say("  ❌ 0.6.1 : KV_CargoGenerator, model Default : %s en %s rotate %s, attendu KV_ConvoyGenerator en %s "
                 "rotate 0 0 0" % (fm and fm.group(1), o, r, want)); ok = False
+    # 0.7.0 (19/12/2026) : la moitié B de la soucoupe est le modèle statique KV_ConvoySaucer (texture à elle, 512 px :
+    # le jeu réduit à 512 px les textures des véhicules ; shader vehiclewheel, le seul qui lit la texture du modèle),
+    # posé par la pièce cachée KV_CargoSaucer (objet KnoxVisitor.ConvoySaucerView) à l'offset 0, rotate 0 : le FBX a
+    # l'origine de la caisse. Sans ces blocs, la remorque roulerait sans la soucoupe.
+    if soucoupe is None:
+        soucoupe = os.path.exists(os.path.join(os.path.dirname(script), "..", "..", "models_X", "vehicles",
+                                               "KV_ConvoySaucer.fbx"))
+    if soucoupe:
+        mm = _block(src, "model", "KV_ConvoySaucer") or ""
+        if not (re.search(r"mesh\s*=\s*vehicles/KV_ConvoySaucer\s*,", mm)
+                and re.search(r"shader\s*=\s*vehiclewheel\s*,", mm)
+                and re.search(r"texture\s*=\s*Vehicles/KV_ConvoySaucer\s*,", mm)):
+            say("  ❌ 0.7.0 : modèle KV_ConvoySaucer absent ou incomplet (mesh vehicles/KV_ConvoySaucer, texture "
+                "Vehicles/KV_ConvoySaucer, shader vehiclewheel)"); ok = False
+        vb = _block(src, "vehicle", "KV_ArmyLowboyTrailer") or ""
+        pb = _block(vb, "part", "KV_CargoSaucer") or ""
+        mb = _block(pb, "model", "Default") or ""
+        fm = re.search(r"file\s*=\s*(\w+)", mb)
+        om = re.search(r"offset\s*=\s*([-\d. ]+),", mb)
+        rm = re.search(r"rotate\s*=\s*([-\d. ]+),", mb)
+        o = _nums(om.group(1)) if om else None
+        r = _nums(rm.group(1)) if rm else [0.0, 0.0, 0.0]
+        if (not fm or fm.group(1) != "KV_ConvoySaucer" or o is None or any(abs(a) > 1e-6 for a in o)
+                or any(abs(a) > 1e-6 for a in r)):
+            say("  ❌ 0.7.0 : KV_CargoSaucer, model Default : %s en %s rotate %s, attendu KV_ConvoySaucer en 0 0 0 "
+                "rotate 0 0 0" % (fm and fm.group(1), o, r)); ok = False
+        if not (re.search(r"category\s*=\s*nodisplay\s*,", pb)
+                and re.search(r"itemType\s*=\s*KnoxVisitor\.ConvoySaucerView\s*,", pb)
+                and re.search(r"init\s*=\s*KnoxVisitor\.ConvoyAxlePart\.init\s*,", pb)):
+            say("  ❌ 0.7.0 : KV_CargoSaucer doit être cachée (category = nodisplay), porter KnoxVisitor.ConvoySaucerView "
+                "et l'init KnoxVisitor.ConvoyAxlePart.init (sinon le jeu ne dessine pas son modèle)"); ok = False
     # 0.6.1 (17/12/2026) : le capot en deux volets (m1070.CAPOT) est le modèle à squelette KV_ArmyTractorHood (shader
     # vehicle, static = false, sans texture : il prend la peinture du véhicule, comme les portes), posé par la pièce
     # EngineDoor (gabarit du jeu) à m1070.CAPOT_OFFSET, rotate 0 ; ses quatre anims jouent KV_Hood_closing comme le

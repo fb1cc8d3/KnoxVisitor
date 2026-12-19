@@ -148,4 +148,18 @@ module KnoxVisitor
         Icon = Generator,
         ConditionMax = 100,
     }
+
+    /* 0.7.0 : la moitié B de la soucoupe sanglée sur la M1000 (pièce KV_CargoSaucer, KV_Convoy.txt). Elle était dans
+       la caisse de la remorque ; elle est devenue une pièce à elle pour avoir sa propre texture (le jeu réduit à 512 px
+       les textures des véhicules : dans l'atlas de la remorque, elle n'avait plus que 256 px). Cet objet ne sert qu'à
+       faire dessiner le modèle de la pièce (même raison que ConvoyAxle). Pièce cachée, sans table uninstall : jamais
+       dans l'inventaire d'un joueur. Presque sans poids (la soucoupe compte déjà dans la masse de la remorque). */
+    item ConvoySaucerView
+    {
+        DisplayCategory = VehicleMaintenance,
+        ItemType = base:normal,
+        Weight = 0.1,
+        Icon = SheetMetal,
+        ConditionMax = 100,
+    }
 }

@@ -20,7 +20,10 @@
    ordre des sommets inversé (volume signé positif, comme les .x vanilla).
 5. Écrit dans le mod :
    - media/models_X/KnoxVisitor/Saucer/<Nom>.x (un fichier par morceau) ;
-   - media/textures/KnoxVisitor/Saucer.png (une seule texture, 512 x 512) ;
+   - (0.7.0) chaque .x cite sa propre texture, <Nom>.png, et garde les uv de la grande texture des sources :
+     dev/blender/soucoupe_textures.py (lancé par refaire.py) fait ensuite media/textures/KnoxVisitor/Saucer/<Nom>.png
+     et récrit ces uv ; avant la 0.7.0, une seule texture media/textures/KnoxVisitor/Saucer.png pour tous les
+     morceaux (le jeu la réduisait à 256 px : soucoupe floue) ;
    - media/scripts/KnoxVisitor/KV_Saucer{A,B,D}.txt : un bloc « model » et quatre blocs « spriteModel »
      (rotations 0, 90, 180, 270) par morceau ;
    - media/lua/server/KnoxVisitor/KV_SaucerData.lua : cases de chaque groupe, collision, place des groupes.
@@ -35,7 +38,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 MEDIA = os.path.join(ROOT, "mod", "Contents", "mods", "KnoxVisitor", "42", "media")
 MODULE = "KnoxVisitor"
-TEXTURE = "KnoxVisitor/Saucer"
+TEXTURE = "KnoxVisitor/Saucer"     # 0.7.0 : dossier des textures, une par morceau (TEXTURE/<morceau>)
 MESH_DIR = "KnoxVisitor/Saucer"
 GROUPS = ("A", "B", "D")
 ROTS = (0, 90, 180, 270)
@@ -295,7 +298,7 @@ def script_text(group, pieces):
          "", "module %s" % MODULE, "{", "    imports", "    {", "        Base", "    }", ""]
     for pc in pieces:
         name = pc["model"]
-        L += ["    model %s" % name, "    {", "        mesh = %s/%s," % (MESH_DIR, name), "        texture = %s," % TEXTURE,
+        L += ["    model %s" % name, "    {", "        mesh = %s/%s," % (MESH_DIR, name), "        texture = %s/%s," % (TEXTURE, name),
               "        static = true,", "        undoCoreScale = true,", "    }", ""]
         for r in ROTS:
             L += ["    spriteModel %s_r%d" % (name, r), "    {", "        modelScript = %s.%s," % (MODULE, name),
@@ -399,9 +402,16 @@ def cut_saucer(src=SOURCES, seuil=0.40, mirror=True):
         assert abs(area1 - area0[g]) < 1e-6 * max(1.0, area0[g]), (g, area0[g], area1)
         cov = coverage(tris[g], pe, ps) if g != "D" else {}
         pv = [v[0] for t in tris[g] for v in t]
-        # case centre : la case occupée la plus proche du milieu du groupe (rotation autour d'elle)
+        # case centre : la case occupée la plus proche du milieu du groupe (rotation autour d'elle) ; 0.7.0 : fixée
+        # par le calage (sources.json, « origines ») quand il la donne, pour que les morceaux gardent leur nom
         mx = ((min(p[0] for p in pv) + max(p[0] for p in pv)) / 2 - pe, (min(p[2] for p in pv) + max(p[2] for p in pv)) / 2 - ps)
-        origin = min(tiles, key=lambda k: ((k[0] - mx[0]) ** 2 + (k[1] - mx[1]) ** 2, k))
+        fixe = (cal or {}).get("origines", {}).get(g)
+        if fixe:
+            origin = (oc[0] + fixe[0], oc[1] + fixe[1])
+            if origin not in tiles:
+                sys.exit("decoupe_soucoupe.py : la case centre fixée du groupe %s (%s) est vide" % (g, fixe))
+        else:
+            origin = min(tiles, key=lambda k: ((k[0] - mx[0]) ** 2 + (k[1] - mx[1]) ** 2, k))
         pair[g] = (origin[0] - oc[0], origin[1] - oc[1])
         pieces = []
         for (i, j) in sorted(tiles, key=lambda k: (k[1], k[0])):
@@ -429,11 +439,12 @@ def cut_saucer(src=SOURCES, seuil=0.40, mirror=True):
         for pc in groups[g]:
             Vp, Np, UVp, Fp = piece_mesh(pc["tris"], mirror)
             nverts += len(Vp)
-            write_x(MS, os.path.join(mdir, pc["model"] + ".x"), Vp, Fp, Np, UVp, pc["model"], "Saucer.png")
-    tdir = os.path.join(MEDIA, "textures", "KnoxVisitor")
-    os.makedirs(tdir, exist_ok=True)
-    import shutil
-    shutil.copyfile(os.path.join(src, spec["texture"]), os.path.join(tdir, "Saucer.png"))
+            # 0.7.0 : le .x cite la texture du morceau ; ses uv restent ceux de la grande texture (sources) jusqu'à
+            # dev/blender/soucoupe_textures.py, qui fait la texture du morceau et récrit les uv (refaire.py le lance)
+            write_x(MS, os.path.join(mdir, pc["model"] + ".x"), Vp, Fp, Np, UVp, pc["model"], pc["model"] + ".png")
+    old = os.path.join(MEDIA, "textures", "KnoxVisitor", "Saucer.png")
+    if os.path.exists(old):
+        os.remove(old)      # la grande texture d'avant la 0.7.0 : plus aucun modèle ne la cite
     sdir = os.path.join(MEDIA, "scripts", "KnoxVisitor")
     os.makedirs(sdir, exist_ok=True)
     for g in GROUPS:

@@ -453,7 +453,7 @@ module KnoxVisitor
     model TruckV1B_E0N5
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_E0N5,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_E0N5,
         static = true,
         undoCoreScale = true,
     }
@@ -533,7 +533,7 @@ module KnoxVisitor
     model TruckV1B_E1N5
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_E1N5,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_E1N5,
         static = true,
         undoCoreScale = true,
     }
@@ -653,7 +653,7 @@ module KnoxVisitor
     model TruckV1B_W1N4
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_W1N4,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_W1N4,
         static = true,
         undoCoreScale = true,
     }
@@ -733,7 +733,7 @@ module KnoxVisitor
     model TruckV1B_E0N4
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_E0N4,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_E0N4,
         static = true,
         undoCoreScale = true,
     }
@@ -813,7 +813,7 @@ module KnoxVisitor
     model TruckV1B_E1N4
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_E1N4,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_E1N4,
         static = true,
         undoCoreScale = true,
     }
@@ -893,7 +893,7 @@ module KnoxVisitor
     model TruckV1B_W2N3
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_W2N3,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_W2N3,
         static = true,
         undoCoreScale = true,
     }
@@ -973,7 +973,7 @@ module KnoxVisitor
     model TruckV1B_W1N3
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_W1N3,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_W1N3,
         static = true,
         undoCoreScale = true,
     }
@@ -1053,7 +1053,7 @@ module KnoxVisitor
     model TruckV1B_E0N3
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_E0N3,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_E0N3,
         static = true,
         undoCoreScale = true,
     }
@@ -1133,7 +1133,7 @@ module KnoxVisitor
     model TruckV1B_E1N3
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_E1N3,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_E1N3,
         static = true,
         undoCoreScale = true,
     }
@@ -1173,7 +1173,7 @@ module KnoxVisitor
     model TruckV1B_W2N2
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_W2N2,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_W2N2,
         static = true,
         undoCoreScale = true,
     }
@@ -1253,7 +1253,7 @@ module KnoxVisitor
     model TruckV1B_W1N2
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_W1N2,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_W1N2,
         static = true,
         undoCoreScale = true,
     }
@@ -1333,7 +1333,7 @@ module KnoxVisitor
     model TruckV1B_E0N2
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_E0N2,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_E0N2,
         static = true,
         undoCoreScale = true,
     }
@@ -1413,7 +1413,7 @@ module KnoxVisitor
     model TruckV1B_E1N2
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_E1N2,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_E1N2,
         static = true,
         undoCoreScale = true,
     }
@@ -1493,7 +1493,7 @@ module KnoxVisitor
     model TruckV1B_W2N1
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_W2N1,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_W2N1,
         static = true,
         undoCoreScale = true,
     }
@@ -1573,7 +1573,7 @@ module KnoxVisitor
     model TruckV1B_W1N1
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_W1N1,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_W1N1,
         static = true,
         undoCoreScale = true,
     }
@@ -1653,7 +1653,7 @@ module KnoxVisitor
     model TruckV1B_E0N1
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_E0N1,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_E0N1,
         static = true,
         undoCoreScale = true,
     }
@@ -1733,7 +1733,7 @@ module KnoxVisitor
     model TruckV1B_E1N1
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_E1N1,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_E1N1,
         static = true,
         undoCoreScale = true,
     }
@@ -1853,7 +1853,7 @@ module KnoxVisitor
     model TruckV1B_W1S0
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_W1S0,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_W1S0,
         static = true,
         undoCoreScale = true,
     }
@@ -1933,7 +1933,7 @@ module KnoxVisitor
     model TruckV1B_E0S0
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_E0S0,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_E0S0,
         static = true,
         undoCoreScale = true,
     }
@@ -2013,7 +2013,7 @@ module KnoxVisitor
     model TruckV1B_E1S0
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_E1S0,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_E1S0,
         static = true,
         undoCoreScale = true,
     }
@@ -2093,7 +2093,7 @@ module KnoxVisitor
     model TruckV1B_W1S1
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_W1S1,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_W1S1,
         static = true,
         undoCoreScale = true,
     }
@@ -2173,7 +2173,7 @@ module KnoxVisitor
     model TruckV1B_E0S1
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_E0S1,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_E0S1,
         static = true,
         undoCoreScale = true,
     }
@@ -2253,7 +2253,7 @@ module KnoxVisitor
     model TruckV1B_E1S1
     {
         mesh = KnoxVisitor/Props/TruckV1/TruckV1B_E1S1,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/TruckV1B_E1S1,
         static = true,
         undoCoreScale = true,
     }

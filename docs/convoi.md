@@ -259,7 +259,9 @@ chaque véhicule :
    (`convoi_moitie_b.py`, version A choisie par le joueur le 03/12/2026 : passes cuites sur la moitié B, clairs
    comprimés, gris réchauffé, occlusion de la remorque, coulures, crasse, poussière). Raison : le shader des véhicules
    borne la lumière à 1 (`vehicle.frag`), un véhicule n'est jamais plus clair que sa texture ; le gris neutre clair de
-   la soucoupe paraissait blanc en jeu. `soucoupe.png` et `Saucer.png` ne changent pas.
+   la soucoupe paraissait blanc en jeu. `soucoupe.png` et `Saucer.png` ne changent pas. 0.7.0 : ce carré sali
+   devient la texture de la pièce `KV_CargoSaucer` (voir plus bas) ; `Saucer.png` n'existe plus (une texture par
+   morceau, `docs/soucoupe.md`).
 5. **Masque et feux** : chaque pixel du masque est ramené à la couleur de zone exacte la plus proche ; la texture des
    feux en est tirée (phares blanc chaud, feux arrière et stop rouges, transparent ailleurs).
 6. **Export FBX** (un fichier par modèle, triangulé, une matière, une couche d'uv ; deux couches identiques pour
@@ -1397,6 +1399,32 @@ Deux pièges du banc, qui ne sont pas des défauts du modèle :
   pose maintenant le joueur au pied des rampes avant la demande.
 
 <!-- ajout refonte README 2026-12-04 -->
+### Ce que la 0.7.0 change (la moitié B en pièce à part)
+
+Demande du joueur du 19/12/2026 : améliorer l'ovni avec Blender (version C « Inventoriée » et base commune choisies
+sur la page de choix ; la soucoupe elle-même : `docs/soucoupe.md`, 0.7.0). Avec les réglages par défaut, le jeu
+réduit les textures des véhicules à 512 px (`maxVehicleTextureSize=2`) : l'atlas de 1 024 px de la remorque s'affiche
+à 512 et le carré de la moitié B (512 px dans l'atlas) n'en garde que 256.
+
+La moitié B quitte donc la caisse (`convoi.py`, `export_moitie_b`) :
+- **modèle** `KV_ConvoySaucer.fbx` : la moitié B telle qu'elle était dans la caisse (1 730 triangles), ses uv ramenées
+  du carré `CARRE` à [0, 1], deux couches d'uv égales (shader `vehiclewheel`, règle 8 de `dev/check_vehicles.py`),
+  origine du fichier = celle de la caisse ; contrôlé comme le générateur (`controle_piece_statique`) ;
+- **texture** `KV_ConvoySaucer.png`, 512 × 512 : le carré de `soucoupe.png` sali comme avant
+  (`convoi_moitie_b.salir_moitie_b`), le même dans les trois peintures ;
+- **script** : modèle `KV_ConvoySaucer` (shader `vehiclewheel`, le seul des véhicules qui lit la texture du modèle) et
+  pièce cachée `KV_CargoSaucer` de la remorque (`category = nodisplay`, objet `KnoxVisitor.ConvoySaucerView`,
+  `create = Vehicles.Create.Default`, `init = KnoxVisitor.ConvoyAxlePart.init`, modèle à l'offset 0 0 0). Le jeu ne
+  dessine le modèle d'une pièce que si un objet y est installé. Au chargement d'un convoi d'une partie en cours, c'est
+  le jeu lui-même qui pose l'objet de cette pièce nouvelle du script (vu en jeu le 19/12/2026, au dédié et en partie
+  hébergée : les remorques de la 0.6.x l'avaient, sans aucune ligne de `init` au journal) ; `init` reste en secours,
+  comme pour les essieux et le générateur. `convoi_mesures.controle` (paramètre `soucoupe`) exige ces blocs.
+
+Le carré reste réservé dans l'atlas de la remorque (et garde la moitié B salie) : rien d'autre ne bouge dans la
+caisse, ses îles ni ses masques. Le rendre à la caisse lui donnerait un tiers de texels en plus, mais demande un autre
+rangement de l'atlas. `--moitie-b-dans-caisse` refait la remorque de la 0.6.9 (la moitié B dans la caisse, un
+`KV_ConvoySaucer.fbx` d'un build précédent retiré). `rendus.py` pose la pièce avec sa texture (`model_texture`).
+
 ## Le convoi en jeu
 
 Texte joueur de l'ancienne section « Le convoi de l'armée » du README (0.5.1), avec l'historique des essais ; la

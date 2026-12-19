@@ -18,7 +18,11 @@ sys.path.insert(0, HERE)
 
 # calage de la grille des cases de la soucoupe (decoupe_soucoupe.py) : celui de la 0.1.x, pour que les cases du monde
 # ne bougent pas quand la soucoupe est refaite (est, sud : décalage de la grille ; centre : case du centre de la scène)
-CALAGE = {"est": 0.2, "sud": 0.1, "centre": [0, 0]}
+# 0.7.0 : « origines » = case centre de chaque groupe depuis le centre de la scène, celles de la 0.2.0 à la 0.6.9. Le
+# nom d'un morceau (Saucer<groupe>_<case depuis la case centre>) est sauvé avec l'objet posé dans le monde : si la
+# case centre bouge (en 0.7.0, les piquets de la version C élargissaient A d'une case), les sites des parties en
+# cours prendraient le morceau d'une autre case, ou la tuile 2D quand le nom n'existe plus.
+CALAGE = {"est": 0.2, "sud": 0.1, "centre": [0, 0], "origines": {"A": [-2, 2], "B": [1, -3], "D": [-3, -2]}}
 
 
 def load(name):
@@ -43,7 +47,9 @@ def main():
                 "titre": "camion remorque du poste V1 et moitie B de la soucoupe",
                 "parts": [
                     {"prefixe": "TruckV1", "x": "camion_v1.x", "texture": "camion_v1.png", "texture_mod": "TruckV1"},
-                    {"prefixe": "TruckV1B", "x": "demi_b_v1.x", "texture": "soucoupe.png", "texture_mod": "Saucer"},
+                    # 0.7.0 : une texture par morceau (KnoxVisitor/Saucer/<morceau>, faite par soucoupe_textures.py)
+                    {"prefixe": "TruckV1B", "x": "demi_b_v1.x", "texture": "soucoupe.png", "texture_mod": "Saucer",
+                     "par_morceau": True},
                 ],
                 "avant": [round(-cx, 4), round(-cz, 4)],
                 "calage": {"est": -0.1, "sud": -0.4},

@@ -1166,8 +1166,8 @@
     }
    },
    "triangles_caisse": {
-    "avec_rampes": 3748,
-    "sans_rampes": 3644,
+    "avec_rampes": 2018,
+    "sans_rampes": 1914,
     "rampes": [
      52,
      52
@@ -1216,17 +1216,17 @@
   },
   "moitie_B_luminance": {
    "avant": {
-    "p5": 47.3,
-    "p50": 82.9,
-    "p95": 142.9,
-    "p99": 152.1,
+    "p5": 44.9,
+    "p50": 80.7,
+    "p95": 124.9,
+    "p99": 143.6,
     "texels": 241968
    },
    "apres": {
-    "p5": 33.6,
-    "p50": 62.6,
-    "p95": 127.9,
-    "p99": 139.6,
+    "p5": 32.6,
+    "p50": 62.1,
+    "p95": 108.5,
+    "p99": 121.4,
     "texels": 241968
    }
   },
@@ -1252,6 +1252,43 @@
    "front": 2825,
    "bar_L": 0,
    "bar_R": 0
+  },
+  "moitie_B_piece": {
+   "fichier": "KV_ConvoySaucer.fbx",
+   "triangles": 1730,
+   "couches_uv": 2,
+   "uv_identiques": true,
+   "matieres": [],
+   "boite_fichier": [
+    [
+     -1.655,
+     1.24,
+     -2.394
+    ],
+    [
+     1.655,
+     3.117,
+     3.694
+    ]
+   ],
+   "version_fbx": 7400,
+   "ecarts": [],
+   "piece": "KV_CargoSaucer",
+   "offset_script": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotate": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "texture": "KV_ConvoySaucer.png",
+   "taille_texture": [
+    512,
+    512
+   ]
   },
   "masque_panneaux": {
    "boot": {
@@ -1304,9 +1341,9 @@
      "uv_par_case": 0.123
     },
     "calme": {
-     "faces": 2132,
-     "aire_cases2": 131.82,
-     "uv_par_case": 0.101
+     "faces": 402,
+     "aire_cases2": 66.42,
+     "uv_par_case": 0.123
     },
     "flanc": {
      "faces": 209,
@@ -1326,7 +1363,7 @@
    },
    "fbx": {
     "couches_uv": 2,
-    "triangles": 3644,
+    "triangles": 1914,
     "ecarts": []
    }
   },
@@ -1356,7 +1393,8 @@
    "ecarts": []
   },
   "triangles_exportes": {
-   "KV_ArmyLowboyTrailer": 3644,
+   "KV_ConvoySaucer": 1730,
+   "KV_ArmyLowboyTrailer": 1914,
    "KV_ArmyLowboyTrailerWheel": 260,
    "KV_ArmyLowboyTrailerAxle": 542,
    "KV_ArmyLowboyTrailerLastAxle": 542,
@@ -1364,7 +1402,7 @@
    "KV_ArmyLowboyTrailerRampRight": 52,
    "KV_ConvoyGenerator": 134
   },
-  "duree_s": 76
+  "duree_s": 88
  },
  "rendus": {
   "convoi_px_par_metre": 48.14,

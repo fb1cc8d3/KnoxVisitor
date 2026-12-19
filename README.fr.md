@@ -12,7 +12,7 @@ Trouvez le rapport qui mène au site du crash, traversez un camp de l'armée ten
 volant du convoi qui emportait l'autre moitié de la soucoupe, et rapportez chez vous les trois objets des visiteurs :
 le **Rayon**, la **Lame** et le **Cœur du Visiteur**. Sept papiers racontent ce qui s'est passé cette nuit-là.
 
-Version **0.6.9** (pas encore sur le Workshop) · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.7.0** (pas encore sur le Workshop) · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -53,7 +53,7 @@ Les cinq d'un coup : [la collection de la série Knox](https://steamcommunity.co
 
 *Le convoi de l'armée, à côté du pick-up camouflé du jeu pour l'échelle (rendu des modèles du mod, pas une capture).*
 
-<img src="docs/images/rendu_cratere.png" width="640" alt="La grande moitié de la soucoupe cassée, sa structure à nu, une bâche sur un bout, dans un cratère">
+<img src="docs/images/rendu_cratere.png" width="640" alt="La grande moitié de la soucoupe cassée, sa structure à nu, une bâche sur un bout, dans un cratère, derrière un cordon">
 
 *Le cratère : la grande moitié de la soucoupe, cassée net, sous une bâche de l'armée (rendu des modèles du mod).*
 
@@ -165,7 +165,7 @@ partie, **L par défaut**) :
 - **Les zombies** : pas de civils. Des soldats, des combinaisons NBC kaki autour du cratère, des combinaisons jaunes
   près de la soucoupe. Sur les cadavres : la **Combinaison NBC de l'armée**, avec sa bouteille d'oxygène.
 - **Les véhicules** n'ont pas de clé : faites les fils (Électricité 1 et Mécanique 2, ou le trait Cambrioleur).
-- **La soucoupe** bloque le passage comme un mur ; la masse ne la casse pas.
+- **La soucoupe**, inventoriée par l'armée (pochoirs, cordon), bloque le passage ; la masse n'y peut rien.
 
 <details><summary>Spoiler : plans du camp (S, M, L)</summary>
 
@@ -333,6 +333,8 @@ sur les deux véhicules : camouflage OTAN, vert armée ou sable.
 - **Le générateur sur le plateau** : tant qu'un générateur est dans le chargement, on le voit sur le plateau, rouge
   comme celui du jeu, entre les caisses et les rampes (une pièce à part, le **Générateur de l'armée (convoi)**, qui sert
   à le montrer) ; quand un joueur l'a pris, il disparaît pour tout le monde.
+- **La moitié de soucoupe sur le plateau** est aussi une pièce à part, la **Moitié de soucoupe (convoi)**, avec une
+  texture plus fine que celle de la remorque ; on ne peut pas la démonter.
 - **La cabine** : les deux portes avant s'ouvrent sur une cabine aménagée (sièges, planche de bord, radios de l'armée,
   casques, carte). La banquette de l'équipage a **4 places** : deux de plus derrière les sièges avant, chacune par la
   porte avant de son côté ; on peut y dormir.

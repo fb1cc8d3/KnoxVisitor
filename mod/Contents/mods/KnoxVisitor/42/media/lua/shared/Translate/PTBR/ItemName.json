@@ -14,5 +14,6 @@
     "KnoxVisitor.DistressBeacon": "Sinalizador de Socorro",
     "KnoxVisitor.ConvoyAxle": "Eixo do exército (comboio)",
     "KnoxVisitor.ConvoyRamp": "Rampa do exército (comboio)",
-    "KnoxVisitor.ConvoyCargoView": "Gerador do exército (comboio)"
+    "KnoxVisitor.ConvoyCargoView": "Gerador do exército (comboio)",
+    "KnoxVisitor.ConvoySaucerView": "Metade do disco (comboio)"
 }

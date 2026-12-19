@@ -1,18 +1,18 @@
 {
  "modeles": {
   "faces_cachees_enlevees": {
-   "A": 154,
+   "A": 168,
    "B": 95,
    "D": 37
   },
   "triangles": {
-   "A": 2573,
+   "A": 2801,
    "B": 1730,
    "D": 250
   },
   "triangles_detail": {
-   "A": 79194,
-   "B": 54794,
+   "A": 92874,
+   "B": 65644,
    "D": 492
   },
   "axe_A": [
@@ -20,26 +20,21 @@
    0.9
   ],
   "densite_px_par_m": {
-   "A": 69.0,
+   "A": 66.1,
    "B": 46.0,
-   "D": 131.6
+   "D": 116.0
   },
   "triangles_exportes": {
-   "soucoupe_A.x": 2710,
+   "soucoupe_A.x": 2938,
    "soucoupe_B.x": 1746,
    "soucoupe_D.x": 250,
    "moitie_b.x": 1748
   },
-  "duree_s": 63
+  "duree_s": 73
  },
  "rendus": {
   "pz_style_cratere": 100,
-  "pz_style_soucoupe": 100,
-  "avant_pz_style_cratere": 100,
-  "avant_pz_style_soucoupe": 100,
-  "apres_pz_style_cratere": 100,
-  "apres_pz_style_soucoupe": 100,
-  "avant_pz_style_remorque": 100,
-  "apres_pz_style_remorque": 100
- }
+  "pz_style_soucoupe": 100
+ },
+ "ovni": "C"
 }

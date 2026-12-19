@@ -21,6 +21,28 @@ from mathutils import Vector, Matrix
 
 TAU = 2 * math.pi
 
+# version de l'ovni (page de choix du 19/12/2026, soucoupe.py --ovni=, le joueur a choisi C) : "0" la soucoupe de la
+# 0.6.9 ; "A" « Nette » (même modèle, peinture seule : joints, hublots remontés, bobines) ; "B" « Lisible » (A, plus
+# anneaux de tôle plus sombres vers le bord, bord gris acier, hublots cerclés, cordons de soudure, rivets, spires des
+# bobines : modèle détaillé, cuits dans la texture) ; "C" « Inventoriée » (B, plus ce que l'armée a fait sur l'épave :
+# numéros au pochoir, étiquettes, panneau découpé pour analyse, cordon sur piquets autour de A)
+OVNI = "C"
+
+
+def detaillee():
+    return OVNI in ("B", "C")
+
+
+def inventoriee():
+    return OVNI == "C"
+
+
+def boss(x, y, seed):
+    """Bosses et coups des peaux du modèle détaillé (soucoupe.bosses) : décalage le long de la normale, en mètres.
+    Les détails posés sur la peau (rivets, soudures, cadres, pochoirs) suivent le même décalage."""
+    n = math.sin(x * 2.3 + seed) * math.sin(y * 2.9 - seed) + 0.5 * math.sin(x * 6.1 + y * 5.3 + 2 * seed)
+    return 0.007 * n
+
 # ------------------------------------------------------------------ profils (r, z) de la coque, en mètres
 TOP = [(1.30, 0.77), (1.65, 0.71), (2.10, 0.60), (2.55, 0.46), (2.92, 0.30), (3.005, 0.28), (2.99, 0.225), (3.05, 0.0)]
 BOT = [(3.05, 0.0), (2.99, -0.225), (3.005, -0.28), (2.92, -0.30), (2.55, -0.47), (2.05, -0.60), (1.45, -0.69),
@@ -318,6 +340,24 @@ def cylinder(bm, a, b, r, n, mat, caps=(True, True), r1=None):
     return faces
 
 
+def annulus(bm, c, n, t, ro, ri, h, seg, mat):
+    """Anneau en relief (cadre de hublot) : centre c sur la surface, normale n, sort de h ; paroi extérieure, face
+    avant, paroi intérieure, faces vers l'extérieur de la matière."""
+    n = n.normalized(); t = t.normalized(); b = n.cross(t).normalized()
+    back, front = c - n * 0.006, c + n * h
+    ring = lambda o, r: [bm.verts.new(o + (t * math.cos(TAU * k / seg) + b * math.sin(TAU * k / seg)) * r)  # noqa: E731
+                         for k in range(seg)]
+    bo, fo, fi, bi = ring(back, ro), ring(front, ro), ring(front, ri), ring(back, ri)
+    for k in range(seg):
+        j = (k + 1) % seg
+        d = (t * math.cos(TAU * (k + 0.5) / seg) + b * math.sin(TAU * (k + 0.5) / seg))
+        for quad, want in (([bo[k], bo[j], fo[j], fo[k]], d), ([fo[k], fo[j], fi[j], fi[k]], n),
+                           ([fi[k], fi[j], bi[j], bi[k]], -d)):
+            f = bm.faces.new(quad); f.material_index = mat
+            if f.normal.dot(want) < 0:
+                f.normal_flip()
+
+
 def box(bm, c, h, mat, M=None):
     """Pavé de centre c, demi-tailles h, tourné par la matrice 3x3 M."""
     M = M or Matrix.Identity(3)
@@ -419,6 +459,8 @@ class Half:
         # une déchirure de la peau du côté du corps (choc) : on voit la structure par le trou, de tous les côtés
         for (a, rr, w, h) in self.tears():
             boolean(ob, self.tear_cutter(a, rr, w, h))
+        if inventoriee() and self.side < 0:
+            boolean(ob, self.sample_cutter())
         self.objs.append(ob)
         # 2. peau du dessous (bas du bord, bourrelet, ventre) : coupée à la cassure
         bm = bmesh.new()
@@ -467,7 +509,148 @@ class Half:
         self.lips()
         # 7. dôme
         self.dome(bc)
+        # 8. versions B et C de l'ovni : détails du modèle détaillé (cuits), pochoirs et étiquettes de C
+        if self.hi and detaillee():
+            self.details()
+        if self.hi and inventoriee():
+            self.markings()
         return self.objs
+
+    # ------------------------------------------------------------------ versions B et C (19/12/2026)
+    SAMPLE = (math.radians(-62), 2.28, 0.46, 0.34)      # panneau découpé de A : angle, rayon, largeur, profondeur
+
+    def sample_cutter(self):
+        """Version C : le panneau que l'armée a découpé dans la peau de A pour l'analyser (trou rectangulaire net)."""
+        a, rr, w, h = self.SAMPLE
+        c = Vector((rr * math.cos(a), rr * math.sin(a)))
+        t = Vector((-math.sin(a), math.cos(a))); n = Vector((math.cos(a), math.sin(a)))
+        pts = [c + t * (sx * w / 2) + n * (sy * h / 2) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        ob = prism("prelevement_%s" % self.name, [(p.x, p.y) for p in pts], [(p.x, p.y) for p in pts], 0.0, 1.5,
+                   self.coll)
+        self.cutters.append(ob)
+        return ob
+
+    def skin(self):
+        """Arbre de la peau du dessus (repère de la moitié) : pour poser des détails seulement sur la tôle restée."""
+        from mathutils.bvhtree import BVHTree
+        ob = self.objs[0]
+        bm = bmesh.new(); bm.from_mesh(ob.data)
+        mats = [f.material_index for f in bm.faces]
+        tree = BVHTree.FromBMesh(bm); bm.free()
+
+        def on(x, y, tol=0.05):
+            loc, _, idx, _ = tree.ray_cast(Vector((x, y, 3.0)), Vector((0, 0, -1)), 6.0)
+            return loc is not None and mats[idx] == 0 and abs(loc.z - z_top(math.hypot(x, y))) < tol
+        return on
+
+    def details(self):
+        """Versions B et C, modèle détaillé seulement (le jeu les voit par la cuisson) : cadres des hublots au-dessus
+        de l'équateur, cordons de soudure sur les joints circulaires, rivets le long des joints radiaux, spires des
+        bobines."""
+        on = self.skin()
+        bm = bmesh.new()
+        # 1. cadres des hublots peints (un tous les 20°, centre à z = 0,10 sur le bord) : anneau de 14 / 10 cm qui
+        #    sort de 2 cm
+        zc = 0.10
+        rz = 3.05 + (2.99 - 3.05) * zc / 0.225
+        for k in range(18):
+            a = math.radians(20) * (k + 0.5)
+            ca, sa = math.cos(a), math.sin(a)
+            if not self.keep(rz * ca, rz * sa, 0.22):
+                continue
+            n = Vector((0.966 * ca, 0.966 * sa, 0.258)).normalized()
+            c = Vector((rz * ca, rz * sa, zc))
+            c = c + n * boss(c.x, c.y, self.seed)
+            annulus(bm, c, n, Vector((-sa, ca, 0)), 0.14, 0.10, 0.02, 16, 0)
+        # 2. cordons de soudure sur les deux joints circulaires de la peau (r = 1,9 et 2,5)
+        for rr in (1.9, 2.5):
+            seg = []
+            for k in range(181):
+                a = TAU * k / 180
+                x, y = rr * math.cos(a), rr * math.sin(a)
+                if on(x, y):
+                    seg.append(Vector((x, y, z_top(rr) + 0.004 + boss(x, y, self.seed))))
+                    continue
+                if len(seg) >= 2:
+                    tube(bm, seg, 0.011, 5, 0, caps=False)
+                seg = []
+            if len(seg) >= 2:
+                tube(bm, seg, 0.011, 5, 0, caps=False)
+        # 3. rivets le long des joints radiaux (tous les 15°), 3 cm à côté du joint, tous les 11 cm
+        for k in range(24):
+            a = math.radians(15) * k
+            ca, sa = math.cos(a), math.sin(a)
+            for i in range(14):
+                rr = 1.42 + 0.11 * i
+                if rr > 2.92:
+                    break
+                x, y = rr * ca - 0.03 * sa, rr * sa + 0.03 * ca
+                if not on(x, y, 0.03):
+                    continue
+                z = z_top(rr)
+                dz = (z_top(rr + 0.02) - z_top(rr - 0.02)) / 0.04
+                nrm = Vector((-dz * ca, -dz * sa, 1.0)).normalized()
+                p = Vector((x, y, z)) + nrm * boss(x, y, self.seed)
+                cylinder(bm, p - nrm * 0.004, p + nrm * 0.007, 0.012, 6, 1, caps=(False, True), r1=0.008)
+        # 4. spires des bobines : un anneau tous les 4,5 cm
+        for top in getattr(self, "coil_tops", []):
+            zt = top.z - 0.08
+            z = DECK_Z + 0.05
+            while z < zt:
+                circ = [Vector((top.x + 0.164 * math.cos(TAU * j / 18), top.y + 0.164 * math.sin(TAU * j / 18), z))
+                        for j in range(19)]
+                tube(bm, circ, 0.0075, 5, 2, caps=False)
+                z += 0.045
+        ob = new_object("details_" + self.name, bm, self.coll, ["cadre", "coque", "cuivre"])
+        ob["kv_sans_biseau"] = 1
+        self.objs.append(ob)
+
+    def markings(self):
+        """Version C, modèle détaillé seulement (cuit) : numéros d'inventaire au pochoir sur la peau du dessus, et une
+        étiquette jaune pendue à deux bobines."""
+        import sys as _sys
+        import os as _os
+        _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "soucoupe"))
+        from font5x7 import text_pixels
+        on = self.skin()
+        bm = bmesh.new()
+        # numéros de la Zone Juliette, au pochoir noir de 40 cm (lisibles de la caméra du jeu)
+        # (A : endroits de la peau vus par la caméra du jeu, calculés le 19/12/2026 : vers -140° dans les quatre
+        # rotations du site, vers -95° dans trois)
+        spots = [("J 07", math.radians(-138), 2.15, 0.40), ("07", math.radians(-95), 2.6, 0.28)] if self.side < 0 \
+            else [("J 08", math.radians(105), 2.22, 0.40), ("08", math.radians(40), 2.45, 0.28)]
+        for txt, a0, rr, h in spots:
+            px, wpx, hpx = text_pixels(txt)
+            step = h / 7.0
+            for (cx, cy) in px:
+                # lecture le long du cercle (sens trigonométrique vu de dessus), haut des lettres vers le centre : on
+                # les lit de l'extérieur de la coque, comme la caméra du jeu voit le côté proche
+                s0 = (cx - wpx / 2) * step
+                r_ = rr - (3.5 - cy) * step
+                quad = []
+                for du, dv in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                    aa = a0 + (s0 + du * step) / r_
+                    r2 = r_ + dv * step
+                    quad.append((r2 * math.cos(aa), r2 * math.sin(aa)))
+                if not all(on(x, y) for x, y in quad):
+                    continue
+                vs = [bm.verts.new((x, y, z_top(math.hypot(x, y)) + 0.004 + boss(x, y, self.seed))) for x, y in quad]
+                f = bm.faces.new(vs)
+                if f.normal.z < 0:
+                    f.normal_flip()
+        # étiquettes jaunes (8 x 11 cm) pendues au haut de deux bobines, par un fil
+        for top in getattr(self, "coil_tops", [])[:2]:
+            c = top + Vector((0.17, 0.0, -0.09))
+            t = Vector((0.0, 1.0, 0.0)); u = Vector((0.0, 0.0, 1.0))
+            vs = [bm.verts.new(c + t * dx + u * dz) for dx, dz in ((-0.04, -0.055), (0.04, -0.055), (0.04, 0.055),
+                                                                    (-0.04, 0.055))]
+            f = bm.faces.new(vs); f.material_index = 1
+            if f.normal.x < 0:
+                f.normal_flip()
+        ob = new_object("pochoirs_" + self.name, bm, self.coll, ["pochoir", "etiquette"])
+        ob["kv_sans_biseau"] = 1
+        ob["kv_double"] = 1
+        self.objs.append(ob)
 
     def ribs(self, mc):
         n = 10                          # mêmes membrures dans les deux modèles (cuisson)

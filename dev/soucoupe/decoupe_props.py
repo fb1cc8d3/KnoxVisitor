@@ -10,7 +10,8 @@ Sources : dev/soucoupe/sources/sources.json, rubrique « props » (écrite par s
 Prop « truckV1 » : le camion remorque du poste V1 « Le poste d'écoute » (make_camion.py 1) et la moitié B de la
 soucoupe sanglée sur son plateau (demi_b_v1.x, même repère que le camion). Deux maillages, deux textures :
   - TruckV1_<case>  : le camion, texture KnoxVisitor/TruckV1 (camion_v1.png) ;
-  - TruckV1B_<case> : la moitié B, texture KnoxVisitor/Saucer (la même que la moitié A du cratère).
+  - TruckV1B_<case> : la moitié B, texture KnoxVisitor/Saucer/TruckV1B_<case> (0.7.0 : une par morceau, tirée de la
+    même peinture que la moitié A du cratère par dev/blender/soucoupe_textures.py ; « par_morceau » dans sources.json).
 Une case peut donc porter deux objets (camion + moitié B) ; une seule de ses deux tuiles bloque.
 Sans rotation dans le jeu (rot 0), l'avant du camion regarde le sud et le côté conducteur l'est : c'est l'image du
 rendu choisi (rendu_camion_v1.png, vu du sud-ouest) vue par la caméra du jeu (au sud-est).
@@ -100,6 +101,11 @@ def cut_prop(name, spec, seuil, src):
     spec["parts_full"] = []
     for part in spec["parts"]:
         parts[part["prefixe"]] = DS.read_part(os.path.join(src, part["x"]))
+        if part.get("par_morceau"):
+            # 0.7.0 : une texture par morceau, KnoxVisitor/<texture_mod>/<morceau> (dev/blender/soucoupe_textures.py la
+            # fait ensuite depuis la grande texture, dont le .x garde les uv jusque-là)
+            spec["parts_full"].append((part["prefixe"], part["x"], "KnoxVisitor/%s/{m}" % part["texture_mod"], "{m}.png"))
+            continue
         shutil.copyfile(os.path.join(src, part["texture"]), os.path.join(tdir, part["texture_mod"] + ".png"))
         spec["parts_full"].append((part["prefixe"], part["x"], "KnoxVisitor/" + part["texture_mod"], part["texture_mod"] + ".png"))
     fx, fz = spec["avant"]
@@ -140,8 +146,9 @@ def cut_prop(name, spec, seuil, src):
             for t in tl:
                 for v in t:
                     assert -0.5 - DS.EPS <= v[0][0] <= 0.5 + DS.EPS and -0.5 - DS.EPS <= v[0][2] <= 0.5 + DS.EPS
-            pieces.append(dict(dx=dx, dy=dy, model="%s_%s" % (prefix, DS.tag(dx, dy)), tris=tl, solid=solid, tex=tex,
-                               texfile=texfile, h=max(v[0][1] for t in tl for v in t)))
+            m = "%s_%s" % (prefix, DS.tag(dx, dy))
+            pieces.append(dict(dx=dx, dy=dy, model=m, tris=tl, solid=solid, tex=tex.format(m=m),
+                               texfile=texfile.format(m=m), h=max(v[0][1] for t in tl for v in t)))
 
     mdir = os.path.join(MEDIA, "models_X", *spec["mesh_dir"].split("/"))
     os.makedirs(mdir, exist_ok=True)

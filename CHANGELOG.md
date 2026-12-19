@@ -2,6 +2,92 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.7.0 — 19/12/2026 (l'ovni inventorié, et net en jeu)
+
+Demande du joueur, le 19/12/2026 : améliorer l'ovni avec Blender, la moitié A du cratère comme la moitié B sur la
+remorque. Un premier essai en jeu, avec les réglages par défaut, a d'abord montré une soucoupe floue. Le jeu réduit
+les textures des objets du monde à 256 px (option « taille maximale des textures », `maxTextureSize=1`) et celles des
+véhicules à 512 px (`maxVehicleTextureSize=2`). La grande texture de 1 024 px de la soucoupe tombait donc à 256 px :
+environ 17 pixels par mètre sur la moitié A, 12 sur la moitié B. Sur la remorque, la moitié B n'avait que 256 px.
+Trois versions ont été faites dans Blender et montrées dans une page à côté de la 0.6.9, chacune avec cette « base
+commune » : A « Nette », B « Lisible », C « Inventoriée ». Choix du joueur : **C**, avec la base commune.
+
+Les sites et les convois des parties en cours prennent la nouvelle soucoupe : chaque morceau garde son nom et sa case
+(voir « Technique »). Les piquets et le cordon de la version C n'apparaissent que sur les sites construits à partir de
+cette version.
+
+### Ce qui change pour les joueurs
+- La soucoupe est nette en jeu, avec les réglages par défaut : chaque morceau du cratère a sa propre texture (de 64 à
+  256 px) : 95 pixels par mètre pour la moitié des morceaux (57 au moins), au lieu de 17 sur la moitié A et 12 sur
+  la moitié B. La moitié B sur la remorque a sa propre texture de
+  512 px, deux fois plus fine qu'avant.
+- L'armée a inventorié l'épave : « J 07 » et « 07 » au pochoir noir sur la moitié A, « J 08 » et « 08 » sur la moitié
+  B, des étiquettes jaunes sur les bobines, un panneau découpé dans la coque de A pour analyse (posé au sol, à
+  côté), un cordon sur huit piquets à ruban autour de A.
+- Coque plus lisible : anneaux de tôle plus sombres vers le bord, bord gris acier, hublots cerclés, cordons de
+  soudure, rivets, spires des bobines (cuits dans la texture : le nombre de triangles ne change presque pas).
+- Sur la remorque, la moitié B devient une pièce cachée du véhicule, la **Moitié de soucoupe (convoi)** : on ne la
+  voit pas dans la fenêtre de mécanique et on ne peut pas la démonter.
+
+### Technique
+- `dev/blender/soucoupe_formes.py`, `soucoupe.py` : `--ovni=0|A|B|C` (défaut C, 0 = la 0.6.9). En C : panneau découpé
+  dans le dessus de A (`sample_cutter`), détails du modèle de cuisson (`details` : cadres des hublots, soudures,
+  rivets, spires), pochoirs et étiquettes (`markings`, police `font5x7`, posés seulement sur la peau qui reste),
+  piquets, cordon et panneau au sol (`army_survey`, jamais devant la bâche ni sur la place de B). Couleurs de chaque
+  version dans `VERSIONS`. La peinture à 2 048 px, sans grain, est gardée dans `sources/soucoupe_2048.png`.
+- `dev/blender/soucoupe_textures.py` (nouveau, lancé par `dev/soucoupe/refaire.py` après la découpe) : une texture par
+  morceau du cratère et de la moitié B du camion statique, `textures/KnoxVisitor/Saucer/<morceau>.png`. Pour chaque
+  morceau : îles d'uv rangées en rangées, pixels repris de la peinture à 2 048 px, grain ajouté à la taille finale,
+  uv du `.x` récrites. Total : 102 textures (76 de 256 px, 12 de 128, 14 de 64), 7,6 Mo ; `Saucer.png` (1,6 Mo)
+  quitte le mod. Mesures par morceau dans `dev/soucoupe/textures_morceaux.json`.
+- `decoupe_soucoupe.py`, `decoupe_props.py` : chaque modèle cite sa texture (`texture = KnoxVisitor/Saucer/<morceau>`).
+  La case centre de chaque groupe est fixée par le calage (`sources.json`, `origines` : celles de la 0.6.9). Les
+  piquets de C élargissaient la moitié A d'une case : sa case centre se déplaçait et tous ses noms changeaient. Or le
+  nom est sauvé avec chaque objet du monde : un site d'une partie en cours aurait montré le morceau d'une autre case,
+  ou la tuile 2D. Les 70 morceaux de la 0.6.9 gardent leur nom ; C en ajoute 9 (79 en tout).
+- `dev/test_saucer.lua` : 19 cas (73 mutations). Nouveau cas : les 70 noms des versions d'avant
+  (`dev/soucoupe/morceaux_poses.txt`) ont encore leur modèle, et les cases centre n'ont pas bougé. Contrôle aussi la
+  texture de chaque morceau (carrée, au plus 256 px). `refaire.py` tolère 0,05 % de pixels différents dans l'image
+  de contrôle (1 sur 35 627 : bord d'île rééchantillonné).
+- `dev/blender/convoi.py` (`export_moitie_b`) : la moitié B quitte la caisse de la remorque. Elle devient
+  `KV_ConvoySaucer.fbx` (1 730 triangles, statique, deux couches d'uv égales) avec sa texture `KV_ConvoySaucer.png`
+  (512 × 512 : le carré sali de l'atlas). `KV_Convoy.txt` : modèle `KV_ConvoySaucer` (shader `vehiclewheel`) et pièce
+  cachée `KV_CargoSaucer` (offset 0 ; un convoi d'une partie en cours reçoit l'objet au chargement : vu en jeu, c'est
+  le jeu qui le pose, `init = KnoxVisitor.ConvoyAxlePart.init` reste en secours). `KV_Items.txt` : objet `ConvoySaucerView` (0,1 kg), nommé dans les 9 langues.
+  `convoi_mesures.controle` vérifie ces blocs ; `--moitie-b-dans-caisse` refait la remorque d'avant.
+- `dev/blender/convoi_commun.py` (`save_blend`, utilisé par `soucoupe.py` et `convoi.py`) : les `.blend` du dépôt
+  gardaient le chemin du dossier personnel de la machine qui les a faits. C'est le dossier du navigateur de fichiers
+  de l'interface de départ de Blender, que Blender écrit dans le fichier (dans le fichier compressé, donc invisible à
+  une recherche de texte). Ce dossier est maintenant vidé avant chaque enregistrement, et les trois `.blend`
+  (soucoupe, tracteur, remorque) sont réenregistrés sans lui ; leur contenu ne change pas.
+- Tracteur inchangé ; remorque recuite dans ses trois peintures (finition B). Images du README refaites
+  (`rendu_cratere.png`, `rendu_soucoupe.png`, `rendu_convoi.png`, `rendu_tracteur.png`), notes `pz_style` 100.
+
+### Tests en jeu
+Les trois essais sont filmés, avec les réglages de textures par défaut (`maxTextureSize=1`,
+`maxVehicleTextureSize=2`).
+
+- ✅ **Serveur dédié**, à deux joueurs, sur le monde de l'essai de la 0.6.9 gardé :
+  - le cratère d'avant a ses 33 morceaux de A et 12 de D, tous avec leur modèle (aucune tuile 2D), peints par les
+    nouvelles textures ;
+  - les deux remorques posées en 0.6.x (celle du site et celle du champ) ont la pièce `KV_CargoSaucer`, avec son objet,
+    sur le serveur comme chez les joueurs. Aucune ligne de `init` au journal : le jeu a posé l'objet lui-même au
+    chargement ;
+  - dans le jeu d'un joueur, la moitié B est chargée à 512 px, la remorque et le tracteur à 512 px, les morceaux du
+    cratère à 256 px au plus ;
+  - « J 08 » est lisible sur la remorque, dans les trois peintures ;
+  - aucune erreur Lua sur le serveur ni dans les deux jeux.
+- ✅ **Partie hébergée**, sur le monde de l'hôte gardé :
+  - même constat pour le cratère (33 + 12, aucun sans modèle) et pour la remorque du site ;
+  - un convoi neuf posé en 0.7.0 reçoit l'objet de la moitié B à sa création, chez l'hôte comme chez l'invitée ;
+    filmé de près dans les trois peintures ;
+  - aucune erreur Lua.
+- ✅ **Solo**, partie neuve, site construit par la 0.7.0 :
+  - la moitié A a 42 morceaux (les 33 d'avant, plus les piquets, le cordon et le panneau découpé), D en a 12, aucun
+    sans modèle ;
+  - le convoi du site est posé avec sa moitié B (objet présent, texture de 512 px) ;
+  - aucune erreur Lua du mod.
+
 ## 0.6.9 — 19/12/2026 (un convoi plus détaillé)
 
 Demande du joueur, le 19/12/2026 : améliorer le modèle 3D du convoi avec Blender. Comparé aux photos du vrai M1070,

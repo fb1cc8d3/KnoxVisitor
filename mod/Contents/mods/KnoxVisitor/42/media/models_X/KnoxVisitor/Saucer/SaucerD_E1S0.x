@@ -100,7 +100,7 @@ Material SaucerD_E1S0_Material {
  0.000000;0.000000;0.000000;;
 
  TextureFilename {
-  "Saucer.png";
+  "SaucerD_E1S0.png";
  }
 }
 
@@ -137,9 +137,9 @@ Frame SaucerD_E1S0 {
 
   MeshTextureCoords c1 {
    3;
-   0.928918;0.828118;,
-   0.928918;0.818963;,
-   0.924412;0.820154;;
+   0.173915;0.304987;,
+   0.173915;0.046875;,
+   0.046875;0.080443;;
   }
  }
 }

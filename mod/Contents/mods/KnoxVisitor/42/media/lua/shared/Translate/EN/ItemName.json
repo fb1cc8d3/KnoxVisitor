@@ -14,5 +14,6 @@
     "KnoxVisitor.DistressBeacon": "Distress Beacon",
     "KnoxVisitor.ConvoyAxle": "Army Axle (convoy)",
     "KnoxVisitor.ConvoyRamp": "Army Ramp (convoy)",
-    "KnoxVisitor.ConvoyCargoView": "Army Generator (convoy)"
+    "KnoxVisitor.ConvoyCargoView": "Army Generator (convoy)",
+    "KnoxVisitor.ConvoySaucerView": "Saucer Half (convoy)"
 }

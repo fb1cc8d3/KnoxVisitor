@@ -391,6 +391,12 @@ def convoy_shot(models_dir, tex_dir, path, samples, transparent=False):
         body = import_fbx(os.path.join(models_dir, name + ".fbx"), mat)
         body.parent = root
         objs.append(body)
+        sb = os.path.join(models_dir, "KV_ConvoySaucer.fbx")
+        if key == "remorque" and os.path.exists(sb):
+            # 0.7.0 : la moitié B, modèle et texture à part (pièce KV_CargoSaucer, offset 0)
+            o = import_fbx(sb, material("KV_ConvoySaucer", os.path.join(tex_dir, "KV_ConvoySaucer.png")))
+            o.parent = root
+            objs.append(o)
         models = {"Wheel": import_fbx(os.path.join(models_dir, name + "Wheel.fbx"), mat),
                   "Axle": import_fbx(os.path.join(models_dir, name + "Axle.fbx"), mat)}
         r = CM.TRACTOR_R if key == "tracteur" else CM.TRAILER_R

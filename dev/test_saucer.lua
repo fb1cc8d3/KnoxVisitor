@@ -150,7 +150,8 @@ local PROP_SPECS = {
     truckV1 = { script = "scripts/KnoxVisitor/KV_PropTruckV1.txt", meshDir = "KnoxVisitor/Props/TruckV1",
                 heading = "S",
                 parts = { TruckV1 = { tex = "KnoxVisitor/TruckV1", xtex = "TruckV1.png" },
-                          TruckV1B = { tex = "KnoxVisitor/Saucer", xtex = "Saucer.png" } } },
+                          -- 0.7.0 : une texture par morceau (KnoxVisitor/Saucer/<morceau>)
+                          TruckV1B = { texDir = "KnoxVisitor/Saucer" } } },
 }
 
 local function parseScripts()
@@ -258,12 +259,16 @@ end
 -- Ce qu'un modèle doit être : dossier du maillage, texture du script, texture citée par le .x, hauteur maximale.
 local function expectOf(m)
     if m.group then
-        return { mesh = "KnoxVisitor/Saucer/" .. m.name, tex = "KnoxVisitor/Saucer", xtex = "Saucer.png", hmax = 2.6 }
+        return { mesh = "KnoxVisitor/Saucer/" .. m.name, tex = "KnoxVisitor/Saucer/" .. m.name, xtex = m.name .. ".png",
+                 hmax = 2.6 }
     end
     local spec = PROP_SPECS[m.prop]
     local prefix = m.name:match("^(.-)_[EW]%d+[NS]%d+$")
     local part = prefix and spec.parts[prefix]
     check(part ~= nil, "modèle de prop au nom inattendu : " .. m.name)
+    if part.texDir then
+        return { mesh = spec.meshDir .. "/" .. m.name, tex = part.texDir .. "/" .. m.name, xtex = m.name .. ".png", hmax = 4.0 }
+    end
     return { mesh = spec.meshDir .. "/" .. m.name, tex = part.tex, xtex = part.xtex, hmax = 4.0 }
 end
 
@@ -655,7 +660,14 @@ case("scripts : blocs model et spriteModel du mod, lisibles par le jeu", functio
         check(kv.mesh == want.mesh, full .. " : mesh attendu " .. want.mesh)
         check(modFile("models_X/" .. kv.mesh .. ".x") ~= nil, full .. " : fichier absent models_X/" .. kv.mesh .. ".x")
         check(kv.texture == want.tex, full .. " : texture " .. want.tex .. " attendue")
-        check(readFile(MEDIA .. "/textures/" .. kv.texture .. ".png") ~= nil, full .. " : texture absente " .. kv.texture)
+        local png = readFile(MEDIA .. "/textures/" .. kv.texture .. ".png")
+        check(png ~= nil, full .. " : texture absente " .. kv.texture)
+        if kv.texture:find("^KnoxVisitor/Saucer/") then
+            -- 0.7.0 : le jeu réduit à 256 px les textures des objets du monde (option maxTextureSize, 1 par défaut)
+            local w, h = string.unpack(">I4I4", png, 17)
+            check(png:sub(2, 4) == "PNG" and w == h and w <= 256 and (w & (w - 1)) == 0,
+                full .. " : texture de morceau carrée, puissance de 2, au plus 256 px attendue (" .. w .. " x " .. h .. ")")
+        end
         check(kv.static == "true", full .. " : static = true attendu")
         check(kv.undoCoreScale == "true", full .. " : undoCoreScale = true attendu (sinon 1,5 fois trop grand)")
         check(kv.scale == nil, full .. " : pas de scale (ModelScript.scale x 2/3 avec undoCoreScale)")
@@ -663,7 +675,8 @@ case("scripts : blocs model et spriteModel du mod, lisibles par le jeu", functio
             check(SPRITES[full .. "_r" .. r] ~= nil, full .. " : spriteModel _r" .. r .. " absent")
         end
     end
-    check(readFile(MEDIA .. "/textures/KnoxVisitor/Saucer.png") ~= nil, "texture absente : textures/KnoxVisitor/Saucer.png")
+    check(readFile(MEDIA .. "/textures/KnoxVisitor/Saucer.png") == nil,
+        "textures/KnoxVisitor/Saucer.png : la grande texture d'avant la 0.7.0 ne doit plus être dans le mod")
     local ns = 0
     for full, s in pairs(SPRITES) do
         ns = ns + 1
@@ -684,6 +697,28 @@ case("scripts : blocs model et spriteModel du mod, lisibles par le jeu", functio
         check(sc == 1, full .. " : scale 1 attendu")
     end
     check(ns == 4 * nm, "4 spriteModel par morceau attendus")
+    ok()
+end)
+
+case("noms : les morceaux posés par les versions d'avant gardent leur modèle et leur case centre (0.7.0)", function()
+    -- le nom du spriteModel est sauvé avec chaque objet du monde (IsoObject.save) : un nom disparu donnerait la tuile 2D,
+    -- une case centre déplacée le morceau d'une autre case (en 0.7.0, les piquets de la version C élargissaient A)
+    fixtures()
+    local src = readFile("dev/soucoupe/morceaux_poses.txt")
+    check(src ~= nil, "dev/soucoupe/morceaux_poses.txt absent")
+    local nb = 0
+    for line in src:gmatch("[^\n]+") do
+        if not line:find("^#") then
+            nb = nb + 1
+            check(MODELS["KnoxVisitor." .. line] ~= nil, "morceau d'une version d'avant sans bloc model : " .. line)
+        end
+    end
+    check(nb == 70, "70 noms attendus dans morceaux_poses.txt (" .. nb .. ")")
+    local want = { A = { -2, 2 }, B = { 1, -3 }, D = { -3, -2 } }
+    for g, w in pairs(want) do
+        local p = DATA.pair[g]
+        check(p ~= nil and p.dx == w[1] and p.dy == w[2], "pair." .. g .. " : case centre déplacée")
+    end
     ok()
 end)
 

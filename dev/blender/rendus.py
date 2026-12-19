@@ -181,6 +181,14 @@ def script_pieces(key):
     return out
 
 
+def model_texture(f):
+    """0.7.0 : la texture du bloc « model <f> » de KV_Convoy.txt (Vehicles/<nom>), ou None."""
+    s = re.sub(r"/\*.*?\*/", "", open(SCRIPT, encoding="utf-8").read(), flags=re.S)
+    m = re.search(r"model\s+%s\s*\{([^}]*)\}" % re.escape(f), s)
+    t = re.search(r"texture\s*=\s*Vehicles/(\w+)", m.group(1)) if m else None
+    return t.group(1) if t else None
+
+
 def pieces(key, root, mat, models):
     """19/12/2026 : les pièces à modèle du script (tracteur : portes, capot, cheminée, roue de secours ; remorque :
     rampes, générateur), à leur place et fermées. Avant, les rendus n'avaient que la caisse, les roues et les essieux :
@@ -200,6 +208,11 @@ def pieces(key, root, mat, models):
         if not os.path.exists(path):
             print("  rendus : %s absent" % path)
             continue
+        # 0.7.0 : un modèle à texture à lui (la moitié B de la soucoupe, KV_ConvoySaucer) la garde
+        tx = model_texture(f)
+        pmat = mat
+        if tx and not tx.startswith(NAMES[key]) and os.path.exists(os.path.join(TEXTURES, tx + ".png")):
+            pmat = material(tx, os.path.join(TEXTURES, tx + ".png"))
         before = set(bpy.data.objects)
         bpy.ops.import_scene.fbx(filepath=path)
         new = [o for o in bpy.data.objects if o not in before]
@@ -211,7 +224,7 @@ def pieces(key, root, mat, models):
             if o.type != "MESH":
                 continue
             me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
-            me.materials.clear(); me.materials.append(mat)
+            me.materials.clear(); me.materials.append(pmat)
             ob = bpy.data.objects.new("%s_%s" % (key, part), me)
             sc.collection.objects.link(ob)
             ob.matrix_world = T @ o.matrix_world

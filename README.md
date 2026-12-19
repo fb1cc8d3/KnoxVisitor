@@ -12,7 +12,7 @@ Find the report that leads to the crash site, fight through an Army camp held by
 that was hauling the other half of the saucer, and bring home the visitors' three things: the **Ray**, the **Blade**
 and the **Visitor's Core**. Seven papers tell what happened that night.
 
-Version **0.6.9** (not yet on the Workshop) · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.7.0** (not yet on the Workshop) · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -53,7 +53,7 @@ All five in one click: [the Knox series collection](https://steamcommunity.com/s
 
 *The Army convoy, next to the game's camo pickup for scale (render of the mod's models, not a screenshot).*
 
-<img src="docs/images/rendu_cratere.png" width="640" alt="The large half of the broken saucer, its frame exposed, a tarp over one end, in a crater">
+<img src="docs/images/rendu_cratere.png" width="640" alt="The large half of the broken saucer, its frame exposed, a tarp over one end, in a crater, behind a cordon">
 
 *The crater: the large half of the saucer, snapped clean, under an Army tarp (render of the mod's models).*
 
@@ -162,7 +162,7 @@ get near it, only once, and never breaks a base. Three sizes (sandbox option, **
 - **The zombies**: no civilians. Soldiers, khaki NBC suits around the crater, yellow hazmat suits near the saucer. On
   the bodies: the **Army NBC Suit**, with its oxygen tank.
 - **The vehicles** have no key: hotwire them (Electrical 1 and Mechanics 2, or the Burglar trait).
-- **The saucer** blocks the way like a wall; a sledgehammer won't break it.
+- **The saucer**, inventoried by the Army (stencils, a cordon), blocks the way; a sledgehammer won't break it.
 
 <details><summary>Spoiler: camp maps (S, M, L)</summary>
 
@@ -329,6 +329,8 @@ vehicles: NATO camouflage, Army green or desert sand.
 - **The generator on the deck**: while a generator is in the cargo, you see it on the trailer's deck, red like the
   game's own, between the crates and the ramps (a part of its own, the **Army Generator (convoy)**, only there to show it); once a player
   takes it, it is gone for everyone.
+- **The saucer half on the deck** is also a part of its own, the **Saucer Half (convoy)**, with a sharper texture
+  than the trailer's; it can't be taken off.
 - **The cab**: the two front doors open on a furnished cab (seats, dashboard, Army radios, helmets, a map). The crew
   bench seats **4**: two more seats behind the front ones, each reached by the front door on its side; you can
   sleep there.

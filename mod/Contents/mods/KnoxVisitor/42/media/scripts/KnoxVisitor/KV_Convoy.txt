@@ -232,6 +232,20 @@ module Base
         scale = 1.0,
     }
 
+    /* 0.7.0 (19/12/2026) : la moitié B de la soucoupe sanglée sur la M1000, modèle statique de la pièce cachée
+       KV_CargoSaucer. Avant, elle était dans la caisse de la remorque, avec son carré de 512 px dans l'atlas de 1 024 :
+       le jeu réduit à 512 px les textures des véhicules (option maxVehicleTextureSize, 2 par défaut), elle n'en avait
+       plus que 256. Sa texture à elle fait 512 px (le carré sali de l'atlas). Shader des roues : le seul des véhicules
+       qui lit la texture du modèle ; deux couches d'uv égales (règle 8 de dev/check_vehicles.py). Origine du FBX :
+       celle de la caisse (offset 0). dev/blender/convoi.py, export_moitie_b. */
+    model KV_ConvoySaucer
+    {
+        mesh = vehicles/KV_ConvoySaucer,
+        texture = Vehicles/KV_ConvoySaucer,
+        shader = vehiclewheel,
+        scale = 1.0,
+    }
+
     /* ---------- le tracteur M1070A0 ---------- */
     vehicle KV_ArmyTractor
     {
@@ -1320,6 +1334,26 @@ module Base
            z -6,90, à mi-chemin entre le dos des caisses (z -6,15) et l'avant des rampes relevées (z -7,65), 0,51 de
            vide de chaque côté ; les rampes (x 0,90 à 1,52) ne passent jamais devant lui, relevées, baissées ou entre
            les deux (m1000.controle_generateur). Repère du modèle du véhicule, comme la roue de secours du tracteur. */
+        /* 0.7.0 : la moitié B de la soucoupe, qui était dans la caisse (voir le modèle KV_ConvoySaucer) : pièce cachée
+           comme KV_CargoGenerator, objet KnoxVisitor.ConvoySaucerView posé à la création ou au chargement (un convoi
+           d'une partie d'avant la reçoit au chargement) ; toujours montrée. */
+        part KV_CargoSaucer
+        {
+            category = nodisplay,
+            itemType = KnoxVisitor.ConvoySaucerView,
+            specificItem = false,
+            lua
+            {
+                create = Vehicles.Create.Default,
+                init = KnoxVisitor.ConvoyAxlePart.init,
+            }
+            model Default
+            {
+                file = KV_ConvoySaucer,
+                offset = 0.0 0.0 0.0,
+                rotate = 0.0 0.0 0.0,
+            }
+        }
         part KV_CargoGenerator
         {
             category = nodisplay,

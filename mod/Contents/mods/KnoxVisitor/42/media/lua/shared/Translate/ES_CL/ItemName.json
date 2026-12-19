@@ -14,5 +14,6 @@
     "KnoxVisitor.DistressBeacon": "Baliza de socorro",
     "KnoxVisitor.ConvoyAxle": "Eje del ejército (convoy)",
     "KnoxVisitor.ConvoyRamp": "Rampa del ejército (convoy)",
-    "KnoxVisitor.ConvoyCargoView": "Generador del ejército (convoy)"
+    "KnoxVisitor.ConvoyCargoView": "Generador del ejército (convoy)",
+    "KnoxVisitor.ConvoySaucerView": "Mitad del platillo (convoy)"
 }

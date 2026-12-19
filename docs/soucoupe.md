@@ -5,6 +5,36 @@ vanilla (pour la collision) et un modèle 3D donné par `IsoObject:setSpriteMode
 Essai en jeu du 30/11 (commit d649371, solo, -debug) : la soucoupe s'affiche comme `rendu_v2.png`, sans raccord
 visible ; la coque bloque le passage ; les rotations 90, 180 et 270 marchent. Le camion n'est pas encore essayé (⏳).
 
+## 0.7.0 : l'ovni « Inventoriée » et une texture par morceau
+
+**Pourquoi.** Demande du joueur du 19/12/2026 : améliorer l'ovni avec Blender, la moitié A du cratère et la moitié B
+de la remorque. Un essai en jeu avec les réglages par défaut a montré d'abord une soucoupe floue : le jeu réduit les
+textures des objets du monde à 256 px (option `maxTextureSize=1` ; 2 = 512, 3 = 1 024, 4 = 2 048) et celles des
+véhicules à 512 px (`maxVehicleTextureSize=2`). La grande texture de 1 024 px de la soucoupe tombait à 256 : la moitié
+A n'avait plus qu'environ 17 pixels par mètre, la moitié B 12 ; sur la remorque, le carré de 512 px de la moitié B
+tombait à 256 avec l'atlas. Une page de choix montrait trois versions à côté de la 0.6.9, chacune avec cette « base
+commune » : A « Nette » (peinture seule), B « Lisible » (A + anneaux de tôle, bord gris acier, hublots cerclés, cordons
+de soudure, rivets, spires des bobines, cuits du modèle détaillé), C « Inventoriée » (B + ce que l'armée a fait de
+l'épave). Choix du joueur : **C**, avec la base commune.
+
+**Ce qui change.**
+- `soucoupe_formes.py` (`OVNI = "C"`, `detaillee()`, `inventoriee()`) : en C, la moitié A a un panneau découpé pour
+  analyse dans le dessus (`sample_cutter`, prisme ôté de la peau du haut) ; le modèle détaillé a les cadres des
+  hublots, les cordons de soudure, les rivets et les spires (`details`), et les pochoirs (`markings` : « J 07 » et
+  « 07 » sur A, « J 08 » et « 08 » sur B, police `font5x7`, lettres tournées vers le centre, posés seulement sur la
+  peau qui reste ; deux étiquettes jaunes sur les bobines) : tout est cuit dans la texture.
+- `soucoupe.py` : `--ovni=0|A|B|C` (défaut C ; 0 = la soucoupe de la 0.6.9) choisit les formes et les couleurs
+  (`VERSIONS`) ; en C, `army_survey` pose autour de A huit piquets à ruban et le cordon qui les relie (3,55 m de
+  l'axe de A, jamais devant la bâche ni sur la place de B) et un panneau découpé posé au sol. La peinture à 2 048 px
+  (avant sa réduction à 1 024) est gardée dans `sources/soucoupe_2048.png`.
+- **Une texture par morceau** (`dev/blender/soucoupe_textures.py`, lancé par `refaire.py` après la découpe) : chaque
+  morceau du cratère et de la moitié B du camion statique a sa texture, `textures/KnoxVisitor/Saucer/<morceau>.png`, de
+  64, 128 ou 256 px selon sa surface : jamais réduite par le jeu. Les îles d'uv du morceau sont rangées en rangées
+  (3 px de marge) et leurs pixels repris de la peinture à 2 048 px ; ses uv dans le .x sont récrites. Mesures par
+  morceau dans `dev/soucoupe/textures_morceaux.json`. `Saucer.png` n'est plus dans le mod.
+- **La remorque** : la moitié B n'est plus dans la caisse : elle est le modèle `KV_ConvoySaucer` de la pièce cachée
+  `KV_CargoSaucer`, avec sa texture de 512 px (voir `docs/convoi.md`, 0.7.0).
+
 ## 0.2.0 : la soucoupe refaite dans Blender
 
 **Pourquoi.** Sur les captures du joueur (01/12/2026, site L, endroit I, rotation 180), la moitié A du cratère
@@ -101,9 +131,11 @@ python3 -I -B dev/soucoupe/refaire.py [--camion] [--seuil=0.40] [--mutations] [-
 ```
 
 Elle découpe la soucoupe et les props depuis `dev/soucoupe/sources/`, écrit tout ce qui va dans le mod (morceaux .x,
-textures, scripts, données Lua), lance le banc (`lua dev/test_saucer.lua`, et ses mutations avec `--mutations`) et
+textures, scripts, données Lua), fait la texture de chaque morceau de la soucoupe (0.7.0 : Blender, sans fenêtre,
+`dev/blender/soucoupe_textures.py` ; Blender pris dans `$BLENDER`, le `PATH` ou `/Applications/Blender.app`), lance le banc (`lua dev/test_saucer.lua`, et ses mutations avec `--mutations`) et
 refait les deux images de contrôle (`docs/images/soucoupe_controle.png`, `docs/images/props_controle.png`) ; elle
-s'arrête si un pixel diffère entre les sources et les morceaux recollés. Environ une minute ; deux passages donnent
+s'arrête si plus de 0,05 % des pixels diffèrent entre les sources et les morceaux recollés (0.7.0 ; avant : un seul
+pixel. Les textures par morceau sont rééchantillonnées : un pixel de bord d'île peut passer le seuil). Environ une minute ; deux passages donnent
 les mêmes octets.
 
 **Sources** (`dev/soucoupe/sources/`, liste dans `sources.json`) :
@@ -112,7 +144,8 @@ les mêmes octets.
 |---|---|
 | `soucoupe_A.x`, `soucoupe_B.x`, `soucoupe_D.x` | la soucoupe, un fichier par groupe (A grande moitié au dôme fendu avec sa bâche, B moitié relevée, D débris au sol), tous dans le repère de la scène entière (A + B + D = la scène du rendu) ; 0.2.0 : écrits par `dev/blender/soucoupe.py` |
 | `moitie_b.x` | la moitié B seule, dans son repère (équateur à y = 0, cassure le long de x tournée vers +z, corps vers -z) : lue par `demi_b.py` |
-| `soucoupe.png` | la texture de la soucoupe, 1 024 x 1 024 (aussi celle de la moitié B sur le camion ; son carré du haut à droite est repris par la remorque du convoi) → `textures/KnoxVisitor/Saucer.png` |
+| `soucoupe.png` | la texture de la soucoupe, 1 024 x 1 024 (son carré du haut à droite est repris par la remorque du convoi) ; jusqu'à la 0.6.9, copiée dans le mod (`textures/KnoxVisitor/Saucer.png`) |
+| `soucoupe_2048.png` | 0.7.0 : la même peinture à 2 048 x 2 048, d'où `soucoupe_textures.py` tire la texture de chaque morceau (cratère et moitié B du camion) |
 | `camion_v1.x`, `camion_v1.png` | le camion du poste V1 → `textures/KnoxVisitor/TruckV1.png` |
 | `demi_b_v1.x` | la moitié B sanglée sur le plateau, dans le repère du camion |
 | `sources.json` | groupes de la soucoupe et calage de sa grille ; pour chaque prop : ses parties (`.x`, texture source, nom de texture dans le mod), `avant` = X, Z du milieu du pare-chocs avant, et calage de sa grille |
@@ -145,15 +178,17 @@ sources restent dans le repère des rendus.
 | `mod/.../42/media/lua/server/KnoxVisitor/KV_SaucerData.lua`, `KV_PropsData.lua` | générés : cases, collision, place des groupes, pare-chocs et sens de marche |
 | `mod/.../42/media/lua/client/KnoxVisitor/KV_SaucerClient.lua` | sous-menu « Saucer » du menu commun [KV debug] (`KV_DebugMenu.lua`), curseur de la masse, réponse du serveur |
 | `mod/.../42/media/scripts/KnoxVisitor/KV_Saucer{A,B,D}.txt`, `KV_PropTruckV1.txt` | générés : un `model` et quatre `spriteModel` (0, 90, 180, 270) par morceau |
-| `mod/.../42/media/models_X/KnoxVisitor/Saucer/*.x` | générés : 70 morceaux (A 33, B 25, débris D 12) ; 108 en 0.1.x |
+| `mod/.../42/media/models_X/KnoxVisitor/Saucer/*.x` | générés : 79 morceaux en 0.7.0 (A 42 avec les piquets et le cordon, B 25, débris D 12) ; 70 de la 0.2.0 à la 0.6.9 ; 108 en 0.1.x |
 | `mod/.../42/media/models_X/KnoxVisitor/Props/TruckV1/*.x` | générés : 83 morceaux (camion 60, moitié B 23) sur 61 cases ; 85 sur 62 en 0.1.x |
-| `mod/.../42/media/textures/KnoxVisitor/Saucer.png`, `TruckV1.png` | copiées des sources |
+| `mod/.../42/media/textures/KnoxVisitor/Saucer/*.png` | 0.7.0, générées : une texture par morceau de la soucoupe et de la moitié B du camion (64 à 256 px) ; avant, une seule `Saucer.png` |
+| `mod/.../42/media/textures/KnoxVisitor/TruckV1.png` | copiée des sources |
+| `dev/blender/soucoupe_textures.py`, `dev/soucoupe/textures_morceaux.json` | 0.7.0 : les textures par morceau et leurs mesures |
 | `dev/blender/soucoupe.py`, `soucoupe_formes.py`, `soucoupe_rendus.py` | 0.2.0 : la soucoupe dans Blender (formes, cuisson, peinture, export des sources, rendus) ; `soucoupe.blend` (modèles du jeu texturés et détaillés), `soucoupe_infos.json` (mesures) |
 | `dev/soucoupe/refaire.py` | **la commande** de la découpe |
 | `dev/soucoupe/decoupe_soucoupe.py`, `decoupe_props.py` | découpe (bibliothèque et commandes seules) |
 | `dev/soucoupe/sources_depuis_constructeurs.py` | camion et sa moitié B (`make_camion.py`, `demi_b.py`), `sources.json` |
 | `dev/soucoupe/controle_soucoupe.py`, `controle_props.py` | images de contrôle |
-| `dev/test_saucer.lua` | banc hors jeu (18 cas, 69 mutations), `--placements` pour les images |
+| `dev/test_saucer.lua` | banc hors jeu (19 cas, 73 mutations ; 0.7.0 : texture de chaque morceau carrée, au plus 256 px, et les noms des morceaux posés par les versions d'avant gardés), `--placements` pour les images |
 | `dev/soucoupe/make_saucer.py`, `make_camion.py`, `demi_b.py`, `rendu3d.py`, `scene.py`, `mannequin.py`, `toile.py`, `font5x7.py` | constructeur du camion, moitié B posée sur son plateau (relue dans `moitie_b.x`), moteur de rendu maison des images de contrôle ; `make_saucer.py` : l'ancienne soucoupe en Python (0.1.x), gardée pour ses outils |
 
 ## Interface pour le lot « port »

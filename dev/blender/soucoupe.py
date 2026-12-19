@@ -4,7 +4,9 @@
     blender -b --factory-startup -P dev/blender/soucoupe.py -- modeles     sans les rendus
     blender -b --factory-startup -P dev/blender/soucoupe.py -- rendus      rendus seuls (sources déjà écrites)
     blender -b --factory-startup -P dev/blender/soucoupe.py -- affiche     fonds de l'affiche et de l'icône du mod (dev/blender/rendus/)
-    options : --vite (moins d'échantillons), --apercu (géométrie seule : triangles et aperçus, sans cuisson),
+    options : --ovni=0|A|B|C (0.7.0 : la version de l'ovni, défaut C « Inventoriée », choisie par le joueur le
+              19/12/2026 ; 0 = celle de la 0.6.9),
+              --vite (moins d'échantillons), --apercu (géométrie seule : triangles et aperçus, sans cuisson),
               --avant=<dossier> (rendus avant / après : anciennes sources et anciens FBX du convoi, hors du dépôt)
 
 Puis, pour le jeu (Python standard) : python3 -I -B dev/soucoupe/refaire.py --camion (découpe en morceaux par case,
@@ -24,6 +26,8 @@ distance à la cassure, bruits), peinture « esprit du jeu » (style-pz.md § 5)
       vers +z, corps vers -z), pour le camion (demi_b.py) et la remorque du convoi ;
   dev/soucoupe/sources/soucoupe.png : la texture, 1 024 x 1 024 (A en bas, 1 024 x 512 ; D en haut à gauche ; B en
       haut à droite, 512 x 512 : la remorque du convoi reprend ce carré tel quel) ;
+  dev/soucoupe/sources/soucoupe_2048.png (0.7.0) : la même peinture à 2 048 x 2 048, sans grain, source des textures
+      par morceau (soucoupe_textures.py, lancé par refaire.py, y met le grain) ;
   dev/blender/soucoupe.blend (modèles du jeu texturés, modèles détaillés), dev/blender/soucoupe_infos.json.
 """
 import json, math, os, random, sys, time
@@ -65,9 +69,31 @@ CATS = {
     "cadre": (13, (80, 82, 83)), "socle": (14, (118, 116, 109)), "bache": (15, (92, 98, 70)),
     "corde": (16, (146, 128, 90)), "bois": (17, (108, 84, 60)), "sac": (18, (136, 122, 88)),
     "cristal": (19, (76, 100, 88)), "eclat": (20, (152, 149, 139)),
+    # versions de l'ovni (--ovni=) : pochoirs et étiquettes de l'armée (C), ruban des piquets d'arpentage (C)
+    "pochoir": (21, (60, 60, 58)), "etiquette": (22, (158, 140, 98)), "ruban": (23, (148, 108, 80)),
 }
+# couleurs propres à chaque version de l'ovni (page de choix du 19/12/2026 : C choisie) ; "0" = la 0.6.9
+VERSIONS = {
+    "0": {},
+    "A": {"bobine": (112, 80, 56), "cuivre": (124, 88, 58)},
+    "B": {"coque": (150, 150, 145), "dessous": (112, 112, 108), "eclat": (154, 153, 146), "cadre": (76, 78, 82),
+          "bobine": (112, 80, 56), "cuivre": (124, 88, 58), "verre": (54, 62, 62)},
+}
+VERSIONS["C"] = VERSIONS["B"]
 CAT_BY_ID = {v[0]: k for k, v in CATS.items()}
-METAL_PEINT = {"coque", "dessous", "eclat", "membrure", "cadre", "socle"}
+METAL_PEINT = {"coque", "dessous", "eclat", "membrure", "cadre", "socle", "pochoir"}
+
+
+def set_version(opts):
+    """Version de l'ovni (--ovni=0|A|B|C, défaut C, choisie par le joueur le 19/12/2026) : formes
+    (soucoupe_formes.OVNI) et couleurs (CATS). 0 = la soucoupe de la 0.6.9 (plan B)."""
+    v = str(opts.get("--ovni", "C")).upper()
+    if v not in VERSIONS:
+        sys.exit("soucoupe.py : --ovni=0|A|B|C")
+    F.OVNI = v
+    for k, col in VERSIONS[v].items():
+        CATS[k] = (CATS[k][0], col)
+    return v
 
 
 def args():
@@ -109,6 +135,8 @@ def hull(side, hi, c):
         bpy.data.objects.remove(k, do_unlink=True)
     if hi:
         for o in parts:
+            if o.get("kv_sans_biseau"):
+                continue
             m = o.modifiers.new("biseau", "BEVEL")
             m.width = 0.008; m.segments = 2; m.limit_method = "ANGLE"; m.angle_limit = math.radians(35)
             m.harden_normals = False; m.use_clamp_overlap = True
@@ -126,9 +154,7 @@ def bosses(ob, seed):
     me = ob.data
     me.update()
     for v in me.vertices:
-        p = v.co
-        n = (math.sin(p.x * 2.3 + seed) * math.sin(p.y * 2.9 - seed) + 0.5 * math.sin(p.x * 6.1 + p.y * 5.3 + 2 * seed))
-        v.co = p + v.normal * 0.007 * n
+        v.co = v.co + v.normal * F.boss(v.co.x, v.co.y, seed)
 
 
 def cut_attribute(ob, H):
@@ -217,7 +243,7 @@ def extras_A(H, hullA, tarp_src, hi, c):
     res = F.hem_points(tarp_src, 7)
     anchors, centre = res if res else ([], Vector())
     bm = bmesh.new()
-    mats = {"bois": 0, "corde": 1, "sac": 2, "cable": 3}
+    mats = {"bois": 0, "corde": 1, "sac": 2, "cable": 3, "eclat": 4, "etiquette": 5, "ruban": 6}
     low = [p for p in anchors if p.z < 0.25]
     F.stakes_ropes(bm, low[:4], centre, hi, mats)
     # sacs de sable : sur le bord de la bâche posé sur la coque, et un au sol
@@ -238,7 +264,10 @@ def extras_A(H, hullA, tarp_src, hi, c):
     for q in loop:
         q.z = 0.03
     F.tube(bm, F.smooth_path(loop, 3) if hi else loop, 0.035, n, mats["cable"])
-    ob = F.new_object("pose_armee_" + ("detail" if hi else "jeu"), bm, c, ["bois", "corde", "sac", "cable"])
+    if F.inventoriee():
+        army_survey(bm, H, hullA, low, hi, mats)
+    ob = F.new_object("pose_armee_" + ("detail" if hi else "jeu"), bm, c,
+                      ["bois", "corde", "sac", "cable", "eclat", "etiquette", "ruban"])
     objs.append(ob)
     # éclats de la bande arrachée, tombés devant la cassure (ils suivent la moitié A)
     rng = random.Random(61)
@@ -251,6 +280,61 @@ def extras_A(H, hullA, tarp_src, hi, c):
     for o in objs:
         set_cut(o, 0.0)
     return objs
+
+
+def army_survey(bm, H, hullA, tarp_anchors, hi, mats):
+    """Version C de l'ovni : ce que l'armée a fait autour de A. Un cordon sur piquets tout autour de A (à 3,55 m de
+    son axe, un piquet tous les 45°, un bout de ruban noué à chacun), interrompu du côté de B (sites S et M) et loin
+    des piquets de la bâche : on le voit devant A dans les quatre rotations du site. Le panneau découpé dans la peau
+    (soucoupe_formes, Half.SAMPLE) est posé au sol, avec son étiquette, du côté de la caméra en rotation 0."""
+    Mw = hullA.matrix_world
+    ax = Mw @ Vector((0, 0, 0)); ax.z = 0.0
+    b_axis = Vector((PLACE_B[2][0], -PLACE_B[2][2], 0.0))
+    taken = [Vector((p.x, p.y, 0)) for p in tarp_anchors]
+
+    def free(q, dmin):
+        return all((q - t).length >= dmin for t in taken)
+    stakes = []
+    for k in range(8):
+        for da in (0, 10, -10, 20, -20):
+            a = math.radians(22.5 + 45 * k + da)
+            g = ax + Vector((math.cos(a), math.sin(a), 0)) * 3.55
+            if free(g, 0.8) and (g - b_axis).length > 3.45:
+                stakes.append(g)
+                break
+        else:
+            stakes.append(None)
+    n = 6 if hi else 4
+    tops = []
+    for k, g in enumerate(stakes):
+        if g is None:
+            tops.append(None)
+            continue
+        F.box(bm, g + Vector((0, 0, 0.26)), (0.014, 0.014, 0.29), mats["bois"])
+        t = g + Vector((0, 0, 0.52))
+        tops.append(t)
+        # ruban d'arpentage noué en haut du piquet, qui pend de travers
+        sd = Vector((math.cos(k * 1.7), math.sin(k * 1.7), 0))
+        R = Matrix.Rotation(math.atan2(sd.y, sd.x), 3, "Z") @ Matrix.Rotation(math.radians(28), 3, "Y")
+        F.box(bm, t + sd * 0.05 - Vector((0, 0, 0.06)), (0.013, 0.003, 0.09), mats["ruban"], R)
+    for k in range(8):
+        a, b = tops[k], tops[(k + 1) % 8]
+        if a is None or b is None or (a - b).length > 3.4:
+            continue
+        mid = (a + b) / 2 - Vector((0, 0, 0.07))
+        path = [a - Vector((0, 0, 0.06)), mid, b - Vector((0, 0, 0.06))]
+        F.tube(bm, F.smooth_path(path, 3) if hi else path, 0.007, n, mats["ruban"], caps=False)
+    taken += [g for g in stakes if g is not None]
+    # le panneau découpé, au sol hors du cordon, du côté de la caméra du jeu (sud-ouest) en rotation 0
+    for deg in (225, 205, 245, 185, 265):
+        p = ax + Vector((math.cos(math.radians(deg)), math.sin(math.radians(deg)), 0)) * 4.0
+        if free(p, 0.9):
+            break
+    R = Matrix.Rotation(math.radians(deg) + 0.6, 3, "Z") @ Matrix.Rotation(math.radians(5), 3, "X")
+    F.box(bm, p + Vector((0, 0, 0.035)), (0.23, 0.17, 0.009), mats["eclat"], R)
+    F.box(bm, p + R @ Vector((0.11, 0.06, 0.047)), (0.04, 0.055, 0.003), mats["etiquette"],
+          R @ Matrix.Rotation(0.35, 3, "Z"))
+    return stakes, p
 
 
 DEBRIS = [
@@ -449,17 +533,39 @@ def _albedo(m):
         nt.links.new(pid, wn.inputs["W"])
         tint = C._math(nt, "ADD", C._math(nt, "MULTIPLY", wn.outputs["Value"], 0.16), 0.92)
         c0 = C._mix(nt, C._math(nt, "SUBTRACT", 1.0, tint), base, C._c((92, 90, 84)))
-        col = C._mix(nt, C._math(nt, "MULTIPLY", seam, 0.38), c0, C._c((70, 68, 62)))
+        V = F.OVNI
+        if V == "0":
+            col = C._mix(nt, C._math(nt, "MULTIPLY", seam, 0.38), c0, C._c((70, 68, 62)))
+        else:
+            # versions de l'ovni : joints plus marqués (le jeu les montre à 4 fois plus de pixels par morceau)
+            if V in ("B", "C") and cat == "coque":
+                # B, C : trois anneaux de tôle, plus sombres vers le bord (lecture « soucoupe » de loin)
+                c0 = C._mix(nt, C._math(nt, "MULTIPLY", C._math(nt, "GREATER_THAN", r, 1.9), 0.30), c0, C._c((104, 106, 108)))
+                c0 = C._mix(nt, C._math(nt, "MULTIPLY", C._math(nt, "GREATER_THAN", r, 2.5), 0.40), c0, C._c((92, 94, 98)))
+            col = C._mix(nt, C._math(nt, "MULTIPLY", seam, 0.62), c0, C._c((58, 56, 52)))
         if cat != "eclat":
-            # hublots : bande du bord (|z| < 0,13, r > 2,93), un tous les 20°
+            # hublots : bande du bord (r > 2,93), un tous les 20° ; 0.6.9 : centrés sur l'équateur (à moitié sous la
+            # soucoupe) ; versions : un peu au-dessus (z = 0,10, vus de la caméra du jeu), bande du bord plus sombre,
+            # verre avec un reflet
+            zc = 0.0 if V == "0" else 0.10
             kh = C._math(nt, "FRACT", C._math(nt, "DIVIDE", ang, math.radians(20)))
             du = C._math(nt, "MULTIPLY", C._math(nt, "SUBTRACT", kh, 0.5), math.radians(20) * 3.0)
-            dd = C._math(nt, "SQRT", C._math(nt, "ADD", C._math(nt, "MULTIPLY", du, du), C._math(nt, "MULTIPLY", z, z)))
+            dz = C._math(nt, "SUBTRACT", z, zc)
+            dd = C._math(nt, "SQRT", C._math(nt, "ADD", C._math(nt, "MULTIPLY", du, du), C._math(nt, "MULTIPLY", dz, dz)))
             inrim = C._math(nt, "GREATER_THAN", r, 2.93)
-            glass = C._math(nt, "MULTIPLY", C._math(nt, "LESS_THAN", dd, 0.085), inrim)
-            frame = C._math(nt, "MULTIPLY", C._math(nt, "LESS_THAN", dd, 0.11), inrim)
-            col = C._mix(nt, frame, col, C._c((96, 92, 84)))
-            col = C._mix(nt, glass, col, C._c((46, 52, 50)))
+            if V != "0":
+                band = C._c((84, 86, 90)) if V in ("B", "C") else C._c((110, 108, 102))
+                col = C._mix(nt, C._math(nt, "MULTIPLY", inrim, 0.75 if V in ("B", "C") else 0.45), col, band)
+            rg, rf = {"0": (0.085, 0.11), "A": (0.085, 0.118)}.get(V, (0.10, 0.14))
+            glass = C._math(nt, "MULTIPLY", C._math(nt, "LESS_THAN", dd, rg), inrim)
+            frame = C._math(nt, "MULTIPLY", C._math(nt, "LESS_THAN", dd, rf), inrim)
+            fcol = {"0": (96, 92, 84), "A": (124, 122, 116)}.get(V, (70, 72, 76))
+            col = C._mix(nt, frame, col, C._c(fcol))
+            col = C._mix(nt, glass, col, C._c((46, 52, 50) if V == "0" else (34, 40, 42)))
+            if V != "0":
+                # reflet du ciel en haut du verre (croissant)
+                hl = C._math(nt, "MULTIPLY", glass, C._math(nt, "GREATER_THAN", dz, 0.035))
+                col = C._mix(nt, C._math(nt, "MULTIPLY", hl, 0.55), col, C._c((96, 106, 106)))
     elif cat == "interieur":
         # matelas d'isolant (carreaux), tôle sombre entre eux
         a = C._math(nt, "FRACT", C._math(nt, "MULTIPLY", C._math(nt, "ADD", x, z), 3.2))
@@ -483,8 +589,19 @@ def _albedo(m):
         c0 = base
         if cat == "bobine":
             sp = C._math(nt, "FRACT", C._math(nt, "MULTIPLY", z, 38.0))
-            c0 = C._mix(nt, C._math(nt, "LESS_THAN", sp, 0.45), base, C._c((88, 62, 42)))
-        col = C._mix(nt, C._math(nt, "MULTIPLY", vg, 0.75), c0, C._c((96, 112, 98)))
+            if F.OVNI == "0":
+                c0 = C._mix(nt, C._math(nt, "LESS_THAN", sp, 0.45), base, C._c((88, 62, 42)))
+            else:
+                # versions : spires plus serrées et plus sombres, cerclages d'acier tous les 20 cm (pas des rondins)
+                sp = C._math(nt, "FRACT", C._math(nt, "MULTIPLY", z, 44.0))
+                c0 = C._mix(nt, C._math(nt, "LESS_THAN", sp, 0.5), base, C._c((70, 48, 34)))
+                strap = C._math(nt, "LESS_THAN", C._math(nt, "FRACT", C._math(nt, "MULTIPLY", z, 5.0)), 0.14)
+                c0 = C._mix(nt, strap, c0, C._c((78, 80, 82)))
+        if F.OVNI == "0":
+            col = C._mix(nt, C._math(nt, "MULTIPLY", vg, 0.75), c0, C._c((96, 112, 98)))
+        else:
+            vg = C._smooth(nt, 0.46, 0.62, n)
+            col = C._mix(nt, C._math(nt, "MULTIPLY", vg, 0.85), c0, C._c((92, 116, 100)))
     elif cat == "bache":
         # toile olive : trame, taches d'eau plus sombres, plaques délavées
         n1 = C._noise(nt, P, 1.6, 3.0, 0.6, w=12.0)
@@ -782,6 +899,10 @@ def make(opts):
         os.makedirs(opts["--cache"], exist_ok=True)
         np.savez_compressed(os.path.join(opts["--cache"], "passes.npz"), **P)
     c = paint(P)
+    # 0.7.0 : la peinture à la taille de la cuisson (2 048), sans grain, d'où soucoupe_textures.py tire la texture de
+    # chaque morceau et y met le grain à sa taille finale (le jeu réduit à 256 px les textures des objets du monde :
+    # une texture par morceau garde les détails ; sans grain, le fichier pèse deux fois moins)
+    C.save_png(c, os.path.join(SOURCES, "soucoupe_2048.png"))
     c = C.down2(c)
     c = C.grain(c, seed=29, amp=4.0)
     png = os.path.join(SOURCES, "soucoupe.png")
@@ -813,8 +934,7 @@ def make(opts):
         bpy.data.images.remove(img)
     for m in [m for m in bpy.data.materials if m.name == "cuisson"]:
         bpy.data.materials.remove(m)
-    bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "soucoupe.blend"), compress=True, relative_remap=True)
+    C.save_blend(os.path.join(HERE, "soucoupe.blend"))     # sans le dossier personnel (convoi_commun.save_blend)
     info["duree_s"] = round(time.time() - t0)
     print("  soucoupe : fini en %d s" % info["duree_s"])
     return groups, info
@@ -823,7 +943,10 @@ def make(opts):
 def main():
     cmds, opts = args()
     cmds = cmds or ["tout"]
+    v = set_version(opts)
+    print("INFO version de l'ovni :", v)
     info = json.load(open(INFOS)) if os.path.exists(INFOS) else {}
+    info["ovni"] = v
     if "tout" in cmds or "modeles" in cmds:
         _, I = make(opts)
         info["modeles"] = I

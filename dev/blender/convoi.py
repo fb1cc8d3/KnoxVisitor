@@ -165,6 +165,15 @@ export FBX (réglages du calibrage : calibrage.py, docs/convoi.md), fichier .ble
               fermés, roue de secours, cheminée, rampes, générateur) ; rendus_roues.py : les rendus de la page de choix.
     blender -b --factory-startup -P dev/blender/convoi.py -- remorque --livrees=otan,vert,sable --finition=B
     blender -b --factory-startup -P dev/blender/convoi.py -- tracteur --livrees=otan,vert,sable --finition=B
+19/12/2026, 0.7.0, la moitié B de la soucoupe en pièce à part (l'ovni « Inventoriée », base commune choisie par le
+              joueur) : le jeu réduit les textures des véhicules à 512 px ; dans l'atlas de 1 024 de la remorque, la
+              moitié B n'en avait plus que 256. Elle quitte la caisse : KV_ConvoySaucer.fbx (statique, shader
+              vehiclewheel, deux couches d'uv égales, origine de la caisse) et sa texture KV_ConvoySaucer.png (512 x 512 :
+              le carré sali de l'atlas), posés par la pièce cachée KV_CargoSaucer (offset 0 ; export_moitie_b). Le carré
+              reste réservé dans l'atlas (rien d'autre ne bouge). Écrit dans le mod (sans --sortie), le contrôle final
+              de KV_Convoy.txt exige aussi ce modèle et cette pièce (convoi_mesures.controle, soucoupe).
+              --moitie-b-dans-caisse : comme avant (plan B ; un KV_ConvoySaucer.fbx d'un build précédent est retiré).
+    blender -b --factory-startup -P dev/blender/convoi.py -- remorque --livrees=otan,vert,sable --finition=B
 0.4.0 : les FBX des roues et des essieux (shader vehiclewheel) ont deux couches d'uv identiques, sinon le jeu lit les
 uv du pneu dans un autre modèle (pneus camouflés en jeu, invisibles dans Blender : convoi_commun.export_fbx ;
 contrôle : dev/check_vehicles.py, règle 8). Petites pièces sombres de la caisse : règle en tête de convoi_remorque.py.
@@ -266,6 +275,14 @@ PIECES_STAT = {1: ("KV_ArmyTractorMuffler", "Muffler")}
 # 0.6.1 (16/12/2026) : la même recette pour la remorque : le générateur rouge du plateau (m1000.generateur), modèle
 # statique de la pièce cachée KV_CargoGenerator, posé en m1000.GEN, ses îles recopiées de la livrée 0 de même
 PIECES_STAT_REMORQUE = {1: ("KV_ConvoyGenerator", "KV_CargoGenerator")}
+# 0.7.0 (19/12/2026, l'ovni « Inventoriée », base commune choisie par le joueur) : la moitié B de la soucoupe quitte la
+# caisse de la remorque. Le jeu réduit les textures des véhicules à 512 px (option maxVehicleTextureSize, 2 par
+# défaut) : dans l'atlas de 1 024 de la remorque, son carré de 512 n'avait plus que 256 px en jeu. Modèle statique
+# (modèle, pièce cachée, texture à elle de 512 px : le carré sali de l'atlas), shader vehiclewheel (le seul des
+# véhicules qui lit la texture du modèle), deux couches d'uv égales, origine du FBX = celle de la caisse (offset 0).
+# --moitie-b-dans-caisse : comme avant (plan B ; un KV_ConvoySaucer.fbx d'un build précédent est retiré).
+MOITIE_B_PIECE = ("KV_ConvoySaucer", "KV_CargoSaucer")
+MOITIE_B_SEPAREE = True
 ECART_PIECES = Vector((-30.0, 0.0, 0.0))  # cheminée écartée pendant la cuisson de l'occlusion (pas d'ombre restée)
 # 0.6.1 (17/12/2026) : véhicules dont les pièces statiques sont écartées dans TOUTES les passes (couleur, arêtes,
 # position, couleur des livrées…), pas seulement l'occlusion. Le générateur pose ses patins et sa plaque sur le
@@ -1399,6 +1416,48 @@ def export_piece_statique(k, ob, path, base, key="tracteur"):
     print("  %s : %s.fbx (pièce %s) : %d triangles, %d couches d'uv (la 2e = la 1re : %s), matières %s ; "
           "boîte du fichier %s" % (key, name, part, out["triangles"], out["couches_uv"], out["uv_identiques"],
                                    ", ".join(cats), out["boite_fichier"]))
+    if out["ecarts"]:
+        sys.exit("convoi.py : %s.fbx ne va pas : %s" % (name, "; ".join(out["ecarts"])))
+    return out
+
+
+def export_moitie_b(hbo, c):
+    """0.7.0 : la moitié B de la soucoupe en modèle à part (MOITIE_B_PIECE, pièce cachée KV_CargoSaucer, offset 0) :
+    sa texture = le carré CARRE de l'atlas fini de la remorque (le carré de soucoupe.png, sali par
+    convoi_moitie_b.salir_moitie_b ; le même dans les trois livrées), ses uv ramenées du carré à [0, 1], deux couches
+    d'uv égales (shader vehiclewheel). Contrôlé comme le générateur (controle_piece_statique) ; arrête la cuisson s'il
+    manque quelque chose. L'objet reste dans le .blend, avec sa texture."""
+    name, part = MOITIE_B_PIECE
+    T = c.shape[0]
+    x0, y0, x1, y1 = CARRE
+    q = c[int(round(y0 * T)):int(round(y1 * T)), int(round(x0 * T)):int(round(x1 * T))]   # ligne 0 = bas (v = 0)
+    png = os.path.join(TEXTURES, name + ".png")
+    C.save_png(q, png)
+    me = hbo.data
+    uvl = me.uv_layers[0].data
+    uv = np.empty(len(uvl) * 2, np.float32)
+    uvl.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 2)
+    uv = (uv - np.array([x0, y0], np.float32)) / np.array([x1 - x0, y1 - y0], np.float32)
+    eps = 1e-4
+    if uv.min() < -eps or uv.max() > 1 + eps:
+        sys.exit("convoi.py : uv de la moitié B hors de son carré (%.4f à %.4f)" % (uv.min(), uv.max()))
+    uvl.foreach_set("uv", np.clip(uv, 0.0, 1.0).ravel())
+    co = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    ob_name = hbo.name
+    hbo.name = me.name = name
+    path = os.path.join(MODELS, name + ".fbx")
+    C.export_fbx(hbo, path, name, uv_sets=2)
+    hbo.name = ob_name
+    out = controle_piece_statique(path, [], co)
+    out.update(piece=part, offset_script=[0.0, 0.0, 0.0], rotate=[0.0, 0.0, 0.0], texture=name + ".png",
+               taille_texture=list(q.shape[:2]))
+    me.materials.clear(); me.materials.append(viewer_material(name, png))
+    print("  remorque : %s.fbx (pièce %s) : %d triangles, %d couches d'uv (la 2e = la 1re : %s) ; texture %s %d x %d ; "
+          "boîte du fichier %s" % (name, part, out["triangles"], out["couches_uv"], out["uv_identiques"],
+                                   name + ".png", q.shape[1], q.shape[0], out["boite_fichier"]))
     if out["ecarts"]:
         sys.exit("convoi.py : %s.fbx ne va pas : %s" % (name, "; ".join(out["ecarts"])))
     return out
@@ -2621,6 +2680,7 @@ def make_vehicle(key, opts, info):
                 d.uv = (d.uv[0] * 0.5, d.uv[1])
     os.makedirs(TEXTURES, exist_ok=True); os.makedirs(MODELS, exist_ok=True)
     base = V["name"]
+    exp = {}
     C.save_png(c, os.path.join(TEXTURES, base + ".png"))
     for lv, cl in autres.items():
         C.save_png(cl, os.path.join(TEXTURES, nom_texture(base, lv) + ".png"))
@@ -2628,9 +2688,16 @@ def make_vehicle(key, opts, info):
     C.save_png(lights, os.path.join(TEXTURES, base + "_lights.png"), alpha=True)
     I["feux_px"] = int((lights[..., 3] > 0).sum())
     I["zones_px"] = {k: int(np.all(m == np.array(v, np.float32), axis=-1).sum()) for k, v in C.ZONES.items()}
-    # export : la caisse (avec la moitié B pour la remorque), la roue, l'essieu
+    # export : la caisse (avec la moitié B pour la remorque, avant la 0.7.0), la roue, l'essieu
     body = low["body"]
-    if hbo:
+    mb_path = os.path.join(MODELS, MOITIE_B_PIECE[0] + ".fbx")
+    if hbo and carre(key) and MOITIE_B_SEPAREE:
+        # 0.7.0 : la moitié B, modèle et texture à part (export_moitie_b)
+        I["moitie_B_piece"] = export_moitie_b(hbo, c)
+        exp[MOITIE_B_PIECE[0]] = I["moitie_B_piece"]["triangles"]
+    elif hbo:
+        if key == "remorque" and os.path.exists(mb_path):
+            os.remove(mb_path)        # plan B (--moitie-b-dans-caisse) : la moitié B dans la caisse, pas de pièce
         C.select_only([body, hbo], active=body)
         bpy.ops.object.join()
         body = bpy.context.view_layer.objects.active
@@ -2668,7 +2735,6 @@ def make_vehicle(key, opts, info):
         # seule couche) ; contrôlée dans le FBX écrit (controle_uv1)
         I["uv_degats"] = UVD.construire(body, key)
         print("  %s : couche d'uv 1 : %s" % (key, {k: v["faces"] for k, v in I["uv_degats"]["zones"].items()}))
-    exp = {}
     for ob, suffix in ((body, ""), (low["wheel"], "Wheel"), (low["axle"], "Axle")):
         path = os.path.join(MODELS, base + suffix + ".fbx")
         # roue et essieu (shader vehiclewheel) : deux couches d'uv identiques (convoi_commun.export_fbx) ; caisse :
@@ -2769,10 +2835,9 @@ def make_vehicle(key, opts, info):
         bpy.data.images.remove(img)                   # images de cuisson : pas dans le .blend
     for m in [m for m in bpy.data.materials if m.name == "cuisson"]:
         bpy.data.materials.remove(m)
-    # chemins relatifs (par défaut à l'enregistrement) : le .blend s'ouvre depuis n'importe quelle copie du dépôt ;
-    # pas de copie de sauvegarde .blend1
-    bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(BLENDS, "convoi_%s.blend" % key), compress=True, relative_remap=True)
+    # chemins relatifs : le .blend s'ouvre depuis n'importe quelle copie du dépôt ; pas de copie .blend1 ; pas de dossier
+    # personnel dans le fichier (convoi_commun.save_blend)
+    C.save_blend(os.path.join(BLENDS, "convoi_%s.blend" % key))
     I["duree_s"] = round(time.time() - t0)
     print("  %s : fini en %d s" % (key, I["duree_s"]))
     return low, high, hbo
@@ -2891,6 +2956,8 @@ def main():
         C.EDGE_R.update(m1000.EDGE_GEN)
         if "--sans-generateur" in opts:
             m1000.GENERATEUR = False
+    global MOITIE_B_SEPAREE
+    MOITIE_B_SEPAREE = "--moitie-b-dans-caisse" not in opts
     seule = cmds == ["remorque"]        # --peinture : celle de la remorque quand on ne fait qu'elle
     PEINT["tracteur"] = None if seule else opt(opts, "--peinture")
     # 0.5.0 : « Tout en OTAN », choisie par le joueur le 04/12/2026 ; « actuel » refait la remorque de la 0.4.0
@@ -2944,8 +3011,10 @@ def main():
     if "tout" in cmds or "rendus" in cmds:
         import rendus
         rendus.main(opts)
-    # P3 : les blocs des pièces KV_SpareTire et Muffler ; 0.6.1 : ceux du générateur (KV_ConvoyGenerator)
-    ok = CM.controle(p3=pieces_actives("tracteur"), gen=pieces_actives("remorque"), capot=capot_actif("tracteur"))
+    # P3 : les blocs des pièces KV_SpareTire et Muffler ; 0.6.1 : ceux du générateur (KV_ConvoyGenerator) ; 0.7.0 :
+    # ceux de la moitié B (KV_ConvoySaucer)
+    ok = CM.controle(p3=pieces_actives("tracteur"), gen=pieces_actives("remorque"), capot=capot_actif("tracteur"),
+                     soucoupe=MOITIE_B_SEPAREE and bool(RE.M1000))
     if not ok:
         sys.exit(1)
 

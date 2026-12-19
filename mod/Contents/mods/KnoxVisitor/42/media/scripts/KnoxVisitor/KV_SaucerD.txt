@@ -13,7 +13,7 @@ module KnoxVisitor
     model SaucerD_W1N2
     {
         mesh = KnoxVisitor/Saucer/SaucerD_W1N2,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/SaucerD_W1N2,
         static = true,
         undoCoreScale = true,
     }
@@ -53,7 +53,7 @@ module KnoxVisitor
     model SaucerD_E0N2
     {
         mesh = KnoxVisitor/Saucer/SaucerD_E0N2,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/SaucerD_E0N2,
         static = true,
         undoCoreScale = true,
     }
@@ -93,7 +93,7 @@ module KnoxVisitor
     model SaucerD_E1N2
     {
         mesh = KnoxVisitor/Saucer/SaucerD_E1N2,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/SaucerD_E1N2,
         static = true,
         undoCoreScale = true,
     }
@@ -133,7 +133,7 @@ module KnoxVisitor
     model SaucerD_E0N1
     {
         mesh = KnoxVisitor/Saucer/SaucerD_E0N1,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/SaucerD_E0N1,
         static = true,
         undoCoreScale = true,
     }
@@ -173,7 +173,7 @@ module KnoxVisitor
     model SaucerD_E1N1
     {
         mesh = KnoxVisitor/Saucer/SaucerD_E1N1,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/SaucerD_E1N1,
         static = true,
         undoCoreScale = true,
     }
@@ -213,7 +213,7 @@ module KnoxVisitor
     model SaucerD_W1S0
     {
         mesh = KnoxVisitor/Saucer/SaucerD_W1S0,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/SaucerD_W1S0,
         static = true,
         undoCoreScale = true,
     }
@@ -253,7 +253,7 @@ module KnoxVisitor
     model SaucerD_E0S0
     {
         mesh = KnoxVisitor/Saucer/SaucerD_E0S0,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/SaucerD_E0S0,
         static = true,
         undoCoreScale = true,
     }
@@ -293,7 +293,7 @@ module KnoxVisitor
     model SaucerD_E1S0
     {
         mesh = KnoxVisitor/Saucer/SaucerD_E1S0,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/SaucerD_E1S0,
         static = true,
         undoCoreScale = true,
     }
@@ -333,7 +333,7 @@ module KnoxVisitor
     model SaucerD_W1S1
     {
         mesh = KnoxVisitor/Saucer/SaucerD_W1S1,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/SaucerD_W1S1,
         static = true,
         undoCoreScale = true,
     }
@@ -373,7 +373,7 @@ module KnoxVisitor
     model SaucerD_E0S1
     {
         mesh = KnoxVisitor/Saucer/SaucerD_E0S1,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/SaucerD_E0S1,
         static = true,
         undoCoreScale = true,
     }
@@ -413,7 +413,7 @@ module KnoxVisitor
     model SaucerD_E1S1
     {
         mesh = KnoxVisitor/Saucer/SaucerD_E1S1,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/SaucerD_E1S1,
         static = true,
         undoCoreScale = true,
     }
@@ -453,7 +453,7 @@ module KnoxVisitor
     model SaucerD_W1S2
     {
         mesh = KnoxVisitor/Saucer/SaucerD_W1S2,
-        texture = KnoxVisitor/Saucer,
+        texture = KnoxVisitor/Saucer/SaucerD_W1S2,
         static = true,
         undoCoreScale = true,
     }
