@@ -1489,6 +1489,19 @@ function Process:makeEnv()
     env.getDebug = function() return p.debug == true end
     env.getTimestampMs = function() return math.floor((p.tick or 0) * 100) end   -- horloge réelle : 10 ticks par seconde
     env.ZombRand = function(a, b) return p:rand(a, b) end
+    -- 0.7.1 : Résistance des zombies (getSandboxOptions) et ZombRandFloat, sur un hasard à part (les tirages de ZombRand
+    -- du banc ne bougent pas). Le banc joue « Fragiles » (3) : santé du jeu de 0,5 à 0,8 (1,0 serait faux).
+    env.getSandboxOptions = function()
+        return { getOptionByName = function(_, name)
+            check(name == "ZombieLore.Toughness", "option de bac à sable inattendue : " .. tostring(name))
+            return { getValue = function() return 3 end }
+        end }
+    end
+    p.fseed = 991
+    env.ZombRandFloat = function(a, b)
+        p.fseed = (p.fseed * 1103515245 + 12345) % 2147483648
+        return a + (b - a) * (p.fseed / 2147483648)
+    end
     -- 0.5.6 : IsoZombie.new(nil), un objet zombie jamais posé dans le monde (KV_Dress.lua, D.outfitNumbers) ; ses
     -- habillages ne comptent pas dans le chargement des vêtements du processus
     env.IsoZombie = { new = function(cell)
@@ -1721,7 +1734,14 @@ function Process:makeEnv()
     -- zone de la case : createZombieOutsideWorld @86-107), OnZombieCreate (createRealZombieAlways @39-44), fiche de la
     -- réserve (registerZombie @184-193), sexe (@158-183), habillage (@305-320). Le paquet part plus tard avec le
     -- numéro de tenue de ce moment-là (ZombiePacket.set @15-18).
-    env.addZombiesInOutfit = function(x, y, z, n, outfit, female)
+    -- 0.7.1 : la forme longue, avec la santé (13e argument) ; la forme à 6 arguments donnait toujours 1,0
+    env.addZombiesInOutfit = function(x, y, z, n, outfit, female, crawler, front, fakeDead, knocked, invulnerable, sitting,
+                                      health, ...)
+        check(select("#", ...) == 0 and crawler == false and front == false and fakeDead == false and knocked == false
+            and invulnerable == false and sitting == false, "addZombiesInOutfit : forme longue, 6 x false puis la santé")
+        check(type(health) == "number" and health >= 0.5 and health <= 0.8,
+            "santé " .. tostring(health) .. " : pas celle du jeu en Fragiles (0,5 à 0,8)")
+        p.healths = (p.healths or 0) + 1
         check(type(outfit) == "string" and (MOD_OUTFITS[outfit] or GAME_OUTFITS == nil or GAME_OUTFITS[outfit]),
             "tenue de zombie inconnue : " .. tostring(outfit))
         check(type(female) == "number" and female >= 0 and female <= 100, "femaleChance : nombre de 0 à 100")
@@ -9436,6 +9456,9 @@ local MUTATIONS = {
     { "convoi et camp : pare-chocs tourné autour du coin de la case (pas de son milieu)", "shared/KnoxVisitor/KV_SitePlan.lua", "    local x, y = P.rot(side, pu - 0.5, pv - 0.5)\n    return x + 0.5, y + 0.5", "    return P.rot(side, pu, pv)" },
     { "convoi et camp : convoi garé vers la porte (hors de sa place)", "shared/KnoxVisitor/KV_SitePlan.lua", "t.frontV + 0.5 + d[2] * 0.5", "t.frontV + 0.5 - d[2] * 13.5" },
     { "épave brûlée revenue à la place de l'ambulance (0.4.0)", "shared/KnoxVisitor/KV_SiteLayouts.lua", "{ kind = \"truck\", u = 4, v = 29, w = 2, h = 5, facing = \"N\", script = \"Base.KV_VanAmbulance\" },", "{ kind = \"truck\", u = 4, v = 29, w = 2, h = 5, facing = \"N\", script = \"Base.PickUpVanBurnt\" }," },
+    { "santé : 1,0 au lieu de celle du jeu (0.7.1)", "server/KnoxVisitor/KV_Dress.lua", "D.gameHealth())", "1.0)" },
+    { "santé : forme courte de addZombiesInOutfit (0.7.1)", "server/KnoxVisitor/KV_Dress.lua", "female and 100 or 0,\n        false, false, false, false, false, false, D.gameHealth())", "female and 100 or 0)" },
+    { "santé : Résistance pas lue (0.7.1)", "server/KnoxVisitor/KV_Dress.lua", "return opt and opt:getValue() or 2", "return 2" },
     { "balayage : nu malgré le nom de tenue pas vu (0.4.0)", "server/KnoxVisitor/KV_Dress.lua", "    return ok and v == true\n", "    return false\n" },
     { "balayage : zombie de la région laissé nu (0.4.0)", "server/KnoxVisitor/KV_Dress.lua", "zb:dressInPersistentOutfit(pick)", "local _ = 0" },
     { "balayage : hors du site aussi (0.4.0)", "server/KnoxVisitor/KV_Dress.lua", "if x >= x0 and x < x1 and y >= y0 and y < y1 and not zb:isDead() then", "if not zb:isDead() then" },

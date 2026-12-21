@@ -12,7 +12,7 @@ Trouvez le rapport qui mène au site du crash, traversez un camp de l'armée ten
 volant du convoi qui emportait l'autre moitié de la soucoupe, et rapportez chez vous les trois objets des visiteurs :
 le **Rayon**, la **Lame** et le **Cœur du Visiteur**. Sept papiers racontent ce qui s'est passé cette nuit-là.
 
-Version **0.7.0** (pas encore sur le Workshop) · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.7.1** (pas encore sur le Workshop) · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -163,7 +163,8 @@ partie, **L par défaut**) :
 | **L** « le camp de campagne » | 51 × 51 | 120 + 60 | en plus : barbelé, coin repas, WC, point de carburant, et **le poste d'écoute de l'armée**, sa salle radio et le convoi |
 
 - **Les zombies** : pas de civils. Des soldats, des combinaisons NBC kaki autour du cratère, des combinaisons jaunes
-  près de la soucoupe. Sur les cadavres : la **Combinaison NBC de l'armée**, avec sa bouteille d'oxygène.
+  près de la soucoupe. Sur les cadavres : la **Combinaison NBC de l'armée**, avec sa bouteille d'oxygène. Ils sont
+  aussi solides que les autres zombies du monde (option « Résistance » du bac à sable), le pilote aussi.
 - **Les véhicules** n'ont pas de clé : faites les fils (Électricité 1 et Mécanique 2, ou le trait Cambrioleur).
 - **La soucoupe**, inventoriée par l'armée (pochoirs, cordon), bloque le passage ; la masse n'y peut rien.
 

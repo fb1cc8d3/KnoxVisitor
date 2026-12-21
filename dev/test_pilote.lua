@@ -378,17 +378,37 @@ local function newProcess(kind, W, opts)
             return W.squares[x .. "," .. y]
         end }
     end
-    -- addZombiesInOutfit : la forme à 6 arguments (x, y, z, nombre, tenue, femmes %), comme KV_SiteServer.lua
+    -- 0.7.1 : Résistance des zombies du bac à sable (getSandboxOptions) et ZombRandFloat, sur un hasard à part (les
+    -- tirages de ZombRand du banc ne bougent pas). Le banc joue « Résistants » (1) : santé du jeu de 3,5 à 3,8.
+    env.getSandboxOptions = function()
+        return { getOptionByName = function(_, name)
+            if name ~= "ZombieLore.Toughness" then P.fault("option de bac à sable inattendue : " .. tostring(name)) return nil end
+            return { getValue = function() return 1 end }
+        end }
+    end
+    P.fseed = 777
+    env.ZombRandFloat = function(a, b)
+        P.fseed = (P.fseed * 1103515245 + 12345) % 2147483648
+        return a + (b - a) * (P.fseed / 2147483648)
+    end
+    -- addZombiesInOutfit : 0.7.1, la forme longue (x, y, z, nombre, tenue, femmes %, rampant, sur le ventre, faux mort,
+    -- à terre, invulnérable, assis, santé) ; la forme à 6 arguments donnait toujours 1,0 de santé
     env.addZombiesInOutfit = function(...)
         local n = select("#", ...)
         local x, y, z, count, outfit, female = ...
-        local ok = n == 6 and type(x) == "number" and type(y) == "number" and type(z) == "number"
+        local health = select(13, ...)
+        local ok = n == 13 and type(x) == "number" and type(y) == "number" and type(z) == "number"
             and type(count) == "number" and count >= 1 and type(outfit) == "string" and type(female) == "number"
-            and female >= 0 and female <= 100
+            and female >= 0 and female <= 100 and type(health) == "number"
+        for i = 7, 12 do if select(i, ...) ~= false then ok = false end end
         if not ok then
-            P.fault("addZombiesInOutfit(x, y, z, nombre, tenue, femmes %) attendu")
+            P.fault("addZombiesInOutfit(x, y, z, nombre, tenue, femmes %, 6 x false, santé) attendu")
             error("addZombiesInOutfit : arguments", 2)
         end
+        -- 0.7.1 : la santé que le jeu donne à ses zombies en « Résistants », pas 1,0
+        if health < 3.5 or health > 3.8 then P.fault(string.format("santé %.2f : pas celle du jeu en Résistants (3,5 à 3,8)", health)) end
+        W.healths = W.healths or {}
+        table.insert(W.healths, health)
         local mo = MOD_OUTFITS[outfit]
         if not (mo or (GAME_OUTFITS and GAME_OUTFITS[outfit])) then P.fault("tenue inconnue : " .. outfit) end
         if mo and not (mo.Male and mo.Female) then

@@ -70,6 +70,7 @@
 --   addZombiesInOutfit (crée de vrais zombies là où il tourne : serveur seulement ; le joueur reçoit leur tenue par
 --     ZombiePacket, champ outfitId = getPersistentOutfitID) ; 0.4.0 : toujours par KnoxVisitor.Dress.spawn
 --     (server/KnoxVisitor/KV_Dress.lua), qui habille le zombie avant sa fiche de réserve et rhabille ceux nés nus ;
+--     0.7.1 : avec la santé que le jeu donne à ses zombies selon la Résistance (D.gameHealth), plus 1,0 toujours ;
 --   0.4.0, la zone KV_Site des zombies de la région (shared/KnoxVisitor/KV_SiteZone.lua) : getWorld():registerZone
 --     (IsoWorld.registerZone @0-18 -> IsoMetaGrid.registerZone @12-204), getWorld():getMetaGrid():getZonesIntersecting
 --     et removeZone (Umbrella IsoMetaGrid.lua:244 et :450), zone:getName/getType/getX/getY/getWidth/getHeight

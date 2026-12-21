@@ -9,7 +9,7 @@
 --
 -- En multijoueur, les fichiers de server/ tournent aussi chez les joueurs : ce fichier s'arrête tout de suite chez
 -- eux. Le serveur choisit la case, crée le zombie et ajoute le parachute à sa mort ; le jeu envoie le reste :
---   - le zombie : addZombiesInOutfit sur le serveur, la forme à 6 arguments déjà utilisée pour les soldats du site
+--   - le zombie : addZombiesInOutfit sur le serveur, comme pour les soldats du site (0.7.1 : forme longue, avec la santé du jeu)
 --     (KV_SiteServer.lua, S.processSquare) ; les joueurs le reçoivent avec son numéro de tenue (ZombiePacket :
 --     outfitId = getPersistentOutfitID) ; 0.4.0 : par KnoxVisitor.Dress.spawn (server/KnoxVisitor/KV_Dress.lua), comme
 --     les soldats : habillé AVANT sa fiche de réserve (sinon la fiche garde la tenue 0 en solo, celle de la zone sur un

@@ -12,7 +12,7 @@ Find the report that leads to the crash site, fight through an Army camp held by
 that was hauling the other half of the saucer, and bring home the visitors' three things: the **Ray**, the **Blade**
 and the **Visitor's Core**. Seven papers tell what happened that night.
 
-Version **0.7.0** (not yet on the Workshop) · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.7.1** (not yet on the Workshop) · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -160,7 +160,8 @@ get near it, only once, and never breaks a base. Three sizes (sandbox option, **
 | **L** "the field camp" | 51 × 51 | 120 + 60 | plus: barbed wire, a mess area, toilets, a fuel point, and **the Army listening post**, its radio room and the convoy |
 
 - **The zombies**: no civilians. Soldiers, khaki NBC suits around the crater, yellow hazmat suits near the saucer. On
-  the bodies: the **Army NBC Suit**, with its oxygen tank.
+  the bodies: the **Army NBC Suit**, with its oxygen tank. They are as tough as the other zombies of the world (sandbox
+  option Toughness), and so is the pilot.
 - **The vehicles** have no key: hotwire them (Electrical 1 and Mechanics 2, or the Burglar trait).
 - **The saucer**, inventoried by the Army (stencils, a cordon), blocks the way; a sledgehammer won't break it.
 

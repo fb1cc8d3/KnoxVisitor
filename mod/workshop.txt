@@ -45,7 +45,7 @@ description=[*]Find the [b]Army Report: Zone Juliet[/b]: Army storage and contro
 description=[*]Right-click it > Inspect: once read, the note "Zone Juliet" appears on the world map (if the server turns the map off, your character says where the site is).
 description=[*]Get within 3 squares of the K-7 crate: one Ray and one Blade per account in multiplayer (straight into your inventory), per world in solo; one Core per world, first come, first served.
 description=[/olist]
-description=[b]The site[/b], picked from 9 spots in woods or fields far from towns, is built as you get near it, only once. Size S "the cordon" (40 zombies), M "the crisis camp" (80, a watchtower you can climb) or L "the field camp" (120, plus 60 at the Army listening post and the convoy). The vehicles have no key: hotwire them.
+description=[b]The site[/b], picked from 9 spots in woods or fields far from towns, is built as you get near it, only once. Size S "the cordon" (40 zombies), M "the crisis camp" (80, a watchtower you can climb) or L "the field camp" (120, plus 60 at the Army listening post and the convoy). The zombies are as tough as the other zombies of the world (sandbox option Toughness). The vehicles have no key: hotwire them.
 description=Three other papers turn up in Army places, movie theaters, comic book stores and pawnshops. Maps and odds: [url=https://github.com/fb1cc8d3/KnoxVisitor]GitHub page[/url].
 description=
 description=[h2]How to use it[/h2]
@@ -77,7 +77,7 @@ description=[/list]
 description=
 description=[h2]Compatibility[/h2]
 description=[list]
-description=[*]Version 0.7.0. Build 42.22 and later.
+description=[*]Version 0.7.1. Build 42.22 and later.
 description=[*]Solo: tried in game. [b]Multiplayer: in testing[/b], on one computer only so far. Back up and report any bug.
 description=[*]Existing saves: can be added mid-game. Removing it: the mod's items disappear; tents, fences and crates stay.
 description=[*]No game file replaced. Map mods: in a new game, a spot where one has placed buildings is skipped. Conflict: Retro Ray Gun 0.3.0 (use Knox Retro Ray Gun 0.4.0 or later).

@@ -2,6 +2,57 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.7.1 — 21/12/2026 (des soldats aussi solides que les autres zombies)
+
+Trouvé le 21/12/2026 avec pz-modkit 0.5.120, qui lit la santé des zombies posés sur le banc : les soldats du site et le
+pilote avaient **toujours 1,0** de santé, quel que soit le réglage « Résistance » des zombies. Le jeu donne à ses
+propres zombies 3,5 (Très résistants), 1,5 (Normaux), 0,5 (Fragiles) ou de 0,5 à 3,5 (Aléatoire), plus 0 à 0,3. Avec le
+réglage par défaut, les soldats étaient donc un tiers plus fragiles que les autres zombies ; avec « Très résistants »,
+près de quatre fois plus. Le mod les créait avec la forme courte de `addZombiesInOutfit` (6 arguments), qui donne
+toujours 1,0.
+
+### Ce qui change pour les joueurs
+- Les soldats du site (camouflage, combinaisons NBC kaki, combinaisons jaunes, uniformes, tireurs camouflés) et le
+  pilote ont la santé que le jeu donne à ses zombies selon l'option « Résistance » du bac à sable : aussi solides que
+  les autres zombies du monde.
+- Vaut pour les zombies créés à partir de cette version (site construit, pilote). Le mod ne retouche pas ceux qu'une
+  partie en cours a déjà.
+- La Lame du Visiteur tue toujours d'un coup : essayée le même jour sur un zombie de 3,8 dans les trois modes.
+
+### Technique
+- `KV_Dress.lua` : `D.spawn` (soldats du site et pilote) passe par la forme longue de `addZombiesInOutfit` :
+  rampant, tombé sur le ventre, faux mort, à terre, invulnérable, assis = non, puis la santé. `D.gameHealth()` la
+  calcule comme le jeu pour ses zombies : base selon `ZombieLore.Toughness` (`D.TOUGH_BASE` = 3,5 / 1,5 / 0,5 ;
+  aléatoire de 0,5 à 3,5) plus `ZombRandFloat(0, 0.3)`.
+- `dev/test_pilote.lua` : le faux `addZombiesInOutfit` veut les 13 arguments et une santé de « Très résistants »
+  (440 contrôles). `dev/test_site.lua` : réglé sur « Fragiles », il vérifie la forme longue et la santé de chaque
+  soldat ; trois nouvelles mutations (santé 1,0, forme courte, Résistance pas lue), toutes tuées. Les 19 bancs hors jeu
+  sont verts.
+- Lint de pz-modkit 0.5.120 : 0 erreur, 0 avertissement.
+
+### Tests en jeu
+Les trois essais sont filmés. Avant la correction (0.7.0, le même jour, dans les trois modes) : 1,00 pour chaque
+soldat et pour le pilote.
+
+- ✅ **Serveur dédié**, à deux joueurs, monde neuf, Résistance « Très résistants » réglée sur le serveur avant
+  l'arrivée d'un joueur :
+  - site L construit à son arrivée : 181 zombies (180 et le pilote), santé de 3,50 à 3,80 (moyenne 3,65), aucun à
+    1,00 ;
+  - 181 nés et 181 habillés à la naissance, aucun nu (camouflage 122, NBC kaki 28, combinaisons jaunes 19, uniformes
+    9, tireurs camouflés 2, pilote 1) ;
+  - aucune erreur Lua sur le serveur ni dans les deux jeux.
+- ✅ **Partie hébergée** : cinq soldats et le pilote posés par `KnoxVisitor.Dress.spawn` sur le serveur de l'hôte, à
+  côté de cinq zombies faits par le jeu ; tous habillés :
+  - Très résistants : soldats de 3,59 à 3,79, pilote 3,59 (jeu : 3,50 à 3,78) ;
+  - Fragiles : de 0,54 à 0,79, pilote 0,76 (jeu : 0,52 à 0,74) ;
+  - Aléatoire : de 0,83 à 2,97, pilote 0,58 (jeu : 1,22 à 2,78) ;
+  - aucune erreur Lua.
+- ✅ **Solo**, partie neuve, même essai :
+  - Très résistants : soldats de 3,53 à 3,79, pilote 3,66 et 3,74 (jeu : 3,51 à 3,79) ;
+  - Fragiles : de 0,54 à 0,78, pilote 0,62 (jeu : 0,58 à 0,69) ;
+  - Aléatoire : de 1,45 à 3,32, pilote 1,74 (jeu : 1,01 à 2,75) ;
+  - aucune erreur Lua.
+
 ## 0.7.0 — 19/12/2026 (l'ovni inventorié, et net en jeu)
 
 Demande du joueur, le 19/12/2026 : améliorer l'ovni avec Blender, la moitié A du cratère comme la moitié B sur la

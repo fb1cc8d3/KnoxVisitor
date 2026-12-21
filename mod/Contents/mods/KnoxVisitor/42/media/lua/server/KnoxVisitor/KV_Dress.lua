@@ -147,11 +147,33 @@ function D.onZombieCreate(zombie)
     o.id = zombie:getPersistentOutfitID()
 end
 
--- Crée UN zombie dans cette tenue (comme addZombiesInOutfit(x, y, z, 1, tenue, femmes %)) ; rend la liste du jeu.
+-- 0.7.1 : la santé que le jeu donne à ses propres zombies. La forme courte de addZombiesInOutfit (6 arguments) donne
+-- toujours 1,0, quel que soit le réglage « Résistance » des zombies : sur un serveur « Résistants », les soldats et le
+-- pilote étaient 3,5 fois moins solides que les zombies autour, et plus solides qu'eux sur un serveur « Fragiles »
+-- (banc de pz-modkit 0.5.120, 21/12/2026, dédié, hébergé et solo : 1,00 pour chacun, contre 3,50 à 3,77 et 0,54 à
+-- 0,77). Les zombies que le jeu fait lui-même (VirtualZombieManager.createRealZombieNow, la carte, spawnHorde)
+-- reçoivent une base selon ZombieLore.Toughness (1 résistants 3,5 ; 2 normaux 1,5 ; 3 fragiles 0,5 ; 4 aléatoire,
+-- le défaut : de 0,5 à 3,5) plus 0 à 0,3 (mesuré sur 200 à 400 zombies par réglage, jeu 42.23.0). La forme longue
+-- donne la santé qu'on lui passe : on tire la même.
+D.TOUGH_BASE = { 3.5, 1.5, 0.5 }
+
+function D.toughness()
+    local opt = getSandboxOptions():getOptionByName("ZombieLore.Toughness")
+    return opt and opt:getValue() or 2
+end
+
+function D.gameHealth()
+    local base = D.TOUGH_BASE[D.toughness()] or ZombRandFloat(0.5, 3.5)
+    return base + ZombRandFloat(0, 0.3)
+end
+
+-- Crée UN zombie dans cette tenue (comme addZombiesInOutfit(x, y, z, 1, tenue, femmes %), avec la santé du jeu) ;
+-- rend la liste du jeu. Forme longue : rampant, tombé sur le ventre, faux mort, à terre, invulnérable, assis = non.
 function D.spawn(x, y, z, outfit, femalePct)
     local female = ZombRand(100) < (tonumber(femalePct) or 0)
     D.pending = { outfit = outfit, female = female }
-    local ok, made = pcall(addZombiesInOutfit, x, y, z, 1, outfit, female and 100 or 0)
+    local ok, made = pcall(addZombiesInOutfit, x, y, z, 1, outfit, female and 100 or 0,
+        false, false, false, false, false, false, D.gameHealth())
     local o = D.pending
     D.pending = nil                       -- toujours, sinon le prochain zombie du jeu prendrait notre tenue
     if not ok then error(made) end
