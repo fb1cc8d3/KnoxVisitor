@@ -1,6 +1,6 @@
 # Le convoi de l'armée qui roule (Knox Visitor 0.2.0, refait en 0.6.0)
 
-> **0.6.0 (publiée sur GitHub le 16/12/2026, pas encore sur le Workshop).** Le convoi est refait : le tracteur est un **M1070** et la remorque une
+> **0.6.0 (publiée sur GitHub le 16/12/2026, sur le Workshop avec la 0.7.0 le 20/12/2026).** Le convoi est refait : le tracteur est un **M1070** et la remorque une
 > semi-remorque porte-char **M1000**. Le convoi d'aujourd'hui : [Le convoi en jeu](#le-convoi-en-jeu) ; la refonte et
 > ses essais : [La refonte de la 0.6.0](#la-refonte-de-la-060). Les autres sections décrivent le convoi de la 0.2.0 à la
 > 0.5.11 (tracteur « M-994 » et remorque « M-377 », inventés) et sont gardées comme historique : leurs mesures ne
@@ -744,7 +744,7 @@ Essai au banc (16/12/2026, deux convois OTAN et sable) :
 
 ### Ce que la 0.6.1 ajoute au convoi (rampes, coffre, générateur, équipement du tracteur, treuil, capot)
 
-Version 0.6.1 (GitHub, 17/12/2026 ; pas encore sur le Workshop).
+Version 0.6.1 (GitHub, 17/12/2026 ; sur le Workshop avec la 0.7.0 le 20/12/2026).
 
 Choix du joueur (16/12/2026) : mouvement **B** (gauche puis droite, 1,5 s chacune ; relevées dans l'ordre inverse),
 menu « Abaisser les rampes » / « Relever les rampes », icône de porte du jeu (`media/ui/vehicles/vehicle_exit.png`),
@@ -1430,7 +1430,7 @@ rangement de l'atlas. `--moitie-b-dans-caisse` refait la remorque de la 0.6.9 (l
 Texte joueur de l'ancienne section « Le convoi de l'armée » du README (0.5.1), avec l'historique des essais ; la
 version courte est dans le README, le fonctionnement dans [technique.md](technique.md#le-convoi-de-larmée).
 
-**Depuis la 0.6.0** (GitHub, 16/12/2026 ; pas encore sur le Workshop). Au poste d'écoute (site L), à sa place près de la route,
+**Depuis la 0.6.0** (GitHub, 16/12/2026 ; sur le Workshop avec la 0.7.0 le 20/12/2026). Au poste d'écoute (site L), à sa place près de la route,
 l'avant tourné vers elle, attelés :
 
 - **le tracteur M1070** (« Tracteur de l'armée M1070 ») : le tracteur porte-char de l'armée américaine, en service
