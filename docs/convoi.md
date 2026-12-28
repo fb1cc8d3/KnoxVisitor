@@ -805,7 +805,8 @@ d'un autre joueur, `getCurrentSpeedKmHour()` d'un véhicule conduit par quelqu'u
   la zone (`RC.cargoCheck`), sauf pour le joueur qui vient manœuvrer les rampes (action des rampes en cours ou en
   file, `RC.handlingRamps`) ;
 - animation et sons à partir de l'état reçu : chaque jeu joue le mouvement une fois, un jeu qui arrive ensuite
-  voit la pose finale, sans son ;
+  voit la pose finale, sans son. Sons joués par `playSoundImpl(nom, false, nil)` depuis la 0.7.4 : `playSound` les envoyait en
+  plus aux autres joueurs, qui les entendaient en double ;
 - sons : `TableLegChainDetach` et `MetalGateOpen` à la charnière, puis `MetalBarDrop` au bout de la rampe ; pour
   relever, `MetalGateClose` puis `TableLegChainAttach` ;
 - le serveur fait un bruit de 8 cases à chaque rampe posée au sol ;
@@ -1011,7 +1012,8 @@ au bout. Pas d'opérateur `%` dans ce code : dans Kahlua, `a % b` est faux dès 
 jeu le 17/12/2026 : `2.5e9 % 3.5` donne 1), et le reste de l'horloge du jeu en millisecondes faisait partir la boucle
 des torons pour des milliards de tours, jeu figé dès le début d'une traction. `WC.rest` calcule le reste avec
 `math.floor`, sur une minute d'horloge, et la boucle est bornée. Sons du jeu : `VehicleTowAttach`,
-`VehicleTowDetach`, et `GarageDoorOpen` pour le moteur du treuil (le jeu n'a pas de son de treuil). Treuil en marche :
+`VehicleTowDetach`, et `GarageDoorOpen` pour le moteur du treuil (le jeu n'a pas de son de treuil), chacun dans son jeu
+(`playSoundImpl`, 0.7.4). Treuil en marche :
 un bruit pour les zombies (20 cases) toutes les 2 s. Refus écrits au-dessus du personnage : câble trop court, treuil
 qui tient déjà un autre véhicule ou qui tourne, tracteur attelé à sa remorque, quelqu'un dans le véhicule, véhicule
 attelé, véhicules qui roulent, moteur arrêté, trop loin des commandes ou du bout, véhicule que le serveur interdit de

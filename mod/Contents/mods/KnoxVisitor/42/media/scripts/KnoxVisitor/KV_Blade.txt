@@ -30,6 +30,8 @@ module KnoxVisitor
         Icon = KV_VisitorBlade,
         Tooltip = Tooltip_KV_VisitorBlade,
         AttachmentType = Knife,
+        AttachSound = LeadPipeAttach,
+        DetachSound = LeadPipeDetach,
 
         /* maniement : celui du katana (comme le Ray Saber) */
         Categories = base:longblade,

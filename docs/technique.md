@@ -2,7 +2,7 @@
 
 [← Index de docs](README.md) · [README du mod](../README.fr.md) · [English README](../README.md)
 
-Version du mod : 0.5.2 ; code du jeu vérifié : 42.22.2. Ce fichier reprend en entier la section « Comment ça marche »
+Version du mod : 0.7.4 ; code du jeu vérifié : 42.22.2. Ce fichier reprend en entier la section « Comment ça marche »
 de l'ancien README (avant la refonte publique du 2026-12-04), avec chaque preuve : `Classe.méthode`, lignes `@n` du
 bytecode lu avec `dev/jdis.py`, fichiers Lua du jeu. S'y ajoutent les parties techniques des anciennes sections
 « Compatibilité », « Limites connues », « Langues » et « Menu de debug ». Le README garde la version courte pour les
@@ -484,7 +484,7 @@ sont celles du M-994 et de la M-377.
      et `dev/convoi/virages.py` ; détails dans le [CHANGELOG](../CHANGELOG.md) (0.5.0).
 - **La remorque qui se décroche (0.5.3)** : règle de toutes les remorques du jeu (`Bullet.onVehicleConstraintImpulse`,
   décidée chez le conducteur), que le convoi atteint vers 85-90° d'angle ou en marche arrière rapide.
-  `KV_ConvoyWarn.lua` prévient le conducteur à 65° (en marche arrière : 15° au-dessus de 10 km/h) ;
+  `KV_ConvoyWarn.lua` prévient le conducteur à 50° (en marche arrière : 15° au-dessus de 10 km/h) ;
   `S.onVehicleCommand` (`KV_SiteServer.lua`) note chaque décrochage dans le journal du serveur
   ([détail et mesures](convoi.md#la-remorque-qui-se-décroche-toute-seule-053)).
 - **Les pneus (0.4.0)** : en jeu, les pneus arrière du tracteur étaient rayés de camouflage (essai du 2026-12-03),
@@ -746,7 +746,7 @@ Reprise de l'ancienne section « Compatibilité » (la version courte est dans l
 - **Multijoueur** : écrit pour (le serveur décide de tout) ; essayé en jeu le 2026-12-05 (essai local : un serveur
   dédié et deux jeux sur une même machine), ses défauts sont corrigés en 0.5.2 et revus en jeu le même jour : voir
   [Multijoueur](multijoueur.md).
-  Serveur : `Mods=KnoxVisitor` dans le .ini (et `WorkshopItems=` une fois publié).
+  Serveur : `Mods=KnoxVisitor` et `WorkshopItems=3851398407` dans le .ini.
 - **Partie existante** : le mod peut être ajouté en cours de partie. L'endroit vient de la graine, le site se
   construit quand on s'en approche, les options absentes prennent leur valeur par défaut, et les papiers n'arrivent
   que dans les meubles pas encore fouillés.
@@ -765,7 +765,7 @@ Reprise de l'ancienne section « Compatibilité » (la version courte est dans l
   notre texte ; le ramassage du Cœur appelle quand même celle du jeu) : `ISUnloadBulletsFromFirearm.isValid`,
   `ISRackFirearm.isValid`, `ISToolTipInv.render`, `ISInventoryPaneContextMenu.onActivateItem`,
   `ISTakeGenerator.complete`, `ISActivateGenerator.complete`, `ISDestroyStuffAction.isValid` et `complete`,
-  `ISTransferAction.transferItem`, `ISEquipWeaponAction.complete` et `ISUnequipAction.complete` (la Lame allumée),
+  `ISTransferAction.transferItem`, `ISEquipWeaponAction.complete`, `ISEquipWeaponAction.perform` et `ISUnequipAction.complete` (la Lame allumée),
   `ISDestroyCursor.canDestroy`, `ISWorldMap.ShowWorldMap`, `ISInventoryTransferAction.new` (coffre de la remorque en
   multijoueur), et pour les véhicules du convoi `ISVehicleMenu.doTowingMenu` et `getVehicleToInteractWith`,
   `ISVehicleTrailerUtils.getTowableVehicleNear` et `walkToTrailer`, `ISVehicleMechanics.doPartContextMenu` et `update`,

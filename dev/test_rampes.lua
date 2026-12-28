@@ -182,8 +182,10 @@ end
 
 local function emitter(P, x, y)
     return strict("BaseSoundEmitter", {
-        playSound = function(self, name)
-            if type(name) ~= "string" then error("playSound : nom attendu", 2) end
+        -- 0.7.4 : playSound part aussi sur le réseau (FMODSoundEmitter) ; chaque jeu joue déjà les siens
+        playSound = function() error("playSound envoie le son aux autres joueurs : playSoundImpl(nom, false, nil)", 2) end,
+        playSoundImpl = function(self, name, a, b)
+            if type(name) ~= "string" or a ~= false or b ~= nil then error("playSoundImpl(nom, false, nil) attendu", 2) end
             table.insert(P.sounds, { name = name, x = x, y = y, t = W.now })
             return 1
         end,
@@ -1685,7 +1687,7 @@ local MUTATIONS = {
     { "serveur : bruit au relevage", "server", "if s.down then table.insert(job.lands", "if not s.down then table.insert(job.lands" },
     { "serveur : raclement rampes relevées", "server", "if e.kmh >= R.SCRAPE_KMH and R.anyDown(v:getModData()) then", "if e.kmh >= R.SCRAPE_KMH then" },
     { "serveur : raclement à l'arrêt", "server", "if e.kmh >= R.SCRAPE_KMH and R.anyDown(v:getModData()) then", "if R.anyDown(v:getModData()) then" },
-    { "serveur : refus sans texte", "server", "        sendServerCommand(player, R.MODULE, R.REPLY, { key = key })\n", "" },
+    { "serveur : refus sans texte", "server", "        sendServerCommand(player, R.MODULE, R.REPLY, { key = key, onlineID = player:getOnlineID() })\n", "" },
     { "serveur : mouvement jamais fini", "server", "    job.done = job.i > #job.steps and #job.lands == 0 and now - job.start >= job.total\n", "    job.done = false\n" },
     { "joueur : pas d'animation au changement", "client", "    if shown ~= target then\n", "    if false then\n" },
     { "joueur : première vue animée avec sons", "client", "        if target then return \"Opened\", false end\n", "        if target then return \"Open\", true end\n" },
@@ -1754,6 +1756,9 @@ local MUTATIONS = {
     { "capacité d'un coffre démonté", "shared", "part:getInventoryItem() == nil or part:getItemContainer() == nil", "part:getItemContainer() == nil" },
     { "serveur : capacité pas tenue", "server", "            R.keepCapacity(v)\n", "" },
     { "joueur : capacité pas tenue", "client", "            R.keepCapacity(v)\n", "" },
+    { "sons envoyés aux autres joueurs", "client", "getWorld():getFreeEmitter(x, y, z):playSoundImpl(name, false, nil)",
+        "getWorld():getFreeEmitter(x, y, z):playSound(name)" },
+    { "raclement envoyé aux autres joueurs", "client", "em:playSoundImpl(RC.SOUNDS.scrape, false, nil)", "em:playSound(RC.SOUNDS.scrape)" },
     { "objet trop lourd", "items", "Weight = 12.0,\n        Icon = SheetMetal,", "Weight = 40.0,\n        Icon = SheetMetal," },
 }
 

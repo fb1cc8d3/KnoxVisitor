@@ -254,6 +254,13 @@ function Item.methods:playActivateDeactivateSound()
     check(self._proc.kind ~= "server", "son d'allumage demandé sur le serveur (il ne joue rien)")
     table.insert(self._proc.sounds, self._act and "KV_BladeIgnite" or "KV_BladeRetract")
 end
+-- 42.23 (0.7.4) : HandWeapon a ses propres playActivateSound et playDeactivateSound (lampe fixée à l'arme) : muettes ici
+function HandWeapon.methods:playActivateDeactivateSound()
+    check(self._proc.kind ~= "server", "son d'allumage demandé sur le serveur (il ne joue rien)")
+end
+function HandWeapon.methods:getSoundByID(id)
+    return BLADE.SoundMap and BLADE.SoundMap:match(id == "Activate" and "Activate (KV_%a+)" or "Deactivate (KV_%a+)")
+end
 function Item.methods:getCondition() return self._cond end
 function Item.methods:getConditionMax() return self._condMax end
 function Item.methods:setCondition(n) self._cond = math.max(0, math.min(self._condMax, n)) end
@@ -302,6 +309,7 @@ function Player.methods:getZ() return self._z end
 function Player.methods:playSound(n)
     check(self._proc.kind ~= "server", "son de personnage demandé sur le serveur")
     table.insert(self._sounds, n)
+    if n == "KV_BladeIgnite" or n == "KV_BladeRetract" then table.insert(self._proc.sounds, n) end
     return 1
 end
 function Player.methods:resetEquippedHandsModels()
@@ -652,8 +660,7 @@ local function applyToClient(cl, m)
             elseif owner._sec and owner._sec._id == m.id then item = owner._sec end
         end
         if item and item._act ~= m.act then
-            item._act = m.act
-            table.insert(cl.sounds, item._act and "KV_BladeIgnite" or "KV_BladeRetract")
+            item._act = m.act                            -- le bruit du jeu : muet pour une arme (42.23)
         end
     elseif m.kind == "equip" then                        -- EquipPacket : l'objet, avec son état, dans les mains du joueur
         local pl = cl:player(m.owner)
@@ -917,6 +924,25 @@ scenario("fichiers : objet, modèles, sons, options, traductions, code compatibl
             check(w:byte(23) == 1 and w:byte(35) == 16, "wav mono 16 bits attendu : " .. file)
         end
     end
+    -- 0.7.4, tous les sons du mod : le jeu affaiblit un son à partir de distanceMin (10 par défaut) : réglé à 10 cases ou
+    -- moins sans lui, il arrivait à pleine puissance à n'importe quelle distance
+    local clips = 0
+    -- 0.7.4 : un bruit quand on range l'arme à la ceinture ou à l'étui et quand on l'en décroche (ISAttachItemHotbar et
+    -- ISDetachItemHotbar ne jouent rien si l'objet n'en nomme pas ; toutes les armes du jeu en ont un, plus de 300)
+    for f, name in pairs({ KV_Blade = "VisitorBlade", KV_Items = "VisitorRay" }) do
+        local it = (readFile(MEDIA .. "/scripts/KnoxVisitor/" .. f .. ".txt") or ""):match("item " .. name .. "%s*(%b{})") or ""
+        check(it:find("AttachmentType", 1, true) and it:find("AttachSound = %w+Attach,") and it:find("DetachSound = %w+Detach,"), name .. " : muet à la ceinture ou à l'étui")
+    end
+    for _, f in ipairs({ "KV_BladeSounds", "KV_Sounds", "KV_BeaconSounds", "KV_VisitorCoreSounds" }) do
+        for name, body in pairs(parseBlocks(readFile(MEDIA .. "/scripts/KnoxVisitor/" .. f .. ".txt") or "", "sound")) do
+            for clip in body:gmatch("clip%s*(%b{})") do
+                local k = keys(clip)
+                clips = clips + 1
+                check(tonumber(k.distanceMax) > tonumber(k.distanceMin or 10), "portée : distanceMin manque à " .. name)
+            end
+        end
+    end
+    check(clips >= 20, "sons du mod lus : " .. clips)
     local hum = keys(SOUNDS.KV_BladeHum)
     check(hum.loop == "true" and tonumber(hum.volume) <= 0.06, "bourdonnement en boucle et très discret (<= 0,06)")
     -- les sons écrits dans le Lua existent
@@ -1353,6 +1379,9 @@ scenario("multijoueur : le serveur tient la charge, le joueur allume, l'autre jo
     advance(30)
     check(charge(sb) == 0 and not sb._act, "vide sur le serveur : éteinte par le serveur")
     check(charge(ab) == 0 and not ab._act, "chez le joueur aussi")
+    ticks(20)
+    check(#ca.sounds == 2 and ca.sounds[2] == "KV_BladeRetract",
+        "éteinte par le serveur : un seul bruit chez le porteur (0.7.4), vu " .. table.concat(ca.sounds, ","))
     mirror(ca, ab)
     ticks(40)
     check(not cb:player("alice")._prim._act and cb:player("alice")._prim._sprite == "KnoxVisitor.KV_Blade",
@@ -1385,6 +1414,26 @@ scenario("multijoueur : le serveur tient la charge, le joueur allume, l'autre jo
     local d = tooltipOf(ca, ab).tooltip._drawn
     check(d[2] == "Charge:|100 %" and d[3] == "Full|", "infobulle du joueur : " .. tostring(d[2]))
     ok("allumage relayé, charge tenue et envoyée par le serveur, extinction à vide relayée, recharge (sac compris)")
+end)
+
+---------------------------------------------------------------------------------------------------
+-- 0.7.4 : combien de fois chaque bruit est joué, selon qui éteint la lame
+scenario("bruits (0.7.4) : un seul à l'allumage, un seul à l'extinction, par la touche ou par « Déséquiper »", function()
+    local function count(p, name) local n = 0 for _, s in ipairs(p.sounds) do if s == name then n = n + 1 end end return n end
+    local p, pl = solo()
+    local blade = addTo(pl._inv, makeItem(p, "KnoxVisitor.VisitorBlade"))
+    p:B().prepareNew(blade, WORLD.hours)
+    pl._prim, pl._sec = blade, blade
+    p:fire("OnEquipPrimary", pl, blade)
+    ignite(p, pl, blade); ticks(20)
+    check(blade._act and count(p, "KV_BladeIgnite") == 1 and count(p, "KV_BladeRetract") == 0, "allumée : un seul bruit")
+    ignite(p, pl, blade); ticks(20)
+    check(not blade._act and count(p, "KV_BladeRetract") == 1, "éteinte par le joueur : un seul bruit")
+    ignite(p, pl, blade); ticks(20)
+    blade._act = false; pl._prim, pl._sec = nil, nil            -- ISUnequipAction.start : le jeu éteint, sans bruit
+    ticks(20)
+    check(count(p, "KV_BladeIgnite") == 2 and count(p, "KV_BladeRetract") == 2, "éteinte par le jeu : le mod joue le bruit")
+    ok("un bruit par allumage et par extinction, aussi quand le jeu éteint la lame lui-même")
 end)
 
 ---------------------------------------------------------------------------------------------------
@@ -1754,7 +1803,7 @@ local MUTATIONS = {
         "    if item:isActivated() then\n        -- allumée : pas de recharge, et l'horloge ne bouge pas", "    if item:isActivated() then\n        md[B.KEY_CLOCK] = nowHours -- allumée : pas de recharge, et l'horloge ne bouge pas" },
     { "allumage pas envoyé au serveur", S, "        syncItemActivated(character, item)\n", "" },
     { "0.7.2 : lame allumée pas notée tout de suite", C, "    BC.checkPlayer(player)\n    halo(player", "    halo(player" },
-    { "extinction du serveur pas relayée aux autres", C, "            syncItemActivated(player, blade)\n", "" },
+    { "extinction du serveur pas relayée aux autres", C, "            if isClient() then syncItemActivated(player, blade) end\n", "" },
     { "les autres joueurs ne voient pas la lame allumée", C,
         "for _, blade in ipairs(B.handBlades(p)) do B.applyState(blade, p) end", "" },
     { "0.7.2 : lame glissée allumée à la ceinture, encore vue par les autres", C, "            BC.settleAttached(p)\n", "" },
@@ -1766,6 +1815,11 @@ local MUTATIONS = {
     { "modèle allumé jamais posé", S, "    item:setWeaponSprite(sprite)\n", "" },
     { "modèle en main refait sur le serveur", S, "    if character and not isServer() then", "    if character then" },
     { "chaîne non ASCII", C, 'B.log("ignite refused: empty")', 'B.log("allumage refus\195\169")' },
+    { "bruit par la fonction du jeu, muette pour une arme", S, "if playSound and not isServer() then B.playLit(character, item, lit) end",
+        "if playSound and not isServer() then item:playActivateDeactivateSound() end" },
+    { "éteinte par le jeu ou par le serveur : en silence", C,
+        "if B.heard[blade:getID()] ~= false then B.playLit(player, blade, false) end", "" },
+    { "bruit d'extinction en double", C, "if B.heard[blade:getID()] ~= false then B.playLit", "if true then B.playLit" },
     { "next() de Lua standard", S, "    if doomedCount == 0 then return end", "    if next(doomed) == nil then return end" },
 }
 

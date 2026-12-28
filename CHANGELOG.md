@@ -2,6 +2,50 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.7.4 — 28/12/2026 (les sons)
+
+### Ce qui change pour les joueurs
+- **Les sons du mod suivent enfin le réglage *Volume des sons* du jeu.** Ils l'ignoraient : à 2 sur 10, ils arrivaient à
+  pleine force, et même à 0 on les entendait. C'est un défaut du jeu, qui touche les sons de tous les mods. Ils se taisent
+  maintenant à 0, et baissent avec le reste. À 8 sur 10, ils sont donc un peu moins forts qu'avant.
+- **La Lame du Visiteur s'allumait et s'éteignait sans bruit** depuis une mise à jour du jeu. Elle siffle de nouveau, y compris
+  quand on la range allumée, une seule fois chez vous et chez les joueurs proches.
+- **Des petits bruits s'entendaient très loin à pleine force : cellules, visée et refroidissement du Rayon, raté de la Lame, Cœur.**
+  Ils portent maintenant à leur distance prévue.
+- **À plusieurs, les rampes et le treuil du convoi s'entendaient en double** (en triple à trois, et ainsi de suite). Une seule
+  fois chacun, maintenant.
+- **Parties commencées avant la 0.6.0** : le tracteur de l'ancien convoi, remplacé par le M1070, reprend le bruit de moteur
+  qu'il avait. Il revenait presque trois fois moins bruyant.
+- **Le Rayon et la Lame ne faisaient aucun bruit quand on les rangeait à l'étui ou à la ceinture**, ni quand on les en décrochait.
+  Ils prennent les bruits des armes du jeu.
+- **En chinois, plusieurs phrases disaient le contraire** : la police chinoise du jeu n'a pas le caractère « 没 » (« pas ») et ne
+  dessine rien à sa place. « Aucun endroit où accrocher le câble » se lisait « il y a un endroit… ». Ces textes emploient maintenant des mots qu'elle sait écrire.
+- **Espagnol** : le convoi vous tutoie comme le reste du mod, et l'option « un coup de Lame tue » est une phrase correcte.
+
+### Technique
+- Vieux convoi : `setEngineFeature` réduit le bruit qu'on lui donne (× 0,37037) et `getEngineLoudness` rend le bruit déjà réduit ;
+  `giveState` compense (`KV_SiteServer.lua`), et `dev/test_site.lua` imite cette règle.
+- Lame : `KV.Blade.playLit` joue le son nommé par l'objet (`getSoundByID`) avec `character:playSound`, qui l'envoie aux joueurs
+  proches. En 42.23, le jeu ne joue plus le son `Activate` / `Deactivate` d'une arme : `HandWeapon` a ses propres
+  `playActivateSound` et `playDeactivateSound`, qui ne servent que la lampe fixée à l'arme.
+  « Déséquiper » éteint la Lame dans le jeu, sans passer par le mod : `KV_BladeClient.lua` joue alors le bruit manquant.
+- Convoi : `emitter:playSound` d'un joueur envoie le son aux autres, qui jouent déjà le leur. `playSoundImpl(nom, false, nil)`
+  reste dans le jeu de chacun (rampes, treuil, raclement).
+- Portée : le jeu affaiblit un son à partir de `distanceMin`, 10 cases d'origine. Un son réglé à 10 cases ou moins (`distanceMax`)
+  n'était donc jamais affaibli. `distanceMin = 1` ajouté à 15 sons.
+- Volume : `lua/client/KnoxVisitor/KV_Volume.lua`. Le jeu joue un fichier `.wav` dans un groupe à part
+  (`FMODManager.channelGroupInGameNonBankSounds`), dont il ne règle jamais le volume. On recopie le réglage dans le volume par son
+  du jeu (`GameSound:setUserVolume`), qui ne compte que si `SystemDisabler.setEnableAdvancedSoundOptions(true)`. Le jeu
+  remet cette option à faux en quittant la partie : son bouton *Advanced* ne doit pas apparaître dans les options (lu dans le code).
+- `AttachSound` et `DetachSound` ajoutés aux deux armes : la barre rapide ne joue rien si l'objet n'en nomme pas.
+- Nouvel essai hors jeu `dev/test_volume.lua` : 22 sons, 5 mutations sur 5.
+- Essais hors jeu : `dev/test_blade.lua` (83 mutations sur 83, dont le silence des armes et la portée de tous les sons),
+  `dev/test_rampes.lua` (118 sur 118) et `dev/test_treuil.lua`, où un émetteur refuse désormais tout son envoyé aux autres.
+
+### Tests en jeu
+- 42.23.0, solo, serveur dédié à deux et partie hébergée, sans erreur Lua du mod ; détail dans
+  [docs/essais.md](docs/essais.md). Les sons ont été enregistrés et mesurés, joueur par joueur.
+
 ## 0.7.3 — 28/12/2026 (le Cœur reste un Cœur, même sans relancer le jeu)
 
 ### Ce qui change pour les joueurs

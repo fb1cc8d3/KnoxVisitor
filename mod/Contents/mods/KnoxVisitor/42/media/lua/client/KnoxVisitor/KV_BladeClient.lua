@@ -321,10 +321,12 @@ function BC.checkPlayer(player)
         if blade:isActivated() and not player:isHandItem(blade) then
             -- rangée, posée, lâchée : elle s'éteint
             B.setLit(player, blade, false, true, "left hands")
-        elseif not blade:isActivated() and isClient() then
+        elseif not blade:isActivated() then
             -- éteinte depuis le dernier passage (par le joueur ou par le serveur, qui ne prévient que ce joueur) :
             -- on renvoie l'état, que le serveur relaie aux joueurs proches
-            syncItemActivated(player, blade)
+            if isClient() then syncItemActivated(player, blade) end
+            -- 0.7.4 : éteinte par le serveur (vide) ou par le jeu (« Déséquiper », ISUnequipAction) : bruit pas encore joué
+            if B.heard[blade:getID()] ~= false then B.playLit(player, blade, false) end
         end
     end
     lastLit[num] = litNow

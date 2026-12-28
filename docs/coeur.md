@@ -117,7 +117,7 @@ programme. Une partie sans le mod, puis une partie avec, sans quitter le jeu : l
 | Fichier | Rôle |
 |---|---|
 | `media/scripts/KnoxVisitor/KV_VisitorCore.txt` | objet `VisitorCore` (15 kg, deux mains, tag générateur, tuile du Cœur, `SoundRadius 1`, sans usure) et modèle `KV_Core` (`static`, `undoCoreScale`) |
-| `media/scripts/KnoxVisitor/KV_VisitorCoreSounds.txt` | les 5 sons `KV_Core*` (module Base) : boucle à 0,12 sur 8 cases |
+| `media/scripts/KnoxVisitor/KV_VisitorCoreSounds.txt` | les 5 sons `KV_Core*` (module Base) : boucle à 0,12 sur 8 cases (`distanceMin = 1` depuis la 0.7.4 ; avant, entendus partout à la même force) |
 | `common/media/spriteModels.txt` | tuile `knoxvisitor_core_01` case 0 → `KnoxVisitor.KV_Core` |
 | `media/models_X/KnoxVisitor/KV_Core.x`, `media/textures/KnoxVisitor/KV_Core.png` | l'Orbe (1 404 triangles, 0,48 × 0,48 × 0,90 m) |
 | `media/textures/KnoxVisitor/KV_CoreTile.png` | image 2D de secours (128 × 256, cadre d'une tuile 2x) |

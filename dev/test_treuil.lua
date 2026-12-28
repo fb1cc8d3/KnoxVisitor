@@ -362,7 +362,11 @@ local function newGame(w, kind, me)
     env.getTexture = function(name) return name end
     env.getWorld = function()
         return strict({ getFreeEmitter = function()
-            return strict({ playSound = function(_, name) table.insert(g.sounds, name) end }, "Emitter")
+            -- 0.7.4 : playSound part aussi sur le réseau, et chaque jeu joue déjà les siens
+            return strict({ playSoundImpl = function(_, name, a, b)
+                if a ~= false or b ~= nil then error("playSoundImpl(nom, false, nil) attendu", 2) end
+                table.insert(g.sounds, name)
+            end }, "Emitter")
         end }, "IsoWorld")
     end
     env.getRenderer = function()
@@ -1651,6 +1655,8 @@ local MUTATIONS = {
         "    if not isClient() then return true end\n    local d = v:getAuthorizationDescription()", "    if true then return true end\n    local d = v:getAuthorizationDescription()" },
     { "« n'avance plus » : le serveur ne renvoie pas sa position (0,09 case d'écart chez bob)", "server",
         "    if isServer() and why == \"stalled\" and", "    if false and why == \"stalled\" and" },
+    { "sons envoyés aux autres joueurs", "client", "getWorld():getFreeEmitter(x, y, z):playSoundImpl(name, false, nil)",
+        "getWorld():getFreeEmitter(x, y, z):playSound(name)" },
     { "véhicule jamais confié : la traction attend sans fin", "client", "elseif self.held or t - self.goAt > W.HOLD_WAIT_MS then", "elseif self.held then" },
 }
 

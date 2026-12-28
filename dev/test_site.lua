@@ -494,7 +494,7 @@ function Vehicle.methods:getEngineLoudness() return self._engine and self._engin
 function Vehicle.methods:getEnginePower() return self._engine and self._engine[3] or 700 end
 function Vehicle.methods:setEngineFeature(q, l, f)
     check(type(q) == "number" and type(l) == "number" and type(f) == "number", "setEngineFeature(qualité, bruit, puissance)")
-    self._engine = { q, l, f }
+    self._engine = { q, math.floor(l * 0.37037), f }                    -- comme le jeu 42.23 (VehicleEngine)
 end
 function Vehicle.methods:getKeyId() return self._keyId or -1 end
 function Vehicle.methods:setKeyId(k) check(type(k) == "number", "setKeyId(nombre)"); self._keyId = k end
@@ -1543,6 +1543,10 @@ function Process:makeEnv()
         end end
         error("API absente du jeu simulé : WorldGenParams:" .. tostring(k), 2)
     end }) }
+    -- volume par son (0.7.4) : aucun son dans ce banc, voir test_volume.lua
+    env.GameSounds = { getCategories = function() return { size = function() return 0 end } end }
+    env.SystemDisabler = { getEnableAdvancedSoundOptions = function() return true end }
+    env.getCore = env.getCore or function() return { getOptionSoundVolume = function() return 8 end } end
     env.getWorld = function()
         return setmetatable({}, { __index = function(_, k)
             if k == "getWorld" then return function() return p.saveName end end
@@ -10312,7 +10316,8 @@ local MUTATIONS = {
     { "ModData du tracteur perdu", "server/KnoxVisitor/KV_SiteServer.lua", "    for k, val in pairs(st.md) do v:getModData()[k] = val end\n", "" },
     { "peinture du tracteur perdue", "server/KnoxVisitor/KV_SiteServer.lua", "    S.applyLivery(v, st.skin)\n", "" },
     { "rouille du tracteur perdue", "server/KnoxVisitor/KV_SiteServer.lua", "    v:setRust(st.rust)\n", "" },
-    { "moteur du tracteur perdu", "server/KnoxVisitor/KV_SiteServer.lua", "    v:setEngineFeature(st.engine[1], st.engine[2], st.engine[3])\n", "" },
+    { "moteur du tracteur perdu", "server/KnoxVisitor/KV_SiteServer.lua", "    v:setEngineFeature(st.engine[1], math.floor(st.engine[2] * 2.7) + 1, st.engine[3])\n", "" },
+    { "bruit du moteur réduit deux fois", "server/KnoxVisitor/KV_SiteServer.lua", "math.floor(st.engine[2] * 2.7) + 1", "st.engine[2]" },
     { "numéro de clé perdu", "server/KnoxVisitor/KV_SiteServer.lua", "    v:setKeyId(st.keyId)\n", "" },
     { "fils du tracteur perdus", "server/KnoxVisitor/KV_SiteServer.lua", "    if st.hotwired then v:cheatHotwire(true, st.hotwiredBroken) end\n", "" },
     -- 0.6.5 : rien sous les rampes baissées de la remorque du site (réserve « ramps » du plan, S.clearRampLanding)

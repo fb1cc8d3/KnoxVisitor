@@ -39,6 +39,8 @@ module KnoxVisitor
         Aimingtime = 25,
         AmmoType = knoxvisitor:visitor_ray_charge,
         AttachmentType = Holster,
+        AttachSound = M9Attach,
+        DetachSound = M9Detach,
         BreakSound = M9Break,
         BringToBearSound = KV_RayBringToBear,
         ClickSound = KV_RayEmptyFizzle,

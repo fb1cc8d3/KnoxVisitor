@@ -2060,7 +2060,9 @@ local function giveState(v, st)
     for k, val in pairs(st.md) do v:getModData()[k] = val end
     S.applyLivery(v, st.skin)
     v:setRust(st.rust)
-    v:setEngineFeature(st.engine[1], st.engine[2], st.engine[3])
+    -- 0.7.4 : le jeu réduit le bruit qu'on lui donne (x 0,37037, VehicleEngine.MYSTERY_LOUDNESS_SCALE) et rend le bruit
+    -- déjà réduit : rendu tel quel, un moteur de 44 passait à 16
+    v:setEngineFeature(st.engine[1], math.floor(st.engine[2] * 2.7) + 1, st.engine[3])
     v:setKeyId(st.keyId)
     if st.hotwired then v:cheatHotwire(true, st.hotwiredBroken) end
     v:setAlarmed(false)

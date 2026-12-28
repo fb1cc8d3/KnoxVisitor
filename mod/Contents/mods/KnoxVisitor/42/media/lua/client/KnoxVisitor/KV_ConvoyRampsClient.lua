@@ -143,7 +143,9 @@ function RC.play(v, name, p)
     if v == nil or v:isRemovedFromWorld() then return end
     local ok, err = pcall(function()
         local x, y, z = R.world(v, p)
-        getWorld():getFreeEmitter(x, y, z):playSound(name)
+        -- 0.7.4 : playSoundImpl, qui ne part pas sur le réseau. Chaque jeu proche joue déjà ces sons d'après l'état reçu ;
+        -- playSound les envoyait en plus aux autres : entendus autant de fois qu'il y avait de joueurs.
+        getWorld():getFreeEmitter(x, y, z):playSoundImpl(name, false, nil)
     end)
     if not ok and not RC.soundFailed then
         RC.soundFailed = true
@@ -225,10 +227,10 @@ function RC.scrape(v)
     local ok, err = pcall(function()
         local em = v:getEmitter()
         if em ~= nil then
-            em:playSound(RC.SOUNDS.scrape)
+            em:playSoundImpl(RC.SOUNDS.scrape, false, nil)      -- pour ce jeu seul, comme RC.play
         else
             local x, y, z = R.world(v, { 0, 0, R.TIP.L[3] })
-            getWorld():getFreeEmitter(x, y, z):playSound(RC.SOUNDS.scrape)
+            getWorld():getFreeEmitter(x, y, z):playSoundImpl(RC.SOUNDS.scrape, false, nil)
         end
     end)
     if not ok and not RC.soundFailed then

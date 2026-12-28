@@ -6,6 +6,22 @@ L'historique des essais, version par version et avec les journaux, est dans le [
 page reprend la liste « Essais en jeu » de l'ancien README et le tableau des bancs d'essai hors jeu, mis à jour pour la
 0.5.6. Le README n'en garde qu'une ligne (section « Multijoueur »).
 
+## Essais de la 0.7.4 (2026-12-28)
+
+Banc multijoueur local de pz-modkit, jeu 42.23.0, avec les six mods de la série et Deadhide, en solo, sur serveur dédié à deux et en
+partie hébergée. Le son de chaque jeu a été enregistré à part, puis mesuré. Aucune erreur Lua du mod.
+
+- ✅ **Lame** : un bruit à l'allumage, un à l'extinction, un quand on la range allumée, chez le porteur et chez l'autre joueur ; en
+  0.7.3, rien.
+- ✅ **Rampes et treuil** : chez l'autre joueur, dont le jeu ne joue plus rien pour l'essai, silence complet ; en 0.7.3, il
+  entendait encore ceux du premier.
+- ✅ **Portée** : un son prévu à 8 cases baisse dès la 2e case et ne s'entend plus à 8 ; en 0.7.3, il était aussi fort à 30 cases.
+- ✅ **Volume** : le réglage du jeu à 0, 2 et 8 sur 10 donne silence, un quart de la force, puis la force entière ; le revolver du
+  jeu n'a pas changé. Une Lame allumée à 0 s'entend dès qu'on remonte le volume.
+- ✅ **Bruit d'un moteur recopié** (tracteur des parties d'avant la 0.6.0), mesuré sur trois voitures du jeu : 40 devenait 14 ; il reste
+  à 40.
+- ⏳ Le remplacement de l'ancien convoi lui-même n'a pas été rejoué en jeu, seulement hors jeu (`dev/test_site.lua`, 82 cas).
+
 ## Essais de la 0.7.3 (2026-12-28)
 
 - ✅ **Solo**, banc de pz-modkit, filmé : partie sans le mod, un générateur du jeu allumé, retour au menu, même partie avec le
@@ -213,6 +229,7 @@ chaque banc doit attraper) :
 | `lua dev/test_saucer.lua` (soucoupe et camion) | 18 cas | 73 tuées sur 73 |
 | `lua dev/test_core.lua` (Cœur du Visiteur ; 0.7.3 : ramassé après une partie sans le mod) | 22 cas | 101 tuées sur 101 |
 | `lua dev/test_reglages.lua` (0.7.3 : touche et volume retrouvés dans un `ModOptions.ini` collé par le jeu) | 1 cas | 7 tuées sur 7 |
+| `lua dev/test_volume.lua` (0.7.4 : les 22 sons du mod suivent le réglage du volume du jeu) | 1 cas | 5 tuées sur 5 |
 | `lua dev/test_pilote.lua` (le pilote, 0.3.0 : sa place aux 9 endroits contre 45 vrais plans, choix de la case et refus, Knox Parachute absent puis ajouté, une seule fois, mort et feu, multijoueur, tenue ; 0.4.0 : par `KV_Dress.lua`, né nu puis rhabillé, retour par sa fiche) | 440 contrôles | 45 tuées sur 45 |
 | `lua dev/test_balise.lua` (la balise, 0.5.0 : les 69 points contre les centres et 45 vrais plans, la chaîne, le point du monde, les objets une fois, l'émission, les 6 niveaux et la cadence, radios posées et télés, trouvée, la pile, multijoueur à 2 et joueur en retard, messages dans le désordre, sans site, radios du jeu ; 0.5.2 : texte anglais quand le serveur n'a pas les traductions ; 0.5.4 : serveur qui lit nos fichiers Translate dans sa langue, une seule lecture, langue inconnue ou fichier absent ou illisible → anglais, `S.LANGS` = nos dossiers, les 8 fichiers lus par `S.parseJson`) | 1 429 contrôles | 92 tuées sur 92 |
 | `python3 -I dev/kahlua_limits.py mod` (limite de 200 variables locales par fonction de Kahlua) | 40 fichiers, 128 locales au plus | — |

@@ -38,7 +38,9 @@ un serveur dédié et deux jeux sur le même Mac (voir [État des tests](#état-
 | Désintégration (tirage sur 100) | chaque côté, même résultat : calculé sur l'identifiant réseau du zombie seul (0.5.2 ; avant, les dégâts du coup, différents chez le tireur et au serveur) ✅ |
 | Charges du Rayon, charge de la Lame | le **serveur** (envoyées au joueur, même arme dans un sac) ; la charge de la Lame part à son seul porteur, commande `bladeCharge` (0.5.2 ; avant, `syncItemModData` à tous les joueurs proches) : ✅ plus d'erreur Java, ✅ charge reçue par le porteur (18/12/2026, dédié et hébergé) |
 | Allumer / éteindre la Lame | le joueur, relayé par le serveur aux voisins ; prise dans une caisse où elle était restée allumée, elle s'éteint des deux côtés (0.7.2 : le serveur à la prise en main, le joueur en regardant son inventaire) |
-| Bourdonnement de la lame | le jeu du porteur seul (`emitter:playSound`), que le jeu relaie aux joueurs proches ⏳ ; volume réglé par le porteur, 0 = personne ne l'entend |
+| Bourdonnement de la lame | le jeu du porteur seul (`emitter:playSound`), que le jeu relaie aux joueurs proches, extinction comprise ✅ (0.7.4) ; volume réglé par le porteur, 0 = personne ne l'entend |
+| Bruits d'allumage et d'extinction de la Lame (0.7.4) | le jeu du porteur (`character:playSound`), relayé aux joueurs proches ✅ |
+| Sons des rampes et du treuil (0.7.4) | chaque jeu proche joue les siens, d'après l'état reçu ; rien ne part sur le réseau ✅ |
 | Éclairs, lumière de la lame | chaque joueur ; l'éclair du tir d'un autre joueur à `OnWeaponSwing` (0.5.2 ; avant, seul le tireur le voyait) ✅, sauf s'il pousse en visant (0.7.2) ⏳ |
 | Cœur : plein, fumées, rallumage, retour après un incendie | le **serveur** |
 | Fenêtre d'infos du Cœur, infobulles, curseur de la masse | chaque joueur, affichage seulement ; la masse est aussi refusée par le serveur |
@@ -58,7 +60,7 @@ Crépitement d'un zombie tué au Rayon : chaque joueur, pour lui seul, depuis la
 
 ## Pour l'administrateur
 
-- `Mods=KnoxVisitor` dans `Zomboid/Server/<nom du serveur>.ini` (et `WorkshopItems=` une fois le mod publié) ;
+- `Mods=KnoxVisitor` dans `Zomboid/Server/<nom du serveur>.ini` et `WorkshopItems=3851398407` ;
   options de partie dans les SandboxVars du serveur, page « Knox Visitor ».
 - Anti-triche : rien à régler (le mod ne déplace ni ne téléporte personne).
 - **Conseillé : `SaveWorldEveryMinutes` au-dessus de 0** (0 par défaut, vérifié : `ServerOptions`, 42.22.2). Sinon,

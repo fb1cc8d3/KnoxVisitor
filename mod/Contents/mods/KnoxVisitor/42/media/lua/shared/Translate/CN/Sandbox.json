@@ -8,7 +8,7 @@
     "Sandbox_KnoxVisitor_SiteSize_option2": "M: 危机营地",
     "Sandbox_KnoxVisitor_SiteSize_option3": "L: 野战营地",
     "Sandbox_KnoxVisitor_SiteZombies": "坠毁现场僵尸",
-    "Sandbox_KnoxVisitor_SiteZombies_tooltip": "现场的僵尸数量, 全部是军人: 穿着游戏中军装的士兵 (头盔或圆边帽; M和L规模中有几名军官), 卡其色军用防化服, 离飞碟最近的是黄色化学防护服, 没有平民. -1 = 按规模 (S 40, M 80, L 120; L规模中监听站有自己的僵尸: 见单独的选项). 它们随着现场的建造而出现. 在开始建造之前有效.",
+    "Sandbox_KnoxVisitor_SiteZombies_tooltip": "现场的僵尸数量, 全部是军人: 穿着游戏中军装的士兵 (头盔或圆边帽; M和L规模中有几名军官), 卡其色军用防化服, 离飞碟最近的是黄色化学防护服, 无平民. -1 = 按规模 (S 40, M 80, L 120; L规模中监听站有自己的僵尸: 见单独的选项). 它们随着现场的建造而出现. 在开始建造之前有效.",
     "Sandbox_KnoxVisitor_PostZombies": "监听站僵尸",
     "Sandbox_KnoxVisitor_PostZombies_tooltip": "仅限L规模: 现场旁边的军方监听站, 那里停着一辆运送半个飞碟的卡车. 监听站的僵尸数量 (0到100): 几乎都是穿着游戏中军装的士兵, 还有几名军官和穿吉利服的狙击手, 货物旁边有几个穿化学防护服的. 在开始建造之前有效.",
     "Sandbox_KnoxVisitor_VisitorRayRechargeMinutes": "访客射线充能时间 (分钟)",

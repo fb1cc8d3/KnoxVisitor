@@ -287,11 +287,20 @@ function B.setLit(character, item, lit, playSound, reason)
     if character and (isClient() or isServer()) then
         syncItemActivated(character, item)
     end
-    if playSound and not isServer() then
-        item:playActivateDeactivateSound()
-    end
+    if playSound and not isServer() then B.playLit(character, item, lit) end
     B.applyState(item, character)
     return true
+end
+
+-- Le bruit d'allumage ou d'extinction (0.7.4). En 42.23, le jeu ne le joue plus pour une arme : HandWeapon a ses propres
+-- playActivateSound et playDeactivateSound, qui ne servent que la lampe fixée à l'arme. item:playActivateDeactivateSound
+-- était donc muette pour la Lame, dans les trois modes (essai du 28/12/2026 : lampe torche entendue, Lame non).
+-- character:playSound l'envoie aussi aux joueurs proches. B.heard : dernier état dont ce jeu a joué le bruit.
+B.heard = B.heard or {}
+function B.playLit(character, item, lit)
+    B.heard[item:getID()] = lit
+    local name = item:getSoundByID(lit and "Activate" or "Deactivate")
+    if character and name then character:playSound(name) end
 end
 
 ---------------------------------------------------------------------------------------------------

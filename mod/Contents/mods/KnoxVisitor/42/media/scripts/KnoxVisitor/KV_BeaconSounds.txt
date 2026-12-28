@@ -13,6 +13,7 @@ module Base
         {
             file = media/sound/KV_BeaconBeep.wav,
             distanceMax = 10,
+            distanceMin = 1,
             volume = 0.6,
         }
     }

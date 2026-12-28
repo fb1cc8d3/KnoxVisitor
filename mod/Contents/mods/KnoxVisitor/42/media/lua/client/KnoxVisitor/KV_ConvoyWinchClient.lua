@@ -505,8 +505,9 @@ end
 
 -- ---------------------------------------------------------------- câbles et sons, pour chaque joueur
 
+-- 0.7.4 : playSoundImpl, pour ce jeu seul ; chaque jeu proche joue les siens (playSound les envoyait en plus aux autres)
 function WC.play(x, y, z, name)
-    getWorld():getFreeEmitter(x, y, z):playSound(name)
+    getWorld():getFreeEmitter(x, y, z):playSoundImpl(name, false, nil)
 end
 
 function WC.refresh(t)

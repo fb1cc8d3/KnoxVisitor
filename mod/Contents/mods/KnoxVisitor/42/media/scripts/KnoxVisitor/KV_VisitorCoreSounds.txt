@@ -17,6 +17,7 @@ module Base
         {
             file = media/sound/KV_CoreLoop.wav,
             distanceMax = 8,
+            distanceMin = 1,
             volume = 0.12,
         }
     }
@@ -29,6 +30,7 @@ module Base
         {
             file = media/sound/KV_CoreStarting.wav,
             distanceMax = 10,
+            distanceMin = 1,
             volume = 0.25,
         }
     }
@@ -41,6 +43,7 @@ module Base
         {
             file = media/sound/KV_CoreStopping.wav,
             distanceMax = 10,
+            distanceMin = 1,
             volume = 0.25,
         }
     }
@@ -53,6 +56,7 @@ module Base
         {
             file = media/sound/KV_CoreFailedToStart.wav,
             distanceMax = 10,
+            distanceMin = 1,
             volume = 0.25,
         }
     }
@@ -65,6 +69,7 @@ module Base
         {
             file = media/sound/KV_CoreBackfire.wav,
             distanceMax = 10,
+            distanceMin = 1,
             volume = 0.25,
         }
     }
