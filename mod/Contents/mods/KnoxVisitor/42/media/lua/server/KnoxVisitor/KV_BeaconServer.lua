@@ -369,7 +369,7 @@ end
 local function addAt(sq, fullType, pos)
     local item = instanceItem(fullType)
     if not item then return nil end
-    sq:AddWorldInventoryItem(item, pos[1], pos[2], pos[3])
+    KV.layDown(sq, item, pos[1], pos[2], pos[3])
     return item
 end
 
@@ -455,7 +455,7 @@ function S.checkGone(d)
     local objs = sq:getWorldObjects()
     for i = 0, objs:size() - 1 do
         local item = objs:get(i):getItem()
-        if item and item:getFullType() == B.ITEM then return end
+        if item and item:getFullType() == B.ITEM then return KV.keepOnGround(objs:get(i)) end    -- posée avant la 0.7.3
     end
     log("beacon no longer on its square: taken away")
     S.markFound(d, nil)
@@ -547,5 +547,5 @@ function S.onClientCommand(module, command, player, args)
 end
 
 Events.OnLoadRadioScripts.Add(S.onLoadRadioScripts)
-Events.EveryOneMinute.Add(S.everyMinute)
+KV.everyMinute(S.everyMinute)
 Events.OnClientCommand.Add(S.onClientCommand)

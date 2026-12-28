@@ -12,7 +12,7 @@ Trouvez le rapport qui mène au site du crash, traversez un camp de l'armée ten
 volant du convoi qui emportait l'autre moitié de la soucoupe, et rapportez chez vous les trois objets des visiteurs :
 le **Rayon**, la **Lame** et le **Cœur du Visiteur**. Sept papiers racontent ce qui s'est passé cette nuit-là.
 
-Version **0.7.2** · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.7.3** · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -168,6 +168,7 @@ partie, **L par défaut**) :
 - **Les véhicules** n'ont pas de clé : faites les fils (Électricité 1 et Mécanique 2, ou le trait Cambrioleur).
   Ils se fouillent comme ceux du jeu : boîte à gants, sièges et coffre (depuis la 0.7.2 ; sur un site
   déjà construit, ceux que personne n'a encore ouverts).
+  Avec l'option du jeu *Véhicules* coupée, ou *Taux d'apparition des véhicules* sur *Aucun*, un site neuf n'en a pas : le camion du convoi est alors un décor fixe (0.7.3).
 - **La soucoupe**, inventoriée par l'armée (pochoirs, cordon), bloque le passage ; la masse n'y peut rien.
 
 <details><summary>Spoiler : plans du camp (S, M, L)</summary>
@@ -257,7 +258,7 @@ Rien à fabriquer : aucune recette. Les copies humaines se fabriquent dans les a
 - Arme de mêlée à deux mains (1 kg). Éteinte, ce n'est qu'une poignée qui frappe faiblement.
 - **L'allumer** : tenez-la en main, puis clic droit > **Allumer** (ou **Éteindre**), ou la touche. Elle éclaire et
   bourdonne doucement.
-- **Allumée et chargée, un coup tue le zombie touché**, jusqu'à 3 par coup (option).
+- **Allumée et chargée, un coup tue le zombie touché** (option) ; un seul par coup, ou jusqu'à 3 avec l'option du jeu *Armes multi-coups*.
 - **La charge** : allumée, elle se vide en 60 minutes de jeu (≈ 3 min 45 s) puis s'éteint (« Lame faible », puis
   « Lame épuisée ») ; éteinte, elle se recharge en 120 minutes de jeu, même dans un sac. De même en temps accéléré.
   **Elle ne s'use pas.**
@@ -389,7 +390,8 @@ Qui exécute quoi, comment tester à deux : [docs/multijoueur.md](docs/multijoue
 - **Ancienne sauvegarde** : le convoi a beaucoup changé depuis la 0.5.12 et peut y poser des soucis ; un site déjà
   construit ne reçoit pas les nouveautés. Copiez-la d'abord ; une nouvelle partie a tout.
 - **Partie existante** : le mod s'ajoute en cours de partie ; les papiers n'arrivent que dans les meubles pas encore
-  fouillés.
+  fouillés. Quittez le jeu et relancez-le d'abord : sinon, les zombies entendent le Cœur à 20 cases, comme le générateur
+  rouge du jeu.
 - **Retirer le mod** (copiez la sauvegarde d'abord) : les objets du mod disparaissent, des rochers restent à la place
   de la soucoupe ; tentes, clôtures et caisses restent.
 - **Fichiers du jeu** : aucun remplacé ; quelques fonctions enveloppées, seulement pour les objets du mod

@@ -340,11 +340,16 @@ function WorldEmitter.methods:setPos(x, y, z) self._pos = { x, y, z } end
 function WorldEmitter.methods:setVolume(id, v) self._vol = v end
 function WorldEmitter.methods:stopSound(id) self._playing[id] = nil; self._stopped = id end
 
+function Player.methods:isDoShove() return self._doShove == true end
+function Player.methods:getZombieKills() return self._kills or 0 end
+function Player.methods:setZombieKills(v) self._kills = v end
+
 -- Zombies (santé en float)
 local function newZombie(h, remote) return Zombie.make({ _h = float(h), _dead = false, _sets = 0, _remote = remote }) end
 function Zombie.methods:getHealth() return self._h end
 function Zombie.methods:setHealth(v) self._h = float(v); self._sets = self._sets + 1 end
 function Zombie.methods:isDead() return self._dead end
+function Zombie.methods:Kill() self._h, self._dead = 0, true end
 
 -- Infobulle
 local function newTooltip() return Tooltip.make({ _y = 5, _h = 130, _w = 50, _measure = false, _lines = {}, _drawn = {} }) end
@@ -378,7 +383,7 @@ function LayoutItem.methods:setValue(s, r, g, b, a) check(type(s) == "string" an
 -- Processus
 local Process = {}
 Process.__index = Process
-local KNOWN_EVENTS = { OnWeaponHitCharacter = true, OnTick = true, EveryOneMinute = true, EveryTenMinutes = true,
+local KNOWN_EVENTS = { OnWeaponHitCharacter = true, OnTick = true, OnMainMenuEnter = true, OnGameStart = true, EveryOneMinute = true, EveryTenMinutes = true,
     OnKeyPressed = true, OnPlayerUpdate = true, OnEquipPrimary = true, OnEquipSecondary = true,
     OnObjectAdded = true, OnServerCommand = true }   -- 0.5.2 : la charge envoyée au porteur (LuaEventManager.AddEvents, Umbrella events.lua)
 local TRANSLATIONS_USED = {}
@@ -564,6 +569,8 @@ function Process:makeEnv()
     env.instanceItem = function(ft) return makeItem(p, ft) end
     if p.kind ~= "server" then
         env.Keyboard = { KEY_APOSTROPHE = 40 }
+        env.getFileReader = function() return nil end   -- ModOptions.ini : voir test_reglages.lua
+        env.getFileWriter = function() return nil end
         env.PZAPI = { ModOptions = { create = function(_, id, name)
             check(type(id) == "string" and type(name) == "string", "ModOptions:create(id, nom)")
             p.modOptionsId = id
@@ -1217,6 +1224,15 @@ scenario("solo : un coup de lame allumée tue ; éteinte, vide ou option coupée
     local ig = newZombie(2.9); local h0 = ig._h
     hit(p, pl, ig, blade, 8.0, false); ticks(1)
     check(not ig._dead and ig._h == h0, "coup ignoré par le jeu : santé rendue")
+    -- 0.7.3 : gilet pare-balles et « Défense maximum des armures de zombies » à 100 : dégâts à 0, le jeu ne tue jamais
+    p.env.SandboxVars.ZombieLore = { ZombiesMaxDefense = 100 }
+    local kills = pl:getZombieKills()
+    local vest = newZombie(1.5); hit(p, pl, vest, blade, 0); ticks(1)
+    check(vest._dead and pl:getZombieKills() == kills + 1, "armure à 100 : tué, compté une fois")
+    p.env.SandboxVars.ZombieLore.ZombiesMaxDefense = 85
+    local vest2 = newZombie(1.5); hit(p, pl, vest2, blade, 0); ticks(1)
+    check(not vest2._dead and vest2._h == 1.5, "réglage d'origine : un coup sans dégâts ne tue pas")
+    p.env.SandboxVars.ZombieLore = nil
     -- 0.7.2 : la santé déjà descendue dans ce tick par l'arme d'un autre joueur : le tueur reçoit son compte, rien à rendre
     local KV, told = p.env.KnoxVisitor, {}
     local sendKills = KV.sendKills
@@ -1688,6 +1704,7 @@ local MUTATIONS = {
     { "lame vide qui reste allumée (joueur)", C, 'B.setLit(player, blade, false, true, "empty")', "" },
     { "un coup tue lame éteinte", S, "if not B.isBlade(weapon) or not weapon:isActivated() then return end", "if not B.isBlade(weapon) then return end" },
     { "un coup tue avec une lame vide", S, "if B.chargeAt(weapon, getGameTime():getWorldAgeHours()) <= 0 then return end", "" },
+    { "armure à 100 : la Lame ne tue jamais (0.7.3)", S, "    if KV.armorStops(attacker, damage) then d.armored = { attacker = attacker, weapon = weapon } end\n", "" },
     { "option du coup mortel ignorée", S, 'return B.sandbox("BladeOneHitKill", true) == true', "return true" },
     { "s'use", V, "if B.repair(blade) and isServer() then", "if false then" },
     { "état remis sans être envoyé", V, "if B.repair(blade) and isServer() then syncItemFields(player, blade) end", "B.repair(blade)" },

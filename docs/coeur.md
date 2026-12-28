@@ -24,7 +24,9 @@ Avec une tuile vanilla de générateur, le jeu prend un cœur pour un générate
 
 - **Le type de l'objet vient du nom de la tuile.** `IsoGenerator.getGeneratorItemType` (@0-42) cherche ce nom dans une
   table faite une fois, à partir des objets tagués `base:generator` qui ont un `WorldObjectSprite`
-  (`getGeneratorSpriteToType` @0-80) ; sinon `"Base.Generator"`. Conséquences :
+  (`getGeneratorSpriteToType` @0-80) ; sinon `"Base.Generator"`. « Une fois » veut dire une fois **par lancement du jeu** :
+  le retour au menu recharge les mods sans la refaire. Après une partie sans le mod, notre tuile y manque (voir
+  « Le jeu pas relancé », plus bas). Conséquences d'une tuile inconnue :
   - le ramassage (`ISTakeGenerator.complete`) rendrait un générateur rouge ;
   - le bruit pour les zombies serait de 20 cases (`update` @59-149 lit `SoundRadius` de cet objet) ;
   - l'usure serait d'une chance sur 30 par heure.
@@ -85,7 +87,7 @@ Ce que le jeu fait ensuite tout seul, une fois la tuile prête :
   `WorldObjectSprite` en `IsoGenerator` (@23-80). Le constructeur prend la tuile par son nom, recopie l'état et
   `modData.fuel`, et prévient les joueurs. Tous les chemins y passent : lâcher, glisser au sol, chute forcée d'un
   objet lourd.
-- **Ramasser** : `ISTakeGenerator` rend `instanceItem(getGeneratorItemType())`, donc un Cœur.
+- **Ramasser** : `ISTakeGenerator` rend `instanceItem(getGeneratorItemType())`, donc un Cœur (sauf jeu pas relancé, plus bas).
 - **Brancher, allumer, éteindre, zone alimentée, sauvegarde, réseau** : rien à ajouter.
 - **Sons** : `KV_CoreLoop`, `KV_CoreStarting`, `KV_CoreStopping`, `KV_CoreFailedToStart`, `KV_CoreBackfire`
   (préfixe de la tuile + suffixe, `update` / `setActivated` / `failToStart`).
@@ -97,6 +99,18 @@ Ce que le jeu fait ensuite tout seul, une fois la tuile prête :
   - si le modèle manque, ou si le rendu FBO est coupé (`renderModel` @0-7), l'image 2D de la tuile s'affiche.
 
 Le nom de l'objet ne contient pas `.Generator` : sinon il deviendrait un générateur même sans tag.
+
+### Le jeu pas relancé (0.7.3)
+
+La table « tuile → objet » du jeu est faite au premier générateur allumé ou ramassé, puis gardée jusqu'à la fermeture du
+programme. Une partie sans le mod, puis une partie avec, sans quitter le jeu : la table ignore le Cœur, et
+`getGeneratorItemType` répond `Base.Generator`. Vu en jeu le 28/12/2026 (solo, banc de pz-modkit).
+
+- **Ramasser** : `takeAsCore` (`KV_VisitorCoreServer.lua`) remplace `instanceItem` le temps de `ISTakeGenerator.complete`, puis
+  le remet, même si le jeu lève une erreur. Le mod, lui, reconnaît toujours le Cœur à sa tuile (`Core.isCore`).
+- **Pas corrigeable en Lua** : le bruit (`IsoGenerator.update`, en Java), 20 cases au lieu d'une. L'usure est sans effet :
+  l'état est remis à 100. D'où la ligne du README : quitter le jeu et le relancer après avoir ajouté le mod.
+- En multijoueur, rien de tout cela : le serveur est un programme à part, démarré avec le mod.
 
 ## Fichiers
 
@@ -113,7 +127,7 @@ Le nom de l'objet ne contient pas `.Generator` : sinon il deviendrait un génér
 | `lua/server/KnoxVisitor/KV_VisitorCoreServer.lua` | garde-plein, chien de garde, fumées, feu, masse, ramassage, debug |
 | `lua/client/KnoxVisitor/KV_VisitorCoreClient.lua` | fenêtre d'infos, pas d'option de carburant, curseur de la masse, sous-menu « Visitor's Core » du menu commun [KV debug] (`KV_DebugMenu.lua`) |
 | `dev/coeur/fabrique_coeur.py` | refait le modèle, la texture, l'icône, l'image 2D et les sons (avec ses copies : `make_energie.py`, `rendus_energie.py`, `rendu3d.py`, `scene.py`, `toile.py`, `mannequin.py`, `font5x7.py`) |
-| `dev/test_core.lua` | banc hors jeu (16 cas, 67 mutations) |
+| `dev/test_core.lua` | banc hors jeu (22 cas, 101 mutations) |
 
 Refaire : `python3 -I -B dev/coeur/fabrique_coeur.py`, puis `lua dev/test_core.lua` et
 `lua dev/test_core.lua --mutations`.

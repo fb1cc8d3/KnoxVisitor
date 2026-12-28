@@ -20,7 +20,7 @@
     "Sandbox_KnoxVisitor_LoreLoot": "Papiers de l'histoire dans le butin",
     "Sandbox_KnoxVisitor_LoreLoot_tooltip": "Multiplie la fréquence des papiers de l'histoire dans le butin : programme télé de 1954, reçu du prêteur sur gages, note et rapport de l'armée (le carnet de bord miniature et le badge ne sont que dans la caisse du site, le cahier de l'opérateur radio que dans la caisse J-07 du poste d'écoute). Ne change pas la caisse du site du crash. 0 = jamais, 1 = normal.",
     "Sandbox_KnoxVisitor_BladeOneHitKill": "Lame du Visiteur : un coup de lame allumée tue un zombie",
-    "Sandbox_KnoxVisitor_BladeOneHitKill_tooltip": "Un coup porté avec la Lame du Visiteur allumée tue le zombie touché, quelle que soit sa santé (jusqu'à 3 zombies par coup). Éteinte, elle reste faible. Désactivé : la lame allumée fait ses dégâts normaux.",
+    "Sandbox_KnoxVisitor_BladeOneHitKill_tooltip": "Un coup porté avec la Lame du Visiteur allumée tue le zombie touché, quelle que soit sa santé (un seul par coup, ou jusqu'à 3 avec l'option du jeu « Armes multi-coups »). Éteinte, elle reste faible. Désactivé : la lame allumée fait ses dégâts normaux.",
     "Sandbox_KnoxVisitor_BladeLitMinutes": "Lame du Visiteur : durée allumée (minutes de jeu)",
     "Sandbox_KnoxVisitor_BladeLitMinutes_tooltip": "Combien de minutes de jeu la lame pleine reste allumée avant d'être vide. 60 = 1 heure de jeu (moins de 4 minutes réelles avec la journée par défaut). Vide, elle s'éteint seule.",
     "Sandbox_KnoxVisitor_BladeRechargeMinutes": "Lame du Visiteur : recharge (minutes de jeu)",

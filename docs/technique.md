@@ -42,6 +42,8 @@ le jar avec `dev/jdis.py`, ou en jeu). ⏳ = pas encore vu en jeu.
   `IsoMetaGrid.countRoomsIntersecting` et `IsoMetaCell.getRoomsIntersecting`, pièces « emptyoutside » non comptées).
   Sur la carte vanilla, aucun endroit n'est écarté (la pièce la plus proche est à 103 cases : `dev/cartes/verif_endroits.py`),
   donc l'endroit d'un monde ne change pas. Rattrapé à la première minute de jeu si l'événement ne vient pas.
+- **« Chaque minute de jeu »** (site, balise, pilote, tenues) veut dire aussi : au moins toutes les 4 secondes réelles depuis la
+  0.7.3 (`KV.everyMinute`, `KV_Core.lua`). Une minute de jeu dure 60 s avec une journée en temps réel.
 - **Construction case par case** : l'événement `LoadGridsquare` met chaque case chargée en file ; au plus 64 cases
   par tick ; un balayage à la première minute puis toutes les 10 minutes rattrape les cases déjà chargées. Chaque case
   construite porte une marque enregistrée avec la carte : jamais construite deux fois. (vérifié :
@@ -356,7 +358,7 @@ moitié B sanglée sur le plateau) reste dans les mondes commencés en 0.1.0 et 
 - Allumer ou éteindre passe par le menu du jeu (`ISInventoryPaneContextMenu.lua:866-872`) et
   `SyncItemActivatedPacket`, qui relaie l'état aux voisins. L'état change le modèle, les dégâts et les sons
   (`KV_Blade.lua`, `applyState`). Le coup tue comme le Rayon, si la lame est allumée **et** chargée ; jusqu'à 3
-  zombies par coup (`MaxHitcount = 3`). Touche et volume : `PZAPI.ModOptions`.
+  zombies par coup (`MaxHitcount = 3`) si l'option du jeu *Armes multi-coups* est cochée, sinon un seul. Touche et volume : `PZAPI.ModOptions`.
 
 ## Le Cœur du Visiteur
 
@@ -645,7 +647,8 @@ entier (infobulles, messages, plages des options) ; le README en garde une versi
 - Arme de mêlée **à deux mains** (1 kg). Éteinte, ce n'est qu'une poignée qui frappe faiblement.
 - **L'allumer** : la tenir en main, puis clic droit dessus > **Allumer** (ou **Éteindre**), ou la touche (voir
   « Touches » plus bas). Elle prend son modèle allumé, éclaire autour du joueur et bourdonne doucement.
-- **Allumée et chargée, un coup tue le zombie touché**, jusqu'à 3 zombies par coup (option, activée par défaut).
+- **Allumée et chargée, un coup tue le zombie touché**, un seul par coup, ou jusqu'à 3 avec l'option du jeu *Armes multi-coups* (option du mod,
+  activée par défaut).
 - **La charge** : allumée, elle se vide en 60 minutes de jeu (≈ 3 min 45 s réelles) ; vide, elle s'éteint seule avec
   le message « Lame épuisée » (« Lame faible » prévient avant). Éteinte, elle se recharge en 120 minutes de jeu (≈ 7 min 30 s réelles), même dans un
   sac. Sans charge, elle grésille et dit « Lame vide, pleine dans … ». Allumée hors des mains, elle s'éteint.
@@ -802,10 +805,11 @@ Liste complète de l'ancien README (la version courte est dans le README).
   jeu). Le jeu marque un bâtiment toxique quand un générateur y tourne ; chaque mod efface ensuite ce drapeau pour sa
   machine, mais seulement si aucun *autre* générateur qui fume ne se trouve dans le bâtiment. Jusqu'à la 0.7.1, `Core.otherFumes`
   comptait tout `IsoGenerator` allumé qui n'est pas un Cœur, donc aussi le générateur à rayons, et rien n'était effacé ;
-  depuis la 0.7.2 (`lua/shared/KnoxVisitor/KV_VisitorCore.lua`, `Core.isRayGenerator`), il ne le compte plus tant que
+  depuis la 0.7.2 (`lua/shared/KnoxVisitor/KV_VisitorCore.lua`, `Core.isRayGenerator` ; depuis la 0.7.3, il demande à Ray
+  Generator, qui reconnaît le sien à sa tuile), il ne le compte plus tant que
   l'option « sans fumées » de ce mod est active. Jusqu'à sa 0.2.1, Knox Ray Generator faisait la même chose dans l'autre sens (`S.otherGeneratorRunning`, `RGEN_Server.lua`) :
   le bâtiment restait toxique. Depuis sa 0.2.2, il ne compte plus le Cœur tant que l'option « Cœur du Visiteur :
-  énergie sans fin » est active (`RG.isFumelessCore`, type d'objet `KnoxVisitor.VisitorCore`) : c'est lui qui efface
+  énergie sans fin » est active (`RG.isFumelessCore`, par la tuile du Cœur depuis sa 0.2.8) : c'est lui qui efface
   le drapeau. Option coupée, le Cœur fume comme un générateur à essence, et les
   fumées restent, comme il se doit.
 

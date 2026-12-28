@@ -823,6 +823,7 @@ function Item.methods:getModData() return self._md end
 function Item.methods:hasModData() return next(self._md) ~= nil end -- le jeu : table non vide
 function Item.methods:getID() return self._id end
 function Item.methods:getContainer() return self._container end
+function Item.methods:getWorldItem() return self._ground end
 function Item.methods:getCurrentAmmoCount() return self._ammo end
 function Item.methods:setCurrentAmmoCount(n) self._ammo = n end
 function Item.methods:getMaxAmmo() return self._maxAmmo end
@@ -844,6 +845,9 @@ end
 
 -- Objets de la carte
 IsoWorldInventoryObject = Class("IsoWorldInventoryObject", IsoObject)     -- (globale : 200 locales au plus en Lua)
+-- 0.7.3 : l'objet au sol que l'option « garder seulement la liste » n'efface pas
+function IsoWorldInventoryObject.methods:isIgnoreRemoveSandbox() return self._kept == true end
+function IsoWorldInventoryObject.methods:setIgnoreRemoveSandbox(on) self._kept = on end
 local function newObject(proc, sq, sprite, cls)
     return (cls or IsoObject).make({ _proc = proc, _sq = sq, _sprite = Sprite.make({ _name = sprite }),
         _md = {}, _containers = {}, _id = newId() })
@@ -920,6 +924,7 @@ function IsoObject.methods:addItemToObjectSurface(fullType)
     local item = makeItem(self._proc, fullType)
     if not item then return nil end
     self._sq:AddWorldInventoryItem(item, 0.5, 0.5, 0.3)
+    item._ground:setIgnoreRemoveSandbox(true)            -- ItemSpawner protège les objets du jeu
     return item
 end
 
@@ -1031,7 +1036,7 @@ function Square.methods:AddWorldInventoryItem(item, x, y, h)
     item._world = self
     -- comme le jeu (ISMoveableSpriteProps.lua, l. 2087) : l'objet au sol est aussi dans la liste des objets de la case
     local w = newObject(self._proc, self, nil, IsoWorldInventoryObject)
-    w._sprite, w._item = nil, item
+    w._sprite, w._item, item._ground = nil, item, w
     table.insert(self._objects, w)
     if self._proc.kind == "server" then
         for _, cl in ipairs(CLIENTS) do
@@ -1315,6 +1320,8 @@ local Process = {}
 Process.__index = Process
 
 local TICKS_PER_MINUTE = 10 -- OnTick par minute de jeu dans ce banc (serveur : 10 par seconde, 2,5 s par minute)
+VEHICLES_ON = true       -- l'option du jeu « Véhicules » (SandboxVars.EnableVehicles) ; globale : 200 locales au plus ici
+CAR_RATE = 3             -- « Taux d'apparition des véhicules » (SandboxVars.CarSpawnRate : 1 = aucun, 3 = d'origine)
 local SANDBOX = {}       -- options de partie (SandboxVars.KnoxVisitor), communes à tous les processus
 local MAP_ALLOWED = true -- option du serveur « carte du monde »
 
@@ -1426,7 +1433,7 @@ function Process:realizeZombie(x, y, z, id)
 end
 
 local KNOWN_EVENTS = {
-    OnWeaponHitCharacter = true, OnTick = true, OnZombieDead = true, OnInitGlobalModData = true, OnGameStart = true,
+    OnWeaponHitCharacter = true, OnTick = true, OnZombieDead = true, OnInitGlobalModData = true, OnGameStart = true, OnMainMenuEnter = true,
     -- 0.2.0 : la carte est chargée (IsoWorld.init @3251, après CreateStep2 @3089 ; Umbrella events.lua:1248)
     OnLoadedMapZones = true,
     -- 0.4.0 : un zombie devient réel (VirtualZombieManager.createRealZombieAlways @39-44 ; LuaEventManager.AddEvents @119)
@@ -1594,7 +1601,7 @@ function Process:makeEnv()
         end })
     end
     env.instanceof = function(o, name) return instanceOf(o, name) end
-    env.SandboxVars = { KnoxVisitor = SANDBOX, Map = { AllowWorldMap = MAP_ALLOWED } }
+    env.SandboxVars = { KnoxVisitor = SANDBOX, Map = { AllowWorldMap = MAP_ALLOWED }, EnableVehicles = VEHICLES_ON, CarSpawnRate = CAR_RATE }
     env.Events = setmetatable({}, { __index = function(t, k)
         if not KNOWN_EVENTS[k] then error("événement inconnu du banc (à vérifier dans le jeu) : " .. tostring(k), 2) end
         local e = { Add = function(f) p.handlers[k] = p.handlers[k] or {}; table.insert(p.handlers[k], f) end,
@@ -1924,6 +1931,8 @@ function Process:makeEnv()
         elseif name == "PZAPI/ModOptions" then
             -- options du joueur (PZAPI.ModOptions, media/lua/shared/PZAPI/ModOptions.lua) : touche et curseur
             env.Keyboard = env.Keyboard or { KEY_APOSTROPHE = 40 }
+            env.getFileReader = function() return nil end   -- ModOptions.ini : voir test_reglages.lua
+            env.getFileWriter = function() return nil end
             env.PZAPI = env.PZAPI or { ModOptions = { create = function(_, id, name)
                 local o = { id = id }
                 function o:addKeyBind(k, n, def) return { getValue = function() return def end } end
@@ -3331,6 +3340,37 @@ scenario("jerrycan (0.6.1) : au pied des fûts des deux points de carburant, 0 �
         end
     end
     ok("jerrycan : deux, au pied des fûts, " .. tostring(seen[cans[1]]) .. " et " .. tostring(seen[cans[2]]) .. " L, une fois")
+end)
+
+scenario("nettoyage des objets au sol (0.7.3) : rien de ce que le site pose n'est effacé", function()
+    resetWorld()
+    local solo = newProcess("solo", "solo")
+    forceSpot(solo, "G")
+    solo:boot()
+    local plan = planOf(solo)
+    loadPlan(solo, plan)
+    local p = newPlayer(solo, "solo", plan.x, plan.y - 30, 0, 0)
+    solo.players = { p }
+    solo:advance(10)
+    -- la caisse K-7 a disparu avant d'être ouverte : les objets du Visiteur vont au sol
+    local d = siteOf(solo)
+    local sq = solo.world.squares[key(d.k7.x, d.k7.y, d.k7.z)]
+    for i = #sq._objects, 1, -1 do if sq._objects[i]._md and sq._objects[i]._md.KV_K7 then table.remove(sq._objects, i) end end
+    p._x, p._y = d.k7.x + 2.5, d.k7.y + 0.5
+    solo:advance(2)
+    local n, lost, relics = 0, {}, 0
+    for _, s in pairs(solo.world.squares) do
+        for _, it in ipairs(s._items) do
+            n = n + 1
+            if it._fullType:find("^KnoxVisitor%.Visitor") then relics = relics + 1 end
+            if not (it._ground and it._ground._kept) then lost[it._fullType] = (lost[it._fullType] or 0) + 1 end
+        end
+    end
+    local t = {}
+    for k, v in pairs(lost) do t[#t + 1] = v .. " " .. k end
+    check(relics >= 2, "sans caisse, les objets du Visiteur sont au sol : " .. relics)
+    check(#t == 0, "effacés par le nettoyage : " .. table.concat(t, ", "))
+    ok("nettoyage : " .. n .. " objets au sol, tous gardés, dont " .. relics .. " du Visiteur")
 end)
 
 scenario("arrêt brutal : la carte enregistrée, pas le ModData global", function()
@@ -5047,6 +5087,42 @@ scenario("caisse K-7 (revue I-2) : « déjà donné » noté aussi dans la caiss
     ok("serveur : « déjà donné » par compte retrouvé dans la caisse après un plantage ; renvoyé aux joueurs")
 end)
 
+scenario("jour en temps réel (0.7.3) : une minute de jeu dure 60 s, le site et la caisse K-7 n'attendent pas la suivante", function()
+    resetWorld()
+    SANDBOX.SiteSize = 1
+    local solo = newProcess("solo", "temps réel"); forceSpot(solo, "E"); solo:boot()
+    solo.env.getTimestampMs = function() return (solo.tick or 0) * 100 end   -- l'horloge du banc, à l'arrêt ailleurs
+    local plan = planOf(solo)
+    loadPlan(solo, plan)
+    local p = newPlayer(solo, "solo", plan.x, plan.y - 30, 0, 0)
+    solo.players = { p }
+    local function seconds(n)     -- des images sans qu'une minute de jeu passe (10 ticks par seconde réelle)
+        for _ = 1, n * 10 do
+            for _, z in ipairs(solo.zombies or {}) do z._shown = true end
+            solo.tick = (solo.tick or 0) + 1
+            solo:fire("OnTick")
+        end
+    end
+    seconds(30)
+    local d = siteOf(solo)
+    check(d.k7 ~= nil and #(solo.vehicles or {}) > 0, "site : caisse K-7 et véhicules posés en 30 s, sans une minute de jeu")
+    p._x, p._y = d.k7.x + 2.5, d.k7.y + 0.5
+    seconds(3)
+    seconds(2)
+    check(k7Has(k7Container(solo), 1, 1, 1), "caisse K-7 : le Rayon, la Lame et le Coeur en 5 s sur place")
+    -- jour ordinaire : le rythme reste celui des minutes de jeu
+    local n, add = 0, solo.env.KnoxVisitor.everyMinute
+    add(function() n = n + 1 end)
+    solo:advance(20)
+    check(n == 20, "jour ordinaire : une fois par minute de jeu, rien de plus (" .. n .. ")")
+    -- horloge de l'ordinateur reculée d'une heure : pas de passage à chaque image, et le rythme repart
+    solo.tick = solo.tick - 36000
+    n = 0
+    seconds(9)
+    check(n == 2, "horloge reculée : le rythme reprend aussitôt (" .. n .. " en 9 s)")
+    ok("jour en temps réel : site posé et caisse K-7 donnée au rythme d'un jour ordinaire ; jour ordinaire inchangé")
+end)
+
 scenario("caisse K-7 (revue M-7) : toutes ses cases prises par un joueur : nouvel essai toutes les 10 minutes", function()
     resetWorld()
     SANDBOX.SiteSize = 1
@@ -5062,25 +5138,29 @@ scenario("caisse K-7 (revue M-7) : toutes ses cases prises par un joueur : nouve
     end
     loadPlan(solo, plan)
     solo.players = { newPlayer(solo, "solo", plan.x, plan.y - 30, 0, 0) }
+    local srv, done = solo.env.KnoxVisitor.Site.server, 0
+    local run0 = srv.runUnit
+    srv.runUnit = function(p, u, data) if u.id == unit.id then done = done + 1 end return run0(p, u, data) end
     solo:advance(10)
     local d = siteOf(solo)
-    local function tries()
-        local n = 0
-        for _, l in ipairs(solo.logs) do if l:find("no free square for the K-7 crate yet", 1, true) then n = n + 1 end end
-        return n
-    end
+    local function tries() return done end
     check(d.started and not d.k7 and not d.units.k7 and tries() == 1, "toutes les cases prises : pas de caisse, un essai (" .. tries() .. ")")
+    -- 0.7.3 : une seule ligne dans le journal, combien que dure l'attente
+    solo:advance(30)
+    local lines = 0
+    for _, l in ipairs(solo.logs) do if l:find("no free square for the K-7 crate yet", 1, true) then lines = lines + 1 end end
+    check(tries() == 4 and lines == 1, "30 minutes plus tard : " .. tries() .. " essais (4 attendus), " .. lines .. " ligne au journal (1 attendue)")
     -- le joueur enlève ce qu'il avait posé sur une case
     local b = blockers[2]
     for i, o in ipairs(b._sq._objects) do if o == b then table.remove(b._sq._objects, i) break end end
     solo:advance(10)
-    check(d.k7 and d.units.k7 and d.k7.x == b._sq._x and d.k7.y == b._sq._y and tries() <= 2,
+    check(d.k7 and d.units.k7 and d.k7.x == b._sq._x and d.k7.y == b._sq._y and tries() <= 5,
         "nouvel essai 10 minutes plus tard : la caisse posée sur la case libérée (" .. tries() .. " essais)")
     solo.players[1]._x, solo.players[1]._y = d.k7.x + 2.5, d.k7.y + 0.5
     solo:advance(1)
     check(k7Has(k7Container(solo), 1, 1, 1), "puis le Rayon, la Lame et le Coeur")
     solo:advance(30)
-    check(tries() <= 2, "plus d'essai une fois posée")
+    check(tries() <= 5, "plus d'essai une fois posée")
     ok("caisse K-7 sans case libre : réessayée toutes les 10 minutes, posée dès qu'une case se libère")
 end)
 
@@ -5993,6 +6073,34 @@ scenario("convoi 0.2.0 : posé, tourné juste, attelé par le serveur, état de 
     local trL, tlL = convoyOf(sl)
     check(pl.truck == "props" and #trL == 0 and #tlL == 0 and #(pieces(sl, "KV_prop")) == n85,
         "monde commencé en 0.1.0 : le camion statique, pas de véhicules")
+    -- 4b. 0.7.3 : l'option du jeu « Véhicules » coupée. Site neuf : le camion statique, aucun véhicule. Site commencé avec
+    -- ses véhicules par une version d'avant : il garde son convoi (jamais un camion statique par-dessus)
+    -- (le « Taux d'apparition des véhicules » sur « Aucun » dit la même chose)
+    for i, old in ipairs({ false, true, false }) do
+        VEHICLES_ON, CAR_RATE = i == 3, i == 3 and 1 or 3
+        resetWorld()
+        local so = newProcess("solo", old and "sans véhicules, site d'avant" or "sans véhicules")
+        forceSpot(so, "G")
+        if old then
+            local g = so.moddata.KnoxVisitor_Site
+            g.started, g.size, g.zombies, g.postZombies, g.convoy = true, "L", 120, 60, "vehicles"
+        end
+        so:boot()
+        local po = planOf(so)
+        loadPlan(so, po)
+        so:advance(12)
+        local trO, tlO = convoyOf(so)
+        local nv = #(so.vehicles or {})
+        if old then
+            check(po.truck == "vehicles" and #trO == 1 and #tlO == 1 and nv == 2 and #(pieces(so, "KV_prop")) == 0,
+                "option « Véhicules » coupée, site d'avant : son convoi, sans camion statique (" .. nv .. " véhicules)")
+        else
+            check(po.truck == "props" and nv == 0 and #(pieces(so, "KV_prop")) == n85
+                and so.moddata.KnoxVisitor_Site.convoy == "props",
+                "option « Véhicules » coupée : aucun véhicule, le camion statique (" .. nv .. " véhicules)")
+        end
+    end
+    VEHICLES_ON, CAR_RATE = true, 3
     ok("replis : attelage refusé (dételés, alignés, attaches l'une sur l'autre, journal) ; remorque impossible à poser " ..
         "(le camion statique) ; monde commencé en 0.1.0 (garde son camion statique) ; scripts absents (voir « soucoupe »)")
 
@@ -10168,7 +10276,7 @@ end
 -- Mutations : chaque version cassée du mod doit faire échouer le banc.
 local MUTATIONS = {
     { "0.7.2 : véhicule du site posé sur une construction", "server/KnoxVisitor/KV_SiteServer.lua", '            if not sq:isOutside() or not clearSquare(sq, false) then\n                log("vehicle "', '            if false then\n                log("vehicle "' },
-    { "0.7.2 : véhicule du site posé sur un joueur", "server/KnoxVisitor/KV_SiteServer.lua", '                log("vehicle " .. unit.id .. ": a player is standing there, not placed yet")\n                return "retry"\n', "" },
+    { "0.7.2 : véhicule du site posé sur un joueur", "server/KnoxVisitor/KV_SiteServer.lua", '                logOnce(unit, "vehicle " .. unit.id .. ": a player is standing there, not placed yet")\n                return "retry"\n', "" },
     { "0.7.2 : véhicule du site abandonné si un joueur est là", "server/KnoxVisitor/KV_SiteServer.lua", 'a player is standing there, not placed yet")\n                return "retry"', 'a player is standing there, not placed yet")\n                return false' },
     { "0.7.2 : option rallumée, pas de site", "server/KnoxVisitor/KV_SiteServer.lua", "    if S.mapReady and data().spot == nil and Site.enabled() then S.choose() end\n", "" },
     -- 27/12/2026 : site fini par une version d'avant, puis mis à jour ; taille gardée après un plantage
@@ -10489,6 +10597,11 @@ local MUTATIONS = {
     { "camion du poste à l'est, sur le grillage et le portail", "shared/KnoxVisitor/KV_SitePost.lua", "front = { -5.50, 50.00 }", "front = { 2.50, 50.00 }" },
     { "contrôle de l'entrée pas en miroir avec le poste", "shared/KnoxVisitor/KV_SitePlan.lua", "if postMirror and o.v > half then", "if false then" },
     { "moitié B au sol sur la piste (repli ; 0.6.0 : la place du convoi est à 4 cases de la piste, la mutation la remet au milieu)", "shared/KnoxVisitor/KV_SitePlan.lua", "                tx, ty = world(t.u + (t.away or 0), t.v)\n", "                tx, ty = world(0, t.v)\n" },
+    { "caisse K-7 bloquée : une ligne au journal à chaque essai (0.7.3)", "server/KnoxVisitor/KV_SiteServer.lua", "    S.unitNoted[key] = true\n", "" },
+    { "jour en temps réel : rien entre deux minutes de jeu (0.7.3)", "shared/KnoxVisitor/KV_Core.lua", "if now - last >= KV.MINUTE_MS then run() end", "" },
+    { "jour en temps réel : site encore à la minute de jeu", "server/KnoxVisitor/KV_SiteServer.lua", "KV.everyMinute(S.everyMinute)", "Events.EveryOneMinute.Add(S.everyMinute)" },
+    { "rythme : la minute de jeu ne compte pas (deux passages)", "shared/KnoxVisitor/KV_Core.lua", "        last = getTimestampMs()\n        fn()", "        fn()" },
+    { "rythme : horloge reculée", "shared/KnoxVisitor/KV_Core.lua", "if last == nil or now < last then last = now end", "if last == nil then last = now end" },
     { "caisse K-7 jamais réessayée (revue M-7)", "server/KnoxVisitor/KV_SiteServer.lua", "                d.units[unit.id] = nil                   -- pas posée", "                -- pas posée" },
     { "caisse K-7 réessayée à chaque minute", "server/KnoxVisitor/KV_SiteServer.lua", "S.unitWait[unit.id] = S.RETRY_MINUTES - 1", "S.unitWait[unit.id] = 0" },
     { "case de la K-7 bloquée à la construction jamais revue", "server/KnoxVisitor/KV_SiteServer.lua", "    if md.KV_sq == 2 then\n        if sq:getFloor()", "    if md.KV_sq == 2 then\n        if true or sq:getFloor()" },
@@ -10752,6 +10865,12 @@ local MUTATIONS = {
     { "barrage : sortie du convoi ignorée (barrage d'origine)", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "    local o = plan.exit and plan.exit.side and -plan.exit.side or nil", "    local o = nil" },
     { "barrage : du côté intérieur du virage", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "    local o = plan.exit and plan.exit.side and -plan.exit.side or nil", "    local o = plan.exit and plan.exit.side or nil" },
     { "barrage : places du côté extérieur pas repoussées hors du passage", "shared/KnoxVisitor/KV_SiteRoadblock.lua", "            local out = p0.out + push", "            local out = p0.out" },
+    { "0.7.3 : le convoi posé dans un monde sans véhicules", "server/KnoxVisitor/KV_SiteServer.lua", '    if S.vehiclesOff() then return S.propsReady() and "props" or "none" end\n', "" },
+    { "0.7.3 : le taux de véhicules « Aucun » oublié", "server/KnoxVisitor/KV_SiteServer.lua", " or SandboxVars.CarSpawnRate == 1)", ")" },
+    { "0.7.3 : objets du Visiteur effacés par le nettoyage du serveur", "server/KnoxVisitor/KV_SiteServer.lua", "        KV.layDown(sq, item, 0.5, 0.5)", "        sq:AddWorldInventoryItem(item, 0.5, 0.5, 0)" },
+    { "0.7.3 : rien n'est gardé au sol", "shared/KnoxVisitor/KV_Core.lua", "    KV.keepOnGround(item:getWorldItem())\n", "" },
+    { "0.7.3 : les autres véhicules du site posés dans un monde sans véhicules", "server/KnoxVisitor/KV_SiteServer.lua", "        if S.vehiclesOff() then\n            logOnce(d,", "        if false then\n            logOnce(d," },
+    { "0.7.3 : un site d'avant, sans véhicules, reçoit un camion statique", "server/KnoxVisitor/KV_SiteServer.lua", "    if not (d and d.started) then return S.newConvoyMode() end\n", "    if not (d and d.started) or S.vehiclesOff() then return S.newConvoyMode() end\n" },
     { "convoi : rouille de nouveau tirée jusqu'à 60 % (0.6.0 : 5 à 15 %)", "server/KnoxVisitor/KV_SiteServer.lua", "    rust = { 5, 15 },", "    rust = { 20, 60 }," },
     -- (pas de mutation pour « op.exit » dans taken() du barrage : garde-fou que les 9 endroits n'atteignent pas, les places
     -- « out » étant déjà repoussées hors des cases de passage, push ; la mutation survivait)

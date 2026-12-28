@@ -20,7 +20,7 @@
     "Sandbox_KnoxVisitor_LoreLoot": "物资中的剧情文件",
     "Sandbox_KnoxVisitor_LoreLoot_tooltip": "调整剧情文件被找到的频率: 1954年电视节目表, 当票, 军方备忘录和报告 (微型航行日志和姓名贴只在坠毁现场的箱子里, 无线电员日志只在监听站的J-07号箱里). 不影响坠毁现场的箱子. 0 = 从不, 1 = 正常.",
     "Sandbox_KnoxVisitor_BladeOneHitKill": "访客之刃: 开启时一击必杀",
-    "Sandbox_KnoxVisitor_BladeOneHitKill_tooltip": "开启的访客之刃击中僵尸即可将其杀死, 不论其生命值多少 (每次挥砍最多3只僵尸). 光刃关闭时依然很弱. 关闭此选项时: 开启的光刃造成正常伤害.",
+    "Sandbox_KnoxVisitor_BladeOneHitKill_tooltip": "开启的访客之刃击中僵尸即可将其杀死, 不论其生命值多少 (每次挥砍1只僵尸, 开启游戏选项\"武器群攻\"时最多3只). 光刃关闭时依然很弱. 关闭此选项时: 开启的光刃造成正常伤害.",
     "Sandbox_KnoxVisitor_BladeLitMinutes": "访客之刃: 开启时长 (游戏分钟)",
     "Sandbox_KnoxVisitor_BladeLitMinutes_tooltip": "充满电的光刃能保持开启多少游戏分钟, 然后耗尽. 60 = 1游戏小时 (按默认的一天长度, 不到现实中4分钟). 耗尽后会自动关闭.",
     "Sandbox_KnoxVisitor_BladeRechargeMinutes": "访客之刃: 充能时间 (游戏分钟)",

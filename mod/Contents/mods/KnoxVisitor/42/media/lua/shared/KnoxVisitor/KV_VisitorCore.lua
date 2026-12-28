@@ -140,8 +140,11 @@ end
 
 -- 0.7.2 : le générateur à rayons (mod Ray Generator) ne fume pas non plus, sauf option décochée : il efface ses fumées
 -- lui-même. Pris pour un vrai, il laissait le bâtiment toxique un instant quand un coeur s'y allumait.
+-- 0.7.3 : c'est Ray Generator qui le reconnaît. Le type que donne le jeu (getGeneratorItemType) vient d'une liste faite une
+-- seule fois par lancement : fausse si une partie sans ce mod a tourné avant. Sans ce mod, sa tuile est un générateur à essence.
 function Core.isRayGenerator(obj)
-    if obj:getGeneratorItemType() ~= "RayGenerator.RayGenerator" then return false end
+    local RG = RayGenerator
+    if RG == nil or RG.isRayGenerator == nil or not RG.isRayGenerator(obj) then return false end
     local vars = SandboxVars and SandboxVars.RayGenerator
     return not (vars ~= nil and vars.NoFumes == false)
 end

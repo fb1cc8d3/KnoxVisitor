@@ -233,5 +233,5 @@ function P.onZombieDead(zombie)
     log("pilot down: parachute in his inventory")
 end
 
-Events.EveryOneMinute.Add(P.everyMinute)
+KV.everyMinute(P.everyMinute)
 Events.OnZombieDead.Add(P.onZombieDead)

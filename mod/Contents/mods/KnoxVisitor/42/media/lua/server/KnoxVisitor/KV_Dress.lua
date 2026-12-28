@@ -427,4 +427,4 @@ end
 
 Events.OnZombieCreate.Add(D.onZombieCreate)
 Events.OnTick.Add(D.onTick)
-Events.EveryOneMinute.Add(D.everyMinuteAll)
+KV.everyMinute(D.everyMinuteAll)

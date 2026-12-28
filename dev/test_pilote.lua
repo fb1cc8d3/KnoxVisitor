@@ -366,6 +366,7 @@ local function newProcess(kind, W, opts)
         get = function(k) return P.moddata[k] end,
     }
     env.getGameTime = function() return { getWorldAgeHours = function() return P.hours end } end
+    env.getTimestampMs = function() return (P.tick or 0) * 375 end          -- 0.7.3 : 3,75 s par minute de jeu
     env.getScriptManager = function() return SM.make({ _proc = P }) end
     env.getCell = function()
         return { getGridSquare = function(_, x, y, z)
@@ -1242,7 +1243,7 @@ local MUTATIONS = {
     { "server", { { 'elseif why == "ours" then', 'elseif why == "jamais" then' } }, "arrêt brutal non noté" },
     { "server", { { "local ok, err = pcall(P.tryPlace)", "local ok, err = true, P.tryPlace()" } }, "erreur non rattrapée" },
     { "server", { { "Events.OnZombieDead.Add(P.onZombieDead)", "" } }, "mort non suivie" },
-    { "server", { { "Events.EveryOneMinute.Add(P.everyMinute)", "Events.EveryTenMinutes.Add(P.everyMinute)" } }, "toutes les 10 minutes" },
+    { "server", { { "KV.everyMinute(P.everyMinute)", "Events.EveryTenMinutes.Add(P.everyMinute)" } }, "toutes les 10 minutes" },
     { "clothing", { { "\t<m_FemaleOutfits>\n\t\t<m_Name>KV_Pilot</m_Name>", "\t<m_FemaleOutfits>\n\t\t<m_Name>KV_PilotF</m_Name>" } }, "tenue sans femme" },
     { "clothing", { { "\t\t<m_items>\n\t\t\t<itemGUID>28c04952-0f67-45fa-a325-2288b032fe5d</itemGUID>",
                       "\t\t<m_items>\n\t\t\t<probability>0.8</probability>\n\t\t\t<itemGUID>28c04952-0f67-45fa-a325-2288b032fe5d</itemGUID>" } }, "casque de vol pas toujours" },

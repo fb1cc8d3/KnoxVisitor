@@ -129,6 +129,8 @@ Fichiers :
      du véhicule du jeu les attelle en un clic. Le journal le dit (`[KnoxVisitor] site: convoy: not hitched …`).
 7. **Replis** :
    - scripts du convoi absents → le mode « props » : l'accessoire statique `truckV1` de la 0.1.0, case par case ;
+   - monde sans véhicules (options du jeu *Véhicules* et *Taux d'apparition des véhicules*, 0.7.3, `S.newConvoyMode`) → le mode « props » aussi, pour un site qui
+     commence ; les autres véhicules du site ne sont pas posés ;
    - la remorque ne peut pas être posée → l'accessoire statique à la place (`Props.placeFront`, la moitié B comprise) ;
    - le tracteur ne peut pas être posé → la remorque reste seule, avec la moitié B (journal).
    La moitié B n'apparaît jamais deux fois : en mode « vehicles », le plan ne met ni `truckV1` ni moitié B au sol, et

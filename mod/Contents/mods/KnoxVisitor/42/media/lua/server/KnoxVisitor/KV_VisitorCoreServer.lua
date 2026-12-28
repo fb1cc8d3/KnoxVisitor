@@ -198,6 +198,21 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Ramassage, feu, masse
 
+-- 0.7.3 : le jeu fait la liste « tuile -> objet » des générateurs une seule fois par lancement (IsoGenerator, liste privée,
+-- faite au premier générateur allumé ou ramassé), et changer de mods depuis le menu ne la refait pas. Après une partie sans
+-- le mod, un coeur ramassé devenait un générateur rouge ; il n'y en a qu'un par monde. L'objet rendu est corrigé ici.
+local function takeAsCore(original, self)
+    local wrong = self.generator:getGeneratorItemType()
+    if wrong == Core.ITEM then return original(self) end
+    log("the game was not restarted since a save without the mod: the core is given back as itself, not as " .. tostring(wrong))
+    local real = instanceItem
+    instanceItem = function(name, ...) return real(name == wrong and Core.ITEM or name, ...) end
+    local ok, r = pcall(original, self)
+    instanceItem = real
+    if not ok then error(r) end
+    return r
+end
+
 -- Le ramassage (action du jeu ISTakeGenerator, exécutée par le serveur) marque le coeur : son retrait n'est pas une
 -- destruction.
 function Core.wrapTakeGenerator()
@@ -206,9 +221,13 @@ function Core.wrapTakeGenerator()
     ISTakeGenerator.complete = function(self)
         local gen = self.generator
         local mine = Core.isCore(gen)
-        if mine then gen:getModData().KV_taking = true end
-        local r = original(self)
-        if mine and gen:getObjectIndex() ~= -1 then gen:getModData().KV_taking = nil end
+        if not mine then return original(self) end
+        if gen:getObjectIndex() == -1 then return false end     -- déjà ramassé par un autre joueur : un seul coeur par monde
+        gen:getModData().KV_taking = true
+        local ok, r = pcall(takeAsCore, original, self)
+        -- encore posé (ramassage raté ou refusé) : un feu qui le détruirait doit pouvoir le faire revenir
+        if gen:getObjectIndex() ~= -1 then gen:getModData().KV_taking = nil end
+        if not ok then error(r) end
         return r
     end
     Core.wrappedTake = true

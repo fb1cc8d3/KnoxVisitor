@@ -305,7 +305,7 @@ end
 local doomed = {}
 local doomedCount = 0 -- Kahlua n'a pas next() : on tient le compte
 
-local function doom(zombie, attacker)
+local function doom(zombie, attacker, weapon, damage)
     local health, d = zombie:getHealth(), doomed[zombie]
     -- Deux coups avant le tick : on garde la santé d'avant le premier et tous les attaquants. Le jeu peut ignorer le
     -- premier et tuer avec le second (0.7.2).
@@ -317,6 +317,7 @@ local function doom(zombie, attacker)
         doomed[zombie] = d
     end
     if attacker ~= nil then d.attackers[attacker] = true end
+    if KV.armorStops(attacker, damage) then d.armored = { attacker = attacker, weapon = weapon } end
     if health <= B.KILL_HEALTH then return end
     zombie:setHealth(B.KILL_HEALTH)
     B.log(string.format("one-hit kill: health %.2f -> %.4f", health, zombie:getHealth()))
@@ -327,7 +328,7 @@ function B.restoreIgnored()
     if doomedCount == 0 then return end
     local list = {}
     for zombie, d in pairs(doomed) do
-        table.insert(list, { zombie = zombie, health = d.health, attackers = d.attackers })
+        table.insert(list, { zombie = zombie, health = d.health, attackers = d.attackers, armored = d.armored })
     end
     doomed = {}
     doomedCount = 0
@@ -335,6 +336,9 @@ function B.restoreIgnored()
         local zombie = e.zombie
         if zombie:isDead() then
             for attacker in pairs(e.attackers) do KV.sendKills(attacker) end   -- 0.5.7 : le tueur voit ce zombie dans ses tués (KV_Core.lua)
+        elseif e.armored and not isClient() and math.abs(zombie:getHealth() - B.KILL_HEALTH) < B.KILL_HEALTH * 0.01 then
+            B.log("one-hit kill: all the damage stopped by armor, killed by the mod")
+            KV.killArmored(zombie, e.armored)
         elseif e.health ~= nil and math.abs(zombie:getHealth() - B.KILL_HEALTH) < B.KILL_HEALTH * 0.01 then
             zombie:setHealth(e.health)
             B.log(string.format("one-hit kill: health back to %.2f", e.health))
@@ -346,7 +350,7 @@ function B.onWeaponHitCharacter(attacker, target, weapon, damage)
     if not B.isBlade(weapon) or not weapon:isActivated() then return end
     if B.chargeAt(weapon, getGameTime():getWorldAgeHours()) <= 0 then return end
     if B.oneHitKill() and instanceof(target, "IsoZombie") and not target:isDead() then
-        doom(target, attacker)
+        doom(target, attacker, weapon, damage)
     end
 end
 

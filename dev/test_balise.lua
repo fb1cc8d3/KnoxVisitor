@@ -251,6 +251,10 @@ function Square.methods:getWorldObjects()
     for _, it in ipairs(self._items) do table.insert(out, WorldItemObj.make({ _item = it.item })) end
     return list(out)
 end
+-- 0.7.3 : l'objet au sol que l'option « garder seulement la liste » n'efface pas (_kept)
+function WorldItemObj.methods:isIgnoreRemoveSandbox() return self._item._kept == true end
+function WorldItemObj.methods:setIgnoreRemoveSandbox(on) self._item._kept = on end
+function Item.methods:getWorldItem() return self._ground and WorldItemObj.make({ _item = self }) or nil end
 -- Un joueur glisse un objet du sol dans un coffre (ISTransferAction) : il quitte la case sans passer par un inventaire.
 function Square.methods:testTakeAway(fullType)
     for i, it in ipairs(self._items) do
@@ -265,6 +269,7 @@ function Square.methods:AddWorldInventoryItem(item, x, y, h, ...)
     if not ok then P.fault("AddWorldInventoryItem(objet, x, y, h) attendu"); return nil end
     if P.onWorldItem then P.onWorldItem(self, item) end
     table.insert(self._items, { t = item._t, x = x, y = y, h = h, item = item })
+    item._ground = true
     if P.kind == "server" then
         for _, cl in ipairs(P.W.clients) do table.insert(cl.inbox, { kind = "worldItem", t = item._t, x = self._x, y = self._y }) end
     end
@@ -474,7 +479,6 @@ local function newProcess(kind, W, opts)
         end })
     end
     env.getTimestampMs = function()
-        if kind == "server" then P.fault("getTimestampMs sur le serveur") end
         return P.ms
     end
     -- La radio du jeu (serveur et solo)
@@ -830,7 +834,8 @@ local function run_all()
             "joueur : OnTick et OnServerCommand du « chaud et froid »")
         check(C.handlerCount() == 2, "joueur : 2 événements seulement (" .. C.handlerCount() .. ")")
         local Sv = boot(newProcess("server", W))
-        check(Sv.env.KnoxVisitor.Beacon.client == nil and #(Sv.handlers.OnTick or {}) == 0, "serveur : pas de client/")
+        check(Sv.env.KnoxVisitor.Beacon.client == nil and #(Sv.handlers.OnTick or {}) == 1,
+            "serveur : pas de client/, et le rythme de KV.everyMinute (0.7.3)")
         check(#(Sv.handlers.EveryOneMinute or {}) == 1 and #(Sv.handlers.OnClientCommand or {}) == 1 and
               #(Sv.handlers.OnLoadRadioScripts or {}) == 1, "serveur : minute, commandes, radio")
         check(C.addChannelCalls == 0, "joueur : aucune chaîne (ZomboidRadio.Init s'arrête chez lui)")
@@ -1393,7 +1398,17 @@ local function run_all()
         local bsq
         for _, it in ipairs(Wg.items()) do if it.t == "KnoxVisitor.DistressBeacon" then bsq = it.sq end end
         check(gb.placed and bsq ~= nil and G.env.KnoxVisitor.Beacon.server.state().on, "balise posée, elle bipe")
+        -- 0.7.3 : l'option « garder seulement la liste » n'efface rien de ce que le mod a posé
+        local laid, kept = 0, 0
+        for _, sq in pairs(Wg.squares) do
+            for _, it in ipairs(sq._items) do laid = laid + 1; if it.item._kept == true then kept = kept + 1 end end
+        end
+        check(laid >= 8 and kept == laid, "objets du copilote gardés au sol : " .. kept .. " sur " .. laid)
+        for _, it in ipairs(bsq._items) do if it.t == "KnoxVisitor.DistressBeacon" then it.item._kept = nil end end
         run(Wg, { G }, 2)
+        for _, it in ipairs(bsq._items) do
+            check(it.t ~= "KnoxVisitor.DistressBeacon" or it.item._kept == true, "balise posée avant la 0.7.3 : protégée au contrôle suivant")
+        end
         check(not gb.found, "balise toujours sur sa case : pas trouvée")
         bsq:testTakeAway("KnoxVisitor.DistressBeacon")
         run(Wg, { G }, 1)
@@ -1653,7 +1668,9 @@ local MUTATIONS = {
     { "server", { { "if nowHours() - (tonumber(b.since) or 0) >= days * 24 then", "if nowHours() >= days * 24 then" } }, "0.5.1 : pile comptée depuis le début de la partie" },
     { "server", { { "    if b.since == nil then b.since = nowHours() end\n", "" } }, "0.5.1 : balise de la 0.5.0 sans heure" },
     { "server", { { "            if not b.found then S.checkGone(d) end\n", "" } }, "0.5.1 : balise glissée dans un coffre jamais trouvée" },
-    { "server", { { "        if item and item:getFullType() == B.ITEM then return end", "        if item then return end" } }, "0.5.1 : n'importe quel objet au sol compte comme la balise" },
+    { "server", { { "        if item and item:getFullType() == B.ITEM then return", "        if item then return" } }, "0.5.1 : n'importe quel objet au sol compte comme la balise" },
+    { "server", { { "return KV.keepOnGround(objs:get(i)) end", "return end" } }, "0.7.3 : balise déjà posée, effacée par le nettoyage" },
+    { "server", { { "    KV.layDown(sq, item, pos[1], pos[2], pos[3])", "    sq:AddWorldInventoryItem(item, pos[1], pos[2], pos[3])" } }, "0.7.3 : affaires du copilote effacées par le nettoyage" },
     { "server", { { "scriptManager:AddChannel(ch, false)", "scriptManager:AddChannel(ch, true)" } }, "chaîne forcée sur la fréquence d'un autre" },
     { "server", { { "local got = scriptManager:getRadioChannel(B.UUID)", "local got = ch" } }, "chaîne pas relue" },
     { "server", { { "B.FREQ, ChannelCategory.Military, B.UUID", "B.FREQ, ChannelCategory.Radio, B.UUID" } }, "catégorie Radio" },
@@ -1716,7 +1733,7 @@ local MUTATIONS = {
     { "server", { { "    sendServerCommand(player, Site.MODULE, B.CMD_STATE, S.publicState(S.siteData()))", "    sendServerCommand(Site.MODULE, B.CMD_STATE, S.publicState(S.siteData()))" } }, "réponse à tous" },
     { "server", { { "Events.OnClientCommand.Add(S.onClientCommand)", "" } }, "joueur en retard ignoré" },
     { "server", { { "local ok, err = pcall(S.update)", "local ok, err = true, S.update()" } }, "erreur non rattrapée" },
-    { "server", { { "Events.EveryOneMinute.Add(S.everyMinute)", "Events.EveryTenMinutes.Add(S.everyMinute)" } }, "toutes les 10 minutes" },
+    { "server", { { "KV.everyMinute(S.everyMinute)", "Events.EveryTenMinutes.Add(S.everyMinute)" } }, "toutes les 10 minutes" },
     { "server", { { "local start = 1\n", "local start = 2\n" } }, "sans nombre du monde : pas le premier" },
     { "client", { { "and not dd:getIsTelevision() ", "" } }, "télé acceptée" },
     { "client", { { "and dd:getChannel() == B.FREQ", "" } }, "toute fréquence" },

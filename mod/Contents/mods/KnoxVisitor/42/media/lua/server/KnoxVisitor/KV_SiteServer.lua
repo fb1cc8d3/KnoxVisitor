@@ -373,7 +373,7 @@ function S.markStarted(d, found, sq)
     d.started = true
     d.startedAt = nowHours()
     d.size, d.zombies, d.postZombies = size, zombies, postZombies
-    d.convoy = S.convoyMode()            -- 0.2.0 : le convoi du poste reste celui du début (S.siteConvoyMode)
+    d.convoy = S.newConvoyMode()         -- 0.2.0 : le convoi du poste reste celui du début (S.siteConvoyMode)
     -- 0.4.0 : le barrage de police, figé lui aussi ; après un arrêt brutal, la case trouvée dit si le site a été commencé
     -- avec lui (marque KV_rb, S.processSquare) : un site d'avant la 0.4.0 n'en reçoit pas
     if found then
@@ -697,7 +697,7 @@ end
 local function ground(sq, fullType)
     local item = instanceItem(fullType)
     if not item then return nil end
-    sq:AddWorldInventoryItem(item, ZombRand(20, 80) / 100, ZombRand(20, 80) / 100, 0)
+    KV.layDown(sq, item, ZombRand(20, 80) / 100, ZombRand(20, 80) / 100)
     S.stats.items = S.stats.items + 1
     return item
 end
@@ -718,7 +718,7 @@ function S.groundFluid(sq, fullType, fluid, max)
         litres = ZombRand(0, math.floor(max * 10) + 1) / 10
         if litres > 0 then fc:addFluid(fluid, litres) end
     end
-    sq:AddWorldInventoryItem(item, ZombRand(20, 80) / 100, ZombRand(20, 80) / 100, 0)
+    KV.layDown(sq, item, ZombRand(20, 80) / 100, ZombRand(20, 80) / 100)
     S.stats.items = S.stats.items + 1
     log("jerrycan at " .. sq:getX() .. "," .. sq:getY() .. ": " .. fullType .. ", " .. litres .. " l of " .. fluid)
     return item
@@ -1240,6 +1240,16 @@ local function convoyWaits(d, why)
     return "retry"
 end
 
+-- 0.7.3 : ce que chaque nouvel essai redirait (place prise, joueur dessus), une fois par unité et par session dans le
+-- journal, comme pour le convoi : avec un jour d'une minute, la même ligne revenait deux fois par seconde
+S.unitNoted = {}
+local function logOnce(unit, msg)
+    local key = tostring(unit.id) .. msg
+    if S.unitNoted[key] then return end
+    S.unitNoted[key] = true
+    log(msg)
+end
+
 function S.runUnit(p, unit, d)
     local squares = unitSquares(p, unit)
     if unit.kind == "roof" then
@@ -1272,7 +1282,7 @@ function S.runUnit(p, unit, d)
             end
         end
         -- toutes ses cases sont prises (un objet d'un joueur) : nouvel essai plus tard (S.processUnits)
-        log("no free square for the K-7 crate yet: new try in " .. tostring(S.RETRY_MINUTES) .. " minutes")
+        logOnce(unit, "no free square for the K-7 crate yet: new try every " .. tostring(S.RETRY_MINUTES) .. " minutes")
         return "retry"
     elseif unit.kind == "convoy" then
         if hasMarked(squares, "KV_site") then
@@ -1337,11 +1347,15 @@ function S.runUnit(p, unit, d)
             log("vehicle " .. unit.id .. ": placed before, not placed again")
             return false
         end
+        if S.vehiclesOff() then
+            logOnce(d, "vehicles turned off in this world (sandbox options): the site's vehicles are not placed")
+            return false
+        end
         -- 0.7.2 : comme le convoi, jamais sur la tête d'un joueur (mod ajouté à une partie en cours ; journée de jeu très
         -- longue : les véhicules arrivent jusqu'à une minute réelle après les cases). Nouvel essai 10 minutes plus tard
         for _, sq in ipairs(squares) do
             if S.playerWithin(sq:getX() + 0.5, sq:getY() + 0.5, 1) then
-                log("vehicle " .. unit.id .. ": a player is standing there, not placed yet")
+                logOnce(unit, "vehicle " .. unit.id .. ": a player is standing there, not placed yet")
                 return "retry"
             end
         end
@@ -1356,7 +1370,7 @@ function S.runUnit(p, unit, d)
             end
             -- 0.7.2 : KV_sq date de la pose du sol ; pendant l'attente, un joueur a pu bâtir ici (comme pour le convoi)
             if not sq:isOutside() or not clearSquare(sq, false) then
-                log("vehicle " .. unit.id .. ": something is built on its place, not placed yet")
+                logOnce(unit, "vehicle " .. unit.id .. ": something is built on its place, not placed yet")
                 return "retry"
             end
             if unit.rb and not S.roadblockGround(sq) then     -- 0.4.0 : véhicule du barrage, jamais sur la route
@@ -1612,7 +1626,8 @@ end
 --      S.placeConvoy(fx, fy, z, heading) ;
 --   2. "props" : l'accessoire 3D statique « truckV1 » du lot « soucoupe » (KnoxVisitor.Props, KV_Props.lua : rot 0 =
 --      l'avant regarde le sud), posé case par case par S.processSquare (op.props, Props.placeOne) ; pas d'unité.
---      C'est le repli quand les scripts des véhicules manquent, et le camion des mondes commencés en 0.1.0 ;
+--      C'est le repli quand les scripts des véhicules manquent, le camion des mondes commencés en 0.1.0, et celui des
+--      sites commencés dans un monde sans véhicules (0.7.3, S.newConvoyMode) ;
 --   3. "none".
 -- Le mode est figé au début du site (d.convoy, S.markStarted) : un monde commencé en 0.1.0 (d.started sans
 -- d.convoy) garde son camion statique, pour ne jamais mettre les véhicules sur un camion déjà posé, ni laisser un
@@ -1674,10 +1689,23 @@ function S.convoyMode()
     return "none"
 end
 
+-- 0.7.3 : un monde réglé sans véhicules l'est aussi pour le mod : option du jeu « Véhicules » coupée, ou « Taux d'apparition
+-- des véhicules » sur « Aucun » (1). Le jeu ne les lit que pour les siens (IsoChunk.AddVehicles) ; addVehicleDebug n'en tient
+-- pas compte.
+function S.vehiclesOff()
+    return SandboxVars ~= nil and (SandboxVars.EnableVehicles == false or SandboxVars.CarSpawnRate == 1)
+end
+
+-- Le convoi d'un site qui commence : dans un monde sans véhicules, le camion fixe (la moitié B de la soucoupe reste à voir).
+function S.newConvoyMode()
+    if S.vehiclesOff() then return S.propsReady() and "props" or "none" end
+    return S.convoyMode()
+end
+
 -- Le mode du site : celui du début, figé (voir plus haut).
 function S.siteConvoyMode(d)
+    if not (d and d.started) then return S.newConvoyMode() end
     local now = S.convoyMode()
-    if not (d and d.started) then return now end
     local frozen = d.convoy or "props"           -- commencé avant la 0.2.0 : le camion statique
     if frozen == "vehicles" then return now end   -- scripts perdus : le repli
     if frozen == "props" then return S.propsReady() and "props" or "none" end
@@ -2464,7 +2492,7 @@ function S.giveRelic(player, relic)
         container:AddItem(item)
         sendAddItemToContainer(container, item)
     else
-        sq:AddWorldInventoryItem(item, 0.5, 0.5, 0)
+        KV.layDown(sq, item, 0.5, 0.5)
     end
     given[key] = true
     S.mergeGiven(d, crate, sq)
@@ -2669,7 +2697,7 @@ end
 Events.OnLoadedMapZones.Add(S.onMapReady)
 Events.LoadGridsquare.Add(S.onLoadGridsquare)
 Events.OnTick.Add(S.onTick)
-Events.EveryOneMinute.Add(S.everyMinute)
+KV.everyMinute(S.everyMinute)
 Events.OnWeaponSwingHitPoint.Add(S.onShot)
 Events.EveryTenMinutes.Add(S.everyTenMinutes)
 Events.OnClientCommand.Add(S.onClientCommand)

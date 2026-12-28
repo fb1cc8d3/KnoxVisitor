@@ -1122,7 +1122,8 @@ case("fumées : effacées pour un coeur, gardées si un vrai générateur tourne
     -- 0.7.2 : un générateur à rayons (mod Ray Generator) ne fume pas ; option « pas de fumées » décochée : si
     v:setActivated(false)
     local r = addGenerator(s, s:square(8, 5, 0, { building = house }), s.manager.named.appliances_misc_01_0, { _fuel = 5, _plug = true })
-    r.getGeneratorItemType = function() return "RayGenerator.RayGenerator" end
+    -- 0.7.3 : reconnu par Ray Generator lui-même, pas par le type que donne le jeu
+    s.env.RayGenerator = { isRayGenerator = function(o) return o == r end }
     r:setActivated(true)
     CLOCK.ms = CLOCK.ms + 2000                  -- le « oui » du vrai générateur est gardé une seconde
     s:fire("EveryOneMinute")
@@ -1132,6 +1133,11 @@ case("fumées : effacées pour un coeur, gardées si un vrai générateur tourne
     s:fire("EveryOneMinute")
     check(house._toxic == true, "générateur à rayons qui fume (option décochée) : fumées effacées")
     s.env.SandboxVars.RayGenerator = nil
+    -- Ray Generator retiré : sa tuile est celle d'un générateur à essence, qui fume
+    s.env.RayGenerator = nil
+    CLOCK.ms = CLOCK.ms + 2000
+    s:fire("EveryOneMinute")
+    check(house._toxic == true, "sans Ray Generator, un générateur à essence pris pour le sien : fumées effacées")
     -- dehors : rien à faire
     local out = dropCore(s, 30, 30, { exterior = true })
     out._plug = true; out:setActivated(true)
@@ -1291,6 +1297,49 @@ case("option CoreEnabled désactivée : le coeur redevient un générateur ordin
     p.env.ISWorldObjectContextMenu.onAddFuelGenerator({}, nil, g, 0, menu)
     check(#menu._options == 1, "option désactivée : « Ajouter du carburant » doit revenir")
     check(p.env.ISGeneratorInfoWindow.getRichText(g, true):find("VANILLA") ~= nil, "option désactivée : fenêtre vanilla attendue")
+    ok()
+end)
+
+case("ramasser (0.7.3) : un coeur même si le jeu a d'abord fait tourner une partie sans le mod", function()
+    local s = mp()
+    local g = dropCore(s, 8, 8)
+    local v = addGenerator(s, s:square(9, 8, 0), s.manager.named.appliances_misc_01_0, { _fuel = 5 })
+    -- la liste « tuile -> objet » du jeu, faite pendant la partie sans le mod et jamais refaite
+    s._s2t = { appliances_misc_01_0 = "Base.Generator" }
+    check(g:getGeneratorItemType() == "Base.Generator", "banc : la liste du jeu devrait ignorer le coeur")
+    local pl = s.players[1]
+    local real = s.env.instanceItem
+    s.env.ISTakeGenerator.complete({ generator = g, character = pl })
+    check(#pl._inv._items == 1 and pl._inv._items[1]._type == "KnoxVisitor.VisitorCore",
+        "coeur ramassé après une partie sans le mod : " .. tostring(pl._inv._items[1] and pl._inv._items[1]._type))
+    check(pl._inv._items[1]._md.fuel == 10.0, "coeur rendu sans sa charge")
+    check(s.env.instanceItem == real, "instanceItem pas remis en place")
+    -- un générateur du jeu reste un générateur du jeu
+    s.env.ISTakeGenerator.complete({ generator = v, character = pl })
+    check(pl._inv._items[2]._type == "Base.Generator", "générateur du jeu changé en coeur")
+    -- le jeu échoue en route : l'erreur passe et rien ne reste détourné
+    local g2 = dropCore(s, 12, 8)
+    local okTake = pcall(s.env.ISTakeGenerator.complete, { generator = g2, character = nil })
+    check(not okTake and s.env.instanceItem == real, "erreur du ramassage : instanceItem reste détourné")
+    ok()
+end)
+
+case("ramasser (0.7.3) : raté en route ou fini par deux joueurs", function()
+    local s = mp()
+    local pl = s.players[1]
+    -- l'action casse en route (autre mod) : le coeur est encore posé ; un feu l'enlève ensuite, il doit revenir
+    local g = dropCore(s, 8, 8)
+    local okTake = pcall(s.env.ISTakeGenerator.complete, { generator = g, character = nil })
+    check(not okTake, "erreur du ramassage avalée")
+    check(#generators(s, CORE_SPRITE) == 1, "banc : le coeur devrait être encore posé")
+    removeObject(s, g)
+    s:fire("EveryTenMinutes")
+    check(#generators(s, CORE_SPRITE) == 1, "coeur brûlé après un ramassage raté : perdu")
+    -- deux joueurs le ramassent en même temps : un seul coeur
+    g = generators(s, CORE_SPRITE)[1]
+    s.env.ISTakeGenerator.complete({ generator = g, character = pl })
+    local again = s.env.ISTakeGenerator.complete({ generator = g, character = pl })
+    check(#pl._inv._items == 1 and again == false, "coeur ramassé deux fois : " .. #pl._inv._items .. " dans le sac")
     ok()
 end)
 
@@ -1565,7 +1614,15 @@ local MUTATIONS = {
     { "0.5.12 : rallumage sans effacement", SERVER, "        if Core.clearBuilding(sq:getBuilding()) then sent = sent + 1 end", "" },
     { "0.5.12 : allumage non enveloppé", SERVER, "Core.wrapActivateGenerator()\nCore.protect", "Core.protect" },
     { "0.5.12 : coeur allumé non retenu", SERVER, "            Core.remember(gen)\n", "" },
-    { "ramassage non marqué", SERVER, "        if mine then gen:getModData().KV_taking = true end\n", "" },
+    { "ramassage non marqué", SERVER, "        gen:getModData().KV_taking = true\n", "" },
+    { "0.7.3 : coeur rendu selon la liste du jeu", SERVER, "pcall(takeAsCore, original, self)", "pcall(original, self)" },
+    { "0.7.3 : ramassage raté, coeur encore marqué", SERVER, "        if gen:getObjectIndex() ~= -1 then gen:getModData().KV_taking = nil end\n", "" },
+    { "0.7.3 : erreur du ramassage avalée", SERVER, "if not ok then error(r) end\n        return r", "return r" },
+    { "0.7.3 : coeur ramassé par deux joueurs", SERVER, "if gen:getObjectIndex() == -1 then return false end", "" },
+    { "0.7.3 : tout générateur rendu en coeur", SERVER, "        if not mine then return original(self) end\n", "" },
+    { "0.7.3 : instanceItem pas remis", SERVER, "    instanceItem = real\n", "" },
+    { "0.7.3 : erreur du ramassage avalée", SERVER, "    if not ok then error(r) end\n", "" },
+    { "0.7.3 : générateur à rayons pas reconnu", SHARED, "not RG.isRayGenerator(obj) then return false end", "true then return false end" },
     { "ramassage : action non enveloppée", SERVER, "Core.wrapTakeGenerator()\nCore", "Core" },
     { "feu : coeur perdu", SERVER, "Events.OnObjectAboutToBeRemoved.Add(Core.onObjectAboutToBeRemoved)", "" },
     { "feu : reposé dans le feu", SERVER, "if sq == nil or burning(sq) then", "if sq == nil then" },

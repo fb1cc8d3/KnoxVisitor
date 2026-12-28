@@ -64,10 +64,56 @@ function KV.receiveKills(player, args)
     return true
 end
 
+-- 0.7.3 : pour le Rayon et la Lame : « Défense maximum des armures de zombies » (option du jeu, 85 d'origine) à 100 : un gilet pare-balles arrête tout
+-- (dégâts à 0), la santé descendue à presque rien ne passait jamais à zéro, et le mod la rendait : le zombie ne mourait pas,
+-- même en vingt coups. Un coup que le jeu ignore pour une autre raison garde ses dégâts : on ne tue pas à sa place.
+function KV.armorStops(attacker, damage)
+    if (tonumber(damage) or 1) > 0 then return false end
+    if instanceof(attacker, "IsoPlayer") and attacker:isDoShove() then return false end   -- poussée : jamais de dégâts
+    local lore = SandboxVars and SandboxVars.ZombieLore
+    return lore ~= nil and (tonumber(lore.ZombiesMaxDefense) or 85) >= 100
+end
+
+-- Là où le jeu décide (solo, serveur) : le jeu transmet ensuite la mort aux joueurs.
+function KV.killArmored(zombie, hit)
+    if instanceof(hit.attacker, "IsoPlayer") then hit.attacker:setZombieKills(hit.attacker:getZombieKills() + 1) end
+    zombie:Kill(hit.weapon, hit.attacker)
+    KV.sendKills(hit.attacker)
+end
 
 -- Lignes du mod dans ~/Zomboid/console.txt (et dans le journal du serveur).
 function KV.log(part, msg)
     print("[KnoxVisitor] " .. tostring(part) .. ": " .. tostring(msg))
+end
+
+-- 0.7.3 : pose un objet au sol, à l'abri du nettoyage. L'option du jeu « Basculer la liste des objets supprimés en objets
+-- conservés » (ItemRemovalListBlacklistToggle) efface, au chargement d'une zone, tout objet au sol absent de sa liste après
+-- 24 h ; le jeu en protège les siens et ce que pose un joueur (ISDropWorldItemAction), pas ce qu'un mod pose lui-même.
+function KV.keepOnGround(worldItem)
+    if worldItem and not worldItem:isIgnoreRemoveSandbox() then worldItem:setIgnoreRemoveSandbox(true) end
+end
+function KV.layDown(sq, item, x, y, h)
+    sq:AddWorldInventoryItem(item, x, y, h or 0)
+    KV.keepOnGround(item:getWorldItem())
+end
+
+-- 0.7.3 : fait `fn` à chaque minute de jeu, et au moins toutes les 4 secondes réelles. Une minute de jeu dure 3,75 s avec un
+-- jour de 1 h 30, mais 10 s avec un jour de 4 h et 60 s avec un jour en temps réel : on quittait la caisse K-7 sans ses
+-- objets, et les véhicules du site, le pilote et ses affaires apparaissaient jusqu'à une minute après l'arrivée du joueur.
+-- Rien ne change avec un jour de 1 h 30 ou moins.
+KV.MINUTE_MS = 4000
+function KV.everyMinute(fn)
+    local last = nil
+    local function run()
+        last = getTimestampMs()
+        fn()
+    end
+    Events.EveryOneMinute.Add(run)
+    Events.OnTick.Add(function()
+        local now = getTimestampMs()
+        if last == nil or now < last then last = now end       -- première image, ou horloge de l'ordinateur reculée
+        if now - last >= KV.MINUTE_MS then run() end
+    end)
 end
 
 -- Petit hasard reproductible (même résultat pour les mêmes nombres, de tous les côtés et à chaque partie) : sert au

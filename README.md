@@ -12,7 +12,7 @@ Find the report that leads to the crash site, fight through an Army camp held by
 that was hauling the other half of the saucer, and bring home the visitors' three things: the **Ray**, the **Blade**
 and the **Visitor's Core**. Seven papers tell what happened that night.
 
-Version **0.7.2** · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.7.3** · Build 42.22 and later · single player · multiplayer in testing · 6 languages · Mod ID `KnoxVisitor` · Workshop: [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -164,6 +164,7 @@ get near it, only once, and never breaks a base. Three sizes (sandbox option, **
   option Toughness), and so is the pilot.
 - **The vehicles** have no key: hotwire them (Electrical 1 and Mechanics 2, or the Burglar trait). They hold loot like
   the game's own: glove box, seats and trunk (since 0.7.2; at a site you already have, those nobody has opened yet).
+  With the game's *Vehicles* option off, or *Vehicle Spawn Rate* at *None*, a new site has none: the convoy's truck is then a fixed prop (0.7.3).
 - **The saucer**, inventoried by the Army (stencils, a cordon), blocks the way; a sledgehammer won't break it.
 
 <details><summary>Spoiler: camp maps (S, M, L)</summary>
@@ -255,7 +256,7 @@ Nothing to craft: no recipe. The human copies are crafted in the other mods of t
 - Two-handed melee weapon (1 kg). Off, it is only a hilt that hits weakly.
 - **To light it**: hold it, then right-click > **Turn on** (or **Turn off**), or press the key. It gives light and
   hums softly.
-- **Lit and charged, one hit kills the zombie it touches**, up to 3 per swing (sandbox option).
+- **Lit and charged, one hit kills the zombie it touches** (sandbox option); one per swing, or up to 3 with the game's *Weapon Multi Hit* option.
 - **The charge**: lit, it drains in 60 in-game minutes (≈ 3 min 45 s) then goes out ("Blade low", then "Blade
   depleted"); off, it recharges in 120 in-game minutes, even in a bag. Also when time is sped up.
   **It never wears out.**
@@ -379,7 +380,8 @@ Who runs what, how to test with two players (in French): [docs/multijoueur.md](d
 
 - **Older save**: the convoy has changed a lot since 0.5.12 and may give you trouble there; a site already built
   doesn't get new features. Back up first; a new game has it all.
-- **Existing save**: the mod can be added mid-game; papers only show up in containers not yet searched.
+- **Existing save**: the mod can be added mid-game; papers only show up in containers not yet searched. Quit the game and
+  start it again first: without that, zombies hear the Core from 20 tiles, like the game's red generator.
 - **Removing the mod** (back up your save first): the mod's items disappear, rocks stay where the saucer was; tents,
   fences and crates stay.
 - **Game files**: none replaced; a few functions wrapped, only for the mod's items

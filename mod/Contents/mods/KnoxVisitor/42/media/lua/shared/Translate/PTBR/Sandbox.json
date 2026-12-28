@@ -20,7 +20,7 @@
     "Sandbox_KnoxVisitor_LoreLoot": "Papéis da História no Saque",
     "Sandbox_KnoxVisitor_LoreLoot_tooltip": "Multiplica a frequência com que os papéis da história são encontrados: programação de TV de 1954, cautela de penhor, memorando e relatório do Exército (o diário de bordo em miniatura e a etiqueta com o nome só estão na caixa do local da queda; o diário do operador de rádio, só na caixa J-07 do posto de escuta). Não muda a caixa do local da queda. 0 = nunca, 1 = normal.",
     "Sandbox_KnoxVisitor_BladeOneHitKill": "Lâmina do Visitante: Acesa, Um Golpe Mata um Zumbi",
-    "Sandbox_KnoxVisitor_BladeOneHitKill_tooltip": "Um golpe com a Lâmina do Visitante acesa mata o zumbi que ela atinge, qualquer que seja sua saúde (até 3 zumbis por golpe). Apagada, a lâmina continua fraca. Desativado: a lâmina acesa causa seu dano normal.",
+    "Sandbox_KnoxVisitor_BladeOneHitKill_tooltip": "Um golpe com a Lâmina do Visitante acesa mata o zumbi que ela atinge, qualquer que seja sua saúde (um por golpe, ou até 3 com a opção do jogo \"Ataque Múltiplo com Armas\"). Apagada, a lâmina continua fraca. Desativado: a lâmina acesa causa seu dano normal.",
     "Sandbox_KnoxVisitor_BladeLitMinutes": "Lâmina do Visitante: Tempo Acesa (Minutos de Jogo)",
     "Sandbox_KnoxVisitor_BladeLitMinutes_tooltip": "Quantos minutos de jogo uma lâmina cheia fica acesa antes de esvaziar. 60 = 1 hora de jogo (menos de 4 minutos reais com a duração do dia padrão). Vazia, ela se apaga sozinha.",
     "Sandbox_KnoxVisitor_BladeRechargeMinutes": "Lâmina do Visitante: Recarga (Minutos de Jogo)",

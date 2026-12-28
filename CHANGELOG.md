@@ -2,6 +2,78 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.7.3 — 28/12/2026 (le Cœur reste un Cœur, même sans relancer le jeu)
+
+### Ce qui change pour les joueurs
+- **Un Cœur du Visiteur ramassé pouvait devenir un générateur rouge**, et il n'y en a qu'un par monde. Il fallait avoir joué
+  une partie **sans** Knox Visitor où un générateur avait tourné ou avait été ramassé, puis ouvrir une partie avec le mod sans
+  quitter le jeu. En solo seulement : en multijoueur, dédié ou hébergé, le serveur est un programme à part, démarré avec le
+  mod. Le Cœur ramassé reste maintenant un Cœur.
+- Reste une limite dans ce cas : tant que le jeu n'est pas relancé, les zombies entendent le Cœur à 20 cases au lieu d'une.
+  Après avoir ajouté le mod, quittez le jeu et relancez-le.
+- **La touche et le volume choisis pour la Lame ne se perdent plus.** Il suffisait d'ouvrir les Options du jeu quand le mod
+  n'était pas actif (au menu principal, dans une partie ou sur un serveur sans lui) et de cliquer sur *Accepter* : ils
+  revenaient aux valeurs d'origine. C'est un défaut du jeu, qui touche tous les mods ; la Lame garde maintenant sa propre copie.
+- **Un Cœur dont le ramassage échouait en route** (erreur d'un autre mod) ne revenait plus si un feu le détruisait ensuite. Il
+  revient. Et deux joueurs qui le ramassent au même instant n'en obtiennent qu'un.
+- **Journée de jeu longue** (4 heures réelles, ou en temps réel) : on pouvait quitter la caisse K-7 sans le Rayon ni la Lame, et
+  les véhicules du site, le pilote et ses affaires apparaissaient jusqu'à une minute après votre arrivée. Ils sont là en
+  4 secondes au plus. Rien ne change avec une journée d'une heure et demie ou moins.
+- **Zombies en gilet pare-balles, option du jeu *Défense maximum des armures de zombies* à 100** (85 d'origine) :
+  le Rayon et la Lame ne les tuaient jamais au torse, même en vingt coups. Un coup tue maintenant aussi ceux-là.
+- **« Jusqu'à 3 zombies par coup » de Lame** n'est vrai qu'avec l'option du jeu *Armes multi-coups*, coupée en Apocalypse : sinon c'est
+  un seul. Les textes le disent.
+- **Monde réglé sans véhicules** (option du jeu *Véhicules* coupée, ou *Taux d'apparition des véhicules* sur *Aucun*) : le site
+  posait quand même les siens, huit en taille L. Il n'en pose plus : le camion du convoi y est un décor fixe, avec sa moitié de
+  soucoupe ; ni treuil, ni remorque à fouiller. Un site déjà commencé garde ses véhicules.
+- **Serveur qui nettoie les objets au sol** (option du jeu *Basculer la liste des objets supprimés en objets conservés*) : la balise
+  du copilote et ses affaires disparaissaient un jour de jeu plus tard, et la quête s'arrêtait pour tout le monde. De même pour
+  les objets du site posés au sol (jerrycans, bûches, tôles…). Ils restent, comme ce que pose un joueur. Rien ne change sans
+  cette option.
+
+### Technique
+- `KV_SiteServer.lua` (`S.vehiclesOff`, `S.newConvoyMode`) : le jeu ne lit `EnableVehicles` et `CarSpawnRate` que pour ses
+  propres véhicules, pas dans `addVehicleDebug`. Le mode du convoi reste figé au début du site.
+- `KV_Core.lua` (`KV.layDown`, `KV.keepOnGround`) : `setIgnoreRemoveSandbox(true)` après `AddWorldInventoryItem`, comme
+  `ISDropWorldItemAction` et `ItemSpawner` ; un mod qui pose lui-même un objet au sol n'est pas protégé
+  (`ItemRemovalListBlacklistToggle`). Une balise déjà posée est protégée dès que sa case est relue.
+- `KV_Core.lua` (`KV.armorStops`, `KV.killArmored`) : à 100, les dégâts du jeu valent 0, la santé descendue à presque rien ne passe
+  pas à zéro, et le mod la rendait. Là où le jeu décide (solo, serveur), le mod tue. Un coup ignoré pour une autre raison garde ses dégâts.
+- `KV_SiteServer.lua` (`logOnce`) : tant que la place de la caisse K-7 ou d'un véhicule du site est prise, le journal le dit une
+  fois par partie, et non plus à chaque nouvel essai (deux lignes par seconde avec un jour d'une minute).
+- `IsoGenerator.getGeneratorItemType` lit une liste privée « tuile → objet », faite au premier générateur allumé ou ramassé et
+  gardée jusqu'à la fermeture du jeu ; changer de mods depuis le menu recharge le Lua et les scripts, pas cette liste.
+- `KV_VisitorCoreServer.lua` (`takeAsCore`) : le temps de `ISTakeGenerator.complete`, `instanceItem` rend un Cœur à la place du
+  type que donne cette liste. Rien ne change quand la liste est bonne.
+- `KV_VisitorCore.lua` (`Core.isRayGenerator`) : c'est Ray Generator qui reconnaît le sien ; sans lui, sa tuile est celle d'un
+  générateur à essence.
+- `KV_VisitorCoreServer.lua` (`Core.wrapTakeGenerator`) : la marque « en train d'être pris » est ôtée même après une erreur ; un
+  Cœur déjà retiré de sa case ne se prend plus.
+- Quand on accepte les Options sans le mod, le jeu (42.23) vide `ModOptions.ini` si aucun mod actif n'a de réglages
+  (`MainOptions` ne l'a alors pas lu) ; sinon il y recolle les lignes des mods inactifs sans fin de ligne, et ne sait plus les
+  relire. `KV_BladeClient.lua` (`readOptions`, `keepOptions`) garde sa propre copie, `KnoxVisitorBlade_options.ini`, et relit les deux avant le jeu.
+- `KV_Core.lua` (`KV.everyMinute`) : à chaque minute de jeu, et au moins toutes les 4 secondes réelles. Une minute de jeu dure
+  3,75 s avec une journée de 1 h 30, 10 s avec une journée de 4 h, 60 s en temps réel. Pour le site, la balise, le pilote et les
+  tenues ; pas pour la charge de la Lame ni les fumées du Cœur, qui comptent en temps de jeu.
+- `dev/test_site.lua` : 82 cas, dont une journée en temps réel, un monde sans véhicules et le nettoyage des objets au sol (8
+  mutations de plus) ; `dev/test_balise.lua` : 97 mutations sur 97.
+- `dev/test_core.lua` : 22 cas, 101 mutations sur 101 ; `dev/test_reglages.lua` (nouveau) : 7 mutations sur 7.
+
+### Tests en jeu
+- ✅ Solo, 28/12/2026, banc de pz-modkit, filmé, avec le témoin en 0.7.2 : [docs/essais.md](docs/essais.md). Touche et volume de la
+  Lame : gardés après des Options acceptées dans une partie sans le mod.
+- ✅ Serveur dédié et partie hébergée, même jour, filmés : deux joueurs ramassent le même Cœur au même instant, un seul l'obtient ;
+  reposé, il reste un Cœur.
+- ✅ Journée en temps réel, même jour, filmée : caisse K-7 posée 1 à 6 s après l'arrivée du joueur, les véhicules du site en 5 à 10 s, le
+  Rayon et la Lame donnés en 2 à 4 s devant la caisse. Solo (site), serveur dédié et partie hébergée.
+- ✅ Monde sans véhicules, même jour, filmé : site neuf, aucun véhicule et le camion fixe (serveur dédié, solo) ; site déjà
+  commencé avec ses huit véhicules, il les garde, sans camion fixe par-dessus (serveur dédié).
+- ✅ *Taux d'apparition des véhicules* sur *Aucun*, même jour, trois modes, filmé : site neuf, aucun véhicule et le camion fixe.
+- ✅ Nettoyage des objets au sol (tout sauf la liste, après 1 h), même jour, trois modes, filmé : zone quittée, 3 heures de jeu
+  plus tard, un marteau posé sans protection a disparu ; les 8 objets du copilote sont là, la balise bipe.
+- ✅ Zombies en gilet, armure à 100, même jour, trois modes, filmé : un coup sans aucun dégât (donné au moteur du jeu par le banc)
+  tue avec le Rayon et avec la Lame, et compte pour le joueur. À 85, il ne tue pas. Un vrai tir visé : pas essayé.
+
 ## 0.7.2 — 28/12/2026 (convoi sans double, véhicules du site bien garés et enfin fouillables)
 
 Relecture du mod par situations de jeu, le 26/12/2026 (arrêt brutal, joueur mort, objet tenu en main…), puis chaque
