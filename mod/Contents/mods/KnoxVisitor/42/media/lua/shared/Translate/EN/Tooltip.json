@@ -11,12 +11,12 @@
     "Tooltip_KV_JulietReport": "An Army report with a sketch of the spot. Reading it marks the spot on your map.",
     "Tooltip_KV_VisitorJournal": "A tiny notebook, written with extreme care.",
     "Tooltip_KV_NameBadge": "A sticker name tag, too small for a grown-up.",
-    "Tooltip_KV_VisitorBlade": "One of the visitors' blades, seized by the Army from the saucer wreck.<br>Lit, one hit kills a zombie (sandbox option). Off, it is only a weathered metal hilt.<br>No cell: the charge comes back by itself while the blade is off, even in a bag. Never wears out.<br>To ignite it: right-click it while holding it, or press the key set in Options > Mods.",
+    "Tooltip_KV_VisitorBlade": "One of the visitors' blades, seized by the Army from the saucer wreck.<br>Lit, one hit kills a zombie (sandbox option). Off, it is only a weathered metal hilt.<br>No cell: the charge comes back by itself while<br>the blade is off, even in a bag. Never wears out.<br>To ignite it: right-click it while holding it, or press the key set in Options > Mods.",
     "Tooltip_KV_BladeCharge": "Charge:",
     "Tooltip_KV_BladeFullIn": "Full in:",
     "Tooltip_KV_BladeLitLeft": "Lit, time left:",
     "Tooltip_KV_BladeFull": "Full",
-    "Tooltip_KV_VisitorCore": "Endless power. The heart of the saucer's engine, seized by the Army.<br>Set it down, connect it and turn it on like a generator: it never runs dry, never wears out, gives off no fumes and only hums softly (sandbox option, on by default).",
+    "Tooltip_KV_VisitorCore": "Endless power. The heart of the saucer's engine, seized by the Army.<br>Set it down, connect it and turn it on like a generator: it never runs dry,<br>never wears out, gives off no fumes and only hums softly (sandbox option, on by default).",
     "Tooltip_KV_RadioLog": "An Army logbook, written in pencil, hour by hour.",
     "Tooltip_KV_DistressBeacon": "An Army distress beacon, set to 243.0 MHz. Stenciled on the case: WHIPPOORWILL 2."
 }

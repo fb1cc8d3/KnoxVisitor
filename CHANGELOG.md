@@ -2,6 +2,262 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.7.2 — 28/12/2026 (convoi sans double, véhicules du site bien garés et enfin fouillables)
+
+Relecture du mod par situations de jeu, le 26/12/2026 (arrêt brutal, joueur mort, objet tenu en main…), puis chaque
+soupçon essayé hors jeu ou sur le banc de pz-modkit (jeu 42.23.0). Une partie en cours prend la version telle quelle.
+
+### Ce qui change pour les joueurs
+- **Après un arrêt brutal** (coupure, plantage) qui perd les données du site alors que la carte est enregistrée, un
+  convoi déjà emmené revenait en double à sa place, avec son chargement ; pareil pour les autres véhicules du site et
+  pour la caisse K-7 enlevée. Ce qui a quitté sa place n'est plus reposé. Vaut aussi pour les sites déjà construits,
+  dès que le joueur y repasse.
+- **Serveur dédié tué peu après la construction du site** : les véhicules du site revenaient en double, l'un dans
+  l'autre (16 au lieu de 8). Les exemplaires d'avant le plantage sont retirés dans la minute qui suit la nouvelle pose ;
+  jamais un véhicule occupé, ni un véhicule qui n'est plus à sa place.
+- **Multijoueur** : un générateur tenu dans les mains se range dans la remorque. Le serveur le refusait sans un mot ;
+  or un générateur ramassé au sol ne tient que dans les mains : on ne pouvait pas le charger. Un vêtement ou un sac
+  porté est refusé avec un message : « Retirez-le d'abord. ».
+- **Un joueur mort** à côté de la caisse K-7 ne reçoit plus le Rayon et la Lame à la place du suivant : ils étaient
+  comptés comme donnés à son compte.
+- Un joueur mort presque nu, puis relevé en zombie sur le site, n'est plus rhabillé en soldat.
+- **Les véhicules du site étaient toujours vides** : ambulance, voiture de police, pick-up et van camouflés. Boîte à
+  gants, sièges et coffre ont maintenant le butin du même véhicule du jeu. Sur un site déjà construit aussi, dès que la partie est
+  relancée, tant que personne ne les a ouverts.
+- **Le tracteur du convoi** aussi était toujours vide : boîte à gants, siège du passager et caisse ont le butin de l’armée du
+  jeu, de même.
+- **La fenêtre Mécanique** de ces quatre véhicules montre leur dessin, comme pour ceux du jeu ; elle n'en avait pas.
+- **Véhicules du site de travers** : garés 7 à 10° de biais et une demi-largeur à côté de leur place, le pick-up du
+  poste touchait une caisse et l'ambulance passait à travers une clôture. Ils sont droits et sur leur place (sites
+  construits à partir de cette version).
+- **Convoi jamais posé** quand la voiture d'un joueur occupait sa place à l'ajout du mod. Le mod réessaie toutes les
+  10 minutes de jeu et le pose une fois la place libre et tous les joueurs à plus de 25 cases.
+  Un objet laissé au sol, des traces d'animaux ou du verre cassé ne tiennent plus la place : un simple casque bloquait le
+  convoi, ou un véhicule du site, pour toujours.
+  L'attente est gardée quand la partie est rechargée. Un convoi déjà perdu ainsi dans une partie d'avant la 0.7.2 ne
+  revient pas : le mod ne peut pas le distinguer d'un convoi emmené.
+- **Mod ajouté à une partie en cours** : le convoi se posait sur la base d'un joueur bâtie à sa place, dans les murs. Il
+  attend maintenant que la place soit libre, et ne se pose jamais sur un joueur.
+- **Un véhicule du site** (pick-up, ambulance, voiture du barrage) pouvait apparaître sur un joueur debout à sa place : mod
+  ajouté à une partie en cours, ou journée de jeu très longue. Il attend maintenant que la place soit libre, et ne se
+  pose pas non plus sur ce qu'on y aurait construit entre-temps.
+- **Option *Site du crash* rallumée en pleine partie**, dans un monde créé avec l'option coupée : le site ne se construisait
+  pas avant un redémarrage du serveur. Son endroit est maintenant choisi dans les 10 minutes de jeu.
+- **Épave du jeu sur la place du convoi** : si un joueur se tenait là au premier essai, elle n'était pas enlevée, et le
+  convoi ne venait jamais.
+- **La marque du site sur la carte** n'était pas ajoutée quand vous aviez déjà posé un symbole à moins de 3 cases.
+- **La fenêtre Mécanique du tracteur** se fermait toute seule quand il était garé de biais : le jeu mesure la distance
+  jusqu'au milieu du véhicule, trop loin pour un aussi long camion. La fenêtre des sièges faisait pareil devant le capot.
+- **Cœur du Visiteur** : allumé juste avant un départ de plusieurs semaines, il restait éteint au retour. Il se rallume
+  maintenant dans tous les cas, sauf si vous l'avez éteint vous-même. Et un groupe à essence allumé sur la même case
+  finissait par perdre ses fumées : il fume maintenant comme les autres.
+- **Treuil** : une épave démontée au chalumeau pendant qu'il la tirait le laissait tourner sans fin sur le serveur. Et un
+  second joueur qui accrochait la même épave pendant la traction arrêtait le treuil à moitié : c'est refusé (« Le treuil
+  tourne déjà. »). En solo, mettre la partie en pause plus de 3 secondes arrêtait la traction (« n'avance plus »).
+- **Multijoueur** : un talkie-walkie allumé, rangé dans la remorque, laissait le personnage à l'écoute de sa fréquence.
+- **Multijoueur** : une arme portée à la ceinture ou dans le dos, rangée dans la remorque, y restait accrochée pour les
+  autres joueurs. Un joueur mort ne prend plus rien dans la remorque.
+- **Site construit avant la 0.7.2, puis arrêt brutal** : un convoi encore à sa place, mais sans marque, est reconnu ; un
+  second convoi n'est plus posé dessus. Un véhicule du site resté seul à sa place est gardé, jamais retiré.
+- **Multijoueur** : une bougie ou une lanterne allumée rangée dans la remorque y restait allumée. Elle s'éteint en
+  entrant, comme dans tout autre coffre.
+- **Multijoueur** : parti lame allumée en main puis revenu, vous aviez une Lame du Visiteur qui brillait mais n'abîmait
+  presque plus les portes et ne coupait plus les arbres, jusqu'à ce que vous l'éteigniez et la rallumiez.
+- **Multijoueur** : une Lame du Visiteur allumée, glissée des mains dans une caisse, y restait allumée. La personne suivante
+  l'avait allumée sans l'avoir voulu ; ou bien elle la voyait briller alors que, pour le serveur, elle était éteinte et
+  ne faisait presque pas de dégâts.
+- **La Lame du Visiteur lâchée** restait dessinée allumée au sol, éteinte pourtant, jusqu'à ce que quelqu'un la prenne en main :
+  toujours en multijoueur, et en solo si on la tenait à une main. Elle montre maintenant sa poignée seule. De même, pour les
+  autres joueurs, quand elle tombe des mains (mort, chute par-dessus une clôture) ou qu'on la glisse allumée à la ceinture.
+- **La Lame du Visiteur allumée s'éteignait quand on changeait de prise** : à deux mains, ou dans l'autre main. Elle reste
+  allumée, comme une lampe torche. Glissée allumée dans une caisse, son infobulle la disait encore allumée, avec son temps restant.
+- **Multijoueur** : deux joueurs touchent ensemble un zombie (Rayon, Lame ou arme d'un autre mod Knox), le jeu ignore le premier coup et le second le
+  tue : le second ne voyait pas ce zombie dans ses tués avant de se reconnecter.
+- **Multijoueur** : une Lame presque vide, rallumée juste avant de s'éteindre toute seule, restait allumée aux yeux des autres
+  joueurs.
+- **Multijoueur** : un autre joueur qui repoussait un zombie en visant, le Rayon en main, faisait un éclair vert sans tirer.
+- **Multijoueur** : la remorque du convoi suit la limite d'objets par conteneur du serveur (*ItemNumbersLimitPerContainer*),
+  comme tout autre coffre, et ne s'ouvre plus pendant un échange entre joueurs. Garée dans l'abri d'autrui, elle suit
+  aussi l'option *SafehouseAllowLoot* : décochée, on pouvait quand même la vider depuis le pied des rampes.
+- **Multijoueur** : « Tout prendre » dans la remorque s'arrêtait après un objet, sans un mot, si l'on avait déjà
+  double-cliqué cet objet. Un objet déjà parti est sauté et la suite arrive.
+- **Multijoueur** : un treuil dont la zone se déchargeait en pleine traction pouvait rester « en marche » : ni tirer, ni
+  décrocher.
+- **Treuil** : un câble laissé accroché passait parfois à une autre voiture garée là, la vôtre par exemple, quand la zone se
+  déchargeait puis revenait ; tirer déplaçait la mauvaise voiture. Il se décroche, comme prévu.
+- **Banquette du tracteur** : les deux sièges arrière ne pouvaient pas être démontés ni remontés, sans aucun message.
+- **Fenêtre des sièges du tracteur** : cliquer sur la sortie de sa porte faisait d'abord passer par la banquette, et ne
+  faisait rien si un objet lourd y était posé. On descend maintenant directement. De l'autre côté, on passe par le siège
+  avant s'il est libre et pas démonté.
+- **Avec un mod qui utilise la bibliothèque Starlit** : pas d'infobulle sur le Rayon ni sur la Lame du Visiteur, et une
+  erreur à chaque image tant que la souris restait dessus. L'infobulle du jeu et nos lignes s'affichent maintenant.
+- **Avec un mod qui utilise la bibliothèque tsarslib**, chargée après Knox Visitor : la fenêtre Mécanique se refermait
+  toujours à l'arrière de la remorque du convoi.
+- **Partie commencée avant la 0.6.0** : le site du crash déjà construit recevait, une fois, un bout de second barrage,
+  quelques zombies et parfois une voiture de police, et une épave garée sur la nouvelle sortie du convoi disparaissait.
+- **Après un plantage du serveur** suivi d'un changement de l'option *Taille du site* : un second site, avec sa caisse K-7,
+  se construisait sur le premier. La taille construite est gardée, aussi quand la carte se charge peu à peu pendant
+  l'approche, et après deux plantages de suite. Dans ce cas, le bord du plus grand site a pu commencer avant : quelques zombies en plus, jamais de caisse.
+- **Rayon du Visiteur** : rangé plein pendant des heures, repris et vidé d'un trait, il retrouvait jusqu'à 6 charges d'un
+  coup à la minute de jeu suivante. La recharge compte maintenant à partir du tir.
+- **Multijoueur** : le générateur pris dans la remorque pouvait réapparaître sur le plateau après un aller-retour rapide.
+- **Écran partagé** : l'alerte de pliage du convoi se déclenchait mal quand deux joueurs conduisaient.
+- **Écran partagé** : en multijoueur, les réponses du serveur (rampes, treuil, coffre, charge de la Lame, zombies tués)
+  allaient toujours au joueur 1, même quand le joueur 2 avait agi. Le câble du treuil est dessiné dans la part d'écran de
+  chaque joueur, sans déborder sur celle de l'autre.
+- **Option *Papiers de l'histoire dans le butin* changée sur un serveur en marche** : elle ne comptait qu'au redémarrage suivant. Elle est maintenant
+  prise en compte en 10 minutes de jeu, pour les meubles pas encore ouverts.
+
+- **Infobulles** de la Lame, du Cœur et de la balise : des lignes trop longues sortaient de l'écran. Elles sont coupées, dans les 9
+  langues.
+
+### Technique
+- `KV_SiteServer.lua` : chaque case du convoi, d'un véhicule ou de la caisse porte une marque, `KV_unit_<unité>`,
+  enregistrée avec son morceau de carte (`S.markUnit`, au passage qui suit la pose ; les sites d'avant la 0.7.2 dès que
+  leurs cases sont chargées). `S.runUnit` ne pose rien sur une unité marquée ; une seule case suffit. La caisse K-7
+  enlevée garde sa place (`d.k7`), et la liste « déjà donné » est aussi sur sa case (`S.mergeGiven`).
+- `KV_ConvoyCargoClient.lua` (`CC.whyNot`) et `KV_ConvoyCargoServer.lua` : objet tenu en main accepté (`isHandItem`),
+  sorti des mains avant le transfert (`removeFromHands`, `sendEquip`), comme `ISTransferAction`. Texte
+  `IGUI_KV_CargoWorn` dans les 9 dossiers de langue.
+- `KV_Convoy.txt` (`part SeatRearLeft`, `part SeatRearRight`) : `area` de la porte avant, le tracteur n'a pas les zones du
+  gabarit. `KV_ConvoySeatsClient.lua` (`C.exitSeat`) : enveloppe de `ISVehicleSeatUI.exitSeat`, pour le tracteur seulement.
+- `KV_SiteServer.lua` (`S.trustSquare`, `d.guess`) : un site cru neuf prend la taille de la première case déjà construite dans
+  une autre taille. Sur 216 approches simulées (9 endroits, 4 côtés, 2 façons de charger la carte), aucun second site ;
+  avant, 34 sur 36 de S vers L. Les cases du bord bâties par erreur reprennent la vraie taille : après un second plantage
+  elles étaient les premières trouvées (41 cas sur 48 donnaient deux sites, 0 maintenant). `Ray.shot` (`KV_Ray.lua`, `S.onShot`) : `OnWeaponSwingHitPoint`, après le tir du jeu.
+- `KV_SiteServer.lua` (`S.lateSquare`, `d.rev`) : le plan L a changé en 0.6.0 ; sur un site d'avant la 0.7.2 dont le convoi
+  est posé, une case neuve d'un bloc déjà construit ne reçoit ni barrage, ni zombies, et ses épaves restent. Un bloc jamais
+  chargé se construit comme avant. Un site seulement aperçu de loin avant la mise à jour (convoi pas posé) n'est pas fini : il
+  est noté `d.rev` avant la pose du convoi (`S.processUnits`), et reçoit tout son barrage. `KV_size` sur chaque case : la taille construite, relue par `S.markStarted`.
+- `KV_ConvoyCargoClient.lua` (`CC.serverRefuses`) : les refus muets de `ISInventoryTransferAction:isValid` (échange ouvert,
+  limite d'objets), que notre action remplace. `KV_ConvoyWinchServer.lua` (`WS.check`) : « il tourne » effacé d'un tracteur
+  sans traction. `KV_BladeClient.lua` : la lame allumée est notée tout de suite (`BC.checkPlayer`).
+- `S.checkK7` ignore un joueur mort ; `D.sweep` (`KV_Dress.lua`) ignore `isReanimatedPlayer()`.
+- `KV_RayTooltip.lua` (`RT.relay`), `KV_BladeClient.lua` (`BC.tooltipRelay`) : `__index` de l'objet relais est une table,
+  comme pour un objet du jeu. `KV_ConvoyMechanics.lua` : enveloppes comparées à la fonction en place (`M.windowUpdate`,
+  `M.seatsUpdate`), plus à un drapeau : reposées à `OnGameStart` quand un autre mod a remplacé la fonction entière.
+- `KV_ConvoyRamps.lua` (`R.forbidden`) : `SafeHouse.isSafehouseAllowLoot` à la case du centre du véhicule, comme
+  `TransactionManager` (vérifié avec les vraies classes du jeu), lu par le joueur et par le serveur.
+- `KV_Effect.lua`, `KV_Blade.lua` (`doom`) : un zombie déjà à 0,0001 est noté quand même, sans santé à rendre.
+- Soupçon levé : « Prendre » un générateur par le menu, au pied des rampes, marche en multijoueur (action du jeu).
+- `KV_VehicleLoot.lua` (nouveau) : `VehicleDistributions` range le butin par nom de script ; un véhicule copié n'y est
+  pas. Chaque `KV_…` y reçoit la table de son modèle. `KV_ArmyTractor` n'a pas de modèle dans le jeu : il
+  reçoit la table `VehicleDistributions.ArmyHeavy` du jeu (camion lourd de l'armée), qu'aucun véhicule n'utilisait.
+- `KV_Vehicles.txt` : `carMechanicsOverlay = Base.<modèle>` pour les quatre véhicules (`ISCarMechanicsOverlay.CarList`).
+- `KV_SitePlan.lua` (`stepUnits`) : `addVehicleDebug` met le centre du véhicule au coin nord-ouest de la case, et le
+  tourne de ± 0,2 rad au hasard. La case donnée est maintenant celle du milieu de la bande ; `KV_SiteServer.lua` remet
+  l'angle (`setAngles`), ce qui n'était fait que pour le convoi.
+- `KV_SiteServer.lua` : convoi bloqué → `retry` (`S.RETRY_MINUTES`, `S.CONVOY_CLEAR`) ; la case d'une marque est
+  enregistrée tout de suite (`flagForHotSave`) ; une marque de la caisse K-7 sur une case voisine ne suffit plus.
+- `KV_SiteServer.lua` (`S.dropOrphans`, chaque minute) : un serveur dédié écrit un véhicule dans `vehicles.db` dès sa
+  création, mais sa carte seulement quand elle se décharge, et le ModData global seulement à l'arrêt normal (mesuré en
+  tuant un vrai serveur ; `flagForHotSave` n'y change rien). Un véhicule `KV_` sans la marque `KV_site`, à la place d'une
+  unité posée depuis (`d.placed`) et collé à son double marqué, est retiré (`permanentlyRemove`).
+- `KV_SiteServer.lua` (`S.notePlaced`) : chaque pose note le numéro propre du véhicule (`getKeyId()`), qui distingue le
+  nôtre d'un double d'avant le plantage ; sans double, un véhicule sans marque est gardé et marqué. `d.convoyWaited` est
+  dans les données du site. Un double reconnu par son voisinage doit être à la place d'origine et vide (`holdsItems`).
+- `KV_VisitorCoreServer.lua` : `KV_on` est noté à l'allumage et à l'extinction (`ISActivateGenerator.complete`), plus
+  seulement au passage de chaque dizaine de minutes.
+- `KV_ConvoyWinchServer.lua` : `WS.hooks` garde le véhicule accroché, plus son id : le jeu redonne les ids d'une zone
+  rechargée dans un autre ordre (`VehicleIDMap`, essayée hors jeu).
+- `KV_ConvoyWinchServer.lua` : la traction garde l'id de son véhicule (`job.id`) : retiré du monde, un véhicule perd le
+  sien. `W.whyNotHook` refuse un tracteur qui tire. `KV_ConvoyCargoServer.lua` : `removeAttachedItem`, joueur mort refusé.
+- `KV_ConvoyWinchClient.lua` (`WC.drawFor`, `WC.view`) : un dessin par joueur local, coupé au bord de sa part d'écran.
+- `KV_Core.lua` (`KV.localPlayer`) : le joueur local visé par une réponse, d'après `onlineID`.
+- `KV_ConvoyCargoServer.lua` (`CS.UNLIT`) : bougie ou lanterne changée en son objet éteint (usure, état et favori gardés).
+- `KV_Blade.lua` (`B.applyState`) : la valeur « portes » de l'objet est relue avant de croire le travail fait. Le jeu
+  sauvegarde l'état et le modèle, pas les dégâts aux portes et aux arbres, le critique ni les sons ; sur un serveur
+  resté allumé, l'objet revenu est neuf mais garde son numéro.
+- `KV_VisitorCore.lua` (`Core.otherFumes`) : un générateur à rayons (mod Ray Generator, option « pas de fumées ») n'est
+  plus pris pour un générateur à essence : le bâtiment restait toxique un instant quand le Cœur s'y allumait.
+- `KV_SiteServer.lua` (`kindOf`, `LOOSE`) : `getObjects()` rend aussi les objets au sol (`IsoWorldInventoryObject`), les
+  traces (`IsoAnimalTrack`) et le verre (`IsoBrokenGlass`) ; sans nom de sprite, ils passaient pour des murs.
+- `KV_SiteServer.lua` (convoi) : murs et joueurs regardés dès le premier essai ; les épaves partent toutes avant qu'on
+  cherche un véhicule ; après une attente, celle qu'un joueur a remorquée au pied des rampes reste. Une remorque revenue
+  après un arrêt brutal n'est plus gardée pour le chargement que le mod y a mis (`onlyOurCargo`).
+- `KV_SiteServer.lua` : la distance aux joueurs est regardée après `S.clearWreck`, les murs avant (`convoyWaits`, chaque
+  raison une fois par session dans le journal). `onlyOurCargo` regarde aussi dans les boîtes du chargement.
+- `KV_SiteClient.lua` (`hasMarker`) : notre symbole dans une de nos couleurs, ou notre note.
+- `KV_ConvoyMechanics.lua` (`M.beside`) : `ISVehicleMechanics.update` ferme la fenêtre à plus de 6 cases du centre ; pour le
+  tracteur, la distance est prise jusqu'à son bord (`M.REACH`). `M.installSeats` : même règle pour `ISVehicleSeatUI.update`.
+- `KV_ConvoyCargoClient.lua` (`Act:isValid`, `self.gone`) : un objet qui n'est plus dans sa source finit l'action sans
+  rien demander, comme `dontAdd` dans `ISInventoryTransferAction`. Refusée avant son début, une action fait vider toute la
+  file au jeu (`ISTimedActionQueue:tick`, « bugged action, cleared queue »).
+- `KV_BladeServer.lua` : la Lame prise en main s'éteint d'abord (`ISEquipWeaponAction.complete`, sur le serveur), et celle
+  qu'on pose au sol ou dans la remorque aussi (`BS.putAway`). D'un conteneur à un autre, le serveur du jeu déplace l'objet
+  sans appeler de Lua. Son porteur est prévenu après la prise en main : chez un joueur, le jeu n'applique cet état qu'à un
+  objet déjà en main. `ISUnequipAction.complete` (solo et serveur) remet le modèle : le jeu y éteint l'arme sans y toucher.
+  `KV_BladeClient.lua` (`checkBag`) : une Lame allumée hors des mains s'éteint environ une fois par
+  seconde. `KV_ClientFX.lua` : `OnWeaponSwing` d'un autre joueur sort sur `isDoShove()`. `KV_ConvoyCargoView.lua` : l'état montré est lié au véhicule et à l'objet de la pièce.
+- `KV_BladeClient.lua` (`BC.settleAttached`) : chaque jeu remet la poignée seule à une Lame accrochée à un autre joueur. Le
+  serveur envoyait parfois l'objet accroché avant d'avoir remis son modèle (vu en jeu une fois sur sept, serveur dédié).
+- `KV_BladeClient.lua` (`BC.settleGround`, `OnObjectAdded`) : chaque jeu éteint une Lame qui arrive allumée au sol. À la mort,
+  le jeu du serveur vide les mains, pose l'objet et l'envoie dans la même image ; le serveur ne l'éteignait qu'à la
+  suivante, et tous la voyaient encore verte au sol (vu en jeu le 28/12/2026, serveur dédié, puis corrigé).
+- `KV_BladeClient.lua` (`BC.changingGrip`, `BC.installGrip`) : `ISEquipWeaponAction.complete` vide les mains puis les
+  remplit, et `OnEquipPrimary` part entre les deux. Pendant cette action, le passage suivant décide ; une Lame qui tombe
+  s'éteint toujours tout de suite. Essayé avec les vraies classes et la vraie action du jeu 42.23.0, en solo.
+- `KV_Blade.lua`, `KV_Effect.lua` (`doom`) : tous les attaquants d'un même tick sont gardés, plus seulement le premier.
+- `KV_SiteServer.lua` : un véhicule du site rend `"retry"` si un joueur est sur sa place (`S.playerWithin`), comme le convoi ;
+  `S.everyTenMinutes` choisit l'endroit s'il manque alors que l'option est cochée.
+- `KV_ConvoyWarn.lua` (`W.counts`) : un compteur par joueur local.
+- `KV_ConvoyWinchClient.lua`, `KV_ConvoyWinchServer.lua` (`W.PAUSE_MS`) : `getTimestampMs()` avance pendant la pause du
+  solo ; plus d'une seconde entre deux images ne compte plus dans les délais du treuil.
+- `KV_ConvoyCargoClient.lua` : `updateEquippedRadioFreq` après le transfert d'une radio, comme `ISTransferAction`.
+- `docs/convoi.md`, `docs/ou-trouver.md`, `docs/essais.md`, `docs/technique.md`, README anglais et français. Le détail du
+  convoi, de la balise et du pilote est passé du README à un guide du joueur, `docs/guide.md` et `docs/guide.fr.md`.
+
+### Tests en jeu
+Essais filmés, jeu 42.23.0.
+
+- Hors jeu ✅ : les 20 bancs ; `dev/test_site.lua` 79 cas (scénarios « arrêt brutal », « revenants », « convoi », « convoi
+  qui attend », « base bâtie avant le mod », « objet au sol », « site fini, puis mis à jour »…), 76 mutations nouvelles ou revues tuées sur 76 ;
+  `dev/test_coffre.lua` 18 cas, 77 mutations sur 77 ; `dev/test_core.lua` 20 cas, 93 sur 93 ; `dev/test_treuil.lua` 44 cas,
+  59 sur 59 ; `dev/test_meca.lua` 11 cas, 28 sur 28 ; `dev/test_convoi.lua` 16 cas, 22 sur 22 ;
+  `dev/test_banquette.lua` 21 cas, 36 sur 36 ;
+  `dev/test_vue.lua` (nouveau) 9 contrôles, 7 sur 7.
+- ✅ **Serveur dédié, partie hébergée et solo** (28/12/2026) : Lame allumée à la mort, éteinte au sol pour tous ; glissée à la
+  ceinture, poignée seule chez l'autre joueur ; remorque : Lame, couteau et générateur tenu en main rangés, « Tout prendre » sans
+  doublon.
+- ✅ **Serveur dédié** : épave démontée pendant la traction, second joueur refusé ; six objets dans une remorque limitée à cinq, le
+  sixième refusé ; remorque dans l'abri d'autrui ; talkie-walkie et bougie rangés ; banquette démontée puis remontée ; sortie par
+  la fenêtre des sièges ; fenêtres Mécanique et des sièges d'un tracteur garé de biais ; Lame à deux mains, dans l'autre main,
+  glissée dans une caisse, et presque vide rallumée douze fois : le serveur et les deux joueurs sont d'accord.
+- ✅ **Solo** : cinq secondes de pause pendant la traction, elle reprend ; câble laissé accroché, zone déchargée : au retour les
+  véhicules ont échangé leurs numéros et le câble est décroché ; Cœur presque vide allumé avant trois semaines d'absence : rallumé
+  au retour, et il reste éteint quand on l'éteint à la main.
+- ✅ **Partie commencée en 0.7.1, passée en 0.7.2** (serveur dédié) : les 8 véhicules du site et la caisse K-7 sans double, le
+  Cœur allumé, le câble décroché.
+- ✅ **Avec Starlit, puis tsarslib** (solo) : infobulles de la Lame et du Rayon sans erreur ; fenêtre Mécanique de la remorque et du
+  tracteur encore ouvertes après quatre secondes.
+- ⏳ Essayés hors jeu seulement : l'écran partagé (il faut une manette), l'éclair du Rayon quand l'autre pousse en visant, un site
+  de la 0.5.12, la place du convoi prise par une base ou par un objet au sol, un véhicule du site sur la place d'un joueur,
+  « Tout prendre » pendant qu'un objet de la remorque arrive.
+- ❌ **En 0.7.1, solo** : 8 exemplaires de chaque véhicule, 0 objet, contre 121 à 162 pour ceux du jeu.
+- ❌ **En 0.7.1, serveur dédié** : générateur tenu en main, refusé en silence.
+- ✅ **Serveur dédié, partie hébergée et solo** : le générateur sort de la remorque puis s'y range, mains vides ensuite.
+  Un vêtement porté : « Retirez-le d'abord. » (dédié).
+- ✅ **Serveur dédié, site construit en jeu** : convoi enlevé et données du site effacées (l'effet d'un arrêt brutal) :
+  rien n'est reposé (6 véhicules avant et après). Témoin, marques effacées en plus : le convoi revient (8 véhicules).
+- ✅ **Serveur dédié, partie hébergée et solo**, site neuf à l'endroit C, taille L : les 6 véhicules et le convoi sont
+  droits (cap exact) et sur leur place ; plus rien sous le pick-up du poste ni sous l'ambulance.
+- ✅ **Serveur dédié tué pour de vrai** (deux fois) : le site se reconstruit et ses véhicules sont en double (16) ; avec la
+  correction, le même monde relancé perd les 8 revenants en une minute et garde les 8 bons. Un convoi emmené avant
+  l'arrêt ne revient pas.
+- ✅ **Trois modes** : butin de 8 exemplaires de chaque véhicule comparable à celui de son modèle (pick-up 145 à 201
+  objets pour 159 à 206, van 144 à 220 pour 182 à 214, ambulance 145 à 166 pour 159 à 179, police 143 à 157 pour 133
+  à 143) ; le dessin de la fenêtre Mécanique est trouvé.
+- ✅ **Serveur dédié et solo** : bougie allumée rangée dans la remorque, éteinte à l'arrivée.
+- ✅ **Serveur dédié** : une voiture sur la place du convoi, convoi en attente ; voiture partie, rien ne se pose tant
+  que le joueur est à côté ; joueur à 34 cases, le convoi arrive au passage suivant.
+- ❌ **Avant, serveur dédié** : bob parti Lame allumée puis revenu : portes 1, arbres 0, critique 5 côté serveur (au lieu
+  de 15, 10, 40). ✅ **Avec la correction** : 15, 10, 40.
+- ✅ **Butin du tracteur**, serveur dédié, 20 tracteurs posés un par un : 54 objets dans les boîtes à gants, 58 sur les
+  sièges du passager, 252 dans les caisses (munitions 5.56 et matériel de l'armée). Avant : 0.
+- Lame revenue, Lame lâchée (16 cas, 79 mutations sur 79) et fumées (20 cas) : `dev/test_blade.lua`, `dev/test_core.lua`.
+- Écran partagé : essayé hors jeu seulement (il faut une manette).
+- Aucune erreur Lua du mod dans les trois modes.
+
 ## 0.7.1 — 21/12/2026 (des soldats aussi solides que les autres zombies)
 
 Trouvé le 21/12/2026 avec pz-modkit 0.5.120, qui lit la santé des zombies posés sur le banc : les soldats du site et le

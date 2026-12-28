@@ -457,6 +457,21 @@ case("seulement le conducteur, seulement un joueur de ce jeu, seulement le convo
     expect(G5.W.state[0] == nil, "état gardé après être descendu")
 end)
 
+case("écran partagé (0.7.2) : le premier de deux joueurs, au volant, est prévenu et freiné", function(src)
+    local G = newGame(src)
+    local p, tr, tl = rig(G)
+    local other = newPlayer(1, true)
+    tr._s.kmh = 8
+    local t0 = G.now
+    while G.now < t0 + 6100 do
+        tl._s.heading = curveAt(G.now - t0)
+        for _, h in ipairs(G.handlers) do h(p); h(other) end
+        G.now = G.now + 16
+    end
+    expect(#G.halos == 1 and G.halos[1].p == p, "messages : " .. #G.halos .. " (attendu 1)")
+    expect(G.W.state[0] ~= nil and G.W.state[0].braking == tr, "pas de butée douce pour le premier joueur")
+end)
+
 case("deux chargements du fichier : un seul accrochage à OnPlayerUpdate", function(src)
     local G = newGame(src)
     local chunk = assert(load(src, "=KV_ConvoyWarn.lua", "t", G.env))
@@ -480,6 +495,8 @@ local function runAll(src, quiet)
 end
 
 local MUTATIONS = {
+    { "écran partagé : compteur commun", "W.counts[n] = (W.counts[n] or 0) + 1\n    if W.counts[n] % W.EVERY",
+        "W.counts[0] = (W.counts[0] or 0) + 1\n    if W.counts[0] % W.EVERY" },
     { "seuil du virage à 85°", "W.FORWARD_DEG = 50", "W.FORWARD_DEG = 85" },
     { "seuil du virage revenu à 65°", "W.FORWARD_DEG = 50", "W.FORWARD_DEG = 65" },
     { "pas de butée douce", "    if W.mustBrake(st, art, kmh) then\n", "    if false then\n" },

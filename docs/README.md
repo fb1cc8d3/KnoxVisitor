@@ -8,6 +8,7 @@ jeu (42.22.2), les adresses, les essais, les sources et les outils. Rien n'a ét
 
 | Fichier | Contenu |
 |---|---|
+| [guide.fr.md](guide.fr.md), [guide.md](guide.md) (anglais) | guide du joueur, sorti du README en 0.7.2 : le convoi, la balise, le pilote |
 | [technique.md](technique.md) | comment ça marche, point par point, avec la preuve dans le code du jeu ; ce que le mod change dans le jeu ; limites connues en détail ; langues |
 | [ou-trouver.md](ou-trouver.md) | le chemin du joueur, le site du crash en détail (tailles, camp, zombies, véhicules, plans et aperçus), les caisses, les papiers (chance par meuble, villes, adresses, plans), la balise du copilote |
 | [histoire.md](histoire.md) | **spoilers** : l'histoire, les 9 endroits possibles du site (coordonnées, plans), les textes des papiers, le pilote, le bout de la balise |

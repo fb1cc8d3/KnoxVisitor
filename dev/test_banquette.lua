@@ -323,6 +323,10 @@ case("script : chaque place a son siège (le jeu lit son conteneur pour dormir)"
         expect(p:find("create%s*=%s*Vehicles%.Create%.Default%s*,"), id .. " : create")
         expect(p:find("init%s*=%s*KnoxVisitor%.ConvoySeats%.init%s*,"), id .. " : init")
         expect(not p:find("itemType"), id .. " : liste d'objets changée")
+        -- 0.7.2 : sa zone existe (celle du gabarit, Seat<place>, n'est pas dans le tracteur : on ne pouvait ni le démonter ni le poser)
+        local zone = p:match("\n%s*area%s*=%s*([%w_]+)%s*,")
+        expect(zone == (id == "SeatRearLeft" and "SeatFrontLeft" or "SeatFrontRight"), id .. " : zone " .. tostring(zone))
+        expect(block(t, "area%s+" .. zone .. "%s*{"), id .. " : zone " .. zone .. " absente du tracteur")
     end
 end)
 
@@ -363,10 +367,13 @@ local function newClient()
         return v ~= nil and v:getSeat(self.character) ~= -1 and self.seatFrom == v:getSeat(self.character)
     end
     G.A = A
+    G.W = { exitSeat = function(self, seat) table.insert(G.exits, seat); return "jeu" end }
+    G.exits = {}
     local env = {
         print = function(s) G.printed = s end,
         tostring = tostring, type = type, pairs = pairs, ipairs = ipairs, pcall = pcall,
         ISSwitchVehicleSeat = A,
+        ISVehicleSeatUI = G.W,
         Events = { OnGameStart = { Add = function(f) table.insert(G.started, f) end } },
         KnoxVisitor = {},
     }
@@ -439,6 +446,37 @@ case("monter du dehors : enveloppé une seule fois (chargement et début de part
     expect(#G.started == 1, "début de partie ajouté plusieurs fois")
 end)
 
+-- La fenêtre des sièges : le joueur assis à « from » clique la sortie de « seat » ; full = places occupées ;
+-- gone = sièges démontés (jamais « occupés » pour le jeu, et ISVehicleSeatUI.exitSeat n'y passe pas).
+local function exitBy(from, seat, full, script, gone)
+    local G = newClient()
+    local v = strict("BaseVehicle", { getScriptName = function() return script or "Base.KV_ArmyTractor" end,
+        getSeat = function() return from end, isSeatOccupied = function(_, s) return full ~= nil and full[s] == true end,
+        isSeatInstalled = function(_, s) return gone == nil or not gone[s] end })
+    expect(G.W.exitSeat({ vehicle = v, character = {} }, seat) == "jeu", "retour du jeu perdu")
+    expect(#G.exits == 1, "fenêtre du jeu appelée " .. #G.exits .. " fois")
+    return G.exits[1]
+end
+
+case("fenêtre des sièges : on descend de sa place, sans passer par la banquette", function()
+    -- le clic donne toujours la place arrière du côté cliqué (2 à gauche, 3 à droite)
+    expect(exitBy(0, 2) == 0 and exitBy(1, 3) == 1, "devant, de son côté")
+    expect(exitBy(0, 2, { [2] = true }) == 0, "objet lourd sur la banquette : on ne descendait plus")
+    expect(exitBy(2, 2) == 2 and exitBy(3, 3) == 3 and exitBy(2, 0) == 2, "depuis la banquette, de son côté")
+    expect(exitBy(0, 3) == 1 and exitBy(3, 2) == 0, "de l'autre côté : par la place avant")
+    expect(exitBy(0, 3, { [1] = true }) == 3, "de l'autre côté, place avant prise : par la banquette")
+    expect(exitBy(0, 3, nil, nil, { [1] = true }) == 3 and exitBy(1, 2, nil, nil, { [0] = true }) == 2,
+        "de l'autre côté, siège avant démonté : par la banquette")
+    expect(exitBy(0, 2, nil, "Base.CarNormal") == 2, "autre véhicule touché")
+    expect(exitBy(-1, 2) == 2, "joueur debout")
+    local G = newClient()
+    local first = G.W.exitSeat
+    for _, f in ipairs(G.started) do f() end
+    expect(G.W.exitSeat == first, "enveloppe posée une deuxième fois")
+    G.W.exitSeat({ vehicle = strict("BaseVehicle", {}), character = {} }, 2)
+    expect(G.exits[1] == 2 and G.printed:find("seats: exit failed", 1, true), "une erreur ne doit pas casser la fenêtre")
+end)
+
 local function runAll(quiet)
     local fails = 0
     for _, c in ipairs(CASES) do
@@ -480,6 +518,15 @@ local MUTATIONS = {
     { "client : enveloppé deux fois", "client", " or A.KV_convoySeats then return false end", " then return false end" },
     { "client : sans pcall", "client", "        local ok, err = pcall(C.fill, self)\n", "        local ok, err = true, C.fill(self)\n" },
     { "client : test du jeu oublié", "client", "        return original(self)\n", "        return true\n" },
+    { "script : siège arrière sans zone", "script", "            area = SeatFrontRight,\n            lua", "            lua" },
+    { "script : zone de l'autre côté", "script", "            area = SeatFrontLeft,\n            lua", "            area = SeatFrontRight,\n            lua" },
+    { "fenêtre : pas enveloppée", "client", "C.install()\nC.installWindow()\n", "C.install()\n" },
+    { "fenêtre : passe par la banquette", "client", "    if from % 2 == seat % 2 then return from end\n", "" },
+    { "fenêtre : place avant prise", "client", " and not vehicle:isSeatOccupied(front) then", " then" },
+    { "fenêtre : siège avant démonté", "client", "if vehicle:isSeatInstalled(front) and not", "if not" },
+    { "fenêtre : tous les véhicules", "client", " or vehicle:getScriptName() ~= C.SCRIPT then return seat end", " then return seat end" },
+    { "fenêtre : joueur debout", "client", "    if from == nil or from < 0 then return seat end\n", "" },
+    { "fenêtre : enveloppée deux fois", "client", " or W.KV_convoySeats then return false end", " then return false end" },
     { "script : arrière sans position dehors", "script", "                offset = 1.65 0.0 2.20,\n                rotate = 0.0 0.0 0.0,\n                area = SeatFrontLeft,\n            }\n        }\n        passenger RearRight",
       "            }\n        }\n        passenger RearRight" },
     { "script : arrière sans porte", "script", "            door = DoorFrontRight,\n            area = SeatFrontRight,\n            position inside\n            {\n                offset = -0.52",

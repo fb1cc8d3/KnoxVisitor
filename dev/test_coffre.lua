@@ -42,6 +42,7 @@ local function readAll(p)
 end
 
 local FILES = {
+    core = MEDIA .. "/lua/shared/KnoxVisitor/KV_Core.lua",
     shared = MEDIA .. "/lua/shared/KnoxVisitor/KV_ConvoyRamps.lua",
     client = MEDIA .. "/lua/client/KnoxVisitor/KV_ConvoyCargoClient.lua",
     server = MEDIA .. "/lua/server/KnoxVisitor/KV_ConvoyCargoServer.lua",
@@ -76,7 +77,7 @@ local function toWorld(lx, lz) return TX + lx, TY - lz end
 local function newWorld(opt)
     opt = opt or {}
     W = { now = 0, lat = 60, procs = {}, net = {}, faults = {}, kmh = 0, serverKmh = 0, drop = false,
-          players = {}, area = truckBed(SRC.script), instant = false,
+          players = {}, area = truckBed(SRC.script), instant = false, itemLimit = 0, trading = {},
           seed = {
               -- id, type, poids, catégorie, où
               { 501, "Base.Bullets308Box", 0.6, "Item", "trunk" },
@@ -103,7 +104,7 @@ local function fault(msg) table.insert(W.faults, msg) end
 
 local function putAt(user, lx, lz)
     local x, y = toWorld(lx, lz)
-    W.players[user] = W.players[user] or { equipped = {}, worn = {} }
+    W.players[user] = W.players[user] or { equipped = {}, worn = {}, hands = {} }
     W.players[user].x, W.players[user].y = x, y
 end
 
@@ -135,6 +136,12 @@ end
 Item.methods = {
     getID = function(self) return self._id end,
     getFullType = function(self) return self._type end,
+    getType = function(self) return (self._type:gsub("^.*%.", "")) end,
+    getCurrentUsesFloat = function(self) return self._uses end,
+    getCondition = function(self) return self._cond end,
+    setUsedDelta = function(self, d) self._uses = d end,
+    setCondition = function(self, n) self._cond = n end,
+    setFavorite = function(self, b) self._fav = b end,
     getActualWeight = function(self) return self._w end,
     getWeight = function(self) return self._w end,
     isFavorite = function(self) return self._fav end,
@@ -173,7 +180,8 @@ Cont.methods = {
     getParent = function(self) return self._parent end,
     getItems = function(self)
         local items = self._items
-        return strict("ArrayList", { size = function() return #items end, get = function(_, i) return items[i + 1] end })
+        return strict("ArrayList", { size = function() return #items end, get = function(_, i) return items[i + 1] end,
+                                     isEmpty = function() return #items == 0 end })
     end,
     contains = function(self, item)
         for _, it in ipairs(self._items) do if it == item then return true end end
@@ -263,6 +271,7 @@ local function makeVehicle(P, id, script, trunkKey, trunkType)
         getScriptName = function() return script end,
         getModData = function() return P.md end,
         isRemovedFromWorld = function() return W.removed == true and id == 300 end,
+        getSquare = function() return strict("IsoGridSquare", {}) end,
         getPartById = function(self, pid) if pid == "TrailerTrunk" or pid == "TruckBed" then return part end return nil end,
         getWorldPos = function(self, lx, ly, lz, out)
             out._x, out._y = toWorld(lx, lz)
@@ -281,22 +290,42 @@ local function makeVehicle(P, id, script, trunkKey, trunkType)
 end
 
 local function makePlayer(P, user)
-    W.players[user] = W.players[user] or { equipped = {}, worn = {} }
+    W.players[user] = W.players[user] or { equipped = {}, worn = {}, hands = {} }
     local o = strict("IsoPlayer(" .. user .. ")", {
-        _user = user,
+        _user = user, _class = "IsoPlayer",
         getX = function() return W.players[user].x end,
         getY = function() return W.players[user].y end,
         getVehicle = function() return W.players[user].inVehicle and P.tractor or nil end,
         getInventory = function() return P.conts["inv:" .. user] end,
         getUsername = function() return user end,
         getPlayerNum = function() return 0 end,
-        isEquipped = function(self, item) return W.players[user].equipped[item._id] == true end,
+        getOnlineID = function() return user == "bob" and 11 or 12 end,
+        -- comme le jeu : tenu en main ou porté ; equipped : équipé autrement (ni l'un ni l'autre)
+        isEquipped = function(self, item)
+            local w = W.players[user]
+            return w.equipped[item._id] == true or w.hands[item._id] == true or w.worn[item._id] == true
+        end,
+        isHandItem = function(self, item) return W.players[user].hands[item._id] == true end,
+        removeFromHands = function(self, item)
+            if P.kind ~= "server" then fault("removeFromHands hors du serveur") end
+            if item._container == nil then fault("removeFromHands : objet déjà sorti de l'inventaire") end
+            W.players[user].hands[item._id] = nil
+            W.unsynced = user
+            return true
+        end,
         isEquippedClothing = function(self, item) return W.players[user].worn[item._id] == true end,
+        updateEquippedRadioFreq = function() P.radioRead = (P.radioRead or 0) + 1 end,
+        isDead = function() return W.players[user].dead == true end,
+        removeAttachedItem = function(self, item)
+            if P.kind ~= "server" then fault("removeAttachedItem hors du serveur") end
+            W.players[user].attached = (W.players[user].attached or {})
+            W.players[user].attached[item._id] = nil
+        end,
         isTimedActionInstant = function() return W.instant end,
         getEmitter = function() return strict("Emitter", { playSound = function(self, s) P.sounds[#P.sounds + 1] = s return 1 end }) end,
     })
     P.playerObjs[user] = o
-    newCont(P, "inv:" .. user, "none", nil, W.max["inv:" .. user], user)
+    newCont(P, "inv:" .. user, "none", o, W.max["inv:" .. user], user)
     return o
 end
 
@@ -355,10 +384,51 @@ local function makeEnv(P)
             if type(o) ~= "table" then return false end
             if name == "BaseVehicle" then return o._class == "BaseVehicle" end
             if name == "InventoryContainer" then return getmetatable(o) == Item and o._cat == "Container" end
+            if name == "Radio" then return getmetatable(o) == Item and o._cat == "Radio" end
+            if name == "IsoGameCharacter" then return rawget(o, "_class") == "IsoPlayer" end
             error("instanceof : classe pas prévue : " .. tostring(name), 2)
         end,
+        -- 0.7.2 : la fenêtre d'échange entre joueurs et la limite d'objets du serveur, comme le jeu (luautils.lua)
+        ISTradingUI = strict("ISTradingUI", { GetUIForPlayer = function(chr)
+            if P.kind ~= "client" then fault("ISTradingUI hors d'un joueur") end
+            if not W.trading[chr._user] then return nil end
+            return strict("ISTradingUI:instance", { isVisible = function() return W.trading[chr._user] == true end })
+        end }),
+        -- 0.7.2 : abri d'autrui, option SafehouseAllowLoot décochée (vraie règle du jeu : la case du centre du véhicule)
+        SafeHouse = strict("SafeHouse", { isSafehouseAllowLoot = function(sq, chr)
+            if sq == nil or chr == nil then error("isSafehouseAllowLoot(case, joueur)", 2) end
+            return not (W.safehouse and W.safehouse ~= chr._user)
+        end }),
+        getServerOptions = function()
+            return strict("ServerOptions", { getInteger = function(_, name)
+                if name ~= "ItemNumbersLimitPerContainer" then error("option pas prévue : " .. tostring(name), 2) end
+                return W.itemLimit
+            end })
+        end,
+        luautils = strict("luautils", {
+            findRootInventory = function(c)
+                while c._holder ~= nil and c._holder._container ~= nil do c = c._holder._container end
+                return c
+            end,
+            countItemsRecursive = function(list, n)
+                for _, c in ipairs(list) do
+                    for _, it in ipairs(c._items) do
+                        n = n + 1
+                        if it._inv ~= nil then n = n + P.env.luautils.countItemsRecursive({ it._inv }, 0) end
+                    end
+                end
+                return n
+            end,
+        }),
         Events = strict("Events", { OnClientCommand = event("OnClientCommand"), OnServerCommand = event("OnServerCommand"),
                                     OnGameStart = event("OnGameStart") }),
+        instanceItem = function(t)
+            if P.kind == "client" then fault("instanceItem chez un joueur") end
+            W.newId = (W.newId or 5000) + 1
+            local it = newItem(P, W.newId, t, 0.1, "Item")
+            it._made = true
+            return it
+        end,
         getVehicleById = function(id)
             if P.kind == "client" then fault("getVehicleById chez un joueur") end
             if id == 300 then return P.trailer end
@@ -395,6 +465,10 @@ local function makeEnv(P)
                 end
             end
         end,
+        sendEquip = function(player)
+            if P.kind ~= "server" then fault("sendEquip hors du serveur") return end
+            if W.unsynced == player._user then W.unsynced = nil end
+        end,
         sendAddItemToContainer = function(cont, item)
             if P.kind ~= "server" then fault("sendAddItemToContainer hors du serveur") return end
             if item._container ~= cont then fault("sendAddItemToContainer : objet pas dans ce conteneur") end
@@ -411,6 +485,8 @@ local function makeEnv(P)
             addBadText = function(player, text) table.insert(P.halos, text) end,
         })
         env.getPlayer = function() return P.playerObjs[P.users[1]] end
+        env.getNumActivePlayers = function() return #P.users end
+        env.getSpecificPlayer = function(i) return P.playerObjs[P.users[i + 1]] end
         env.ISInventoryPage = { renderDirty = false }
         P.page = env.ISInventoryPage
         -- ISBaseTimedAction : stop vide la file (resetQueue), perform passe à la suivante (onCompleted)
@@ -510,6 +586,7 @@ local function newProc(kind, users, name)
     seedItems(P)
     table.insert(W.procs, P)
     if kind == "server" then W.server = P end
+    load1(P, "core", "KV_Core.lua")
     load1(P, "shared", "KV_ConvoyRamps.lua")
     local KV = P.env.KnoxVisitor
     if kind ~= "server" then
@@ -569,9 +646,10 @@ local function runQueue(P)
             if not a:isValidStart() then table.remove(P.queue, 1) return end
         end
         if not a:isValid() then
-            -- le jeu (42.23) : isValid faux avant le début, l'action est retirée sans stop
+            -- le jeu (42.23) : isValid faux avant le début, l'action est retirée sans stop, et ISTimedActionQueue:tick vide
+            -- toute la file à l'image suivante (« bugged action, cleared queue »)
             a._invalid = true
-            table.remove(P.queue, 1)
+            for i = #P.queue, 1, -1 do table.remove(P.queue, i) end
             return
         end
         if a:waitToStart() then return end
@@ -757,6 +835,75 @@ case("dédié : ranger, prendre dans un sac porté, ranger depuis un sac ; le sa
     expect(ok, why)
 end)
 
+case("dédié : une bougie allumée se range éteinte, avec son usure et son état (comme ISTransferAction)", function()
+    newWorld()
+    table.insert(W.seed, { 703, "Base.CandleLit", 0.1, "Item", "inv:bob" })
+    local S = newProc("server")
+    local bob = newProc("client", { "bob" }, "bob")
+    S.byId[703]._uses, S.byId[703]._cond = 0.4, 7
+    putAtTrunk("bob")
+    transfer(bob, "bob", 703, "inv:bob", "trunk")
+    run(1000)
+    noFaults()
+    local new = S.byId[5001]
+    expect(new ~= nil and new._type == "Base.Candle" and new._uses == 0.4 and new._cond == 7 and whereIs(S, 5001) == "trunk",
+        "serveur : bougie éteinte dans le coffre")
+    expect(whereIs(S, 703) == nil and whereIs(bob, 703) == nil and whereIs(bob, 5001) == "trunk", "l'allumée partie, partout")
+    -- reprise : rien à éteindre
+    transfer(bob, "bob", 5001, "trunk", "inv:bob")
+    run(1000)
+    noFaults()
+    expect(whereIs(S, 5001) == "inv:bob" and whereIs(bob, 5001) == "inv:bob", "reprise telle quelle")
+end)
+
+case("dédié (0.7.2) : la Lame du Visiteur s'éteint avant d'entrer dans le coffre, comme dans tout conteneur", function()
+    newWorld()
+    table.insert(W.seed, { 704, "KnoxVisitor.VisitorBlade", 1, "HandWeapon", "inv:bob" })
+    local S = newProc("server")
+    local bob = newProc("client", { "bob" }, "bob")
+    local seen = {}
+    S.env.KnoxVisitor.Blade = { server = { putAway = function(item) seen[#seen + 1] = { item._id, whereIs(S, item._id) } end } }
+    putAtTrunk("bob")
+    transfer(bob, "bob", 704, "inv:bob", "trunk")
+    run(1000)
+    noFaults()
+    expect(whereIs(S, 704) == "trunk" and whereIs(bob, 704) == "trunk", "la lame est dans le coffre")
+    expect(#seen == 1 and seen[1][1] == 704 and seen[1][2] ~= "trunk", "éteinte une fois, avant d'entrer dans le coffre")
+end)
+
+case("dédié (0.7.2) : un talkie rangé ou repris, les fréquences du personnage relues, comme l'action du jeu", function()
+    newWorld()
+    table.insert(W.seed, { 704, "Base.WalkieTalkie1", 0.5, "Radio", "inv:bob" })
+    local S = newProc("server")
+    local bob = newProc("client", { "bob" }, "bob")
+    putAtTrunk("bob")
+    transfer(bob, "bob", 704, "inv:bob", "trunk")
+    run(1500)
+    expect(whereIs(S, 704) == "trunk" and bob.radioRead == 1, "rangé : relues une fois (" .. tostring(bob.radioRead) .. ")")
+    transfer(bob, "bob", 501, "trunk", "inv:bob")
+    run(1500)
+    expect(whereIs(S, 501) == "inv:bob" and bob.radioRead == 1, "autre objet : pas relues")
+    noFaults()
+end)
+
+case("écran partagé (0.7.2) : la réponse va au joueur de ce jeu qui a demandé, pas au premier", function()
+    newWorld()
+    local S = newProc("server")
+    local duo = newProc("client", { "alice", "bob" }, "duo")
+    putAtTrunk("bob")
+    putAtTrunk("alice")
+    local asked = {}
+    duo.env.ISTimedActionQueue = setmetatable({ getTimedActionQueue = function(player)
+        table.insert(asked, player._user)
+        return { current = player._user == "bob" and duo.queue[1] or nil, queue = {} }
+    end }, { __index = duo.env.ISTimedActionQueue })
+    local a = transfer(duo, "bob", 501, "trunk", "inv:bob")
+    run(1000)
+    noFaults()
+    expect(S.replies[1].args.onlineID == 11 and asked[1] == "bob", "réponse au nom de bob (" .. tostring(asked[1]) .. ")")
+    expect(a._done and whereIs(duo, 501) == "inv:bob", "bob, deuxième joueur : action finie")
+end)
+
 case("dédié : bob et alice prennent le même objet en même temps ; un seul l'a, l'autre « plus là », rien en double", function()
     newWorld()
     local S = newProc("server")
@@ -816,15 +963,15 @@ case("refus dans le jeu du joueur : rampes relevées, convoi qui roule, hors de 
     try(951, "floor", "trunk", "IGUI_KV_CargoInventory", "depuis le sol")
     try(961, "tractor", "trunk", "IGUI_KV_CargoInventory", "depuis le coffre du tracteur")
     W.players.bob.equipped[702] = true
-    try(702, "inv:bob", "trunk", nil, "arme en main")
+    try(702, "inv:bob", "trunk", "IGUI_KV_CargoWorn", "objet équipé sans être tenu")
     W.players.bob.equipped[702] = nil
     W.players.bob.worn[801] = true
-    try(801, "inv:bob", "trunk", nil, "sac porté sur le dos")
+    try(801, "inv:bob", "trunk", "IGUI_KV_CargoWorn", "sac porté sur le dos")
+    run(4000)
     W.players.bob.worn[801] = nil
     bob.byId[701]._fav = true
     try(701, "inv:bob", "trunk", nil, "objet favori")
     bob.byId[701]._fav = false
-    try(801, "bag:801", "trunk", nil, "objet absent de sa source")        -- le sac 801 est dans l'inventaire, pas en lui
     try(504, "trunk", "bag:801", nil, "sac trop petit")
     try(601, "trunk", "bag:601", "IGUI_KV_CargoInventory", "un sac du coffre dans lui-même (pas porté)")
     W.players.bob.inVehicle = true
@@ -840,6 +987,79 @@ case("refus dans le jeu du joueur : rampes relevées, convoi qui roule, hors de 
     W.kmh = 0
     expect(a._invalid and a._baseStop and #bob.sent == 0 and a.item._delta == 0, "arrêtée par stop, barre remise, rien d'envoyé")
     expect(table.concat(bob.halos, ",") == "IGUI_KV_RampsRolling", "le texte une fois : " .. table.concat(bob.halos, ","))
+    noFaults()
+    local ok, why = sameEverywhere()
+    expect(ok, why)
+end)
+
+case("objet déjà parti du coffre (0.7.2) : sauté sans rien demander, le reste de la file arrive (« Tout prendre »)", function()
+    -- cliqué deux fois, puis « Tout prendre » : le jeu garde tout dans la file, l'objet arrivé aussi
+    newWorld()
+    local S = newProc("server")
+    local bob = newProc("client", { "bob" }, "bob")
+    local alice = newProc("client", { "alice" }, "alice")
+    putAtTrunk("bob")
+    putAtTrunk("alice")
+    local done = {}
+    local function note(id) done[#done + 1] = id end
+    transfer(bob, "bob", 501, "trunk", "inv:bob", note)
+    local twice = transfer(bob, "bob", 501, "trunk", "inv:bob", note)
+    transfer(bob, "bob", 502, "trunk", "inv:bob", note)
+    transfer(bob, "bob", 503, "trunk", "inv:bob", note)
+    run(12000)
+    noFaults()
+    expect(whereIs(S, 501) == "inv:bob" and whereIs(S, 502) == "inv:bob" and whereIs(S, 503) == "inv:bob", "les trois objets chez bob")
+    expect(twice._done and not twice._anim and #bob.sent == 3 and #bob.halos == 0, "sauté : " .. #bob.sent .. " demandes, aucun texte")
+    expect(table.concat(done, ",") == "501,501,502,503", "suites jouées : " .. table.concat(done, ","))
+    local n = 0
+    for _, s in ipairs(bob.sounds) do if s:find("^complete:") then n = n + 1 end end
+    expect(n == 3, "un bruit par objet arrivé (" .. n .. ")")
+    -- pris par quelqu'un d'autre pendant le geste, avant la demande : sauté aussi
+    bob.sent, bob.halos = {}, {}
+    local lost = transfer(bob, "bob", 601, "trunk", "inv:bob")
+    local after = transfer(bob, "bob", 502, "inv:bob", "trunk")
+    run(100)
+    expect(lost._started and #bob.sent == 0, "geste commencé")
+    local c = contOf(bob, "trunk")
+    c:DoRemoveItem(bob.byId[601])
+    run(3000)
+    expect(lost._done and not lost._stopped and after._done and #bob.halos == 0, "parti pendant le geste : la suite continue")
+    expect(whereIs(S, 502) == "trunk" and #bob.sent == 1, "seule la suite est demandée")
+end)
+
+case("refus muets du jeu (0.7.2) : limite d'objets par conteneur du serveur, fenêtre d'échange ouverte", function()
+    newWorld()
+    local S = newProc("server")
+    local bob = newProc("client", { "bob" }, "bob")
+    putAtTrunk("bob")
+    local function try(id, from, to, want, label)
+        bob.halos = {}
+        local sent = #bob.sent
+        local a = transfer(bob, "bob", id, from, to)
+        run(4000)
+        expect((#bob.sent > sent) == want, label .. " : " .. (want and "refusé" or "envoyé au serveur"))
+        expect(want or a._invalid and #bob.halos == 0, label .. " : pas refusé en silence")
+    end
+    local count = bob.env.luautils.countItemsRecursive({ contOf(bob, "trunk") }, 0)
+    W.itemLimit = count
+    try(701, "inv:bob", "trunk", false, "remorque pleine en nombre")
+    W.itemLimit = count + 1
+    try(701, "inv:bob", "trunk", true, "encore une place")
+    try(702, "inv:bob", "trunk", false, "de nouveau pleine")
+    W.itemLimit = 1
+    try(501, "trunk", "inv:bob", true, "prendre dans la remorque : vers soi, comme le jeu")
+    W.itemLimit = 0
+    W.trading.bob = true
+    try(702, "inv:bob", "trunk", false, "fenêtre d'échange ouverte")
+    W.trading.bob = nil
+    -- la remorque dans l'abri d'alice (SafehouseAllowLoot décoché), bob au pied des rampes : ni prendre, ni ranger
+    W.safehouse = "alice"
+    try(502, "trunk", "inv:bob", false, "prendre dans l'abri d'autrui")
+    try(702, "inv:bob", "trunk", false, "ranger dans l'abri d'autrui")
+    local chr, CS = S.playerObjs.bob, S.CS
+    expect(CS.request(chr, { vehicle = 300, item = 502, take = true }, 0) == "safehouse", "abri d'autrui, demande forgée : le serveur refuse")
+    W.safehouse = nil
+    try(702, "inv:bob", "trunk", true, "fenêtre fermée, abri à lui")
     noFaults()
     local ok, why = sameEverywhere()
     expect(ok, why)
@@ -903,6 +1123,52 @@ case("refus du serveur : il voit autre chose que le joueur ; texte, action arrê
     expect(ok, why)
 end)
 
+-- 0.7.2 : un générateur ramassé au sol est dans les deux mains ; le jeu le range dans un coffre, notre remorque aussi
+case("dédié : un objet tenu en main se range, et quitte les mains sur le serveur ; un favori tenu reste", function()
+    newWorld()
+    local S = newProc("server")
+    local bob = newProc("client", { "bob" }, "bob")
+    putAtTrunk("bob")
+    W.players.bob.hands[702] = true
+    S.byId[702]._fav, bob.byId[702]._fav = true, true
+    transfer(bob, "bob", 702, "inv:bob", "trunk")
+    run(4000)
+    expect(#bob.sent == 0 and S.byId[702]._container == S.conts["inv:bob"], "favori en main : il reste")
+    expect(S.CS.request(S.playerObjs.bob, { vehicle = 300, item = 702, take = false }, 0) == "worn", "favori en main : worn")
+    expect(W.players.bob.hands[702] == true, "favori refusé : toujours en main")
+    S.byId[702]._fav, bob.byId[702]._fav = false, false
+    bob.halos = {}
+    transfer(bob, "bob", 702, "inv:bob", "trunk")
+    run(4000)
+    expect(#bob.sent == 1 and #bob.halos == 0, "demande envoyée, aucun refus (" .. table.concat(bob.halos, ",") .. ")")
+    expect(S.byId[702]._container == S.conts.trunk and bob.byId[702]._container == bob.conts.trunk, "rangé partout")
+    expect(W.players.bob.hands[702] == nil, "plus en main")
+    expect(W.unsynced == nil, "les mains envoyées aux joueurs (sendEquip)")
+    -- coffre plein : refusé avant de toucher aux mains
+    W.players.bob.hands[701] = true
+    S.conts.trunk._max = 8
+    expect(S.CS.request(S.playerObjs.bob, { vehicle = 300, item = 701, take = false }, 0) == "full", "coffre plein : full")
+    expect(W.players.bob.hands[701] == true, "coffre plein : toujours en main")
+    S.conts.trunk._max = 200
+    -- pris dans le coffre : les mains ne changent pas
+    expect(S.CS.request(S.playerObjs.bob, { vehicle = 300, item = 702, take = true }, 0) == "ok", "repris")
+    -- 0.7.2 : à la ceinture : rangé, plus accroché ; refusé (coffre plein) : toujours accroché
+    W.players.bob.hands = {}
+    W.players.bob.attached = { [702] = true }
+    S.conts.trunk._max = 1
+    expect(S.CS.request(S.playerObjs.bob, { vehicle = 300, item = 702, take = false }, 0) == "full", "ceinture, coffre plein")
+    expect(W.players.bob.attached[702] == true, "coffre plein : toujours à la ceinture")
+    S.conts.trunk._max = 200
+    expect(S.CS.request(S.playerObjs.bob, { vehicle = 300, item = 702, take = false }, 0) == "ok", "ceinture : rangé")
+    expect(W.players.bob.attached[702] == nil, "rangé mais encore à la ceinture sur le serveur")
+    -- mort entre la demande et son arrivée : rien ne bouge
+    W.players.bob.dead = true
+    expect(S.CS.request(S.playerObjs.bob, { vehicle = 300, item = 702, take = true }, 0) == "bad", "mort : refusé")
+    expect(S.byId[702]._container == S.conts.trunk, "mort : l'objet a quitté le coffre")
+    W.players.bob.dead = false
+    noFaults()
+end)
+
 case("serveur : demandes mal formées, autre véhicule, sac inconnu, objet porté ou favori, plein, déjà pris", function()
     newWorld()
     local S = newProc("server")
@@ -920,7 +1186,7 @@ case("serveur : demandes mal formées, autre véhicule, sac inconnu, objet port�
     expect(CS.request(chr, { vehicle = 300, item = 901, take = true }, 0) == "gone", "objet absent du coffre : gone")
     expect(CS.request(chr, { vehicle = 300, item = 501, take = false }, 0) == "gone", "ranger un objet qu'il n'a pas : gone")
     W.players.bob.equipped[702] = true
-    expect(CS.request(chr, { vehicle = 300, item = 702, take = false }, 0) == "worn", "arme en main : worn")
+    expect(CS.request(chr, { vehicle = 300, item = 702, take = false }, 0) == "worn", "équipé sans être tenu : worn")
     W.players.bob.equipped[702] = nil
     W.players.bob.worn[801] = true
     expect(CS.request(chr, { vehicle = 300, item = 801, take = false }, 0) == "worn", "sac porté : worn")
@@ -1091,16 +1357,25 @@ local MUTATIONS = {
     { "joueur : zone pas vérifiée", "client", "    if not v:isInArea(R.AREA, chr) then return R.MSG.far end\n", "" },
     { "joueur : sol et autres meubles permis", "client", "    if not CC.mine(chr, take and dest or src) then return R.MSG.inventory end\n", "" },
     { "joueur : sacs portés refusés", "client", "    return cont ~= nil and (cont == chr:getInventory() or cont:isInCharacterInventory(chr))\n", "    return cont ~= nil and cont == chr:getInventory()\n" },
-    { "joueur : objet porté rangé", "client", "    if not take and (item:isFavorite() or chr:isEquipped(item) or chr:isEquippedClothing(item)) then return \"bad\" end\n", "" },
-    { "joueur : place pas vérifiée", "client", "    if not dest:hasRoomFor(chr, item) then return \"bad\" end\n", "" },
-    { "joueur : objet absent de la source", "client", "if src == dest or not src:contains(item) then return \"bad\" end", "if src == dest then return \"bad\" end" },
+    { "joueur : objet porté rangé", "client", "        if chr:isEquippedClothing(item) or (chr:isEquipped(item) and not chr:isHandItem(item)) then return R.MSG.worn end\n", "" },
+    { "joueur : favori rangé", "client", "        if item:isFavorite() then return \"bad\" end", "" },
+    { "joueur : objet tenu refusé (avant la 0.7.2)", "client", "(chr:isEquipped(item) and not chr:isHandItem(item))", "chr:isEquipped(item)" },
+    { "joueur : vêtement porté, refus muet", "client", "then return R.MSG.worn end", "then return \"bad\" end" },
+    { "0.7.2 : joueur : abri d'autrui oublié", "client", "    if R.forbidden(v, chr) then return true end\n", "" },
+    { "0.7.2 : serveur : abri d'autrui oublié", "server", "    if R.forbidden(v, player) then ", "    if false then " },
+    { "joueur : place pas vérifiée", "client", "    if not dest:hasRoomFor(chr, item) or CC.serverRefuses", "    if CC.serverRefuses" },
+    { "joueur : objet déjà parti, la file vidée", "client", "            self.gone = true\n            return true\n", "            return false\n" },
+    { "joueur : objet déjà parti, demandé au serveur", "client", "            self.gone = true\n", "" },
+    { "joueur : objet déjà parti, geste joué", "client", "        if self.gone then return end\n", "" },
+    { "joueur : objet déjà parti, jamais fini", "client", "        if self.gone then return self:forceComplete() end\n", "        if self.gone then return end\n" },
+    { "joueur : objet déjà parti, bruit d'arrivée", "client", "        if not self.gone then self:playTransferCompleteSound(self.item) end\n", "        self:playTransferCompleteSound(self.item)\n" },
     { "joueur : depuis un véhicule", "client", "    if v:isRemovedFromWorld() or chr:getVehicle() ~= nil then return \"bad\" end\n", "" },
     { "joueur : refus muet", "client", "        if self.stopWhy ~= nil then CC.say(self.character, self.stopWhy) end\n", "" },
     { "joueur : refus avant le geste muet", "client", "            CC.say(self.character, why)\n        end\n        return false\n", "        end\n        return false\n" },
     { "joueur : refus pendant le geste muet", "client", "            self.stopWhy = why       -- dit par stop ; « bad » : rien (CC.say)\n", "" },
     { "joueur : refus dit deux fois", "client", "        if self.started then\n            self.stopWhy = why", "        if true then\n            CC.say(self.character, why)\n            self.stopWhy = why" },
     { "joueur : demande tout de suite", "client", "if now - self.startMs >= self.durationMs and not CC.send(self) then", "if not CC.send(self) then" },
-    { "joueur : demande à chaque image", "client", "        if self.sentAt ~= nil then return true end\n", "" },
+    { "joueur : demande à chaque image", "client", "        if self.sentAt ~= nil or self.gone then return true end\n", "" },
     { "joueur : fini sans réponse", "client", "            if self.reply.ok == true then self:forceComplete() else self:forceStop() end\n", "            self:forceComplete()\n" },
     { "joueur : attend toujours", "client", "        elseif now - self.sentAt > CC.WAIT_MS then\n            self:forceStop()\n", "        elseif false then\n" },
     { "joueur : réponse d'un autre objet prise", "client", "if cur ~= nil and cur.KV_cargo and cur.sentId == args.item then", "if cur ~= nil and cur.KV_cargo then" },
@@ -1117,14 +1392,20 @@ local MUTATIONS = {
     { "joueur : durée fixe", "client", "    local kg = math.max(CC.MIN_KG, math.min(CC.MAX_KG, item:getActualWeight()))\n", "    local kg = 1\n" },
     { "joueur : durée sans borne", "client", "    local kg = math.max(CC.MIN_KG, math.min(CC.MAX_KG, item:getActualWeight()))\n", "    local kg = item:getActualWeight()\n" },
     { "serveur : chargé chez un joueur", "server", "if isClient() then return end\n", "" },
-    { "serveur : autre véhicule accepté", "server", "    if not R.isOurs(v) or v:isRemovedFromWorld() or player:getVehicle() ~= nil then\n", "    if v == nil then\n" },
+    { "serveur : autre véhicule accepté", "server", "    if not R.isOurs(v) or v:isRemovedFromWorld() or player:getVehicle() ~= nil or player:isDead() then\n", "    if v == nil then\n" },
     { "serveur : convoi qui roule accepté", "server", "    if RS ~= nil and RS.rolling(v, R.track(v), now) then\n", "    if false then\n" },
     { "serveur : rampes relevées acceptées", "server", "    if not R.anyDown(v:getModData()) then\n", "    if false then\n" },
     { "serveur : distance pas vérifiée", "server", "    if not R.nearCargo(v, player, R.CARGO_REACH) then\n", "    if false then\n" },
     { "serveur : zone seule, sans marge", "server", "    if not R.nearCargo(v, player, R.CARGO_REACH) then\n", "    if not v:isInArea(R.AREA, player) then\n" },
     { "serveur : sac pas vérifié", "server", "    if it == nil or not instanceof(it, \"InventoryContainer\") then return nil end\n", "    if it == nil then return nil end\n" },
     { "serveur : id de sac en texte", "server", "    if type(bag) ~= \"number\" then return nil end\n", "    if bag == nil then return nil end\n" },
-    { "serveur : objet porté rangé", "server", "    if not take and (item:isFavorite() or player:isEquipped(item) or player:isEquippedClothing(item)) then\n", "    if false then\n" },
+    { "serveur : objet porté rangé", "server", "    if not take and (item:isFavorite() or player:isEquippedClothing(item) or (player:isEquipped(item) and not held)) then\n", "    if false then\n" },
+    { "serveur : favori tenu rangé", "server", "(item:isFavorite() or player:isEquippedClothing(item)", "(player:isEquippedClothing(item)" },
+    { "serveur : objet tenu refusé (avant la 0.7.2)", "server", "(player:isEquipped(item) and not held)", "player:isEquipped(item)" },
+    { "serveur : objet rangé resté en main", "server", "        player:removeFromHands(item)\n", "" },
+    { "serveur : objet rangé resté à la ceinture", "server", "    if not take then player:removeAttachedItem(item) end\n", "" },
+    { "serveur : joueur mort servi", "server", " or player:isDead() then\n", " then\n" },
+    { "serveur : mains pas envoyées aux joueurs", "server", "        if isServer() then sendEquip(player) end\n", "" },
     { "serveur : place pas vérifiée", "server", "    if not dest:hasRoomFor(player, item) then", "    if false then" },
     { "serveur : retiré sans prévenir", "server", "    if isServer() then sendRemoveItemFromContainer(src, item) end", "" },
     { "serveur : ajouté sans prévenir", "server", "    if isServer() then sendAddItemToContainer(dest, item) end\n", "" },
@@ -1134,6 +1415,14 @@ local MUTATIONS = {
     { "serveur : réponse par l'événement en multijoueur", "server", "    if isServer() then\n", "    if false then\n" },
     { "serveur : prendre / ranger inversé", "server", "    if not take then src, dest = mine, trunk end\n", "" },
     { "serveur : autres commandes prises", "server", "    if module ~= R.MODULE or command ~= R.CARGO_COMMAND then return end\n", "    if module ~= R.MODULE then return end\n" },
+    { "serveur : Lame rangée allumée", "server", "then KV.Blade.server.putAway(item) end", "then end" },
+    { "serveur : bougie rangée allumée", "server", "    item = CS.unlit(item)\n", "" },
+    { "serveur : bougie éteinte neuve", "server", "    new:setUsedDelta(item:getCurrentUsesFloat())\n", "" },
+    { "joueur : talkie rangé, fréquences pas relues", "client", "        if instanceof(self.item, \"Radio\") then self.character:updateEquippedRadioFreq() end\n", "" },
+    { "joueur : écran partagé, réponse au premier", "client", "KV.localPlayer(args.onlineID)", "getPlayer()" },
+    { "joueur : limite d'objets du serveur ignorée", "client", "    return total + moved > limit\n", "    return false\n" },
+    { "joueur : limite aussi vers soi", "client", "instanceof(dest:getParent(), \"IsoGameCharacter\") or ", "" },
+    { "joueur : rangement pendant un échange", "client", "    if trade ~= nil and trade:isVisible() then return true end\n", "" },
     { "serveur : jamais branché", "server", "    Events.OnClientCommand.Add(function(module, command, player, args)\n        return CS.onClientCommand(module, command, player, args)\n    end)\n", "" },
 }
 

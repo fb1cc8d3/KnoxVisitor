@@ -1113,6 +1113,15 @@ for ft, e in pairs(expected) do
     check(n == e.n and math.abs(w - 2 * e.w) < 1e-9, ft .. " : LoreLoot = 2 -> poids doublés, sans doublon")
 end
 check(W.parses == parses, "options inchangées : pas de nouvelle relecture des listes")
+-- 0.7.2 : l'option changée sur un serveur en marche compte sans redémarrage
+W.env.SandboxVars.KnoxVisitor.LoreLoot = 3
+W.fire("EveryTenMinutes")
+for ft, e in pairs(expected) do
+    local n, w = lootCount(W, ft)
+    check(n == e.n and math.abs(w - 3 * e.w) < 1e-9, ft .. " : LoreLoot = 3 en cours de partie -> pris en 10 minutes")
+end
+W.fire("EveryTenMinutes")
+check(W.parses == parses + 1, "option changée en cours de partie : une seule relecture")
 -- partie créée avec LoreLoot = 0 dès le chargement
 local W0 = newWorld({ loreLoot = 0 })
 local left0 = 0

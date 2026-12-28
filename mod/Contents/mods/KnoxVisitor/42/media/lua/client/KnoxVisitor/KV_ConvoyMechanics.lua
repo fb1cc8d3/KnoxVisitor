@@ -74,8 +74,78 @@ function M.install()
     return true
 end
 
+-- 0.7.2 : la fenêtre se fermait toute seule. Le jeu (ISVehicleMechanics:update) la ferme quand DistTo dépasse 6 cases, en
+-- additionnant les écarts en x et en y jusqu'au CENTRE du véhicule. Garé de biais, le capot du tracteur est à plus de 6,
+-- et l'arrière de la remorque l'est toujours : la fenêtre s'ouvrait, disparaissait, et le capot se refermait. Pour nos
+-- deux véhicules, elle reste ouverte à M.REACH cases au plus de leur boîte (extents et centerOfMassOffset du script).
+M.REACH = 3
+M.BOX = {                                                -- demi-largeur, arrière, avant (cases, repère du véhicule)
+    ["Base.KV_ArmyTractor"] = { 1.30, -4.56, 4.355 },
+    ["Base.KV_ArmyLowboyTrailer"] = { 1.655, -8.62, 4.20 },
+}
+
+local wp
+local function at(vehicle, z)
+    wp = wp or Vector3f.new()
+    vehicle:getWorldPos(0, 0, z, wp)
+    return wp:x(), wp:y()
+end
+
+-- Ce personnage est-il à côté d'un de nos deux véhicules ?
+function M.beside(vehicle, chr)
+    local box = vehicle ~= nil and chr ~= nil and M.BOX[vehicle:getScriptName()] or nil
+    if box == nil then return false end
+    local ox, oy = at(vehicle, 0)
+    local fx, fy = at(vehicle, 1)                        -- une case vers l'avant
+    fx, fy = fx - ox, fy - oy
+    local len = math.sqrt(fx * fx + fy * fy)
+    if len < 0.01 then return false end
+    local dx, dy = chr:getX() - ox, chr:getY() - oy
+    local along, side = (dx * fx + dy * fy) / len, math.abs(dx * fy - dy * fx) / len
+    return side - box[1] <= M.REACH and along - box[3] <= M.REACH and box[2] - along <= M.REACH
+end
+
+-- Enveloppe ISVehicleMechanics.update (une seule fois). Véhicule disparu ou joueur trop loin : la règle du jeu.
+-- Comparée à la fonction en place, pas à un drapeau : un mod chargé après le nôtre (tsarslib) la remplace en entier, sans
+-- rappeler l'ancienne ; l'enveloppe est alors reposée à OnGameStart.
+function M.installWindow()
+    local W = ISVehicleMechanics
+    if W == nil or type(W.update) ~= "function" or W.update == M.windowUpdate then return false end
+    local original = W.update
+    W.update = function(self)
+        local v = self.vehicle
+        local sq = v ~= nil and M.BOX[v:getScriptName()] ~= nil and v:getSquare() or nil
+        if sq ~= nil and sq:getMovingObjects():indexOf(v) >= 0 and M.beside(v, self.chr) then
+            return self:recalculGeneralCondition()
+        end
+        return original(self)
+    end
+    M.windowUpdate = W.update
+    return true
+end
+
+-- 0.7.2 : même règle, même défaut pour la fenêtre des sièges (ISVehicleSeatUI:update), ouverte devant le capot.
+function M.installSeats()
+    local W = ISVehicleSeatUI
+    if W == nil or type(W.update) ~= "function" or W.update == M.seatsUpdate then return false end
+    local original = W.update
+    W.update = function(self)
+        if not M.beside(self.vehicle, self.character) then return original(self) end
+        ISPanelJoypad.update(self)
+        self:centerOnScreen()
+    end
+    M.seatsUpdate = W.update
+    return true
+end
+
 M.install()
+M.installWindow()
+M.installSeats()
 if not M.hooked then
     M.hooked = true
-    Events.OnGameStart.Add(function() M.install() end)
+    Events.OnGameStart.Add(function()
+        M.install()
+        M.installWindow()
+        M.installSeats()
+    end)
 end

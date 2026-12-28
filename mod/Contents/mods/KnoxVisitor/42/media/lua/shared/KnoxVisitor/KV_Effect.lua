@@ -116,13 +116,18 @@ local doomed = {}
 local doomedCount = 0
 
 local function doom(zombie, attacker)
-    local health = zombie:getHealth()
-    if health <= KV.KILL_HEALTH then return end -- déjà presque mort : rien à faire
-    -- Deux tirs avant le tick : on garde la santé d'avant le PREMIER tir.
-    if doomed[zombie] == nil then
+    local health, d = zombie:getHealth(), doomed[zombie]
+    -- Deux tirs avant le tick : on garde la santé d'avant le premier et tous les attaquants. Le jeu peut ignorer le
+    -- premier et tuer avec le second (0.7.2).
+    if d == nil then
+        -- déjà presque mort : pas de santé à rendre ; l'attaquant compte quand même : une autre de nos armes a pu la
+        -- descendre dans ce tick (0.7.2)
+        d = { health = health > KV.KILL_HEALTH and health or nil, attackers = {} }
         doomedCount = doomedCount + 1
-        doomed[zombie] = { health = health, attacker = attacker }
+        doomed[zombie] = d
     end
+    if attacker ~= nil then d.attackers[attacker] = true end
+    if health <= KV.KILL_HEALTH then return end
     zombie:setHealth(KV.KILL_HEALTH)
 end
 
@@ -182,15 +187,15 @@ local function restoreIgnored()
     if doomedCount == 0 then return end
     local list = {}
     for zombie, d in pairs(doomed) do
-        table.insert(list, { zombie = zombie, health = d.health, attacker = d.attacker })
+        table.insert(list, { zombie = zombie, health = d.health, attackers = d.attackers })
     end
     doomed = {}
     doomedCount = 0
     for _, e in ipairs(list) do
         local zombie = e.zombie
         if zombie:isDead() then
-            KV.sendKills(e.attacker)   -- 0.5.7 : le tueur voit ce zombie dans ses tués (KV_Core.lua)
-        elseif healthUnchanged(zombie) then
+            for attacker in pairs(e.attackers) do KV.sendKills(attacker) end   -- 0.5.7 : le tueur voit ce zombie dans ses tués (KV_Core.lua)
+        elseif e.health ~= nil and healthUnchanged(zombie) then
             zombie:setHealth(e.health)
             -- Là où le jeu décide de la mort (solo, serveur), le tir raté n'a rien désintégré. Pas chez un joueur en
             -- multijoueur : la mort envoyée par le serveur peut arriver après ce tick et doit garder son effet.
@@ -219,7 +224,8 @@ local function onZombieDead(zombie)
     local disintegrated, rayKill = nil, false
     if md and md.KV_rayHit then
         local at = md.KV_rayHitAt
-        -- 0.5.9 : une marque sans heure (partie d'avant) ou trop vieille ne compte plus : le zombie meurt d'autre chose
+        -- 0.5.9 : une marque trop vieille ne compte plus, le zombie meurt d'autre chose ; sans heure (partie d'avant la
+        -- 0.5.9), elle compte
         rayKill = at == nil or getTimestampMs() - at <= KV.RAY_HIT_MS
         if rayKill then disintegrated = md.KV_disintegrated == true end
         md.KV_rayHit, md.KV_disintegrated, md.KV_rayHitAt = nil, nil, nil

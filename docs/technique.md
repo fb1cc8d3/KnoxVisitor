@@ -152,7 +152,13 @@ le jar avec `dev/jdis.py`, ou en jeu). ⏳ = pas encore vu en jeu.
   `CarLightsKST` du jeu, avec la même ligne en plus. `CarLightsKST` n'a pas de `template!` (qui rechargerait tout le
   véhicule d'un modèle : `VehicleScript.Load` @1742-1795) ; ses `template =` ne copient que zones, pièces, places,
   sons, roues et physique (`VehicleScript.LoadTemplate` @89-537) : `neverSpawnKey` reste vrai (banc : copie exacte
-  contrôlée sur le script du jeu installé).
+  contrôlée sur le script du jeu installé). 0.7.2 : le jeu range deux choses **par nom de script**, qu'une copie n'a
+  donc pas. Le butin : `VehicleDistributions[1]`, où `KV_VehicleLoot.lua` donne à chaque copie la table de son modèle
+  (avant : boîte à gants, sièges et coffre toujours vides), et au
+  tracteur du convoi celle d'un camion lourd de l'armée (`VehicleDistributions.ArmyHeavy`). Le dessin de la fenêtre Mécanique :
+  `ISCarMechanicsOverlay.CarList`, atteint par `carMechanicsOverlay = Base.<modèle>` dans le script. La place :
+  `addVehicleDebug` met le centre du véhicule au **coin nord-ouest** de la case et le tourne de ± 0,2 rad au hasard ;
+  le plan donne la case du milieu de la bande (`stepUnits`), puis le serveur remet l'angle (`setAngles`).
 - **Le barrage de police** (0.4.0, `shared/KnoxVisitor/KV_SiteRoadblock.lua`, étape 9c du plan, après tous les
   zombies) : au premier point de la piste (`Site.ROUTES[endroit][taille].road[1]`, la case de la route la plus proche
   de la piste aux 9 endroits : bord de la route goudronnée, ou du chemin de terre à I). Ses morceaux sont décrits dans
@@ -272,7 +278,8 @@ moitié B sanglée sur le plateau) reste dans les mondes commencés en 0.1.0 et 
 - Multijoueur : le Rayon et la Lame vont dans l'inventaire du joueur (`AddItem` puis `sendAddItemToContainer`, comme
   `ClientCommands.lua:229-230`), sinon un autre joueur pourrait prendre le sien dans la caisse commune (revue I-3).
 - « Déjà donné » est noté dans le ModData global **et** dans celui de la caisse, enregistré avec son morceau de carte
-  sans attendre (`IsoObject.transmitModData` → `flagForHotSave`, revue I-2). Filet en plus : rien de nouveau si le
+  au plus tôt (`IsoObject.transmitModData` → `flagForHotSave`, revue I-2 ; en solo tout de suite, sur un serveur dédié
+  quand le morceau se décharge : mesuré le 27/12/2026 sur un serveur tué après 5 minutes sur place). Filet en plus : rien de nouveau si le
   joueur porte déjà un objet à son nom.
 
 ## Le Rayon du Visiteur
@@ -325,7 +332,8 @@ moitié B sanglée sur le plateau) reste dans les mondes commencés en 0.1.0 et 
   d'éclair. Jusqu'à la 0.5.1, seul le tireur le voyait. ✅ en jeu (une lumière verte à la place du tireur, à chaque
   tir ; sur 9 vrais tirs, `OnWeaponSwing` arrive chez celui qui regarde avec la visée et le Rayon).
 - Les charges sont une munition interne, `KnoxVisitor.VisitorRayCharge` (« Charge du Rayon du Visiteur »), qui
-  n'existe jamais comme objet en jeu normal. Le serveur les rend chaque minute à partir de l'heure notée sur l'arme,
+  n'existe jamais comme objet en jeu normal. Le serveur les rend chaque minute, et à chaque tir (0.7.2), à partir de
+  l'heure notée sur l'arme,
   et les envoie au joueur avec `syncHandWeaponFields` (vérifié : `SyncHandWeaponFieldsPacket` retrouve l'arme aussi
   dans un sac). Pas d'usure : `ConditionLowerChanceOneIn = 1000000` et réparation par le serveur.
 
@@ -367,7 +375,7 @@ moitié B sanglée sur le plateau) reste dans les mondes commencés en 0.1.0 et 
 
 - Chaque papier porte un texte de journal (`printMedia`, posé par `OnCreate`) et s'ouvre dans la fenêtre d'imprimé du
   jeu (`ISReadABook`, `displayPrintMedia`). Le butin est ajouté aux listes du jeu à `OnPreDistributionMerge`, puis
-  refait avec l'option de la sauvegarde avant `ItemPickerJava.Parse` (`KV_LoreLoot.lua`) ; listes et chances
+  refait avec l'option de la sauvegarde avant `ItemPickerJava.Parse` (`KV_LoreLoot.lua`), et relu toutes les 10 minutes de jeu depuis la 0.7.2 ; listes et chances
   vérifiées avec `pz_where.py` et `loot_chance.py`. Dans un bureau ordinaire (pièce `office`), la liste des bureaux
   de police n'est tirée que si le bâtiment a aussi une pièce `policestorage` (`Distributions.lua:12140`,
   `forceForRooms`) : en pratique, seulement au poste de police de l'aéroport.
@@ -753,7 +761,12 @@ Reprise de l'ancienne section « Compatibilité » (la version courte est dans l
   objet qui n'est pas à nous, la fonction d'origine est appelée ; pour nos objets, elle est remplacée : refus ou
   notre texte ; le ramassage du Cœur appelle quand même celle du jeu) : `ISUnloadBulletsFromFirearm.isValid`,
   `ISRackFirearm.isValid`, `ISToolTipInv.render`, `ISInventoryPaneContextMenu.onActivateItem`,
-  `ISTakeGenerator.complete`, `ISDestroyStuffAction.isValid`, `ISDestroyCursor.canDestroy`,
+  `ISTakeGenerator.complete`, `ISActivateGenerator.complete`, `ISDestroyStuffAction.isValid` et `complete`,
+  `ISTransferAction.transferItem`, `ISEquipWeaponAction.complete` et `ISUnequipAction.complete` (la Lame allumée),
+  `ISDestroyCursor.canDestroy`, `ISWorldMap.ShowWorldMap`, `ISInventoryTransferAction.new` (coffre de la remorque en
+  multijoueur), et pour les véhicules du convoi `ISVehicleMenu.doTowingMenu` et `getVehicleToInteractWith`,
+  `ISVehicleTrailerUtils.getTowableVehicleNear` et `walkToTrailer`, `ISVehicleMechanics.doPartContextMenu` et `update`,
+  `ISVehicleSeatUI.update` et `exitSeat`, `ISSwitchVehicleSeat.isValid`, `ISOpenVehicleDoor.start` et `ISCloseVehicleDoor.start`,
   `ISGeneratorInfoWindow.getRichText` et `setObject`, `ISWorldObjectContextMenu.onAddFuelGenerator`,
   `ISReadABook.start` et `displayPrintMedia` (le temps d'afficher un de nos papiers, `getText` est remplacé). Ajouts :
   des lignes dans 10 listes de butin du jeu, une icône de conteneur (`KV_K7`), une valeur `KV_Core` pour `GeneratorSound`, la
@@ -787,13 +800,13 @@ Liste complète de l'ancien README (la version courte est dans le README).
 - **Cœur du Visiteur et générateur à rayons de Knox Ray Generator dans le même bâtiment : corrigé dans Knox Ray
   Generator 0.2.2** (bug entre les deux mods, trouvé à la relecture de Knox Ray Generator le 2026-12-04, pas vu en
   jeu). Le jeu marque un bâtiment toxique quand un générateur y tourne ; chaque mod efface ensuite ce drapeau pour sa
-  machine, mais seulement si aucun *autre* générateur qui fume ne se trouve dans le bâtiment. `Core.otherFumes`
-  (`lua/server/KnoxVisitor/KV_VisitorCoreServer.lua`, lignes 100 à 110) compte tout `IsoGenerator` allumé qui n'est pas
-  un Cœur, donc aussi le générateur à rayons, et `Core.clearFumes` (lignes 113 à 130) n'efface alors rien. Jusqu'à sa
-  0.2.1, Knox Ray Generator faisait la même chose dans l'autre sens (`S.otherGeneratorRunning`, `RGEN_Server.lua`) :
+  machine, mais seulement si aucun *autre* générateur qui fume ne se trouve dans le bâtiment. Jusqu'à la 0.7.1, `Core.otherFumes`
+  comptait tout `IsoGenerator` allumé qui n'est pas un Cœur, donc aussi le générateur à rayons, et rien n'était effacé ;
+  depuis la 0.7.2 (`lua/shared/KnoxVisitor/KV_VisitorCore.lua`, `Core.isRayGenerator`), il ne le compte plus tant que
+  l'option « sans fumées » de ce mod est active. Jusqu'à sa 0.2.1, Knox Ray Generator faisait la même chose dans l'autre sens (`S.otherGeneratorRunning`, `RGEN_Server.lua`) :
   le bâtiment restait toxique. Depuis sa 0.2.2, il ne compte plus le Cœur tant que l'option « Cœur du Visiteur :
   énergie sans fin » est active (`RG.isFumelessCore`, type d'objet `KnoxVisitor.VisitorCore`) : c'est lui qui efface
-  le drapeau. Knox Visitor n'a pas eu à changer. Option coupée, le Cœur fume comme un générateur à essence, et les
+  le drapeau. Option coupée, le Cœur fume comme un générateur à essence, et les
   fumées restent, comme il se doit.
 
 - **Un site commencé avec la 0.1.1** garde les cases déjà construites (elles ne sont jamais refaites) : le cratère, l'aire
@@ -830,7 +843,8 @@ Liste complète de l'ancien README (la version courte est dans le README).
   il n'y a pas de pilote (une ligne dans le journal). Un zombie en tenue `KV_Pilot` posé par un administrateur (menu de
   debug des hordes du jeu) a lui aussi un parachute à sa mort.
 - **La balise (0.5.0)** : pas de direction, seulement la force (voulu). Une radio dans un **sac** ne compte pas (dans
-  l'inventaire, en main ou posée à 3 cases seulement) ; la radio d'un véhicule non plus. Une partie commencée bien
+  l'inventaire, en main ou posée à 3 cases seulement) ; celle d'un véhicule compte pour ses occupants si elle capte
+  243,0 MHz (la radio amateur du tracteur, 0.6.1). Une partie commencée bien
   après le début de l'épidémie (option du jeu « Temps depuis l'apocalypse ») a quand même une balise qui bipe : la pile
   compte depuis la mise en route de la balise. Le nom de la chaîne est dans la langue du serveur en multijoueur (en
   anglais si le serveur n'a pas les textes du mod, comme le serveur dédié de l'essai du 2026-12-05). Si la balise

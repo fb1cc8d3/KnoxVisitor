@@ -168,7 +168,7 @@ end
 function WC.onServerCommand(module, command, args)
     if module ~= W.MODULE or type(args) ~= "table" then return end
     if command == W.REPLY.no then
-        WC.refused(getPlayer(), args.key)
+        WC.refused(KV.localPlayer(args.onlineID), args.key)
     elseif command == W.REPLY.go then
         WC.onGo(tonumber(args.target))
     elseif command == W.REPLY.at then
@@ -289,6 +289,14 @@ function WC.pullClass()
             return
         end
         local t = now()
+        -- 0.7.2 : en solo, l'horloge avance pendant la pause et l'action non : 3 s de pause arrêtaient le treuil
+        local gap = t - (self.lastMs or t)
+        self.lastMs = t
+        if gap > W.PAUSE_MS then
+            for _, k in ipairs({ "startMs", "goMs", "goAt", "progMs" }) do
+                if self[k] ~= nil then self[k] = self[k] + gap end
+            end
+        end
         if not self.go then
             if WC.go[self.target:getId()] then
                 self.go = true
@@ -564,7 +572,13 @@ function WC.rest(a, b)
     return a - math.floor(a / b) * b
 end
 
+local function outside(v, p)
+    return p[1] < v[1] or p[2] < v[2] or p[1] > v[3] or p[2] > v[4]
+end
+
 local function line(r, a, b, col, alpha, w)
+    local v = WC.view                 -- écran partagé : rien ne déborde sur la part d'un autre joueur
+    if v ~= nil and (outside(v, a) or outside(v, b)) then return end
     r:renderlinef(nil, a[1], a[2], b[1], b[2], col[1], col[2], col[3], alpha, w)
 end
 
@@ -620,9 +634,9 @@ function WC.hook(r, x, y, k)
     end
 end
 
-function WC.draw()
-    local player = getPlayer()
-    if player == nil then return end
+-- Un joueur de ce jeu : son point de vue, son zoom, et sa part de l'écran (écran partagé, 0.7.2 : seul celui du premier
+-- joueur montrait le câble).
+function WC.drawFor(player)
     local n = player:getPlayerNum()
     local px, py = player:getX(), player:getY()
     local r = getRenderer()
@@ -650,6 +664,18 @@ function WC.draw()
             end
         end
     end
+end
+
+function WC.draw()
+    for i = 0, getNumActivePlayers() - 1 do
+        local player = getSpecificPlayer(i)
+        if player ~= nil then
+            WC.view = getNumActivePlayers() > 1 and { getPlayerScreenLeft(i), getPlayerScreenTop(i),
+                getPlayerScreenLeft(i) + getPlayerScreenWidth(i), getPlayerScreenTop(i) + getPlayerScreenHeight(i) } or nil
+            WC.drawFor(player)
+        end
+    end
+    WC.view = nil
 end
 
 if W ~= nil then

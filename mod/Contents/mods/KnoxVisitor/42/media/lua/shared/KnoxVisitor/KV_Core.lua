@@ -41,9 +41,20 @@ end
 -- compte ne baisse jamais.
 KV.CMD_KILLS = "kills"
 
+-- 0.7.2 : le joueur de ce jeu qui a cet identifiant réseau, sinon le premier. Le serveur répond à une connexion, qui
+-- peut avoir plusieurs joueurs (écran partagé) : la réponse au deuxième allait au premier.
+function KV.localPlayer(onlineID)
+    for i = 0, getNumActivePlayers() - 1 do
+        local p = getSpecificPlayer(i)
+        if p ~= nil and onlineID ~= nil and p:getOnlineID() == onlineID then return p end
+    end
+    return getSpecificPlayer(0)
+end
+
 function KV.sendKills(character)
     if not isServer() or character == nil or not instanceof(character, "IsoPlayer") then return end
-    sendServerCommand(character, KV.MODULE, KV.CMD_KILLS, { n = character:getZombieKills() })
+    sendServerCommand(character, KV.MODULE, KV.CMD_KILLS, { n = character:getZombieKills(),
+        onlineID = character:getOnlineID() })
 end
 
 function KV.receiveKills(player, args)

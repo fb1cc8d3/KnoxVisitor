@@ -138,8 +138,27 @@ Fichiers :
    (`S.siteConvoyMode`). Sinon, des véhicules pourraient arriver sur un camion statique déjà posé, ou un camion
    statique à moitié construit resterait coupé. Rien ne plante : le plan, la voie et les marques des cases sont les
    mêmes. Pour voir le convoi qui roule : une nouvelle partie, ou le menu de debug.
-9. **Après un arrêt brutal**, l'unité n'est pas reposée : des véhicules sur la voie (`IsoGridSquare.getVehicleContainer`)
-   ou des morceaux marqués `KV_site` suffisent à dire « déjà là ».
+9. **Après un arrêt brutal** qui perd les données du site (ModData global) alors que la carte est enregistrée,
+   l'unité n'est pas reposée. Sur place, des véhicules sur la voie (`IsoGridSquare.getVehicleContainer`) ou des
+   morceaux marqués `KV_site` disent « déjà là ». Depuis la 0.7.2, chaque case du convoi, des autres véhicules et de la
+   caisse K-7 garde aussi une marque dans ses propres données (`KV_unit_<unité>`), enregistrée avec son morceau de
+   carte : un convoi **déjà emmené** ne revient plus (avant : un deuxième convoi, avec son chargement). Une seule case
+   marquée suffit. Un site d'une version d'avant reçoit ses marques dès que ses cases sont chargées.
+   **Serveur dédié tué avant que la carte soit écrite** : le site se reconstruit, alors que ses véhicules, eux, sont déjà
+   dans `vehicles.db` (écrit à leur création). Ceux d'avant le plantage n'ont pas la marque `KV_site` : posés sous leur
+   double, ils sont retirés dans la minute (`S.dropOrphans`) ; un véhicule occupé ou déplacé reste.
+   **Place prise par un véhicule** qui n'est pas du convoi (mod ajouté à une partie en cours, voiture garée là) :
+   jusqu'à la 0.7.1, le convoi était noté « fait » et n'arrivait jamais. Depuis la 0.7.2, nouvel essai toutes les
+   10 minutes de jeu (`S.RETRY_MINUTES`), et pose seulement sans joueur à moins de 25 cases (`S.CONVOY_CLEAR`). Les autres
+   véhicules du site attendent seulement que personne ne soit debout sur leur place.
+   **Place bâtie** : murs, meubles ou barricades d'un joueur, ou un joueur debout dessus, font attendre de même, dès le
+   premier essai. Un objet au sol, des traces d'animaux ou du verre cassé ne comptent pas (`LOOSE`). Après une attente,
+   une épave remorquée par un joueur au pied des rampes reste où elle est. Une épave du jeu part au premier essai, même
+   avec un joueur debout sur la place.
+   **Limite** : un mur de joueur **et** une épave du jeu sur la place au premier essai : l'épave reste, pour ne pas toucher à
+   une base. Le mur enlevé, il faut aussi remorquer l'épave.
+   **Limite** : un convoi déjà noté « fait » sans avoir été posé (0.7.1 ou avant) ne revient pas avec la 0.7.2 : rien
+   dans les données ne le distingue d'un convoi emmené. Un administrateur peut le poser par le menu de debug.
 10. **Un site construit avant la 0.6.5** garde son cordon sous les rampes jusqu'au premier chargement de sa remorque :
     `P.fillOnce` (`KV_ConvoyCargoPart.lua`, une centaine de ticks après l'init de la pièce du coffre, sur le serveur
     ou en solo) appelle alors `S.clearRampLanding` (`KV_SiteServer.lua`). Les cases sont la réserve « ramps » du plan,
@@ -748,8 +767,8 @@ Version 0.6.1 (GitHub, 17/12/2026 ; sur le Workshop avec la 0.7.0 le 20/12/2026)
 
 Choix du joueur (16/12/2026) : mouvement **B** (gauche puis droite, 1,5 s chacune ; relevées dans l'ordre inverse),
 menu « Abaisser les rampes » / « Relever les rampes », icône de porte du jeu (`media/ui/vehicles/vehicle_exit.png`),
-sons **C**, coffre au pied des rampes, capacité 200 (le coffre est finalement sur le flanc gauche : voir « Le
-coffre » plus bas). Un convoi neuf arrive rampe gauche baissée ; un convoi déjà posé
+sons **C**, coffre au pied des rampes, capacité 200 (sur le flanc gauche de la 0.6.1 à la 0.6.3, puis au pied des
+rampes depuis la 0.6.4 : voir « Le coffre » plus bas). Un convoi neuf arrive rampe gauche baissée ; un convoi déjà posé
 garde ses deux rampes relevées.
 
 **Les pièces.** `KV_RampLeft` et `KV_RampRight` (`KV_Convoy.txt`) sont des pièces de carrosserie sans objet à
@@ -811,12 +830,18 @@ demandé du code :
   cases) ; la 0.6.4 le remet à l'arrière et fait faire le transfert par le serveur (point suivant).
 - **Transfert par le serveur** (0.6.4, multijoueur seulement) : `client/KnoxVisitor/KV_ConvoyCargoClient.lua`
   enveloppe `ISInventoryTransferAction.new`. Glisser-déposer, menus de l'objet, « Tout prendre » et « Tout
-  transférer » passent tous par là (`ISInventoryTransferUtil.newInventoryTransferAction`). Un transfert dont un des
+  transférer » passent par là (`ISInventoryTransferUtil.newInventoryTransferAction`), sauf « Prendre » sur un objet
+  lourd (générateur), qui est une action du jeu (`ISEquipHeavyItem`) : elle marche aussi (dédié, 26/12/2026). Un transfert dont un des
   deux conteneurs est le coffre d'une de nos remorques devient l'action `KV_ConvoyCargoTransfer`, dérivée de celle du
   jeu. Elle fait le geste du jeu (animation, bruit de fouille, 0,8 s par kilo, entre 0,24 et 2,4 s), sans
   transaction du jeu, puis envoie `convoyCargo` { remorque, id de l'objet, prendre ou ranger, id du sac porté ou
   rien }. `server/KnoxVisitor/KV_ConvoyCargoServer.lua` vérifie : convoi arrêté, rampe baissée, joueur à pied à 3
-  cases au plus du centre de la zone, objet encore là, ni porté ni favori pour ranger, place. Il déplace ensuite
+  cases au plus du centre de la zone, remorque pas dans l'abri d'autrui quand *SafehouseAllowLoot* est décoché
+  (`R.forbidden`, 0.7.2), objet encore là, ni porté sur le corps ni favori pour ranger, place. Depuis la 0.7.2, un objet **tenu en main** se
+  range : il quitte les mains d'abord (`removeFromHands`, `sendEquip`), comme dans le jeu ; avant, un générateur
+  ramassé au sol, qui ne tient que dans les mains, était refusé sans un mot. Un vêtement ou un sac porté est refusé
+  avec « Retirez-le d'abord. ». Une bougie ou une lanterne **allumée** entre éteinte (`CS.UNLIT`, 0.7.2), comme dans
+  tout coffre du jeu. Il déplace ensuite
   l'objet lui-même (`DoRemoveItem`, `sendRemoveItemFromContainer`, `AddItem`, `sendAddItemToContainer`, comme
   `ISTransferAction:transferItem`) et répond `convoyCargoDone` { objet, accord, texte }. L'action finit à la
   réponse, ou s'arrête avec son texte ; sans réponse en 5 s, elle s'arrête sans rien déplacer. Le jeu du joueur ne
@@ -913,6 +938,9 @@ avec la première version : alice demande la place 3 du dehors, monte à la plac
 dont une place passe par une autre a ce défaut. `client/KnoxVisitor/KV_ConvoySeatsClient.lua` enveloppe
 `ISSwitchVehicleSeat.isValid` : pour le tracteur du convoi seulement, une action sans place de départ la lit une fois le
 joueur assis. Avec elle, alice arrivait à la place 3. Banc : `dev/test_banquette.lua`.
+0.7.2 : les pièces SeatRearLeft et SeatRearRight ont la zone de la porte avant de leur côté (`area`), sinon on ne pouvait
+ni les démonter ni les poser. Dans la fenêtre des sièges, les flèches de sortie d'un même côté sont l'une sur l'autre :
+`C.exitSeat` fait descendre de sa propre place ; de l'autre côté, par la place avant, sauf prise ou démontée. Les cases des deux places arrière s'y recouvrent encore en partie.
 
 **Le tracteur dans la fenêtre de mécanique.** Choix du joueur (Q14 = C) : le schéma du M1070 vu de dessus, à gauche
 de la fenêtre, comme les véhicules du jeu. Le jeu le dessine lui-même (`ISVehicleMechanics.renderCarOverlay`) d'après
@@ -924,6 +952,9 @@ entrées de `KV_SpareTire` et `KV_MidAxle` (absentes du jeu) et un rectangle de 
 change pour les autres véhicules. Les 28 images viennent du modèle vu de dessus, 50 px par case ; les pneus arrière
 dessinent chacun une ligne de roues (`TireRearLeft` la 2e, `TireRearRight` la 4e), l'essieu animé la 3e. Au banc
 (dédié, 17/12), les 27 pièces du tracteur que le jeu dessine avaient leur rectangle. Banc : `dev/test_meca.lua`.
+Le jeu ferme cette fenêtre quand le joueur est à plus de 6 cases du **centre** du véhicule, en additionnant les écarts en x
+et en y : à côté du capot d'un tracteur garé de biais, elle se fermait aussitôt. `M.installWindow` (0.7.2) la garde ouverte à
+moins de 3 cases du bord du tracteur (`M.REACH`).
 
 **Le gyrophare.** Le cylindre orange du toit (gauche de la cabine, `m1070.py`) devient la rampe de feux du jeu :
 `template = lightbar` (la pièce `lightbar` du gabarit `template_lightbar.txt`) et un bloc `lightbar` à l'orange des
@@ -963,7 +994,8 @@ jeu (brûlée, écrasée) comme un véhicule normal. Le geste du joueur :
    par seconde, sur 5 cases au plus ; il s'arrête à 6 cases du treuil (« Le véhicule est tout près : le treuil
    s'arrête. ») ou contre un obstacle devant son bord qui avance : mur, objet plein, arbre, autre véhicule, personne
    (« Le véhicule bute : il ne passe pas. ») ; on recommence pour tirer plus loin ;
-3. « Décrocher le câble du treuil » aux commandes ou au bout du véhicule.
+3. « Décrocher le câble du treuil » aux commandes ou au bout du véhicule. Il se décroche seul si le tracteur s'éloigne
+   au-delà du câble, si le véhicule disparaît, ou si tout le monde s'éloigne assez pour que la zone se décharge.
 
 Le câble est dessiné pour chaque joueur à 60 cases au plus (traits sur l'écran, `renderlinef`, comme le fil de
 campagne d'un mod d'essai de pz-modkit). Version C, choisie par le joueur le 17/12/2026 entre trois versions filmées
@@ -1144,12 +1176,12 @@ derrière l'origine de la remorque. Au banc, une épave brûlée posée par le j
 
 Bancs hors jeu : `dev/test_rampes.lua`, 18 cas, 116 mutations attrapées sur 116 en 0.6.4 (capacité, butin, refus,
 ordre des contrôles, zone du coffre à l'arrière, touche V au pied des rampes…). `dev/test_coffre.lua` (0.6.4),
-11 cas, 56 mutations sur 56 : un serveur et deux joueurs (ou un solo), chacun avec ses objets ; prendre, ranger,
+18 cas, 79 mutations sur 79 (0.7.2) : un serveur et deux joueurs (ou un solo), chacun avec ses objets ; prendre, ranger,
 sacs portés, deux joueurs sur le même objet, refus du joueur et du serveur, réponse perdue, équiper après avoir
 pris, et à chaque fois le même objet au même endroit dans tous les jeux, jamais en double. Comme le jeu, les deux
 bancs retirent une action refusée avant son début sans appeler `stop()`. `dev/test_secours.lua`, 13 cas. `dev/test_radio.lua`, 12 cas, 15 mutations sur 15.
-`dev/test_site.lua`, 56 cas, y compris une épave au pied des rampes et les jerrycans. `dev/test_banquette.lua`,
-20 cas, 27 mutations sur 27. `dev/test_meca.lua`, 8 cas, 15 mutations sur 15.
+`dev/test_site.lua`, 80 cas (0.7.2), y compris une épave au pied des rampes et les jerrycans. `dev/test_banquette.lua`,
+21 cas, 36 mutations sur 36. `dev/test_meca.lua`, 12 cas, 32 mutations sur 32.
 
 Essai au banc pz-modkit du coffre à l'arrière (0.6.4, 18/12/2026), filmé dans les trois modes :
 
@@ -1455,9 +1487,8 @@ plateau derrière la cabine, quatre essieux (rendu Blender, pas une capture).*
 [ce que la 0.6.1 ajoute au convoi](#ce-que-la-061-ajoute-au-convoi-rampes-coffre-générateur-équipement-du-tracteur-treuil-capot)) :
 
 - **les rampes** s'abaissent et se relèvent au menu radial de la remorque (« Abaisser les rampes », « Relever les
-  rampes »), l'une après l'autre, vues de tous ; le **coffre** (200) ne s'ouvre que rampe baissée et se fouille le long
-  du flanc gauche, à hauteur de la soucoupe (en multijoueur, le jeu refuse un transfert à plus de 5 cases du centre
-  d'un véhicule) ; le **générateur** se voit sur le plateau tant qu'il est dans le coffre ;
+  rampes »), l'une après l'autre, vues de tous ; le **coffre** (200) ne s'ouvre que rampe baissée et se fouille au pied
+  des rampes depuis la 0.6.4 (sur le flanc gauche avant) ; le **générateur** se voit sur le plateau tant qu'il est dans le coffre ;
 - **le tracteur** reçoit une roue de secours démontable, la cheminée (pièce du pot d'échappement), une radio amateur
   (10 à 500 MHz : la balise de 243,0 MHz s'y entend), 4 places sur la banquette de l'équipage, son schéma dans la
   fenêtre de mécanique, le gyrophare orange et la sirène du jeu (menu radial « Gyrophares »), et un capot qui s'ouvre

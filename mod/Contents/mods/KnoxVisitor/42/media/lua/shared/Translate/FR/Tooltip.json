@@ -11,12 +11,12 @@
     "Tooltip_KV_JulietReport": "Un rapport de l'armée, avec le croquis de l'endroit. Le lire note l'endroit sur votre carte.",
     "Tooltip_KV_VisitorJournal": "Un carnet minuscule, écrit avec un soin extrême.",
     "Tooltip_KV_NameBadge": "Un badge autocollant, trop petit pour un adulte.",
-    "Tooltip_KV_VisitorBlade": "Une des lames des visiteurs, saisie par l'armée dans l'épave de la soucoupe.<br>Allumée, un coup tue un zombie (option de partie). Éteinte, ce n'est qu'une poignée de métal patiné.<br>Pas de cellule : la charge revient seule quand la lame est éteinte, même dans un sac. Ne s'use pas.<br>Pour l'allumer : clic droit quand elle est en main, ou la touche choisie dans Options > Mods.",
+    "Tooltip_KV_VisitorBlade": "Une des lames des visiteurs, saisie par l'armée dans l'épave de la soucoupe.<br>Allumée, un coup tue un zombie (option de partie).<br>Éteinte, ce n'est qu'une poignée de métal patiné.<br>Pas de cellule : la charge revient seule quand<br>la lame est éteinte, même dans un sac. Ne s'use pas.<br>Pour l'allumer : clic droit quand elle est en main,<br>ou la touche choisie dans Options > Mods.",
     "Tooltip_KV_BladeCharge": "Charge :",
     "Tooltip_KV_BladeFullIn": "Pleine dans :",
     "Tooltip_KV_BladeLitLeft": "Allumée, encore :",
     "Tooltip_KV_BladeFull": "Pleine",
-    "Tooltip_KV_VisitorCore": "Énergie sans fin. Le cœur du moteur de la soucoupe, saisi par l'armée.<br>Posez-le, branchez-le et allumez-le comme un générateur : il ne se vide jamais, ne s'use pas, ne dégage aucune fumée et ronronne à peine (option de partie, active par défaut).",
+    "Tooltip_KV_VisitorCore": "Énergie sans fin. Le cœur du moteur de la soucoupe, saisi par l'armée.<br>Posez-le, branchez-le et allumez-le comme un générateur : il ne se vide jamais, ne s'use<br>pas, ne dégage aucune fumée et ronronne à peine (option de partie, active par défaut).",
     "Tooltip_KV_RadioLog": "Un registre de l'armée, écrit au crayon, heure par heure.",
-    "Tooltip_KV_DistressBeacon": "Une balise de détresse de l'armée, réglée sur 243,0 MHz. Peint au pochoir sur le boîtier : WHIPPOORWILL 2."
+    "Tooltip_KV_DistressBeacon": "Une balise de détresse de l'armée, réglée sur 243,0 MHz.<br>Peint au pochoir sur le boîtier : WHIPPOORWILL 2."
 }

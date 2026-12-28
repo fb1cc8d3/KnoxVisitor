@@ -50,6 +50,7 @@
     "IGUI_KV_RampsTooFar": "Acérquese a la parte trasera del remolque.",
     "IGUI_KV_RampsClosed": "La carga está cerrada: baje una rampa, en la parte trasera.",
     "IGUI_KV_CargoInventory": "La carga solo se puede mover desde o hacia su inventario.",
+    "IGUI_KV_CargoWorn": "Quíteselo primero.",
     "IGUI_KV_WinchHook": "Enganchar el cable del cabrestante",
     "IGUI_KV_WinchUnhook": "Desenganchar el cable del cabrestante",
     "IGUI_KV_WinchPull": "Cabrestante: arrastrar el vehículo",

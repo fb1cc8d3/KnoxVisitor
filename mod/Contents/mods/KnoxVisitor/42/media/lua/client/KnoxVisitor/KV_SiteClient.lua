@@ -65,17 +65,6 @@ local function symbolsApi()
 end
 Site.symbolsApi = symbolsApi
 
--- Le symbole du site est-il déjà sur la carte ?
-local function hasMarker(api, x, y)
-    for i = 0, api:getSymbolCount() - 1 do
-        local s = api:getSymbolByIndex(i)
-        if s:isTexture() and math.abs(s:getWorldX() - x) < 3 and math.abs(s:getWorldY() - y) < 3 then
-            return true
-        end
-    end
-    return false
-end
-
 -- Marque version C (voir l'en-tête).
 Site.MAP_RED = { 0.72, 0.10, 0.10 } -- le rouge du tampon du rapport
 Site.MAP_SYMBOL_SCALE = 2.0         -- symbole : 3 fois l'ancienne taille (ISMap.SCALE 0,666), fixe à l'écran
@@ -128,6 +117,24 @@ local function siteNotes(api)
         end
     end
     return out
+end
+
+-- La marque du site est-elle déjà sur la carte ? Notre symbole dans une de nos couleurs, ou notre note : jusqu'à la 0.7.1,
+-- n'importe quel symbole du joueur à moins de 3 cases passait pour elle, et rien n'était ajouté.
+local function hasMarker(api, x, y)
+    for i = 0, api:getSymbolCount() - 1 do
+        local s = api:getSymbolByIndex(i)
+        local c = Site.MAP_RED
+        if s:isTexture() and s:getSymbolID() == Site.MAP_SYMBOL and math.abs(s:getWorldX() - x) < 3
+            and math.abs(s:getWorldY() - y) < 3 and (isOldGreen(s)
+                or (close(s:getRed(), c[1]) and close(s:getGreen(), c[2]) and close(s:getBlue(), c[3]))) then
+            return true
+        end
+    end
+    for _, m in ipairs(siteNotes(api)) do
+        if math.abs(m.x - x) < 3 and math.abs(m.y - y) < 3 then return true end
+    end
+    return false
 end
 
 -- Refait en rouge les marques vertes d'avant la 0.6.1. Retourne le nombre de symboles refaits.

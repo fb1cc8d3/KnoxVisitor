@@ -11,8 +11,8 @@
 --       syncItemActivated chez un joueur -> serveur : l'objet est cherché dans l'inventaire PRINCIPAL du joueur
 --         (ItemContainer.getItemWithID, pas dans les sacs), l'état est posé puis relayé à tous les joueurs proches
 --         (SyncItemActivatedPacket.processServer) ; syncItemActivated sur le serveur -> ce joueur seul ;
---         chez un joueur, l'objet est cherché dans son inventaire (sacs compris) ou, pour un autre joueur, dans ses
---         mains ; s'il change, setActivated + son d'allumage (processClient, getItem) ;
+--         chez un joueur, l'objet est cherché dans les mains du porteur, le sien aussi : rangé dans son inventaire, il
+--         n'est pas trouvé (essayé avec les classes du jeu, 42.23, 27/12/2026) ; s'il change, setActivated + son d'allumage (processClient, getItem) ;
 --       syncItemModData : serveur seulement, vers les joueurs proches, la modData du joueur est REMPLACÉE
 --         (SyncItemModDataPacket.parse : KahluaTable.load) ; rien chez un joueur ni en solo ; le mod ne s'en sert plus
 --         pour la charge depuis la 0.5.2 (envoyée à tous les joueurs proches, erreur Java chez un joueur qui ne
@@ -161,6 +161,8 @@ local function list(t) return ArrayList.make({ _t = t or {} }) end
 local Container = Class("ItemContainer")
 local Item = Class("InventoryItem")
 local HandWeapon = Class("HandWeapon", Item)
+local WorldItem = Class("IsoWorldInventoryObject")
+function WorldItem.methods:getItem() return self._item end
 local Player = Class("IsoPlayer")
 local Zombie = Class("IsoZombie")
 local CharEmitter = Class("CharacterSoundEmitter")
@@ -264,6 +266,7 @@ function Item.methods:DoTooltip(tt)
 end
 function HandWeapon.methods:getWeaponSprite() return self._sprite end
 function HandWeapon.methods:setWeaponSprite(s) self._sprite = s end
+function HandWeapon.methods:getDoorDamage() return self._stats.setDoorDamage or tonumber(BLADE.DoorDamage) end
 for _, m in ipairs({ "setMinDamage", "setMaxDamage", "setCriticalChance", "setDoorDamage", "setTreeDamage",
     "setSwingSound", "setZombieHitSound", "setImpactSound", "setDoorHitSound", "setHitFloorSound" }) do
     HandWeapon.methods[m] = function(self, v) self._stats[m] = v end
@@ -282,11 +285,16 @@ function Player.methods:getInventory() return self._inv end
 function Player.methods:getPrimaryHandItem() return self._prim end
 function Player.methods:getSecondaryHandItem() return self._sec end
 function Player.methods:isHandItem(it) return it ~= nil and (it == self._prim or it == self._sec) end
+function Player.methods:getAttachedItems()
+    local l = self._attached or {}
+    return { size = function() return #l end, getItemByIndex = function(_, i) return l[i + 1] end }
+end
 function Player.methods:isInvisible() return self._invisible end
 function Player.methods:isDead() return self._dead end
 function Player.methods:isAsleep() return false end
 function Player.methods:isLocalPlayer() return self._local end
 function Player.methods:getPlayerNum() return self._num end
+function Player.methods:getOnlineID() return 20 + self._num end
 function Player.methods:getEmitter() return self._emitter end
 function Player.methods:getX() return self._x end
 function Player.methods:getY() return self._y end
@@ -372,8 +380,9 @@ local Process = {}
 Process.__index = Process
 local KNOWN_EVENTS = { OnWeaponHitCharacter = true, OnTick = true, EveryOneMinute = true, EveryTenMinutes = true,
     OnKeyPressed = true, OnPlayerUpdate = true, OnEquipPrimary = true, OnEquipSecondary = true,
-    OnServerCommand = true }   -- 0.5.2 : la charge envoyée au porteur (LuaEventManager.AddEvents, Umbrella events.lua)
+    OnObjectAdded = true, OnServerCommand = true }   -- 0.5.2 : la charge envoyée au porteur (LuaEventManager.AddEvents, Umbrella events.lua)
 local TRANSLATIONS_USED = {}
+local MS = 1000                 -- heure de l'ordinateur : 16 ms par image
 
 -- Sources du mod : seulement les fichiers de ce lot (KV_Blade*), plus KV_Core.lua et KV_KillsClient.lua (0.5.7 : le
 -- nombre de zombies tués envoyé au tueur), une copie modifiée pour les mutations. Ordre alphabétique, comme le jeu.
@@ -457,6 +466,33 @@ function Process:makeEnv()
     env.instanceof = function(o, name) return instanceOf(o, name) end
     env.SandboxVars = { KnoxVisitor = SANDBOX }
     env.getText = getText
+    -- shared/TimedActions/ISTransferAction.lua (42.23) : retire, ajoute, quitte les mains ; n'éteint aucune arme
+    env.ISTransferAction = { transferItem = function(self, character, item, src, dest)
+        check(self == env.ISTransferAction and item._container == src, "ISTransferAction.transferItem mal appelée")
+        removeFrom(item)
+        addTo(dest, item)
+        return item
+    end }
+    -- shared/TimedActions/ISEquipWeaponAction.lua (42.23) : complete() sur le serveur ; n'allume ni n'éteint une arme
+    env.ISTimedActionQueue = { queues = {} }
+    env.getTimestampMs = function() return MS end
+    env.ISEquipWeaponAction = { Type = "ISEquipWeaponAction", perform = function() return "faite" end, complete = function(self)
+        check(not self.done, "ISEquipWeaponAction.complete : une fois par action"); self.done = true
+        local it, who = self.item, self.character
+        who._prim, who._sec = it, it
+        for _, cl in ipairs(CLIENTS) do                  -- sendEquip, vers tous
+            table.insert(cl.inbox, { kind = "equip", owner = who._user, t = it._fullType, id = it._id, md = deepcopy(it._md or {}), act = it._act })
+        end
+        return true
+    end }
+    -- shared/TimedActions/ISUnequipAction.lua (42.23) : éteint toute arme qui s'allume, sans toucher au modèle, vide les mains
+    env.ISUnequipAction = { complete = function(self)
+        local it, who = self.item, self.character
+        if instanceOf(it, "HandWeapon") then it._act = false end
+        if who._prim == it then who._prim = nil end
+        if who._sec == it then who._sec = nil end
+        return true
+    end }
     env.getGameTime = function() return { getWorldAgeHours = function() return WORLD.hours end } end
     env.Events = setmetatable({}, { __index = function(t, k)
         if not KNOWN_EVENTS[k] then error("événement inconnu du banc (à vérifier dans le jeu) : " .. tostring(k), 2) end
@@ -604,15 +640,24 @@ local function applyToClient(cl, m)
         -- SyncItemActivatedPacket.getItem / processClient
         local item
         local owner = cl:player(m.owner)
-        if owner and owner._local then
-            item = findInContainer(owner._inv, m.id, true)
-        elseif owner then
+        if owner then                                    -- en main seulement, chez le porteur aussi (27/12/2026)
             if owner._prim and owner._prim._id == m.id then item = owner._prim
             elseif owner._sec and owner._sec._id == m.id then item = owner._sec end
         end
         if item and item._act ~= m.act then
             item._act = m.act
             table.insert(cl.sounds, item._act and "KV_BladeIgnite" or "KV_BladeRetract")
+        end
+    elseif m.kind == "equip" then                        -- EquipPacket : l'objet, avec son état, dans les mains du joueur
+        local pl = cl:player(m.owner)
+        if pl._local then
+            local mine = findInContainer(pl._inv, m.id, false)
+            pl._prim, pl._sec = mine, mine
+            cl:fire("OnEquipPrimary", pl, mine)
+        elseif pl then
+            local copy = makeItem(cl, m.t, m.id)
+            copy._md, copy._act = deepcopy(m.md), m.act
+            pl._prim, pl._sec = copy, copy
         end
     elseif m.kind == "moddata" then
         local item = cl:findItem(m.id)
@@ -674,6 +719,7 @@ end
 -- part AVANT EveryOneMinute dans la même mise à jour.
 local function ticks(n)
     for _ = 1, n do
+        MS = MS + 16
         for _, p in ipairs(ALL) do
             p:fire("OnTick")
             if p.kind ~= "server" then
@@ -765,19 +811,9 @@ end
 local function equip(user, id)
     local sp = SERVER:player(user)
     local it = findInContainer(sp._inv, id, false)
-    sp._prim, sp._sec = it, it
-    for _, cl in ipairs(CLIENTS) do
-        local pl = cl:player(user)
-        if pl._local then
-            local mine = findInContainer(pl._inv, id, false)
-            pl._prim, pl._sec = mine, mine
-            cl:fire("OnEquipPrimary", pl, mine)
-        else
-            local copy = makeItem(cl, it._fullType, it._id)
-            copy._md, copy._act = deepcopy(it._md), it._act
-            pl._prim, pl._sec = copy, copy
-        end
-    end
+    local A = SERVER.env.ISEquipWeaponAction
+    check(setmetatable({ item = it, character = sp }, { __index = A }):complete() == true and sp._prim == it, "prise en main sur le serveur")
+    flush()
 end
 local function unequip(user)
     SERVER:player(user)._prim, SERVER:player(user)._sec = nil, nil
@@ -1040,6 +1076,25 @@ scenario("solo : serveur rapide, appels d'EveryOneMinute sautés : le temps éco
 end)
 
 ---------------------------------------------------------------------------------------------------
+scenario("revenu lame allumée sur un serveur resté allumé : objet neuf, même numéro, modèle sauvegardé (0.7.2)", function()
+    local p, pl = solo()
+    local B = p:B()
+    local blade = addTo(pl._inv, makeItem(p, "KnoxVisitor.VisitorBlade"))
+    blade._act = true
+    check(B.applyState(blade, pl) == true and blade:getDoorDamage() == B.STATS.on.door, "allumée : valeurs de la lame")
+    check(B.applyState(blade, pl) == false, "déjà fait : rien à refaire")
+    -- le jeu sauvegarde l'état et le modèle, pas les dégâts aux portes et aux arbres, le critique ni les sons
+    local back = makeItem(p, "KnoxVisitor.VisitorBlade", blade:getID())
+    back._act, back._sprite = true, B.SPRITE_ON
+    check(B.applyState(back, pl) == true, "objet neuf au même numéro : pris pour déjà réglé")
+    local s = back._stats
+    check(s.setDoorDamage == B.STATS.on.door and s.setTreeDamage == B.STATS.on.tree and s.setCriticalChance == B.STATS.on.crit
+        and s.setSwingSound == B.STATS.on.swing, "objet neuf : valeurs de lame allumée")
+    check(B.applyState(back, pl) == false, "puis plus rien à refaire")
+    ok("objet neuf au même numéro : portes, arbres, critique et sons remis")
+end)
+
+---------------------------------------------------------------------------------------------------
 scenario("solo : allumer demande une minute de charge ; touche ; extinction hors des mains ; reprise du sac", function()
     local p, pl = solo()
     local B = p:B()
@@ -1111,6 +1166,11 @@ scenario("solo : infobulle (charge en %, temps avant d'être pleine, temps qui r
     advance(15)
     d = tooltipOf(p, blade).tooltip._drawn
     check(d[2] == "Charge:|75 %" and d[3] == "Lit, time left:|45 min", "allumée : temps qui reste : " .. tostring(d[3]))
+    -- 0.7.2 : glissée allumée dans une caisse : la copie du joueur garde l'ancien état, l'infobulle ne la dit plus allumée
+    pl._prim, pl._sec = nil, nil
+    d = tooltipOf(p, blade).tooltip._drawn
+    check(string.find(d[3], "Full in:", 1, true) == 1, "rangée allumée : infobulle " .. tostring(d[3]))
+    pl._prim, pl._sec = blade, blade
     -- autre objet : infobulle du jeu, rien de plus
     local bat = makeItem(p, "Base.BaseballBat")
     local u2 = tooltipOf(p, bat)
@@ -1122,6 +1182,18 @@ scenario("solo : infobulle (charge en %, temps avant d'être pleine, temps qui r
     local okr = pcall(p.env.ISToolTipInv.render, ui3)
     Item.methods.DoTooltip = savedDo
     check(not okr and ui3.item == blade, "erreur : l'objet d'origine est remis et l'erreur remonte")
+    -- 0.7.2 : une bibliothèque chargée avant nous (Starlit) remplace DoTooltip dans la table de méthodes de l'objet le temps
+    -- du dessin : l'objet reçu a la forme d'un objet du jeu (une table dans __index), et nos lignes sont là
+    local relay0 = p:B().client.tooltipRelay(blade)
+    local methods = getmetatable(relay0).__index
+    check(type(methods) == "table", "relais : table de méthodes")
+    local before = methods.DoTooltip
+    check(type(before) == "function", "relais : la bibliothèque lit DoTooltip pour le remettre")
+    methods.DoTooltip = function() error("l'infobulle de la bibliothèque ne connaît pas nos lignes") end
+    local tip0 = newTooltip()
+    relay0:DoTooltip(tip0)
+    methods.DoTooltip = before
+    check(#tip0._drawn == 3 and Item.methods.DoTooltip == savedDo, "bibliothèque d'infobulles : lignes du jeu et les nôtres, vrai objet intact")
     -- un autre mod qui demande une méthode de l'objet pendant le dessin : elle passe à la vraie lame
     local relay = p:B().client.tooltipRelay(blade)
     check(relay:getFullType() == "KnoxVisitor.VisitorBlade" and relay:isActivated() == blade._act, "relais : méthodes de la lame")
@@ -1145,6 +1217,15 @@ scenario("solo : un coup de lame allumée tue ; éteinte, vide ou option coupée
     local ig = newZombie(2.9); local h0 = ig._h
     hit(p, pl, ig, blade, 8.0, false); ticks(1)
     check(not ig._dead and ig._h == h0, "coup ignoré par le jeu : santé rendue")
+    -- 0.7.2 : la santé déjà descendue dans ce tick par l'arme d'un autre joueur : le tueur reçoit son compte, rien à rendre
+    local KV, told = p.env.KnoxVisitor, {}
+    local sendKills = KV.sendKills
+    KV.sendKills = function(who) told[#told + 1] = who end
+    local low = newZombie(0.0001); hit(p, pl, low, blade, 7.0); ticks(1)
+    check(low._dead and #told == 1 and told[1] == pl, "santé descendue par une autre arme : le tueur ne reçoit pas son compte")
+    local low2 = newZombie(0.0001); hit(p, pl, low2, blade, 7.0, false); ticks(1)
+    check(not low2._dead and low2._sets == 0 and #told == 1, "santé descendue par une autre arme, coup ignoré : pas la nôtre à rendre")
+    KV.sendKills = sendKills
     -- vide mais encore allumée (avant la minute du serveur) : pas de coup mortel
     blade._md.KV_bladeCharge = 0
     local z0 = newZombie(3.8); hit(p, pl, z0, blade, 1.0); ticks(1)
@@ -1260,6 +1341,18 @@ scenario("multijoueur : le serveur tient la charge, le joueur allume, l'autre jo
     ticks(40)
     check(not cb:player("alice")._prim._act and cb:player("alice")._prim._sprite == "KnoxVisitor.KV_Blade",
         "l'autre joueur la voit éteinte")
+    -- 0.7.2 : glissée allumée à la ceinture : la copie accrochée arrive avec le modèle allumé (dédié, 2026-12-27)
+    local seen = cb:player("alice")
+    local belt = makeItem(cb, "KnoxVisitor.VisitorBlade", sb._id)
+    belt._act, belt._sprite = true, "KnoxVisitor.KV_BladeLit"
+    seen._attached = { belt }
+    local resets = seen._resets
+    ticks(40)
+    check(belt._sprite == "KnoxVisitor.KV_Blade" and not belt._act and seen._resets == resets + 1,
+        "à la ceinture d'un autre joueur : la lame est encore dessinée")
+    ticks(80)
+    check(seen._resets == resets + 1, "à la ceinture d'un autre joueur : modèle refait sans raison")
+    seen._attached = nil
     -- recharge sur le serveur, envoyée
     advance(60)
     check(near(charge(sb), 0.5, 1e-6) and near(charge(ab), 0.5, 1e-6), "recharge du serveur envoyée au joueur")
@@ -1315,6 +1408,217 @@ scenario("multijoueur : joueur modifié (lame vide allumée), état, lame hors d
 end)
 
 ---------------------------------------------------------------------------------------------------
+scenario("multijoueur (0.7.2) : lame allumée glissée des mains dans une caisse, éteinte pour qui la reprend", function()
+    multi({ "alice", "bob" })
+    local ca, cb = clientOf("alice"), clientOf("bob")
+    local sb = giveBlade("alice"); local ab = ca:findItem(sb._id)
+    equip("alice", sb._id); ignite(ca, ca:player("alice"), ab)
+    advance(5)
+    check(sb._act, "serveur : lame allumée avant de la ranger")
+    -- d'un conteneur à un autre, le serveur du jeu déplace l'objet lui-même : aucun Lua (createItemTransaction)
+    local crate, T = newContainer(SERVER, nil), SERVER.env.ISTransferAction
+    removeFrom(sb); addTo(crate, sb)
+    unequip("alice"); removeFrom(ab)
+    ticks(40); advance(30)
+    check(sb._act, "caisse : toujours allumée pour le serveur (le message du porteur ne l'y trouve pas)")
+    removeFrom(sb); addTo(SERVER:player("bob")._inv, sb)
+    table.insert(cb.inbox, { kind = "addItem", owner = "bob", t = sb._fullType, id = sb._id, md = deepcopy(sb._md), act = sb._act })
+    flush()
+    check(cb:findItem(sb._id)._act, "cas pas atteint : bob reprend la lame allumée")
+    equip("bob", sb._id)
+    check(not ca:player("bob")._prim._act, "alice voit la lame éteinte dès que bob la prend en main")
+    ticks(20)
+    check(not cb:findItem(sb._id)._act and not sb._act, "bob : lame éteinte tant qu'il ne l'allume pas")
+    check(cb:player("bob"):getEmitter():isPlaying("KV_BladeHum") == false, "bob : pas de bourdonnement")
+    check(sb._sprite == BLADE.WeaponSprite, "et son modèle aussi, sur le serveur")
+    ignite(cb, cb:player("bob"), cb:findItem(sb._id)); check(sb._act, "bob l'allume")
+    equip("bob", sb._id); ticks(20)
+    check(sb._act and cb:findItem(sb._id)._act, "déjà en main (d'une main à l'autre) : elle reste allumée")
+    advance(1)
+    check(sb._sprite ~= BLADE.WeaponSprite, "modèle allumé sur le serveur")
+    -- posée au sol : le seul transfert que le serveur du jeu fait par ISTransferAction (TransactionProcessor.lua)
+    local floor = newContainer(SERVER, nil)
+    check(T:transferItem(SERVER:player("bob"), sb, sb._container, floor) == sb, "le transfert du jeu rend l'objet")
+    check(sb._container == floor and not sb._act and sb._sprite == BLADE.WeaponSprite, "au sol : lame éteinte, modèle éteint")
+    local bat = SERVER:player("alice")
+    local other = makeItem(SERVER, "Base.BaseballBat"); other._act = true
+    addTo(crate, other); T:transferItem(bat, other, crate, bat._inv)
+    check(other._act, "un autre objet n'est pas touché")
+    -- reprise allumée d'une caisse et gardée dans l'inventaire : éteinte des deux côtés, puis prise en main plus tard
+    for _, minutes in ipairs({ 1, 12 }) do
+        multi({ "alice", "bob" })
+        cb = clientOf("bob")
+        sb = giveBlade("alice"); removeFrom(sb); addTo(SERVER:player("bob")._inv, sb)
+        sb._act = true
+        table.insert(cb.inbox, { kind = "addItem", owner = "bob", t = sb._fullType, id = sb._id, md = deepcopy(sb._md), act = true })
+        flush(); advance(minutes); ticks(60)              -- un passage sur l'inventaire tous les 60 ticks
+        check(not cb:findItem(sb._id)._act, "gardée " .. minutes .. " min dans l'inventaire : éteinte chez bob")
+        check(not sb._act, "et sur le serveur")
+        equip("bob", sb._id); ticks(20)
+        check(not cb:findItem(sb._id)._act and not sb._act, "puis en main : éteinte partout")
+    end
+    check(cb.env.ISTransferAction.KV_blade == nil and cb.env.ISEquipWeaponAction.KV_blade == nil, "enveloppes sur le serveur seulement")
+end)
+
+scenario("lame allumée lâchée, rangée ou glissée à la ceinture (0.7.2) : le modèle s'éteint avec elle", function()
+    local function put(proc, who, it)     -- « Lâcher », « Placer », ranger : l'action du jeu
+        return setmetatable({ item = it, character = who, reason = "drop" }, { __index = proc.env.ISUnequipAction }):complete()
+    end
+    multi({ "alice", "bob" })
+    local ca = clientOf("alice")
+    local sb = giveBlade("alice")
+    equip("alice", sb._id); ignite(ca, ca:player("alice"), ca:findItem(sb._id))
+    advance(2)
+    check(sb._act and sb._sprite ~= BLADE.WeaponSprite, "cas pas atteint : lame allumée et dessinée sur le serveur")
+    check(put(SERVER, SERVER:player("alice"), sb) == true, "l'action du jeu rend vrai")
+    check(not sb._act and sb._sprite == BLADE.WeaponSprite, "lâchée sur un serveur : modèle allumé au sol")
+    -- éteinte par le message de son porteur (l'état seul), puis posée au sol sans passer par la minute de jeu
+    sb = giveBlade("alice")
+    equip("alice", sb._id); ignite(ca, ca:player("alice"), ca:findItem(sb._id)); advance(1)
+    sb._act = false
+    local floor = newContainer(SERVER, nil)
+    SERVER.env.ISTransferAction:transferItem(SERVER:player("alice"), sb, sb._container, floor)
+    check(sb._sprite == BLADE.WeaponSprite, "éteinte puis posée : modèle allumé au sol")
+    -- à la ceinture : le jeu n'y passe par aucune de ces actions
+    sb = giveBlade("alice")
+    equip("alice", sb._id); ignite(ca, ca:player("alice"), ca:findItem(sb._id)); advance(1)
+    unequip("alice"); sb._act = false
+    advance(10)
+    check(sb._sprite == BLADE.WeaponSprite, "à la ceinture : modèle allumé dix minutes plus tard")
+    -- les mains se vident sur le serveur (mort, chute, glissée à la ceinture) : le jeu prévient, l'objet encore dans
+    -- l'inventaire. Le message du porteur (éteinte) arrive avant ou après (essayé avec les classes du jeu : après)
+    local sp = SERVER:player("alice")
+    local function emptied()
+        sp._prim = nil; SERVER:fire("OnEquipPrimary", sp, nil)
+        sp._sec = nil; SERVER:fire("OnEquipSecondary", sp, nil)
+    end
+    for _, before in ipairs({ true, false }) do
+        sb = giveBlade("alice")
+        equip("alice", sb._id); ignite(ca, ca:player("alice"), ca:findItem(sb._id)); advance(1)
+        check(sb._act and sb._sprite ~= BLADE.WeaponSprite, "cas pas atteint : lame allumée et dessinée sur le serveur")
+        if before then sb._act = false end
+        emptied()
+        if before then
+            check(sb._sprite == BLADE.WeaponSprite, "mains vidées, lame déjà éteinte : modèle allumé dans l'instant")
+        else
+            sb._act = false
+            SERVER:fire("OnTick")
+            check(sb._sprite == BLADE.WeaponSprite, "mains vidées, puis lame éteinte : modèle encore allumé au tick suivant")
+        end
+    end
+    -- d'une main à deux mains (l'action du jeu vide les mains puis les remplit) : elle reste allumée
+    sb = giveBlade("alice")
+    equip("alice", sb._id); ignite(ca, ca:player("alice"), ca:findItem(sb._id)); advance(1)
+    emptied()
+    sp._prim, sp._sec = sb, sb
+    SERVER:fire("OnEquipPrimary", sp, sb); SERVER:fire("OnEquipSecondary", sp, sb); SERVER:fire("OnTick")
+    check(sb._act and sb._sprite ~= BLADE.WeaponSprite, "reprise en main dans le même tick : éteinte")
+    -- jamais de message : éteinte au tick suivant
+    emptied(); SERVER:fire("OnTick")
+    check(not sb._act and sb._sprite == BLADE.WeaponSprite, "mains vidées sans message : restée allumée")
+    SERVER:fire("OnEquipPrimary", setmetatable({}, { __index = function() error("un zombie n'a pas d'inventaire à fouiller") end }), nil)
+    check(ca.env.KnoxVisitor.Blade.server == nil, "rien de tel chez un joueur")
+    -- en jeu le 2026-12-28 : à la mort, le jeu du serveur la pose dans la même image, encore allumée ; chaque jeu l'éteint
+    for _, name in ipairs({ "alice", "bob" }) do
+        local c = clientOf(name)
+        local fallen = makeItem(c, "KnoxVisitor.VisitorBlade")
+        fallen._act, fallen._sprite = true, "KnoxVisitor.KV_BladeLit"
+        c:fire("OnObjectAdded", WorldItem.make({ _item = fallen }))
+        check(not fallen._act and fallen._sprite == BLADE.WeaponSprite, "tombée à la mort : encore allumée au sol chez " .. name)
+        local lamp = makeItem(c, "Base.BaseballBat"); lamp._act = true
+        c:fire("OnObjectAdded", WorldItem.make({ _item = lamp })); c:fire("OnObjectAdded", newZombie(1))
+        check(lamp._act, "un autre objet au sol n'est pas touché")
+    end
+    -- solo
+    local p, pl = solo()
+    local it = makeItem(p, "KnoxVisitor.VisitorBlade")
+    p:B().prepareNew(it, WORLD.hours); addTo(pl._inv, it)
+    pl._prim = it
+    ignite(p, pl, it)
+    check(it._act and it._sprite ~= BLADE.WeaponSprite, "cas pas atteint : lame allumée en solo")
+    put(p, pl, it)
+    check(not it._act and it._sprite == BLADE.WeaponSprite, "lâchée en solo, tenue à une main : modèle allumé au sol")
+    local bat = makeItem(p, "Base.BaseballBat")
+    check(put(p, pl, bat) == true, "un autre objet n'est pas touché")
+    ok("le modèle suit : lâchée, posée éteinte, à la ceinture, en solo")
+end)
+
+scenario("changer de prise (0.7.2) : l'action du jeu vide les mains puis les remplit, la lame reste allumée", function()
+    for _, kind in ipairs({ "solo", "client" }) do
+        local p, pl, it
+        local function fresh()
+            if kind == "solo" then
+                p, pl = solo()
+                it = makeItem(p, "KnoxVisitor.VisitorBlade"); p:B().prepareNew(it, WORLD.hours); addTo(pl._inv, it)
+                pl._prim = it
+            else
+                multi({ "alice" }); p = clientOf("alice"); pl = p:player("alice")
+                local sb = giveBlade("alice"); equip("alice", sb._id); it = p:findItem(sb._id)
+            end
+            ignite(p, pl, it); ticks(20)
+            check(it._act, "cas pas atteint : lame allumée")
+        end
+        local function hands(prim, sec)          -- comme ISEquipWeaponAction.complete, ou le paquet du serveur
+            pl._prim = nil; p:fire("OnEquipPrimary", pl, nil)
+            pl._sec = nil; p:fire("OnEquipSecondary", pl, nil)
+            local between = it._act
+            if prim then pl._prim = prim; p:fire("OnEquipPrimary", pl, prim) end
+            if sec then pl._sec = sec; p:fire("OnEquipSecondary", pl, sec) end
+            ticks(20)
+            return between
+        end
+        local function action(item) return setmetatable({ item = item, character = pl }, { __index = p.env.ISEquipWeaponAction }) end
+        for _, first in ipairs({ "mains", "perform" }) do
+            fresh()
+            local a = action(it)
+            p.env.ISTimedActionQueue.queues[pl] = { queue = { a } }
+            if first == "perform" then             -- l'action est finie et sortie de la file avant que les mains changent
+                check(a:perform() == "faite", "l'action du jeu rend sa valeur")
+                p.env.ISTimedActionQueue.queues[pl] = { queue = {} }
+            end
+            check(hands(it, it) and it._act, kind .. ", " .. first .. " d'abord : éteinte en passant à deux mains")
+            p.env.ISTimedActionQueue.queues[pl] = { queue = { action(it) } }
+            check(hands(nil, it) and it._act, kind .. ", " .. first .. " d'abord : éteinte en changeant de main")
+            check(it._sprite ~= BLADE.WeaponSprite, kind .. " : allumée, mais dessinée éteinte")
+        end
+        -- l'action est arrêtée au milieu, la lame n'est plus en main : éteinte au passage suivant
+        fresh(); p.env.ISTimedActionQueue.queues[pl] = { queue = { action(it) } }
+        hands(nil, nil)
+        check(not it._act, kind .. " : mains restées vides, lame encore allumée")
+        -- remplacée par une autre arme, ou tombée : éteinte tout de suite
+        fresh(); p.env.ISTimedActionQueue.queues[pl] = { queue = { action(makeItem(p, "Base.Katana")) } }
+        check(not hands(nil, nil), kind .. " : remplacée par une autre arme, éteinte trop tard")
+        fresh(); p.env.ISTimedActionQueue.queues[pl] = { queue = { action(it) } }; action(it):perform()
+        p.env.ISTimedActionQueue.queues[pl] = nil; ticks(120)
+        check(not hands(nil, nil), kind .. " : tombée deux secondes après avoir été équipée, éteinte trop tard")
+    end
+    ok("à deux mains, dans l'autre main ; remplacée ou tombée, elle s'éteint tout de suite")
+end)
+
+scenario("multijoueur (0.7.2) : presque vide, rallumée juste avant la minute de jeu ; éteinte par le serveur pour tous", function()
+    for _, images in ipairs({ 2, 5, 15 }) do
+        multi({ "alice", "bob" })
+        local ca, cb = clientOf("alice"), clientOf("bob")
+        local sb = giveBlade("alice"); local ab = ca:findItem(sb._id)
+        equip("alice", sb._id)
+        advance(5)
+        for _, x in ipairs({ sb, ab }) do x._md.KV_bladeCharge, x._md.KV_bladeT = 1 / 60 - 0.005, WORLD.hours end
+        ticks(21)
+        WORLD.hours = WORLD.hours + 0.95 / 60
+        ca.env.ISInventoryPaneContextMenu.onActivateItem(ab, 0)
+        flush()
+        local seen = cb:player("alice")._prim
+        check(ab._act and sb._act and seen._act, images .. " images : allumée, vue par bob")
+        ticks(images)
+        WORLD.hours = WORLD.hours + 0.05 / 60
+        for _, p in ipairs(ALL) do p:fire("EveryOneMinute") end
+        flush(); ticks(200)
+        check(not sb._act and not ab._act, images .. " images : vide, éteinte par le serveur et chez alice")
+        check(not seen._act, images .. " images : bob la voit encore allumée")
+    end
+    ok("presque vide, rallumée juste avant la minute : éteinte par le serveur, chez le porteur et chez bob")
+end)
+
 scenario("caisse K-7 : prepareNew sur le serveur, la lame part pleine et éteinte", function()
     multi({ "alice" })
     local B = SERVER:B()
@@ -1365,6 +1669,7 @@ end
 -- Mutations : chaque version cassée du mod doit faire échouer le banc.
 local S, C, V = "shared/KnoxVisitor/KV_Blade.lua", "client/KnoxVisitor/KV_BladeClient.lua", "server/KnoxVisitor/KV_BladeServer.lua"
 local MUTATIONS = {
+    { "0.7.2 : revenu lame allumée, valeurs de lame éteinte", S, " and item:getDoorDamage() == s.door then return false end", " then return false end" },
     { "server/ ne s'arrête plus chez les joueurs", V, "if isClient() then return end", "" },
     { "le joueur écrit la charge de sa copie", C, "    local litNow = {}\n", "    local litNow = {}\n    for _, x in ipairs(B.handBlades(player)) do if x:isActivated() then B.drainMinute(x, now()) end end\n" },
     { "recharge même allumée", S, "    if item:isActivated() then\n        -- allumée", "    if false then\n        -- allumée" },
@@ -1391,10 +1696,38 @@ local MUTATIONS = {
     { "allumée hors des mains sur le serveur", V, 'B.setLit(player, blade, false, not isServer(), "not in hands")', "" },
     { "allumer à vide permis", C, "if not BC.canIgnite(blade) then", "if false then" },
     { "seuil d'allumage à zéro", C, "return B.chargeAt(blade, now()) * B.litMinutes() >= 1 - 0.000001", "return B.chargeAt(blade, now()) > 0" },
+    { "0.7.2 : lame reprise allumée dans une caisse", V, "not player:isHandItem(item) and BS.putAway(item)", "false" },
+    { "0.7.2 : éteinte en passant d'une main à l'autre", V, "not player:isHandItem(item) and BS.putAway(item)", "BS.putAway(item)" },
+    { "0.7.2 : porteur pas prévenu de l'extinction", V, "        if out then syncItemActivated(player, item) end\n", "" },
+    { "0.7.2 : porteur prévenu avant d'avoir la lame en main", V, "        local done = original(self)\n        if out then syncItemActivated(player, item) end\n", "        if out then syncItemActivated(player, item) end\n        local done = original(self)\n" },
+    { "0.7.2 : lame gardée allumée dans l'inventaire", C, "    checkBag(player, num)\n", "" },
+    { "0.7.2 : mise en main du jeu oubliée", V, "        local done = original(self)\n        if out", "        local done = true\n        if out" },
+    { "0.7.2 : lame allumée posée au sol", V, "        BS.putAway(item)\n", "" },
+    { "0.7.2 : lâchée, modèle allumé au sol", V, "        if B.isBlade(self.item) then B.applyState(self.item, nil) end\n", "" },
+    { "0.7.2 : éteinte puis posée, modèle allumé", V, "        B.applyState(item, nil)      -- déjà éteinte par le jeu, qui ne touche pas au modèle\n", "" },
+    { "0.7.2 : à la ceinture, modèle allumé", V, "        if not player:isHandItem(blade) then B.applyState(blade, nil) end", "" },
+    { "0.7.2 : tombée des mains, modèle allumé", V, "                B.applyState(blade, nil)\n            end\n", "            end\n" },
+    { "0.7.2 : tombée des mains avant le message, modèle allumé", V, "        if not l.player:isHandItem(l.blade) then BS.putAway(l.blade) end", "" },
+    { "0.7.2 : éteinte en passant d'une main à deux", V, "if not l.player:isHandItem(l.blade) then BS.putAway(l.blade) end", "BS.putAway(l.blade)" },
+    { "0.7.2 : tombée des mains, seconde main oubliée", V, "    Events.OnEquipSecondary.Add(BS.outOfHands)\n", "" },
+    { "0.7.2 : tombée des mains, revue jamais faite", V, "    Events.OnTick.Add(BS.settleLoose)\n", "" },
+    { "0.7.2 : mains d'un zombie fouillées", V, '    if not instanceof(player, "IsoPlayer") then return end\n', "" },
+    { "0.7.2 : action du jeu oubliée en lâchant", V, "        local done = original(self)\n        if B.isBlade(self.item)", "        local done = true\n        if B.isBlade(self.item)" },
+    { "0.7.2 : éteinte sans changer de modèle", V, "    item:setActivated(false)\n    B.applyState(item, nil)\n", "    item:setActivated(false)\n" },
+    { "0.7.2 : changer de prise l'éteint", C, "if not character:isHandItem(blade) and BC.changingGrip(character, blade) then return end", "" },
+    { "0.7.2 : changer de prise, action déjà finie", C, "        if B.isBlade(self.item) then gripped = { id = self.item:getID(), ms = getTimestampMs() } end\n", "" },
+    { "0.7.2 : changer de prise, action en cours", C, 'if action and action.Type == "ISEquipWeaponAction" and action.item and action.item:getID() == id then return true end', "" },
+    { "0.7.2 : une autre arme prise pour un changement de prise", C, " and action.item:getID() == id then return true end", " then return true end" },
+    { "0.7.2 : changement de prise jamais fini", C, " and getTimestampMs() - gripped.ms < 1000", "" },
+    { "0.7.2 : action du jeu oubliée en équipant", C, "        return perform(self, ...)\n", "" },
     { "lame rangée allumée", C, 'B.setLit(player, blade, false, true, "left hands")', "" },
     { "infobulle : objet pas remis", C, "        self.item = item\n        if not ok", "        if not ok" },
+    { "0.7.2 : lame rangée allumée, dite allumée par l'infobulle", C, "    if BC.isLitInHands(blade) then\n", "    if blade:isActivated() then\n" },
     { "infobulle : lignes absentes", C, "        BC.addTooltipRows(tooltip, item)\n", "" },
     { "infobulle : pas de projection", S, "    c = c + (upTo - t) * 60 / B.rechargeMinutes()\n", "" },
+    { "infobulle : table de méthodes remplacée par une fonction", C, "    return setmetatable(relay, { __index = methods })\n", "    return setmetatable(relay, { __index = function(_, k) return methods[k] end })\n" },
+    { "0.7.2 : santé descendue par une autre arme, tueur oublié", S, "    if d == nil then\n", "    if d == nil then\n        if health <= B.KILL_HEALTH then return end\n" },
+    { "0.7.2 : santé descendue par une autre arme, rendue", S, "health > B.KILL_HEALTH and health or nil", "health" },
     { "infobulle : erreur avalée", C, "if not ok then error(err) end", "" },
     { "lame neuve pas pleine", S, "    md[B.KEY_CHARGE] = 1\n    md[B.KEY_CLOCK] = tonumber(nowHours)", "    md[B.KEY_CHARGE] = 0.5\n    md[B.KEY_CLOCK] = tonumber(nowHours)" },
     { "lame neuve sans horloge", S, "    md[B.KEY_CLOCK] = tonumber(nowHours) or getGameTime():getWorldAgeHours()\n", "" },
@@ -1403,9 +1736,12 @@ local MUTATIONS = {
     { "horloge d'une lame allumée remise au passage des 10 minutes", S,
         "    if item:isActivated() then\n        -- allumée : pas de recharge, et l'horloge ne bouge pas", "    if item:isActivated() then\n        md[B.KEY_CLOCK] = nowHours -- allumée : pas de recharge, et l'horloge ne bouge pas" },
     { "allumage pas envoyé au serveur", S, "        syncItemActivated(character, item)\n", "" },
+    { "0.7.2 : lame allumée pas notée tout de suite", C, "    BC.checkPlayer(player)\n    halo(player", "    halo(player" },
     { "extinction du serveur pas relayée aux autres", C, "            syncItemActivated(player, blade)\n", "" },
     { "les autres joueurs ne voient pas la lame allumée", C,
         "for _, blade in ipairs(B.handBlades(p)) do B.applyState(blade, p) end", "" },
+    { "0.7.2 : lame glissée allumée à la ceinture, encore vue par les autres", C, "            BC.settleAttached(p)\n", "" },
+    { "0.7.2 : tombée des mains à la mort, encore allumée au sol", C, "Events.OnObjectAdded.Add(BC.settleGround)\n", "" },
     { "bourdonnement arrêté seulement par son nom", C, "        if id then emitter:stopSound(id) end\n", "" },
     { "volume du bourdonnement ignoré", C, "                emitter:setVolume(id, factor)\n", "" },
     { "bourdonnement relancé en boucle", C, 'elseif h.note ~= "failed" and not emitter:isPlaying(BC.HUM) then', 'elseif h.note ~= "failed" then' },

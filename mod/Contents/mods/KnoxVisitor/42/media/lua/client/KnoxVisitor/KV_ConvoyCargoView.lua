@@ -20,7 +20,7 @@ V.PART = "KV_CargoGenerator"
 V.MODEL = "Default"
 V.TRUNK = "TrailerTrunk"
 V.GENERATOR = "^Base%.Generator"       -- les générateurs du jeu : Base.Generator, Base.Generator_Yellow, …
-V.shown = V.shown or {}                 -- id du véhicule -> état montré (vrai / faux)
+V.shown = V.shown or {}                 -- id du véhicule -> { v = véhicule, item = objet de la pièce, want = montré }
 
 -- Un générateur est-il dans le coffre de cette remorque (dans ce jeu) ?
 function V.hasGenerator(vehicle)
@@ -39,10 +39,12 @@ function V.update(vehicle)
     local part = vehicle:getPartById(V.PART)
     if part == nil then return end
     local want = V.hasGenerator(vehicle)
-    local id = vehicle:getId()
-    if V.shown[id] == want then return end
+    -- 0.7.2 : une remorque revenue aussitôt garde son numéro, mais c'est un objet neuf, modèle visible
+    local id, item = vehicle:getId(), part:getInventoryItem()
+    local s = V.shown[id]
+    if s ~= nil and s.v == vehicle and s.item == item and s.want == want then return end
     part:setModelVisible(V.MODEL, want)
-    V.shown[id] = want
+    V.shown[id] = { v = vehicle, item = item, want = want }
 end
 
 -- list = { { v = véhicule, info = ... } } (KV_ConvoyAxle.lua) : les remorques du convoi chargées dans ce jeu.

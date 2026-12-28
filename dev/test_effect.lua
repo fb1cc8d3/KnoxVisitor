@@ -29,9 +29,11 @@ local DIR = (arg[1] or "mod/Contents/mods/KnoxVisitor/42/media/lua/shared/KnoxVi
 local MUTATIONS = {
     { "le rayon ne descend plus la santé", "KV_Effect.lua", "    zombie:setHealth(KV.KILL_HEALTH)\n", "" },
     { "tir ignoré : santé jamais rendue", "KV_Effect.lua", "            zombie:setHealth(e.health)\n", "" },
-    { "un zombie presque mort est « remonté »", "KV_Effect.lua", "    if health <= KV.KILL_HEALTH then return end -- déjà presque mort : rien à faire\n", "" },
+    { "un zombie presque mort est « remonté »", "KV_Effect.lua", "    if health <= KV.KILL_HEALTH then return end\n", "" },
+    { "santé descendue par une autre arme : tueur oublié", "KV_Effect.lua", "    if d == nil then\n", "    if d == nil then\n        if health <= KV.KILL_HEALTH then return end\n" },
+    { "santé descendue par une autre arme : rendue à la place de l'autre", "KV_Effect.lua", "health > KV.KILL_HEALTH and health or nil", "health" },
     { "pas de squelette", "KV_Effect.lua", "    zombie:setSkeleton(true)", "    zombie:setSkeleton(false)" },
-    { "une autre arme garde la marque du rayon", "KV_Effect.lua", "            if md.KV_rayHit then md.KV_rayHit = nil end\n", "" },
+    { "une autre arme garde la marque du rayon", "KV_Effect.lua", "            if md.KV_rayHit then md.KV_rayHit = nil; md.KV_rayHitAt = nil end\n", "" },
     { "option de désintégration ignorée", "KV_Effect.lua", 'local c = tonumber(KV.sandbox("RayDisintegrateChance", 10)) or 10', "local c = 10" },
     { "le mod tue lui-même", "KV_Effect.lua", "    local before = target:getHealth()\n", "    target:Kill(weapon, attacker)\n    local before = target:getHealth()\n" },
     { "chez un joueur, l'effet effacé avant la mort du serveur", "KV_Effect.lua", "if not isClient() and zombie:hasModData() then", "if zombie:hasModData() then" },
@@ -104,6 +106,7 @@ local function float(v) return (string.unpack("f", string.pack("f", v))) end
 
 local player = { class = "IsoPlayer", k = 0 }
 function player:getZombieKills() return self.k end
+function player:getOnlineID() return 5 end
 function player:setZombieKills(v) self.k = v end
 -- Coup de crosse ou coup de pied en cours (IsoLivingCharacter.isDoShove) ; viser (isAiming : seulement pour la
 -- mutation qui s'y fierait). Un tir : ni l'un ni l'autre posé, isDoShove() faux.
@@ -441,6 +444,32 @@ assert(kz.dead, "tué sur le serveur")
 local got = nil
 for _, s in ipairs(SENT) do if s.c == "kills" then got = s end end
 assert(got and got.p == player and got.m == "KnoxVisitor" and got.a.n == player:getZombieKills(), "compte envoyé au tueur")
+-- 0.7.2 : deux joueurs touchent le même zombie dans le même tick ; le jeu ignore le premier tir et tue avec le second.
+-- Chacun reçoit son compte (le second ne le recevait pas).
+do
+    local second = { class = "IsoPlayer", k = 7, getOnlineID = function() return 33 end, isDoShove = function() return false end,
+        getZombieKills = function(self) return self.k end }
+    local z2 = Zombie(2.2)
+    SENT = {}
+    hit(z2, 0.9, false)                                                  -- premier tireur : ignoré
+    handlers.OnWeaponHitCharacter(second, z2, ray, 0.9); z2.h = 0; second.k = 8; z2:die()   -- le second tue
+    tick()
+    local n1, n2
+    for _, s in ipairs(SENT) do if s.c == "kills" then if s.p == player then n1 = s.a.n elseif s.p == second then n2 = s.a.n end end end
+    assert(n2 == 8, "deux tireurs : le second, qui a tué, ne reçoit pas son compte")
+    assert(n1 == player:getZombieKills(), "deux tireurs : le premier garde le sien")
+    -- 0.7.2 : la santé déjà descendue dans ce tick par l'arme d'un autre joueur (Lame, Rayon, autre mod Knox)
+    local z3 = Zombie(2.2); z3.h = 0.0001
+    SENT = {}
+    handlers.OnWeaponHitCharacter(second, z3, ray, 0.9); z3.h = 0; second.k = 9; z3:die()
+    tick()
+    local n3
+    for _, s in ipairs(SENT) do if s.c == "kills" and s.p == second then n3 = s.a.n end end
+    assert(n3 == 9, "santé descendue par une autre arme : le tueur ne reçoit pas son compte")
+    local z4 = Zombie(2.2); z4.h = 0.0001
+    handlers.OnWeaponHitCharacter(second, z4, ray, 0.9); tick()
+    assert(z4.h == 0.0001 and not z4.dead, "santé descendue par une autre arme, tir ignoré : pas la nôtre à rendre")
+end
 SENT = {}
 local kmiss = Zombie(2.2); hit(kmiss, 0.9, false); tick()
 for _, s in ipairs(SENT) do assert(s.c ~= "kills", "tir ignoré : rien envoyé") end

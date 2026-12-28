@@ -120,7 +120,8 @@ end
 -- EveryHours tourne dans l'image N, le générateur passe l'heure dans l'image N+1. La case de chaque coeur allumé
 -- d'un bâtiment est marquée « extérieur » à EveryHours, puis rendue deux ticks plus tard : le drapeau n'est plus posé
 -- du tout (ni paquet, ni icône, ni blessure, même sur la copie du joueur que tient le serveur).
--- Une case déjà « extérieur » n'est pas touchée. Un vrai générateur garde ses fumées (sa case n'est pas marquée).
+-- Une case déjà « extérieur » n'est pas touchée. Un vrai générateur garde ses fumées : sa case n'est pas marquée, même
+-- s'il la partage avec un coeur (0.7.2 : ses fumées finissaient par disparaître).
 Core.MASK_TICKS = 2
 Core.masked = {}
 Core.maskLeft = 0
@@ -133,6 +134,15 @@ function Core.unmaskSquares()
     return n
 end
 
+-- Un vrai générateur tourne-t-il sur cette case ?
+local function smokesOn(sq)
+    local objs = sq:getObjects()
+    for i = 0, objs:size() - 1 do
+        if Core.smokes(objs:get(i)) then return true end
+    end
+    return false
+end
+
 -- Retourne le nombre de cases marquées.
 function Core.maskSquares()
     Core.unmaskSquares()
@@ -143,7 +153,7 @@ function Core.maskSquares()
         local sq = gen:getSquare()
         if gen:isActivated() and sq:getBuilding() ~= nil then
             local props = sq:getProperties()
-            if not props:has(IsoFlagType.exterior) then
+            if not props:has(IsoFlagType.exterior) and not smokesOn(sq) then
                 props:set(IsoFlagType.exterior)
                 Core.masked[#Core.masked + 1] = sq
             end
@@ -172,6 +182,9 @@ function Core.wrapActivateGenerator()
     ISActivateGenerator.complete = function(self)
         local r = original(self)
         local gen = self.generator
+        -- 0.7.2 : noté tout de suite pour le chien de garde (Core.service), pas à la dizaine de minutes suivante : le
+        -- joueur parti entre-temps retrouvait son Coeur éteint après une longue absence
+        if Core.isCore(gen) then gen:getModData().KV_on = gen:isActivated() == true or nil end
         if Core.enabled() and Core.isCore(gen) and gen:isActivated() then
             Core.remember(gen)
             local sq = gen:getSquare()

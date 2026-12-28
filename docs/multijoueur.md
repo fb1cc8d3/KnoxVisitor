@@ -37,9 +37,9 @@ un serveur dédié et deux jeux sur le même Mac (voir [État des tests](#état-
 | Mort d'un zombie (Rayon, Lame), squelette (Rayon) | le **serveur** décide de la mort ; le serveur et le tireur posent le squelette d'après leur coup ; les autres joueurs, d'après le tueur du paquet de mort, s'il tient le Rayon (0.5.2 ; avant, cadavre normal chez eux) ✅ |
 | Désintégration (tirage sur 100) | chaque côté, même résultat : calculé sur l'identifiant réseau du zombie seul (0.5.2 ; avant, les dégâts du coup, différents chez le tireur et au serveur) ✅ |
 | Charges du Rayon, charge de la Lame | le **serveur** (envoyées au joueur, même arme dans un sac) ; la charge de la Lame part à son seul porteur, commande `bladeCharge` (0.5.2 ; avant, `syncItemModData` à tous les joueurs proches) : ✅ plus d'erreur Java, ✅ charge reçue par le porteur (18/12/2026, dédié et hébergé) |
-| Allumer / éteindre la Lame | le joueur, relayé par le serveur aux voisins |
+| Allumer / éteindre la Lame | le joueur, relayé par le serveur aux voisins ; prise dans une caisse où elle était restée allumée, elle s'éteint des deux côtés (0.7.2 : le serveur à la prise en main, le joueur en regardant son inventaire) |
 | Bourdonnement de la lame | le jeu du porteur seul (`emitter:playSound`), que le jeu relaie aux joueurs proches ⏳ ; volume réglé par le porteur, 0 = personne ne l'entend |
-| Éclairs, lumière de la lame | chaque joueur ; l'éclair du tir d'un autre joueur à `OnWeaponSwing` (0.5.2 ; avant, seul le tireur le voyait) ✅ |
+| Éclairs, lumière de la lame | chaque joueur ; l'éclair du tir d'un autre joueur à `OnWeaponSwing` (0.5.2 ; avant, seul le tireur le voyait) ✅, sauf s'il pousse en visant (0.7.2) ⏳ |
 | Cœur : plein, fumées, rallumage, retour après un incendie | le **serveur** |
 | Fenêtre d'infos du Cœur, infobulles, curseur de la masse | chaque joueur, affichage seulement ; la masse est aussi refusée par le serveur |
 | Marque sur la carte | le joueur demande, le serveur répond seulement s'il a le rapport |
@@ -48,6 +48,10 @@ un serveur dédié et deux jeux sur le même Mac (voir [État des tests](#état-
 | Balise (0.5.0) : chaîne 243,0 MHz, point du copilote, objets, balise trouvée, pile | le **serveur** ; chaque ligne de l'émission part à tous les joueurs (paquet `WaveSignal` du jeu), l'état de la balise à chaque changement et à un joueur qui arrive ; nom de la chaîne et texte dans la langue du serveur, en anglais s'il n'a pas les textes du mod (serveur dédié, 0.5.2) : ✅ nom, ⏳ texte |
 | « Chaud et froid » : bip au-dessus du joueur, petit bip sonore | chaque joueur, pour lui seul |
 | Menu de debug | le joueur demande ; le serveur vérifie les droits d'administrateur |
+
+Options « Un tir tue » (Rayon) ou « Un coup tue » (Lame) désactivées : un zombie contrôlé par le jeu d'un autre joueur et tué
+par les dégâts ordinaires peut manquer dans les « Zombies tués » de qui l'a tué, jusqu'à la prochaine connexion. C'est le
+jeu, avec toutes ses armes ; le serveur compte juste.
 
 Crépitement d'un zombie tué au Rayon : chaque joueur, pour lui seul, depuis la 0.5.1 (`getFreeEmitter` +
 `playSoundImpl` ; avant, le jeu le relayait et on l'entendait deux fois à deux).

@@ -151,7 +151,7 @@ Repère du `.x` : le même que la soucoupe (`docs/soucoupe.md` sur `v0.1/soucoup
    paquet (@0-35).
 
 **Fumées** : si un bâtiment est toxique et qu'un Cœur y est allumé, `setToxic(false)`, sauf si un vrai générateur à
-essence tourne aussi dans ce bâtiment (ses fumées restent).
+essence tourne aussi dans ce bâtiment (ses fumées restent, même sur la case du Cœur depuis la 0.7.2).
 
 - Le jeu pose le drapeau à l'allumage et à chaque heure pleine (`setActivated` @9-43, `update` @164-201).
   `IsoBuilding.setToxic` l'envoie aux joueurs (`GameServer.sendToxicBuilding`), qui le posent chez eux

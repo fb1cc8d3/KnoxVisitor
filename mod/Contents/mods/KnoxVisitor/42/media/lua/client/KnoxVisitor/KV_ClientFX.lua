@@ -72,6 +72,7 @@ Events.OnTick.Add(onTick)
 local function onWeaponSwing(character, weapon)
     if not instanceof(character, "IsoPlayer") or character:isLocalPlayer() then return end
     if not character:isAiming() or not KV.isRayWeapon(weapon) then return end
+    if character:isDoShove() then return end   -- 0.7.2 : on pousse aussi en visant (zombie trop près), sans tirer
     addFlash(character:getX(), character:getY(), character:getZ(), 0.25, 1.0, 0.35, 5, 140)
 end
 

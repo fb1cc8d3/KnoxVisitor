@@ -369,7 +369,8 @@ function D.sweep()
     for i = 0, list:size() - 1 do
         local zb = list:get(i)
         local x, y = zb:getX(), zb:getY()
-        if x >= x0 and x < x1 and y >= y0 and y < y1 and not zb:isDead() then
+        -- 0.7.2 : un joueur mort relevé en zombie garde ce qu'il portait, même presque nu
+        if x >= x0 and x < x1 and y >= y0 and y < y1 and not zb:isDead() and not zb:isReanimatedPlayer() then
             n = n + 1
             local name = D.outfitOf(zb)   -- 0.5.6 : d'après son numéro (un objet réutilisé garde l'ancien nom)
             local key = name ~= nil and tostring(name) or "none"

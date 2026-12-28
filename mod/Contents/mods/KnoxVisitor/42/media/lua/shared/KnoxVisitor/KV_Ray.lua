@@ -90,6 +90,18 @@ function Ray.recharge(gun, nowHours)
     return true
 end
 
+-- Un tir vient de partir (0.7.2, KV_SiteServer.lua) : le jeu a déjà retiré la charge. La recharge due jusqu'à ce tir est
+-- rendue ici, rayon encore plein de cette charge ; sans cela l'horloge, qui n'avançait qu'à la minute de jeu suivante,
+-- comptait tout le temps passé plein dans une caisse, et les 6 charges tirées juste après revenaient d'un coup.
+-- Retourne vrai si le rayon a changé (à envoyer au joueur).
+function Ray.shot(gun, nowHours)
+    local before = gun:getModData().KV_chargeT
+    gun:setCurrentAmmoCount(gun:getCurrentAmmoCount() + 1)
+    local changed = Ray.recharge(gun, nowHours)
+    gun:setCurrentAmmoCount(gun:getCurrentAmmoCount() - 1)
+    return changed or gun:getModData().KV_chargeT ~= before
+end
+
 -- Ce que montre l'infobulle (client/KnoxVisitor/KV_RayTooltip.lua) : charges, maximum, et minutes de jeu avant la
 -- prochaine charge (nil quand le rayon est plein). Ne change rien au rayon. Chez un joueur en multijoueur, les
 -- charges et KV_chargeT viennent du serveur (syncHandWeaponFields envoie aussi le ModData) ; le serveur recharge

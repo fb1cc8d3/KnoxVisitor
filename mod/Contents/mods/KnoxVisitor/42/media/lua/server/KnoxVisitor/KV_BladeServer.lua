@@ -11,7 +11,7 @@
 --      minute de recharge. Une lame qu'on vient d'allumer garde le calcul d'avant (B.drainMinute) ;
 --    - éteinte : la charge revient (à la minute près : une lame qu'on allume n'a pas perdu sa recharge).
 -- 2. Toutes les 10 minutes de jeu, pour toutes les lames que les joueurs portent, même dans un sac :
---    - la charge revient ; une lame allumée hors des mains s'éteint ; l'état est remis au maximum.
+--    - la charge revient ; une lame allumée hors des mains s'éteint ; l'état est remis au maximum ; le modèle suit.
 --    Une lame posée ailleurs (sol, caisse) n'est pas suivie : son horloge la fait rattraper son retard quand un
 --    joueur la reprend.
 -- 3. Chaque changement est envoyé : la charge au seul porteur (commande KnoxVisitor / bladeCharge, 0.5.2),
@@ -64,6 +64,7 @@ local function sendCharge(player, blade)
     local md = blade:getModData()
     sendServerCommand(player, "KnoxVisitor", B.CMD_CHARGE, {
         id = blade:getID(), c = tonumber(md[B.KEY_CHARGE]), t = tonumber(md[B.KEY_CLOCK]),
+        onlineID = player:getOnlineID(),
     })
 end
 
@@ -120,6 +121,7 @@ function BS.service(player, now)
         end
         if B.recharge(blade, now) then sendCharge(player, blade) end
         if B.repair(blade) and isServer() then syncItemFields(player, blade) end
+        if not player:isHandItem(blade) then B.applyState(blade, nil) end      -- glissée à la ceinture : voir 3
     end
 end
 
@@ -128,6 +130,96 @@ function BS.everyTenMinutes()
     for _, player in ipairs(players()) do
         if not player:isDead() then BS.service(player, now) end
     end
+end
+
+-- 3. 0.7.2 : une lame ne s'allume que dans les mains de qui l'allume. Glissée des mains dans une caisse, son porteur
+--    l'éteignait chez lui, mais son message la cherchait dans son inventaire : elle restait allumée sur le serveur, et
+--    qui la prenait en main l'avait allumée. Un transfert d'un conteneur à un autre se fait sans aucun Lua sur le serveur
+--    (createItemTransaction ; ISTransferAction n'y sert qu'à poser un objet au sol) : une lame posée ou mise dans la
+--    remorque s'éteint avant, les autres quand quelqu'un les prend en main.
+function BS.putAway(item)
+    if not B.isBlade(item) then return false end
+    if not item:isActivated() then
+        B.applyState(item, nil)      -- déjà éteinte par le jeu, qui ne touche pas au modèle
+        return false
+    end
+    item:setActivated(false)
+    B.applyState(item, nil)
+    B.log("changes hands or container: put out")
+    return true
+end
+
+if isServer() and ISTransferAction ~= nil and not ISTransferAction.KV_blade then
+    ISTransferAction.KV_blade = true
+    local original = ISTransferAction.transferItem
+    function ISTransferAction:transferItem(character, item, ...)
+        BS.putAway(item)
+        return original(self, character, item, ...)
+    end
+end
+
+if isServer() and ISEquipWeaponAction ~= nil and not ISEquipWeaponAction.KV_blade then
+    ISEquipWeaponAction.KV_blade = true
+    local original = ISEquipWeaponAction.complete
+    function ISEquipWeaponAction:complete()
+        local item, player = self.item, self.character
+        -- éteinte avant : sendEquip, dans l'action du jeu, la montre éteinte aux autres. Son porteur, lui, garde l'objet qu'il
+        -- a déjà, allumé, et son jeu n'applique cet état qu'à un objet tenu en main (SyncItemActivatedPacket.getItem, essayé
+        -- avec les classes du jeu) : il ne le reçoit qu'après sendEquip
+        local out = not player:isHandItem(item) and BS.putAway(item)
+        local done = original(self)
+        if out then syncItemActivated(player, item) end
+        return done
+    end
+end
+
+-- Lâchée, posée ou rangée : le jeu éteint l'arme dans cette action, en solo comme sur le serveur, sans toucher au modèle.
+-- La lame restait dessinée au sol, et dans la sauvegarde, jusqu'à ce que quelqu'un la prenne en main (Ray Saber avait
+-- corrigé la même chose en 0.2.5).
+if ISUnequipAction ~= nil and not ISUnequipAction.KV_blade then
+    ISUnequipAction.KV_blade = true
+    local original = ISUnequipAction.complete
+    function ISUnequipAction:complete()
+        local done = original(self)
+        if B.isBlade(self.item) then B.applyState(self.item, nil) end
+        return done
+    end
+end
+
+-- 0.7.2 : tombée des mains (mort, chute par-dessus une clôture) ou glissée des mains à la ceinture, aucune des actions
+-- ci-dessus ne passe. Le serveur montrait aux autres sa copie, éteinte par le message du porteur mais au modèle allumé : au
+-- sol ou à la ceinture jusqu'à ce que quelqu'un la prenne en main. Le jeu prévient quand une main change, l'objet encore
+-- dans l'inventaire. Encore allumée à cet instant (le message du porteur arrive juste après, ou bien elle passe d'une main
+-- à l'autre), elle est revue au tick suivant.
+local loose = {}
+function BS.outOfHands(player)
+    if not instanceof(player, "IsoPlayer") then return end
+    local blades = player:getInventory():getAllTypeRecurse(B.TYPE)
+    for i = 0, blades:size() - 1 do
+        local blade = blades:get(i)
+        if not player:isHandItem(blade) then
+            if blade:isActivated() then
+                table.insert(loose, { player = player, blade = blade })
+            else
+                B.applyState(blade, nil)
+            end
+        end
+    end
+end
+
+function BS.settleLoose()
+    if #loose == 0 then return end
+    local list = loose
+    loose = {}
+    for _, l in ipairs(list) do
+        if not l.player:isHandItem(l.blade) then BS.putAway(l.blade) end
+    end
+end
+
+if isServer() then
+    Events.OnEquipPrimary.Add(BS.outOfHands)
+    Events.OnEquipSecondary.Add(BS.outOfHands)
+    Events.OnTick.Add(BS.settleLoose)
 end
 
 Events.EveryOneMinute.Add(BS.everyMinute)

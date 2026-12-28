@@ -138,12 +138,25 @@ function Core.coreIn(building)
     return knownCoreIn(building)
 end
 
--- Un vrai générateur (pas un coeur) allumé à l'intérieur de ce bâtiment ?
+-- 0.7.2 : le générateur à rayons (mod Ray Generator) ne fume pas non plus, sauf option décochée : il efface ses fumées
+-- lui-même. Pris pour un vrai, il laissait le bâtiment toxique un instant quand un coeur s'y allumait.
+function Core.isRayGenerator(obj)
+    if obj:getGeneratorItemType() ~= "RayGenerator.RayGenerator" then return false end
+    local vars = SandboxVars and SandboxVars.RayGenerator
+    return not (vars ~= nil and vars.NoFumes == false)
+end
+
+-- Un vrai générateur (ni un coeur, ni un générateur à rayons) allumé ?
+function Core.smokes(o)
+    return instanceof(o, "IsoGenerator") and not Core.isCore(o) and o:isActivated() and not Core.isRayGenerator(o)
+end
+
+-- Un vrai générateur allumé à l'intérieur de ce bâtiment ?
 function Core.otherFumes(building)
     local list = getCell():getProcessIsoObjects()
     for i = 0, list:size() - 1 do
         local o = list:get(i)
-        if instanceof(o, "IsoGenerator") and not Core.isCore(o) and o:isActivated() then
+        if Core.smokes(o) then
             local sq = o:getSquare()
             if sq ~= nil and sq:getBuilding() == building and not sq:getProperties():has(IsoFlagType.exterior) then return true end
         end

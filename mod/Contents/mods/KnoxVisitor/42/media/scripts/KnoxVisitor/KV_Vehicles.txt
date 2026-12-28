@@ -4,13 +4,16 @@
 
     Ce sont des copies exactes des véhicules camouflés du jeu (media/scripts/generated/vehicles/
     vehicle_pickuptruck_camo.txt et vehicle_pickupvan_camo.txt, 42.22.2 : Chevalier D6 et Dash Bulldriver camouflés),
-    avec une seule ligne en plus : neverSpawnKey = true (après template!, qui recharge le modèle de véhicule). Le jeu ne crée alors aucune clé pour eux
+    avec deux lignes en plus : neverSpawnKey = true (après template!, qui recharge le modèle de véhicule). Le jeu ne crée alors aucune clé pour eux
     (BaseVehicle.trySpawnKey @15-18 lit VehicleScript.neverSpawnKey avant tout ; addVehicleDebug appelle addToWorld,
     qui appelle trySpawnKey : il serait trop tard pour retirer la clé après coup). Les épaves brûlées du jeu
     (Base.PickUpVanBurnt) ont déjà neverSpawnKey = true.
     Même module que le jeu (Base) : les « template » et « template! » des véhicules s'y résolvent comme pour les
     originaux. Noms affichés : IGUI_VehicleNameKV_PickUpTruckCamo / KV_PickUpVanCamo (IG_UI.json), comme le jeu
     (getText("IGUI_VehicleName" .. nom du script), ISVehicleMenu.lua).
+    0.7.2 : l'autre ligne en plus, carMechanicsOverlay = le véhicule du jeu : son schéma dans la fenêtre de mécanique et son
+    dessin dans celle des sièges, rangés par nom de script (client/Vehicles/ISUI/ISCarMechanicsOverlay.lua) ; leur butin,
+    rangé de même : server/KnoxVisitor/KV_VehicleLoot.lua.
     0.4.0 : aussi l'ambulance (KV_VanAmbulance, au camp M et L) et la voiture de la police d'État du barrage à l'entrée
     de la piste (KV_CarLightsKST, KV_SiteRoadblock.lua), copies exactes du jeu, sans clé de la même façon.
 */
@@ -20,6 +23,7 @@ module Base
     {
         template! = PickUpTruck,
         neverSpawnKey = true,
+        carMechanicsOverlay = Base.PickUpTruck_Camo,
         specialKeyRing = Base.KeyRing_Bass;Base.KeyRing_EagleFlag;Base.KeyRing_EightBall;Base.KeyRing_Panther;Base.KeyRing_PineTree;Base.KeyRing_RabbitFoot;Base.KeyRing_Sexy,
         specialLootChance = 80,
         specialKeyRingChance = 60,
@@ -94,6 +98,7 @@ module Base
     {
         template! = PickUpVan,
         neverSpawnKey = true,
+        carMechanicsOverlay = Base.PickUpVan_Camo,
         specialKeyRing = Base.KeyRing_Bass;Base.KeyRing_EagleFlag;Base.KeyRing_EightBall;Base.KeyRing_Panther;Base.KeyRing_PineTree;Base.KeyRing_RabbitFoot;Base.KeyRing_Sexy,
         specialLootChance = 80,
         specialKeyRingChance = 60,
@@ -166,7 +171,7 @@ module Base
 
     /* 0.4.0 : l'ambulance du site (demande du joueur du 02/12/2026 : « tu peux utiliser l'ambulance dans le jeu ») :
        copie exacte de VanAmbulance du jeu (media/scripts/generated/vehicles/vehicle_van_ambulance.txt, 42.22.2),
-       même modèle, même texture, mêmes pièces, avec une seule ligne en plus : neverSpawnKey = true, après son template! (pas de clé,
+       même modèle, même texture, mêmes pièces, avec deux lignes en plus : neverSpawnKey = true, après son template! (pas de clé,
        comme les camions camouflés ci-dessus). Nom affiché : IGUI_VehicleNameKV_VanAmbulance (IG_UI.json). */
     vehicle KV_VanAmbulance
     {
@@ -506,6 +511,7 @@ module Base
         }
         template! = SoundsVan,
         neverSpawnKey = true,   /* après template!, comme les camions camouflés */
+        carMechanicsOverlay = Base.VanAmbulance,
         attachment trailer
         {
             offset = 0.0 -0.2747 -1.1813,
@@ -523,7 +529,7 @@ module Base
     /* 0.4.0 : la voiture du barrage de police à l'entrée de la piste (KV_SiteRoadblock.lua, variante C choisie par le
        joueur le 02/12/2026) : copie exacte de CarLightsKST du jeu (media/scripts/generated/vehicles/
        regionalPoliceVehicles/vehicle_car_lights_kst.txt, 42.22.2 : Chevalier Nyala de la police d'État du Kentucky,
-       même modèle, même texture, mêmes pièces, gyrophare et radio compris), avec une seule ligne en plus :
+       même modèle, même texture, mêmes pièces, gyrophare et radio compris), avec deux lignes en plus :
        neverSpawnKey = true (pas de clé, il faut faire les fils, comme les autres véhicules du site). CarLightsKST n'a
        pas de template! (qui rechargerait tout le véhicule d'un modèle, VehicleScript.Load @1742-1795) ; les
        « template = » ne copient que zones, pièces, places, sons, roues et physique (VehicleScript.LoadTemplate
@@ -531,7 +537,8 @@ module Base
        IGUI_VehicleNameKV_CarLightsKST (IG_UI.json, texte du jeu). */
     vehicle KV_CarLightsKST
     {
-        neverSpawnKey = true,   /* la seule ligne en plus */
+        neverSpawnKey = true,   /* en plus */
+        carMechanicsOverlay = Base.CarLightsKST,
         zombieType = PoliceState,
         specialKeyRing = Base.KeyRing_EagleFlag,
         mechanicType = 1,

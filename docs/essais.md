@@ -6,6 +6,12 @@ L'historique des essais, version par version et avec les journaux, est dans le [
 page reprend la liste « Essais en jeu » de l'ancien README et le tableau des bancs d'essai hors jeu, mis à jour pour la
 0.5.6. Le README n'en garde qu'une ligne (section « Multijoueur »).
 
+## Essais de la 0.7.2 (2026-12-26 au 28)
+
+Banc multijoueur local de pz-modkit, jeu 42.23.0, avec les six mods de la série et Deadhide, dans les trois modes ; filmés.
+La liste est dans le [CHANGELOG](../CHANGELOG.md) (0.7.2, « Tests en jeu ») : convoi, remorque, treuil, sièges, Lame, Cœur,
+arrêts brutaux, partie commencée en 0.7.1, et les bibliothèques Starlit et tsarslib. Aucune erreur Lua du mod.
+
 ## Essai des tas de caisses de la 0.6.6 (2026-12-19)
 
 Banc multijoueur local de pz-modkit, avec les six mods de la série et Deadhide ; les trois essais sont filmés.
@@ -185,11 +191,12 @@ chaque banc doit attraper) :
 
 | Banc | Cas | Mutations |
 |---|---|---|
-| `lua dev/test_site.lua` (site, cratère, aire, baraque et toit, finition du camp, porte et couloir, guérite et mirador, poste, **convoi** et sa place dans le camp avec la guérite et le mirador, soucoupe, camion, K-7, Rayon, infobulles, menu, intégration ; 0.4.0 : tenues des deux sexes, habillage de nos zombies, zone `KV_Site`, tous les types de militaires, fichiers de la combinaison NBC de l'armée ; les mutations cassent aussi les fichiers de données ; 0.6.6 : tas de caisses du cratère) | 60 cas (0.6.6) | 380 tuées sur 380 (passe complète, 0.5.1) ; les 11 de la 0.6.6 tuées une à une |
+| `lua dev/test_site.lua` (site, cratère, aire, baraque et toit, finition du camp, porte et couloir, guérite et mirador, poste, **convoi** et sa place dans le camp avec la guérite et le mirador, soucoupe, camion, K-7, Rayon, infobulles, menu, intégration ; 0.4.0 : tenues des deux sexes, habillage de nos zombies, zone `KV_Site`, tous les types de militaires, fichiers de la combinaison NBC de l'armée ; les mutations cassent aussi les fichiers de données ; 0.6.6 : tas de caisses du cratère ; 0.7.2 : arrêt brutal après un départ du convoi, d'un véhicule ou de la caisse, véhicules revenus d'avant un plantage, convoi bloqué par une voiture, véhicules droits et centrés, butin et dessin mécanique, site d'avant la 0.6.0 mis à jour, taille changée après un plantage, place bâtie pendant l'attente, bibliothèque d'infobulles) | 80 cas (0.7.2) | 380 tuées sur 380 (passe complète, 0.5.1) ; les 11 de la 0.6.6 et les 26 de la 0.7.2 tuées une à une |
 | `lua dev/test_lore.lua mod/Contents/mods/KnoxVisitor/42/media` (papiers, histoire ; langues : les 9 dossiers, mêmes clés, `Mod.json`, copies `ES_MX` / `ES_CL` / `AR`, phrases protégées et mots interdits de chaque langue, hauteur des papiers à l'écran calculée avec les polices du jeu, caractères et tampons, largeur des conseils de chargement, pas de papiers en chinois, affichage dans chaque langue) | 14 102 vérifications | 23 tuées sur 23 |
-| `lua dev/test_effect.lua` (effet du rayon ; 0.5.1 : option « un tir tue » coupée ; 0.5.2 : squelette chez un autre joueur, même tirage chez le tireur et au serveur, coup de crosse jamais compté comme un tir) | 13 cas | 22 tuées sur 22 |
-| `lua dev/test_blade.lua mod/Contents/mods/KnoxVisitor/42/media --mutations` (Lame du Visiteur ; 0.5.2 : la charge au seul porteur ; 0.6.3 : minutes sautées par un serveur rapide) | 12 cas | 47 tuées sur 47 |
+| `lua dev/test_effect.lua` (effet du rayon ; 0.5.1 : option « un tir tue » coupée ; 0.5.2 : squelette chez un autre joueur, même tirage chez le tireur et au serveur, coup de crosse jamais compté comme un tir ; 0.7.2 : deux tireurs, santé descendue par une autre arme) | 14 cas | 24 tuées sur 24 |
+| `lua dev/test_blade.lua mod/Contents/mods/KnoxVisitor/42/media --mutations` (Lame du Visiteur ; 0.5.2 : la charge au seul porteur ; 0.6.3 : minutes sautées par un serveur rapide ; 0.7.2 : revenue d'une zone déchargée, prise en main, lâchée, rallumée presque vide, changée de prise, bibliothèque d'infobulles) | 16 cas | 76 tuées sur 76 |
 | `lua dev/test_convoi.lua mod/Contents/mods/KnoxVisitor/42/media --mutations` (0.5.3 : message du convoi ; angle, seuils sur la courbe mesurée en jeu, une fois par manœuvre, 4 s, marche arrière, conducteur et convoi seulement, un seul accrochage) | 8 cas | 10 tuées sur 10 |
+| `lua dev/test_vue.lua --mutations` (0.7.2 : le générateur vu sur le plateau de la remorque) | 9 contrôles | 7 tuées sur 7 |
 | `lua dev/test_saucer.lua` (soucoupe et camion) | 18 cas | 73 tuées sur 73 |
 | `lua dev/test_core.lua` (Cœur du Visiteur) | 16 cas | 70 tuées sur 70 |
 | `lua dev/test_pilote.lua` (le pilote, 0.3.0 : sa place aux 9 endroits contre 45 vrais plans, choix de la case et refus, Knox Parachute absent puis ajouté, une seule fois, mort et feu, multijoueur, tenue ; 0.4.0 : par `KV_Dress.lua`, né nu puis rhabillé, retour par sa fiche) | 440 contrôles | 45 tuées sur 45 |

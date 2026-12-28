@@ -7,7 +7,7 @@
 --     ModData reçoit l'id du véhicule et le bout (trailer / trailerfront), transmitModData ;
 --   - winchPull : le joueur aux commandes, moteur en marche, rien qui roule ; le serveur donne le véhicule à son jeu
 --     (authorizationServerOnSeat(joueur, true)), note la traction et répond winchGo ; refus : winchNo et la clé du texte ;
---   - winchDone : fin de la traction (au bout de 5 cases, à 4 cases du treuil, contre un obstacle, ou arrêtée) : le
+--   - winchDone : fin de la traction (au bout de 5 cases, à 6 cases du treuil, contre un obstacle, ou arrêtée) : le
 --     véhicule est rendu au serveur (authorizationServerOnSeat(joueur, false)) ; sans winchDone au bout de 20 s (jeu
 --     figé), le serveur la clôt lui-même ; il la clôt tout de suite si le joueur s'est déconnecté, si le tracteur roule,
 --     ou si quelqu'un est monté dans le véhicule tiré ; s'il s'agit d'un conducteur, le véhicule n'est pas rendu au
@@ -31,7 +31,9 @@ if W == nil then return end
 KV.ConvoyWinchServer = KV.ConvoyWinchServer or {}
 local WS = KV.ConvoyWinchServer
 WS.jobs = WS.jobs or {}        -- par id du véhicule tiré : { player, tractor, target, at }
-WS.hooks = WS.hooks or {}      -- par id de tracteur : id du véhicule accroché depuis ce démarrage
+WS.hooks = WS.hooks or {}      -- par id de tracteur : le véhicule accroché depuis ce démarrage. L'objet, pas son id
+                               -- (0.7.2) : une zone rechargée redonne les mêmes ids dans un autre ordre (VehicleIDMap est
+                               -- une pile), et le câble passait à la voiture qui avait repris l'id de l'épave
 WS.nextCheck = WS.nextCheck or 0
 
 local function log(text)
@@ -41,7 +43,7 @@ end
 function WS.tell(player, key)
     if player == nil or key == nil or key == "bad" then return end
     if isServer() then
-        sendServerCommand(player, W.MODULE, W.REPLY.no, { key = key })
+        sendServerCommand(player, W.MODULE, W.REPLY.no, { key = key, onlineID = player:getOnlineID() })
         return
     end
     local WC = KV.ConvoyWinchClient
@@ -72,7 +74,7 @@ function WS.setHook(tractor, target, hookEnd)
         md[W.KEY.target] = target:getId()
         md[W.KEY.hookEnd] = hookEnd
         md[W.KEY.pulling] = nil
-        WS.hooks[tractor:getId()] = target:getId()
+        WS.hooks[tractor:getId()] = target
     end
     WS.save(tractor)
 end
@@ -132,7 +134,8 @@ function WS.pull(player, args, now)
     tractor:getModData()[W.KEY.pulling] = true
     WS.save(tractor)
     if isServer() then v:authorizationServerOnSeat(player, true) end
-    WS.jobs[v:getId()] = { player = player, tractor = tractor, target = v, at = now, noiseAt = now }
+    -- id gardé avec la traction : un véhicule retiré du monde (épave démontée au chalumeau) perd le sien (-1)
+    WS.jobs[v:getId()] = { id = v:getId(), player = player, tractor = tractor, target = v, at = now, noiseAt = now }
     WS.noise(tractor)
     WS.go(player, v)
     log(string.format("%s pulls %s %d with tractor %d", tostring(player:getUsername()), v:getScriptName(), v:getId(),
@@ -153,7 +156,7 @@ end
 -- Fin d'une traction : le treuil arrêté d'abord (le ModData part chez les joueurs), puis le véhicule rendu au serveur,
 -- sauf si quelqu'un le conduit maintenant. L'appel est protégé : avec un joueur déconnecté, il pourrait planter.
 function WS.close(job, why)
-    WS.jobs[job.target:getId()] = nil
+    WS.jobs[job.id] = nil
     if not W.gone(job.tractor) then
         job.tractor:getModData()[W.KEY.pulling] = nil
         WS.save(job.tractor)
@@ -169,8 +172,7 @@ function WS.close(job, why)
         sendServerCommand(job.player, W.MODULE, W.REPLY.at, { target = target:getId(), x = target:getX(),
             y = target:getY() })
     end
-    log(string.format("pull of %d ended (%s) at %.2f,%.2f", target:getId(), tostring(why), target:getX(),
-        target:getY()))
+    log(string.format("pull of %d ended (%s) at %.2f,%.2f", job.id, tostring(why), target:getX(), target:getY()))
 end
 
 -- Le serveur arrête lui-même une traction (véhicule occupé, tracteur qui roule) : le treuil s'arrête et le joueur
@@ -209,6 +211,11 @@ end
 
 function WS.check(now)
     local ended = {}
+    local gap = now - (WS.checkedAt or now)              -- 0.7.2 : la pause du solo ne compte pas dans TIMEOUT_MS
+    WS.checkedAt = now
+    if gap > W.PAUSE_MS then
+        for _, job in pairs(WS.jobs) do job.at = job.at + gap end
+    end
     for _, job in pairs(WS.jobs) do
         if job.endAt ~= nil then
             if now >= job.endAt or W.gone(job.target) then table.insert(ended, job) end
@@ -228,11 +235,19 @@ function WS.check(now)
         end
     end
     for _, job in ipairs(ended) do WS.close(job, job.result) end
+    -- 0.7.2 : « il tourne » sans traction : le tracteur est parti de la carte pendant qu'il tirait (WS.close n'a pu l'écrire),
+    -- puis revenu ; tirer et décrocher étaient refusés pour toujours
+    local busy = {}
+    for _, job in pairs(WS.jobs) do busy[job.tractor] = true end
     for _, t in ipairs(W.tractors()) do
+        if W.pulling(t) and not busy[t] then
+            t:getModData()[W.KEY.pulling] = nil
+            WS.save(t)
+        end
         local id = W.hooked(t)
         if id ~= nil and WS.jobs[id] == nil then
             local v, hookEnd = W.hookedVehicle(t)
-            local drop = v == nil or WS.hooks[t:getId()] ~= id
+            local drop = v == nil or WS.hooks[t:getId()] ~= v
             if not drop then
                 local hx, hy = W.hookPos(v, hookEnd)
                 local wx, wy = W.winch(t)

@@ -1076,6 +1076,20 @@ case("chien de garde : rallumé après une longue absence, pas si le joueur l'a 
     house._toxic = false
     p:fire("EveryTenMinutes")
     check(h._on == true and house._toxic == false, "rallumage dans une maison : fumées laissées jusqu'au tick")
+    -- 0.7.2 : allumé par le joueur, qui part avant la dizaine de minutes suivante
+    local far = dropCore(p, 11, 11)
+    far._plug = true
+    local pl = p.env.getSpecificPlayer(0)
+    p.env.ISActivateGenerator.complete({ generator = far, activate = true, character = pl })
+    far._power = 0.5
+    hourTick(p, far, 500, 0.5)
+    check(far._on == false and far._fuel == 0, "préparation : le rattrapage devait l'éteindre (parti tout de suite)")
+    p:fire("EveryTenMinutes")
+    check(far._on == true and far._fuel == 10.0, "parti juste après l'avoir allumé : coeur pas rallumé")
+    p.env.ISActivateGenerator.complete({ generator = far, activate = false, character = pl })
+    far._fuel = 0
+    p:fire("EveryTenMinutes")
+    check(far._on == false, "éteint par le joueur, qui part tout de suite : rallumé")
     -- débranché puis vidé : pas rallumé (le jeu refuse d'allumer un générateur débranché)
     g:setActivated(true); p:fire("EveryTenMinutes")
     g._plug = false; g._fuel = 0; g._on = false
@@ -1105,6 +1119,19 @@ case("fumées : effacées pour un coeur, gardées si un vrai générateur tourne
     v:setActivated(true)
     s:fire("EveryOneMinute")
     check(house._toxic == true, "fumées d'un vrai générateur effacées")
+    -- 0.7.2 : un générateur à rayons (mod Ray Generator) ne fume pas ; option « pas de fumées » décochée : si
+    v:setActivated(false)
+    local r = addGenerator(s, s:square(8, 5, 0, { building = house }), s.manager.named.appliances_misc_01_0, { _fuel = 5, _plug = true })
+    r.getGeneratorItemType = function() return "RayGenerator.RayGenerator" end
+    r:setActivated(true)
+    CLOCK.ms = CLOCK.ms + 2000                  -- le « oui » du vrai générateur est gardé une seconde
+    s:fire("EveryOneMinute")
+    check(house._toxic == false, "générateur à rayons pris pour un vrai : fumées du coeur laissées")
+    s.env.SandboxVars.RayGenerator = { NoFumes = false }
+    house._toxic = true
+    s:fire("EveryOneMinute")
+    check(house._toxic == true, "générateur à rayons qui fume (option décochée) : fumées effacées")
+    s.env.SandboxVars.RayGenerator = nil
     -- dehors : rien à faire
     local out = dropCore(s, 30, 30, { exterior = true })
     out._plug = true; out:setActivated(true)
@@ -1169,6 +1196,20 @@ case("fumées (0.5.12) : masque horaire, le jeu ne pose plus le drapeau ; copie 
     local v = addGenerator(s, s:square(7, 5, 0, { building = shouse }), s.manager.named.appliances_misc_01_0, { _fuel = 5, _plug = true })
     v:setActivated(true)
     check(fullHour(s, v, sp, true) and shouse._toxic == true, "fumées d'un vrai générateur effacées")
+    v:setActivated(false)
+    -- ... aussi sur la case même du coeur (0.7.2) : la case n'est pas marquée, le jeu repose les fumées à chaque heure
+    local both = addGenerator(s, sq, s.manager.named.appliances_misc_01_0, { _fuel = 5, _plug = true })
+    both:setActivated(true)
+    for h = 1, 3 do
+        for b in pairs(s.env.KnoxVisitor.Core.fumesUntil) do s.env.KnoxVisitor.Core.fumesUntil[b] = nil end
+        shouse._toxic = false
+        fullHour(s, g, sp, true)
+        check(fullHour(s, both, sp, true) and shouse._toxic == true, "vrai générateur sur la case du coeur, heure " .. h .. " : fumées perdues")
+    end
+    both:setActivated(false)
+    CLOCK.ms = CLOCK.ms + 2000
+    s:fire("OnTick")
+    check(not fullHour(s, g, sp, true) and shouse._toxic == false, "vrai générateur éteint sur la case du coeur : fumées restées")
     ok()
 end)
 
@@ -1491,11 +1532,16 @@ local MUTATIONS = {
     { "état remis à chaque passage", SERVER, "if cond < 100 then", "if cond <= 100 then" },
     { "charge non remise à 0", SERVER, "if gen:getTotalPowerUsing() > 0 then gen:setTotalPowerUsing(0) end", "" },
     { "chien de garde absent", SERVER, "            restart = true\n", "" },
+    { "0.7.2 allumage noté dix minutes plus tard", SERVER, "        if Core.isCore(gen) then gen:getModData().KV_on = gen:isActivated() == true or nil end\n", "" },
+    { "0.7.2 extinction pas notée tout de suite", SERVER, "KV_on = gen:isActivated() == true or nil end", "KV_on = gen:isActivated() == true or gen:getModData().KV_on end" },
     { "chien de garde rallume ce que le joueur éteint", SERVER, "            md.KV_on = nil\n        end", "            restart = gen:isConnected()\n        end" },
     { "chien de garde ignore le branchement", SERVER, "if (fuel <= Core.FUEL_EPS or cond <= 0) and gen:isConnected() then", "if fuel <= Core.FUEL_EPS or cond <= 0 then" },
     { "boucle des 10 minutes non branchée", SERVER, "Events.EveryTenMinutes.Add(Core.everyTenMinutes)", "" },
     { "fumées jamais effacées", SHARED, "    building:setToxic(false)\n", "" },
-    { "fumées d'un vrai générateur effacées", SHARED, 'if instanceof(o, "IsoGenerator") and not Core.isCore(o) and o:isActivated() then', "if false then" },
+    { "fumées d'un vrai générateur effacées", SHARED, 'if Core.smokes(o) then', "if false then" },
+    { "0.7.2 : vrai générateur sur la case du coeur, fumées perdues", SERVER, " and not smokesOn(sq) then", " then" },
+    { "0.7.2 : générateur à rayons pris pour un vrai", SHARED, "o:isActivated() and not Core.isRayGenerator(o)", "o:isActivated()" },
+    { "0.7.2 : option « pas de fumées » de Ray Generator ignorée", SHARED, "return not (vars ~= nil and vars.NoFumes == false)", "return true" },
     { "setToxic sans changement", SHARED, "if building == nil or not building:isToxic() then return false end", "if building == nil then return false end" },
     { "fumées : passage par minute non branché", SERVER, "Events.EveryOneMinute.Add(Core.clearFumes)", "" },
     { "0.5.12 : garde du personnage non branchée", SHARED, "Events.OnPlayerUpdate.Add(Core.guardPlayer)", "" },
@@ -1514,8 +1560,7 @@ local MUTATIONS = {
     { "0.5.12 : masque horaire non branché", SERVER, "Events.EveryHours.Add(Core.maskSquares)", "" },
     { "0.5.12 : masque rendu au premier tick", SERVER, "Core.MASK_TICKS = 2", "Core.MASK_TICKS = 1" },
     { "0.5.12 : masque jamais rendu", SERVER, "        if Core.maskLeft == 0 then Core.unmaskSquares() end\n", "" },
-    { "0.5.12 : case déjà « extérieur » rendue intérieure", SERVER, "            if not props:has(IsoFlagType.exterior) then\n                props:set",
-        "            if true then\n                props:set" },
+    { "0.5.12 : case déjà « extérieur » rendue intérieure", SERVER, "            if not props:has(IsoFlagType.exterior) and", "            if" },
     { "0.5.12 : masque sans l'option", SERVER, "    Core.unmaskSquares()\n    if not Core.enabled() then return 0 end\n", "    Core.unmaskSquares()\n" },
     { "0.5.12 : rallumage sans effacement", SERVER, "        if Core.clearBuilding(sq:getBuilding()) then sent = sent + 1 end", "" },
     { "0.5.12 : allumage non enveloppé", SERVER, "Core.wrapActivateGenerator()\nCore.protect", "Core.protect" },

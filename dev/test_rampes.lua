@@ -40,6 +40,7 @@ local function readAll(p)
 end
 
 local FILES = {
+    core = MEDIA .. "/lua/shared/KnoxVisitor/KV_Core.lua",
     shared = MEDIA .. "/lua/shared/KnoxVisitor/KV_ConvoyRamps.lua",
     server = MEDIA .. "/lua/server/KnoxVisitor/KV_ConvoyRampsServer.lua",
     client = MEDIA .. "/lua/client/KnoxVisitor/KV_ConvoyRampsClient.lua",
@@ -363,6 +364,7 @@ makePlayer = function(P, user)
         end,
         getUsername = function() return user end,
         getPlayerNum = function() return 0 end,
+        getOnlineID = function() return user == "bob" and 11 or 12 end,
         faceLocationF = function(self, x, y)
             if type(x) ~= "number" or type(y) ~= "number" then error("faceLocationF : nombres attendus", 2) end
         end,
@@ -574,6 +576,7 @@ local function newProc(kind, users, name)
     makeVehicles(P)
     for _, u in ipairs(P.users) do makePlayer(P, u) end
     P.env = makeEnv(P)
+    load1(P, "core", "KV_Core.lua")
     load1(P, "shared", "KV_ConvoyRamps.lua")
     if kind ~= "server" then
         load1(P, "axle", "KV_ConvoyAxle.lua")

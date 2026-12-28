@@ -56,7 +56,8 @@ function CC.say(player, key)
     end
 end
 
--- La remorque dont ce conteneur est le coffre, ou nil.
+-- La remorque dont ce conteneur est le coffre, ou nil. Un sac rangé dans le coffre (la mallette du chargement) n'en est
+-- pas un : le jeu accepte lui-même ses transferts à cette distance (serveur dédié, 27/12/2026, à 9,3 cases du centre).
 function CC.trunkVehicle(cont)
     if cont == nil or cont:getType() ~= R.CARGO then return nil end
     local v = cont:getParent()
@@ -67,6 +68,25 @@ end
 -- L'inventaire du joueur ou un sac qu'il porte ?
 function CC.mine(chr, cont)
     return cont ~= nil and (cont == chr:getInventory() or cont:isInCharacterInventory(chr))
+end
+
+-- 0.7.2 : les refus muets du jeu en multijoueur (ISInventoryTransferAction:isValid, que notre action remplace) : abri
+-- d'autrui (SafehouseAllowLoot, à la case du centre du véhicule), fenêtre d'échange entre joueurs ouverte, ou limite
+-- d'objets par conteneur du serveur (ItemNumbersLimitPerContainer).
+function CC.serverRefuses(chr, v, item, src, dest)
+    if not isClient() then return false end
+    if R.forbidden(v, chr) then return true end
+    local trade = ISTradingUI.GetUIForPlayer(chr)
+    if trade ~= nil and trade:isVisible() then return true end
+    local limit = getServerOptions():getInteger("ItemNumbersLimitPerContainer")
+    if limit <= 0 or instanceof(dest:getParent(), "IsoGameCharacter") or dest:getItems():isEmpty() then return false end
+    local root = luautils.findRootInventory(dest)
+    if root == luautils.findRootInventory(src) then return false end
+    local moved = 1
+    if item:getCategory() == "Container" then moved = luautils.countItemsRecursive({ item:getInventory() }, 1) end
+    local total = luautils.countItemsRecursive({ root }, 0)
+    if root:getContainingItem() ~= nil then total = total + 1 end
+    return total + moved > limit
 end
 
 -- Pourquoi ce transfert ne peut pas se faire, vu de ce jeu : la clé du texte ("bad" : rien à dire), ou nil.
@@ -80,9 +100,14 @@ function CC.whyNot(chr, v, item, src, dest)
     if not v:isInArea(R.AREA, chr) then return R.MSG.far end
     local take = CC.trunkVehicle(src) == v
     if not CC.mine(chr, take and dest or src) then return R.MSG.inventory end
-    if src == dest or not src:contains(item) then return "bad" end
-    if not take and (item:isFavorite() or chr:isEquipped(item) or chr:isEquippedClothing(item)) then return "bad" end
-    if not dest:hasRoomFor(chr, item) then return "bad" end
+    if src == dest then return "bad" end
+    if not take then
+        if item:isFavorite() then return "bad" end               -- comme le jeu
+        -- 0.7.2 : tenu en main, il se range (comme le jeu) : un objet lourd ramassé au sol (un générateur) va dans les
+        -- deux mains et ne peut pas en sortir sans retomber
+        if chr:isEquippedClothing(item) or (chr:isEquipped(item) and not chr:isHandItem(item)) then return R.MSG.worn end
+    end
+    if not dest:hasRoomFor(chr, item) or CC.serverRefuses(chr, v, item, src, dest) then return "bad" end
     return nil
 end
 
@@ -120,7 +145,13 @@ function CC.actionClass()
     -- Refusée avant son début, l'action est retirée par le jeu sans appel de stop (banc du 18/12/2026 : isValid faux
     -- deux fois, puis plus rien) : le texte est dit tout de suite. Commencée, elle est arrêtée par stop, qui le dit.
     function Act:isValid()
-        if self.sentAt ~= nil then return true end
+        if self.sentAt ~= nil or self.gone then return true end
+        -- 0.7.2 : déjà parti du coffre (cliqué deux fois, ou « Tout prendre » pendant qu'il arrive) : sauté, et la suite de
+        -- la file continue, comme dontAdd dans l'action du jeu. Refusé, il emportait toute la file avec lui.
+        if self.item ~= nil and self.srcContainer ~= nil and not self.srcContainer:contains(self.item) then
+            self.gone = true
+            return true
+        end
         local why = CC.whyNot(self.character, self.KV_vehicle, self.item, self.srcContainer, self.destContainer)
         if why == nil then return true end
         if self.started then
@@ -138,12 +169,14 @@ function CC.actionClass()
     function Act:start()
         self.started = true
         self.startMs = getTimestampMs()
+        if self.gone then return end
         self.loopSound = self.character:getEmitter():playSound("RummageInInventory")
         self.loopSoundNoTrigger = true
         self:startActionAnim()
     end
 
     function Act:update()
+        if self.gone then return self:forceComplete() end
         local now = getTimestampMs()
         if self.sentAt == nil then
             self.item:setJobDelta(math.min(1, (now - self.startMs) / math.max(1, self.durationMs)))
@@ -168,7 +201,7 @@ function CC.actionClass()
     function Act:perform()
         self:stopLoopingSound()
         self.item:setJobDelta(0.0)
-        self:playTransferCompleteSound(self.item)
+        if not self.gone then self:playTransferCompleteSound(self.item) end
         if self.onCompleteFunc then
             local a = self.onCompleteArgs
             self.onCompleteFunc(a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8])
@@ -178,6 +211,8 @@ function CC.actionClass()
         if RC ~= nil then RC.refreshLoot() end
         ISBaseTimedAction.perform(self)
         self.started = false
+        -- comme l'action du jeu : une radio rangée ou reprise change les fréquences que le personnage entend
+        if instanceof(self.item, "Radio") then self.character:updateEquippedRadioFreq() end
     end
 
     CC.Action = Act
@@ -215,7 +250,7 @@ end
 -- Réponse du serveur : à l'action en cours qui l'attend ; un refus sans action (déjà arrêtée) : son texte.
 function CC.onServerCommand(module, command, args)
     if R == nil or module ~= R.MODULE or command ~= R.CARGO_REPLY or type(args) ~= "table" then return end
-    local p = getPlayer()
+    local p = KV.localPlayer(args.onlineID)
     if p == nil then return end
     local q = ISTimedActionQueue.getTimedActionQueue(p)
     local cur = q ~= nil and q.current or nil

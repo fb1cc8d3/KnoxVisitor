@@ -721,9 +721,13 @@ module Base
         /* 0.6.1 : les sièges de la banquette (places RearLeft et RearRight, plus haut). Un tracteur posé avant la 0.6.1
            reçoit ces deux pièces sans objet : init = KnoxVisitor.ConvoySeats.init leur donne un siège au chargement, une
            seule fois (shared/KnoxVisitor/KV_ConvoySeats.lua). Le jeu lit le conteneur du siège pour dormir dans un
-           véhicule (ISWorldObjectContextMenu.getBedQuality) : chaque place doit avoir sa pièce Seat<place>. */
+           véhicule (ISWorldObjectContextMenu.getBedQuality) : chaque place doit avoir sa pièce Seat<place>.
+           0.7.2 : area. Le gabarit donne à ces deux pièces les zones SeatRearLeft et SeatRearRight, que la cabine à deux
+           portes n'a pas : démonter ou poser un siège arrière s'arrêtait sans un mot (chemin impossible). La zone de la
+           porte avant du même côté, comme pour les places. */
         part SeatRearLeft
         {
+            area = SeatFrontLeft,
             lua
             {
                 create = Vehicles.Create.Default,
@@ -732,6 +736,7 @@ module Base
         }
         part SeatRearRight
         {
+            area = SeatFrontRight,
             lua
             {
                 create = Vehicles.Create.Default,
@@ -1081,6 +1086,7 @@ module Base
     }
 
     /* ---------- la semi-remorque porte-char M1000, avec la moitié B en long ---------- */
+    /* pz-modkit: ignore vehicle-no-loot -- le chargement de la remorque est posé par le mod */
     vehicle KV_ArmyLowboyTrailer
     {
         isSmallVehicle = false,   /* 0.4.0 : comme les gros véhicules du jeu */

@@ -6,7 +6,7 @@
 --
 -- Une demande (R.CARGO_COMMAND, { vehicle = id, item = id de l'objet, take = vrai pour prendre, bag = id d'un sac du
 -- joueur ou nil pour son inventaire }) est refusée si le convoi roule, si aucune rampe n'est baissée, si le joueur n'est
--- pas à pied à l'arrière de la remorque, si l'objet n'est plus là (un autre joueur l'a pris), s'il est porté ou
+-- pas à pied à l'arrière de la remorque, si elle est dans un abri interdit (0.7.2), si l'objet n'est plus là (un autre joueur l'a pris), s'il est porté ou
 -- favori (ranger), ou s'il n'y a pas la place. Sinon : DoRemoveItem puis sendRemoveItemFromContainer, AddItem puis
 -- sendAddItemToContainer, comme le jeu (shared/TimedActions/ISTransferAction.lua l. 95-199) et ce mod (KV_SiteServer.lua,
 -- S.giveRelic). La réponse (R.CARGO_REPLY, { item, ok, key }) dit au jeu du joueur de finir ou d'arrêter son action.
@@ -33,6 +33,7 @@ KV.ConvoyCargoServer = CS
 local function answer(player, id, ok, key)
     local args = { item = id, ok = ok, key = key }
     if isServer() then
+        args.onlineID = player:getOnlineID()       -- 0.7.2 : deux joueurs sur la même connexion (écran partagé)
         sendServerCommand(player, R.MODULE, R.CARGO_REPLY, args)
     else
         triggerEvent("OnServerCommand", R.MODULE, R.CARGO_REPLY, args)
@@ -49,6 +50,18 @@ function CS.mine(player, bag)
     return it:getInventory()
 end
 
+-- 0.7.2 : une bougie ou une lanterne allumée se range éteinte, comme ISTransferAction:transferItem.
+CS.UNLIT = { CandleLit = "Base.Candle", Lantern_HurricaneLit = "Base.Lantern_Hurricane" }
+function CS.unlit(item)
+    local off = CS.UNLIT[item:getType()]
+    local new = off ~= nil and instanceItem(off) or nil
+    if new == nil then return item end
+    new:setUsedDelta(item:getCurrentUsesFloat())
+    new:setCondition(item:getCondition())
+    new:setFavorite(item:isFavorite())
+    return new
+end
+
 -- Une demande d'un joueur. Renvoie ce qui a été fait (pour dev/test_coffre.lua).
 function CS.request(player, args, now)
     if player == nil or type(args) ~= "table" or type(args.vehicle) ~= "number" or type(args.item) ~= "number" then
@@ -56,7 +69,7 @@ function CS.request(player, args, now)
     end
     local id = args.item
     local v = getVehicleById(args.vehicle)
-    if not R.isOurs(v) or v:isRemovedFromWorld() or player:getVehicle() ~= nil then
+    if not R.isOurs(v) or v:isRemovedFromWorld() or player:getVehicle() ~= nil or player:isDead() then
         answer(player, id, false)
         return "bad"
     end
@@ -73,6 +86,10 @@ function CS.request(player, args, now)
         answer(player, id, false, R.MSG.far)
         return "far"
     end
+    if R.forbidden(v, player) then                 -- 0.7.2 : remorque dans l'abri d'autrui
+        answer(player, id, false)
+        return "safehouse"
+    end
     local part = v:getPartById(R.CARGO)
     local trunk = part ~= nil and part:getItemContainer() or nil
     local mine = CS.mine(player, args.bag)
@@ -88,16 +105,25 @@ function CS.request(player, args, now)
         answer(player, id, false)
         return "gone"
     end
-    if not take and (item:isFavorite() or player:isEquipped(item) or player:isEquippedClothing(item)) then
-        answer(player, id, false)
+    local held = not take and player:isHandItem(item)
+    if not take and (item:isFavorite() or player:isEquippedClothing(item) or (player:isEquipped(item) and not held)) then
+        answer(player, id, false, not item:isFavorite() and R.MSG.worn or nil)
         return "worn"
     end
     if not dest:hasRoomFor(player, item) then      -- un sac dans lui-même : impossible, l'objet est d'un seul côté
         answer(player, id, false)
         return "full"
     end
+    -- 0.7.2 : comme ISTransferAction:removeItemOnCharacter, qui commence par là (arme à la ceinture ou dans le dos)
+    if not take then player:removeAttachedItem(item) end
+    if held then                                   -- 0.7.2 : comme ISTransferAction:removeItemOnCharacter
+        player:removeFromHands(item)
+        if isServer() then sendEquip(player) end
+    end
     src:DoRemoveItem(item)
     if isServer() then sendRemoveItemFromContainer(src, item) end     -- comme ISTransferAction : serveur seulement
+    item = CS.unlit(item)
+    if KV.Blade ~= nil and KV.Blade.server ~= nil then KV.Blade.server.putAway(item) end   -- 0.7.2 : la Lame s'éteint aussi
     dest:AddItem(item)
     if isServer() then sendAddItemToContainer(dest, item) end
     part:setContainerContentAmount(trunk:getCapacityWeight())

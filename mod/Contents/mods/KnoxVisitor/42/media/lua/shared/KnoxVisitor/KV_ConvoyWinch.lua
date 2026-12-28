@@ -84,6 +84,7 @@ W.GO_WAIT_MS = 4000                      -- l'action attend l'accord du serveur 
 W.HOLD_WAIT_MS = 1000                    -- le jeu attend au plus 1 s que le serveur lui confie le véhicule
 W.STALL_MIN = 0.2                        -- une traction qui n'a pas avancé de 0,2 case...
 W.STALL_MS = 3000                        -- ... en 3 s s'arrête (véhicule coincé)
+W.PAUSE_MS = 1000             -- entre deux images : plus, c'est la pause du solo (ou un jeu figé), pas une traction bloquée
 W.TIMEOUT_MS = 20000                     -- serveur : une traction sans fin au bout de 20 s est close
 W.CHECK_MS = 2000                        -- serveur : câbles et bruits revus toutes les 2 s
 W.RELEASE_MS = 1000                      -- serveur : le véhicule rendu au serveur 1 s après la fin d'une traction...
@@ -303,6 +304,7 @@ function W.whyNotHook(chr, v)
     if W.bestEnd(v, wx0, wy0) == nil then return W.MSG.noHook end
     local t, hookEnd = W.tractorFor(v)
     if t == nil then return hookEnd end
+    if W.pulling(t) then return W.MSG.turning end    -- 0.7.2 : un second « Accrocher » effaçait la traction en cours
     if W.speed(t) >= W.STILL_KMH then return W.MSG.moving end
     local hx, hy = W.hookPos(v, hookEnd)
     if W.dist(chr:getX(), chr:getY(), hx, hy) > W.REACH then return W.MSG.farHook end

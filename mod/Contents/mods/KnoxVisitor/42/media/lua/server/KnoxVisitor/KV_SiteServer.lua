@@ -150,6 +150,14 @@ local function players()
 end
 S.players = players
 
+-- Un joueur vivant à moins de r cases de (x, y) ?
+function S.playerWithin(x, y, r)
+    for _, p in ipairs(players()) do
+        if not p:isDead() and math.abs(p:getX() - x) < r and math.abs(p:getY() - y) < r then return true end
+    end
+    return false
+end
+
 ---------------------------------------------------------------------------------------------------
 -- 1. L'endroit, choisi une fois par monde, et toujours le même pour un monde donné.
 --
@@ -307,6 +315,7 @@ function S.plan()
         post = size == "L", postZombies = postZombies, props = KV.Props, convoy = convoy, roadblock = roadblock })
     if planCache then planCache.cacheKey = cacheKey end
     S.sessionDone = {}
+    S.lateBlocks = {}
     S.resetQueue()
     if planCache then
         log(string.format("plan %s size %s: %d squares, %d units, %d + %d zombies, saucer %s, truck %s", tostring(d.spot), size,
@@ -353,6 +362,14 @@ function S.markStarted(d, found, sq)
         if b then found, sq = true, b end
     end
     local size, zombies, postZombies = S.params(d)
+    -- 0.7.2 : la case trouvée dit la taille construite : l'option a pu changer entre le plantage et le redémarrage, et un
+    -- second site, avec sa caisse K-7, se construirait par-dessus le premier
+    local built = found and sq and sq:hasModData() and sq:getModData().KV_size
+    if (built == "S" or built == "M" or built == "L") and built ~= size then
+        size, zombies, postZombies = built, Site.zombieCount(built), (built == "L") and Site.postZombieCount() or 0
+    end
+    if built or not found then d.rev = S.REV end
+    d.guess = not found or nil           -- 0.7.2 : cru neuf, S.trustSquare peut encore le démentir
     d.started = true
     d.startedAt = nowHours()
     d.size, d.zombies, d.postZombies = size, zombies, postZombies
@@ -371,6 +388,26 @@ function S.markStarted(d, found, sq)
     else
         log("site started: size " .. tostring(size) .. ", " .. tostring(zombies) .. " + " .. tostring(postZombies) .. " zombies")
     end
+end
+
+-- 0.7.2 : la carte se charge morceau par morceau. Après un arrêt brutal, la première case du plan de la nouvelle option peut
+-- arriver avant toute case construite : le site est cru neuf (d.guess). La première case déjà construite dans une autre
+-- taille le détrompe : cette taille l'emporte, avant que le second site ait sa caisse K-7. Retourne vrai si elle a changé.
+function S.trustSquare(d, sq)
+    local built = d.guess and sq:getModData().KV_size
+    if not (built == "S" or built == "M" or built == "L") or built == d.size then return false end
+    d.guess = nil
+    -- les cases du bord bâties par erreur prennent aussi la vraie taille : après un second arrêt brutal, la première trouvée
+    -- ferait croire à un site de la mauvaise taille (S.markStarted)
+    for _, op in pairs(planCache and planCache.squares or {}) do
+        local q = getCell():getGridSquare(op.x, op.y, planCache.z)
+        if q and q:hasModData() and q:getModData().KV_size == d.size then q:getModData().KV_size = built end
+    end
+    d.size, d.zombies, d.postZombies = built, Site.zombieCount(built), (built == "L") and Site.postZombieCount() or 0
+    log("site already in the world with size " .. built .. ", this size is kept")
+    local p = S.plan()
+    if p then d.x, d.y, d.z = p.x, p.y, p.z end
+    return true
 end
 
 -- L'endroit pour la carte : { id, x, y, z } (centre du site), ou nil s'il n'y a pas de site (option coupée avant la
@@ -420,9 +457,16 @@ local function startsWithAny(name, list)
     return false
 end
 
+-- Ce qui traîne sur une case sans l'occuper (0.7.2) : un objet au sol, des traces d'animaux, du verre cassé. Le jeu les
+-- range dans la même liste que les murs : un casque ou un mégot tenait la place du convoi pour toujours.
+local LOOSE = { "IsoWorldInventoryObject", "IsoAnimalTrack", "IsoBrokenGlass" }
+
 -- "remove", "keep" ou "block"
 local function kindOf(obj, changingFloor)
     if instanceof(obj, "IsoTree") then return "remove" end
+    for _, class in ipairs(LOOSE) do
+        if instanceof(obj, class) then return "keep" end
+    end
     if obj:hasModData() and obj:getModData().KV_site then return "keep" end   -- un objet du site (soucoupe, ...)
     local sprite = obj:getSprite()
     local name = sprite and sprite:getName()
@@ -728,7 +772,7 @@ function S.pileSquareFree(sq)
     local objects = sq:getObjects()
     for i = 0, objects:size() - 1 do
         local obj = objects:get(i)
-        if obj ~= floor and not instanceof(obj, "IsoWorldInventoryObject") and kindOf(obj, false) ~= "keep" then return false end
+        if obj ~= floor and kindOf(obj, false) ~= "keep" then return false end
     end
     return true
 end
@@ -749,12 +793,46 @@ function S.addPileLate(sq, op)
     return #defs
 end
 
+-- Case ajoutée au plan par une mise à jour, sur un site déjà fini (0.7.2). Le plan de la taille L a changé en 0.6.0 (sortie
+-- du convoi, barrage de l'autre côté) : un site d'avant en recevait un bout de second barrage et quelques zombies, et la
+-- nouvelle sortie enlevait les épaves. Reconnue ainsi : site commencé avant la 0.7.2 (pas de d.rev), son convoi posé, et
+-- d'autres cases de son bloc déjà construites avant cette session. Un bloc jamais vu reste construit comme avant : le site
+-- a pu n'être aperçu que de loin. Regardé une fois par bloc et par session, avant d'y construire la première case.
+S.REV = 1
+S.lateBlocks = {}
+function S.lateSquare(d, sq)
+    if d.rev ~= nil or not d.units.convoy or planCache == nil then return false end
+    local bk = math.floor(sq:getX() / 8) .. "," .. math.floor(sq:getY() / 8)
+    if S.lateBlocks[bk] == nil then
+        S.lateBlocks[bk] = false
+        for _, k in ipairs(planCache.blocks[bk] or {}) do
+            local op = planCache.squares[k]
+            local q = getCell():getGridSquare(op.x, op.y, planCache.z)
+            if q and q:hasModData() and q:getModData().KV_sq then
+                S.lateBlocks[bk] = true
+                break
+            end
+        end
+    end
+    return S.lateBlocks[bk]
+end
+
+-- La même question pour un véhicule du barrage : toutes ses cases étaient là avant cette session.
+function S.lateUnit(d, squares)
+    for _, sq in ipairs(squares) do
+        if not S.lateSquare(d, sq) then return false end
+    end
+    return true
+end
+
 -- Construit une case du plan. Retourne vrai si la case a été traitée maintenant (faux : déjà faite).
 function S.processSquare(sq, op)
     local d = data()
     if sq:hasModData() and sq:getModData().KV_sq then
-        if not d.started then S.markStarted(d, true, sq) end
-        S.addPileLate(sq, op)
+        local old = planCache
+        if not d.started then S.markStarted(d, true, sq) else S.trustSquare(d, sq) end
+        if planCache ~= old then op = planCache and planCache.squares[sq:getX() .. "," .. sq:getY()] end   -- 0.7.2 : autre taille
+        if op then S.addPileLate(sq, op) end
         return false
     end
     local before = planCache
@@ -765,7 +843,9 @@ function S.processSquare(sq, op)
         op = planCache and planCache.squares[sq:getX() .. "," .. sq:getY()]
         if op == nil then return false end
     end
+    local late = S.lateSquare(d, sq)          -- avant la marque KV_sq de cette case
     local md = sq:getModData()
+    md.KV_size = d.size                       -- 0.7.2 : la taille construite, après un arrêt brutal (S.markStarted)
     if d.roadblock then md.KV_rb = true end   -- 0.4.0 : case d'un site commencé avec le barrage (S.markStarted)
     if pileDefs(op) then md[S.PILE_MARK] = true end   -- 0.6.6 : la caisse du tas vient avec la case (S.addPileLate)
     S.stats.squares = S.stats.squares + 1
@@ -781,7 +861,7 @@ function S.processSquare(sq, op)
     if op.bld then md.KV_bsq = true end
     local changing = op.floor ~= nil and op.floor.base ~= nil
     local free = clearSquare(sq, changing)
-    if op.exit then S.clearWreck(sq) end
+    if op.exit and not late then S.clearWreck(sq) end
     if op.floor and free and setFloor(floor, op.floor) then S.stats.floors = S.stats.floors + 1 end
     sq:disableErosion()
     table.insert(S.erosionBatch, sq:getX())
@@ -792,7 +872,7 @@ function S.processSquare(sq, op)
         return true
     end
     -- 0.4.0 : les morceaux du barrage de police (def.rb, z.rb) seulement sur un sol naturel de la carte
-    local rbOk = not op.rb or S.roadblockGround(sq)
+    local rbOk = not op.rb or (not late and S.roadblockGround(sq))
     if op.objs then
         -- trois passes : les bords (clôtures, murets, murs), puis les objets, puis les panneaux accrochés aux bords :
         -- l'ordre des tuiles d'une case de la carte du jeu (Louisville, 12504,4238 : grillage puis gabion)
@@ -825,7 +905,7 @@ function S.processSquare(sq, op)
     if op.fluids then
         for _, t in ipairs(op.fluids) do S.groundFluid(sq, t[1], t[2], t[3]) end
     end
-    if op.zombies then
+    if op.zombies and not late then
         for _, z in ipairs(op.zombies) do
             if rbOk or not z.rb then
                 local made = KV.Dress.spawn(sq:getX(), sq:getY(), sq:getZ(), z[1], z[2])   -- KV_Dress.lua (0.4.0)
@@ -964,6 +1044,42 @@ local function hasMarked(squares, mark)
         end
     end
     return nil
+end
+
+-- 0.7.2 : le convoi, les véhicules et la caisse K-7 peuvent quitter leur place. Après un arrêt brutal qui perd le
+-- ModData global (d.units vide) alors que la carte est enregistrée, rien sur place ne disait plus qu'ils avaient été
+-- posés : un convoi déjà emmené revenait en double, avec son chargement (hors jeu le 26/12/2026 : 8 véhicules -> 10).
+-- Chaque case de l'unité reçoit donc la marque S.UNIT_MARK .. id, enregistrée avec son morceau de carte ; celle de la
+-- caisse vaut "crate", pour retrouver sa place. Une seule case marquée suffit : un véhicule est écrit dans la base du
+-- jeu dès sa pose, avant la carte. Le toit et les bâtiments ont déjà leur marque (KV_roof, KV_bld).
+S.UNIT_MARK = "KV_unit_"
+S.MARKED_KINDS = { convoy = true, vehicle = true, k7 = true }
+S.unitsMarked = {}     -- unités marquées depuis le début de la session
+
+local function unitMark(squares, unit)
+    local found, at = false, nil
+    for _, sq in ipairs(squares) do
+        local m = sq:hasModData() and sq:getModData()[S.UNIT_MARK .. unit.id] or nil
+        if m ~= nil then found = true end
+        if m == "crate" then at = sq end
+    end
+    return found, at
+end
+
+function S.markUnit(p, unit, d)
+    if not S.MARKED_KINDS[unit.kind] then return end
+    for _, sq in ipairs(unitSquares(p, unit)) do
+        local crate = unit.kind == "k7" and d.k7 ~= nil and sq:getX() == d.k7.x and sq:getY() == d.k7.y
+        local mark = crate and "crate" or true
+        if sq:getModData()[S.UNIT_MARK .. unit.id] ~= mark then
+            sq:getModData()[S.UNIT_MARK .. unit.id] = mark
+            sq:flagForHotSave()      -- à enregistrer au plus tôt (un serveur dédié attend quand même qu'il se décharge)
+        end
+        -- la caisse d'un site d'avant la 0.7.2 : sa case note tout de suite ce qui a déjà été donné, sans attendre
+        -- qu'un joueur passe à côté (caisse déjà enlevée, puis arrêt brutal : tout était redonné)
+        if crate then S.mergeGiven(d, nil, sq) end
+    end
+    S.unitsMarked[unit.id] = true
 end
 
 -- Une case possible de la caisse K-7 est-elle libre maintenant ? Une case bloquée à sa construction (KV_sq = 2 : un
@@ -1112,6 +1228,18 @@ function S.placeBuilding(p, unit)
     return n > 0
 end
 
+-- 0.7.2 : le convoi attend que sa place soit libre. Gardé avec le site (la partie peut être quittée entre-temps) ; chaque
+-- raison une seule fois par session dans le journal (sinon une ligne toutes les 10 minutes, tant que la place est prise).
+S.convoyNoted = {}
+local function convoyWaits(d, why)
+    d.convoyWaited = true
+    if not S.convoyNoted[why] then
+        S.convoyNoted[why] = true
+        log("convoy: " .. why .. ": new try every " .. tostring(S.RETRY_MINUTES) .. " minutes")
+    end
+    return "retry"
+end
+
 function S.runUnit(p, unit, d)
     local squares = unitSquares(p, unit)
     if unit.kind == "roof" then
@@ -1126,6 +1254,15 @@ function S.runUnit(p, unit, d)
             log("K-7 crate already there")
             return false
         end
+        -- la marque « crate » seulement : elle est dans le même morceau de carte que la caisse. Une marque simple d'à côté
+        -- (ses cases sont parfois à cheval sur deux morceaux) dit que la caisse a été perdue avec le sien : on la repose
+        local _, at = unitMark(squares, unit)
+        if at ~= nil then
+            -- posée avant l'arrêt brutal, puis enlevée : sa place reste celle des objets du Visiteur (S.giveRelic)
+            d.k7 = { x = at:getX(), y = at:getY(), z = at:getZ() }
+            log("K-7 crate placed before, gone since: not placed again")
+            return false
+        end
         for _, sq in ipairs(squares) do
             if k7SquareFree(sq) then
                 place(sq, { sprite = Plan.K7_SPRITE, k7 = true,
@@ -1135,36 +1272,79 @@ function S.runUnit(p, unit, d)
             end
         end
         -- toutes ses cases sont prises (un objet d'un joueur) : nouvel essai plus tard (S.processUnits)
-        log("no free square for the K-7 crate yet: new try in " .. tostring(S.K7_RETRY_MINUTES) .. " minutes")
+        log("no free square for the K-7 crate yet: new try in " .. tostring(S.RETRY_MINUTES) .. " minutes")
         return "retry"
     elseif unit.kind == "convoy" then
         if hasMarked(squares, "KV_site") then
             log("convoy already there")
             return false
         end
-        -- 0.6.0 : les épaves du jeu sur la place et sur le passage partent avant la pose (S.clearWreck)
-        for _, op in pairs(p.squares) do
-            if op.exit then
-                local q = getCell():getGridSquare(op.x, op.y, p.z or 0)
-                if q then S.clearWreck(q) end
+        if unitMark(squares, unit) then
+            log("convoy placed before, gone since: not placed again")
+            return false
+        end
+        -- jamais sur ce qu'un joueur a construit (le mod peut arriver dans une partie en cours). Regardé avant d'enlever les
+        -- épaves : un joueur a pu en remorquer une dans sa base
+        local waited = d.convoyWaited
+        for _, sq in ipairs(squares) do
+            if not sq:isOutside() or not clearSquare(sq, false) then
+                return convoyWaits(d, "something is built on its place")
+            end
+        end
+        -- 0.6.0 : les épaves du jeu sur la place et sur le passage partent avant la pose (S.clearWreck) ; toutes, avant de
+        -- chercher un véhicule intact : une épave cachée derrière lui resterait
+        if not waited then
+            for _, op in pairs(p.squares) do
+                if op.exit then
+                    local q = getCell():getGridSquare(op.x, op.y, p.z or 0)
+                    if q then S.clearWreck(q) end
+                end
+            end
+            for _, sq in ipairs(squares) do S.clearWreck(sq) end
+        end
+        -- ni sur la tête d'un joueur ; après une attente, pas non plus sous les yeux de qui vient de libérer la place. Après
+        -- les épaves : on ne les enlève qu'au premier essai, et un joueur debout ici les faisait garder pour toujours
+        for _, sq in ipairs(squares) do
+            if S.playerWithin(sq:getX() + 0.5, sq:getY() + 0.5, waited and S.CONVOY_CLEAR or 1) then
+                return convoyWaits(d, "a player is too close")
             end
         end
         for _, sq in ipairs(squares) do
-            S.clearWreck(sq)
-            if sq:getVehicleContainer() then
-                log("convoy: a vehicle is already there")
+            local there = sq:getVehicleContainer()
+            if there and (there:getScriptName() == S.CONVOY.tractor or there:getScriptName() == S.CONVOY.trailer) then
+                -- 0.7.2 : le nôtre, d'avant un arrêt brutal (données du site perdues, véhicules gardés). Attendre qu'il
+                -- parte en poserait un second, avec son chargement
+                log("convoy already there, kept from before a crash")
                 return false
             end
+            if there then
+                -- 0.7.2 : pas pour toujours : le véhicule d'un joueur (mod ajouté à une partie en cours) partira peut-être
+                return convoyWaits(d, "a vehicle is already there")
+            end
         end
-        local res = S.placeConvoy(unit.fx, unit.fy, unit.z or 0, unit.heading)
+        d.convoyWaited = nil
+        local res = S.placeConvoy(unit.fx, unit.fy, unit.z or 0, unit.heading, nil, waited)
         if res == "failed" and S.propsReady() and type(KV.Props.placeFront) == "function" then
             -- repli : les véhicules n'ont pas pu être posés (place non valide) : l'accessoire statique, avec sa moitié B
             local n = KV.Props.placeFront(unit.prop, unit.pfx, unit.pfy, unit.z or 0, unit.heading)
             log("convoy: vehicles not placed, static truck instead (" .. tostring(n) .. " pieces)")
             return (tonumber(n) or 0) > 0
         end
+        if res ~= "none" and res ~= "failed" then S.notePlaced(d, unit, S.convoyPlaced[1], S.convoyPlaced[2]) end
         return res ~= "none" and res ~= "failed"
     elseif unit.kind == "vehicle" then
+        if unitMark(squares, unit) then
+            log("vehicle " .. unit.id .. ": placed before, not placed again")
+            return false
+        end
+        -- 0.7.2 : comme le convoi, jamais sur la tête d'un joueur (mod ajouté à une partie en cours ; journée de jeu très
+        -- longue : les véhicules arrivent jusqu'à une minute réelle après les cases). Nouvel essai 10 minutes plus tard
+        for _, sq in ipairs(squares) do
+            if S.playerWithin(sq:getX() + 0.5, sq:getY() + 0.5, 1) then
+                log("vehicle " .. unit.id .. ": a player is standing there, not placed yet")
+                return "retry"
+            end
+        end
         for _, sq in ipairs(squares) do
             if sq:getVehicleContainer() then
                 log("vehicle " .. unit.id .. ": a vehicle is already there")
@@ -1174,10 +1354,19 @@ function S.runUnit(p, unit, d)
                 log("vehicle " .. unit.id .. ": square blocked, not placed")
                 return false
             end
+            -- 0.7.2 : KV_sq date de la pose du sol ; pendant l'attente, un joueur a pu bâtir ici (comme pour le convoi)
+            if not sq:isOutside() or not clearSquare(sq, false) then
+                log("vehicle " .. unit.id .. ": something is built on its place, not placed yet")
+                return "retry"
+            end
             if unit.rb and not S.roadblockGround(sq) then     -- 0.4.0 : véhicule du barrage, jamais sur la route
                 S.roadblockSkipped(unit.id, sq)
                 return false
             end
+        end
+        if unit.rb and S.lateUnit(d, squares) then
+            log("vehicle " .. unit.id .. ": this site was finished before the roadblock moved, not placed")
+            return false
         end
         if not getScriptManager():getVehicle(unit.script) then
             log("vehicle script not found: " .. tostring(unit.script))
@@ -1187,9 +1376,11 @@ function S.runUnit(p, unit, d)
         local v = addVehicleDebug(unit.script, IsoDirections[unit.dir] or IsoDirections.N, nil, center)
         if v then
             -- 0.6.0 : cap exact pour le barrage (addVehicleDebug ajoute +-0,2 radian au hasard : jusqu'à ~0,5 case de
-            -- moins entre la voiture de police et le convoi à A)
-            if unit.rb and S.HEADINGS[unit.dir] then v:setAngles(0, S.HEADINGS[unit.dir][4], 0) end
+            -- moins entre la voiture de police et le convoi à A). 0.7.2 : pour tous : de travers, 9 véhicules sur 99
+            -- touchaient un objet plein même bien centrés, aucun une fois droits (27 plans, hors jeu)
+            if S.HEADINGS[unit.dir] then v:setAngles(0, S.HEADINGS[unit.dir][4], 0) end
             v:getModData().KV_site = true
+            S.notePlaced(d, unit, v)
             S.stats.vehicles = (S.stats.vehicles or 0) + 1
         end
         return v ~= nil
@@ -1197,14 +1388,18 @@ function S.runUnit(p, unit, d)
     return false
 end
 
--- La caisse K-7 sans case libre (toutes prises par des objets de joueurs) : nouvel essai toutes les K7_RETRY_MINUTES
--- minutes de jeu (S.k7Wait : minutes à attendre, compte de la session), jusqu'à ce qu'elle soit posée.
-S.K7_RETRY_MINUTES = 10
-S.k7Wait = 0
+-- La caisse K-7 sans case libre (toutes prises par des objets de joueurs), ou le convoi dont un véhicule occupe la place
+-- (0.7.2) : nouvel essai toutes les RETRY_MINUTES minutes de jeu (S.unitWait : minutes à attendre par unité, compte de la
+-- session), jusqu'à ce que l'unité soit posée.
+S.RETRY_MINUTES = 10
+S.unitWait = {}
+-- d.convoyWaited : la place du convoi a été trouvée occupée (gardé avec le site jusqu'à la pose)
+S.CONVOY_CLEAR = 25          -- cases sans joueur autour du convoi qui a attendu
 
 local function waiting(unit)
-    if unit.kind ~= "k7" or S.k7Wait <= 0 then return false end
-    S.k7Wait = S.k7Wait - 1
+    local w = S.unitWait[unit.id]
+    if w == nil or w <= 0 then return false end
+    S.unitWait[unit.id] = w - 1
     return true
 end
 
@@ -1213,21 +1408,161 @@ function S.processUnits()
     if not d.started then return 0 end
     local p = S.plan()
     if not p then return 0 end
+    -- 0.7.2 : un site d'avant sans son convoi n'est pas fini (S.lateSquare) : noté pour de bon avant de rien poser. Sinon le
+    -- convoi, posé en premier à l'arrivée du joueur, le faisait passer pour fini, et le barrage restait sans ses véhicules
+    if d.rev == nil and not d.units.convoy then d.rev = S.REV end
     local n = 0
     for _, unit in ipairs(p.units) do
-        if not d.units[unit.id] and S.unitReady(p, unit) and not waiting(unit) then
+        if d.units[unit.id] then
+            -- 0.7.2 : marquée au passage d'après sa pose ; celle d'une version d'avant, dès que ses cases sont chargées
+            if S.MARKED_KINDS[unit.kind] and not S.unitsMarked[unit.id] and S.unitReady(p, unit) then
+                S.markUnit(p, unit, d)
+            end
+        elseif S.unitReady(p, unit) and not waiting(unit) then
             d.units[unit.id] = true                      -- AVANT : une erreur au milieu ne la reposera pas
             local ok, res = pcall(S.runUnit, p, unit, d)
             if not ok then
                 log("unit " .. tostring(unit.id) .. " error: " .. tostring(res))
             elseif res == "retry" then
                 d.units[unit.id] = nil                   -- pas posée, rien de posé : on réessaiera
-                S.k7Wait = S.K7_RETRY_MINUTES - 1
+                S.unitWait[unit.id] = S.RETRY_MINUTES - 1
             end
             n = n + 1
         end
     end
     return n
+end
+
+-- 4d. Véhicules revenus d'avant un plantage (0.7.2). Le jeu écrit un véhicule neuf dans vehicles.db dès sa création,
+-- mais son morceau de carte seulement quand il se décharge (serveur dédié, mesuré le 27/12/2026 : rien d'écrit après
+-- 5 minutes sur place). Un plantage pendant la première visite du site perd donc la carte et garde les véhicules : le
+-- site se reconstruit, ses véhicules aussi, et ceux d'avant reviennent PAR-DESSUS au rechargement suivant (16 au lieu
+-- de 8, empilés deux par deux). Un revenant se reconnaît : un script à nous (KV_…, que le jeu ne pose jamais), sans
+-- notre marque KV_site (la base l'a écrit avant elle), à la place d'une unité que nous avons posée depuis (isDouble),
+-- ou à cette place, collé à son double marqué. Jamais un véhicule occupé, ni ailleurs que là : un joueur a pu l'emmener,
+-- et garer deux des nôtres côte à côte. Reconnu à son seul voisin (site posé par une version d'avant), il est gardé s'il
+-- contient quelque chose : ces versions-là les posaient vides, ce sont les affaires d'un joueur.
+S.ORPHAN_NEAR = 2        -- cases : les deux se poussent quand ils apparaissent l'un dans l'autre
+
+-- d.placed[unité][script] : numéro de clé (getKeyId) du véhicule posé. Un véhicule sans marque à cette place : un autre
+-- numéro, ou posé pendant cette session (S.placedNow : la marque est alors en mémoire), c'est un double ; le même
+-- numéro, ou aucun de noté, c'est le nôtre qui a perdu sa marque : il est gardé et la reçoit.
+S.placedNow = {}
+
+function S.notePlaced(d, unit, ...)
+    S.placedNow[unit.id] = true
+    local keys = {}
+    for _, v in ipairs({ ... }) do
+        local key = v:getKeyId()
+        if key ~= nil and key ~= -1 then keys[v:getScriptName()] = key end
+    end
+    d.placed = d.placed or {}
+    d.placed[unit.id] = keys
+end
+
+local function isDouble(d, home, v)
+    local keys = d.placed and d.placed[home.id]
+    local key = type(keys) == "table" and keys[v:getScriptName()] or nil
+    if key ~= nil then return key ~= v:getKeyId() end
+    return S.placedNow[home.id] == true
+end
+
+-- Le chargement que le mod met lui-même dans la remorque (une revenante sans marque l'a reçu à son retour, P.fillOnce de
+-- KV_ConvoyCargoPart.lua) ne compte pas : seulement ce qui s'y ajoute.
+-- Aussi dans les boîtes de ce chargement : un joueur a pu y ranger ses affaires.
+local function onlyOurCargo(cont, cargo)
+    local left, inside = {}, {}
+    for _, def in ipairs(cargo or S.CONVOY.cargo) do
+        left[def[1]] = (left[def[1]] or 0) + def[2]
+        inside[def[1]] = def.inside
+    end
+    local items = cont:getItems()
+    for i = 0, items:size() - 1 do
+        local item = items:get(i)
+        local t = item:getFullType()
+        if (left[t] or 0) < 1 then return false end
+        left[t] = left[t] - 1
+        if instanceof(item, "InventoryContainer") and not onlyOurCargo(item:getItemContainer(), inside[t] or {}) then
+            return false
+        end
+    end
+    return true
+end
+
+local function holdsItems(v)
+    for i = 0, v:getPartCount() - 1 do
+        local part = v:getPartByIndex(i)
+        local cont = part and part:getItemContainer()
+        if cont and not cont:isEmpty()
+            and not (v:getScriptName() == S.CONVOY.trailer and part:getId() == S.CONVOY.cargoPart and onlyOurCargo(cont)) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Places de nos véhicules : { [script] = { { id = unité, x, y }, ... } }.
+function S.vehicleHomes(p)
+    local homes = {}
+    local function add(script, id, x, y)
+        homes[script] = homes[script] or {}
+        table.insert(homes[script], { id = id, x = x, y = y })
+    end
+    for _, unit in ipairs(p.units) do
+        if unit.kind == "vehicle" then
+            add(unit.script, unit.id, unit.x, unit.y)
+        elseif unit.kind == "convoy" then
+            local L = S.convoyLayout(unit.fx, unit.fy, unit.heading)
+            if L then
+                add(S.CONVOY.tractor, unit.id, L.tractor[1], L.tractor[2])
+                add(S.CONVOY.trailer, unit.id, L.trailer[1], L.trailer[2])
+            end
+        end
+    end
+    return homes
+end
+
+local function occupied(v)
+    for i = 0, v:getMaxPassengers() - 1 do
+        if v:getCharacter(i) ~= nil then return true end
+    end
+    return false
+end
+
+function S.dropOrphans(p, d)
+    local homes = S.vehicleHomes(p)
+    local bare, ours = {}, {}
+    local it = getCell():getVehicles():iterator()
+    while it:hasNext() do
+        local v = it:next()
+        if homes[v:getScriptName()] then table.insert(v:getModData().KV_site and ours or bare, v) end
+    end
+    local gone = 0
+    for _, v in ipairs(bare) do
+        local script, x, y = v:getScriptName(), v:getX(), v:getY()
+        local function near(ox, oy) return math.abs(ox - x) <= S.ORPHAN_NEAR and math.abs(oy - y) <= S.ORPHAN_NEAR end
+        local double, home = false, false
+        for _, h in ipairs(homes[script]) do
+            if near(h.x, h.y) then
+                home = true
+                if isDouble(d, h, v) then double = true end
+            end
+        end
+        if home and not double and not holdsItems(v) then
+            for _, o in ipairs(ours) do
+                if o:getScriptName() == script and near(o:getX(), o:getY()) then double = true end
+            end
+        end
+        if double and not occupied(v) then
+            log(string.format("%s at %.1f,%.1f comes from before a crash, its double was placed since: removed", script, x, y))
+            v:permanentlyRemove()
+            gone = gone + 1
+        elseif home and not double then
+            v:getModData().KV_site = true
+            table.insert(ours, v)                    -- un deuxième revenant au même endroit est son double
+        end
+    end
+    return gone
 end
 
 -- 4c. Le barrage de police (0.4.0, shared/KnoxVisitor/KV_SiteRoadblock.lua).
@@ -1385,7 +1720,8 @@ function S.spawnConvoyVehicle(script, x, y, z, h)
         return nil
     end
     v:setAngles(0, h[4], 0)                -- efface l'écart au hasard : les deux attaches l'une sur l'autre
-    v:getModData().KV_site = true          -- même tick que la création : part avec le véhicule (sauvegarde, réseau)
+    v:getModData().KV_site = true          -- même tick que la création : part avec le véhicule aux joueurs ; dans la
+                                           -- base du jeu, seulement quand son morceau de carte se décharge (4d)
     return v
 end
 
@@ -1867,7 +2203,9 @@ function S.clearRampLanding(trailer)
     return n
 end
 
-function S.placeConvoy(fx, fy, z, heading, only)
+-- keepWrecks (0.7.2) : la place a attendu ; une épave au pied des rampes peut être celle qu'un joueur a remorquée
+function S.placeConvoy(fx, fy, z, heading, only, keepWrecks)
+    S.convoyPlaced = {}
     if S.convoyMode() ~= "vehicles" then return "none" end
     local trailerScript = S.CONVOY.trailer
     local L = S.convoyLayout(fx, fy, heading)
@@ -1901,16 +2239,18 @@ function S.placeConvoy(fx, fy, z, heading, only)
         log("convoy: trailer not placed")
         return "failed"
     end
+    S.convoyPlaced = { trailer }
     S.prepareConvoyVehicle(trailer, false)
     local liveryName = S.applyLivery(trailer, livery)
     local cargo = S.fillConvoyCargo(trailer)
     S.markNewRamps(trailer)
-    S.clearRampFoot(L.trailer, L.h, z)
+    if not keepWrecks then S.clearRampFoot(L.trailer, L.h, z) end
     local tractor = S.spawnConvoyVehicle(S.CONVOY.tractor, L.tractor[1], L.tractor[2], z, L.h)
     if not tractor then
         log("convoy: tractor not placed, the trailer stays alone")
         return "trailer"
     end
+    S.convoyPlaced = { trailer, tractor }
     S.prepareConvoyVehicle(tractor, true)
     S.applyLivery(tractor, livery)
     S.stats.vehicles = (S.stats.vehicles or 0) + 2
@@ -2026,9 +2366,9 @@ S.findK7Container = findK7Container
 -- le morceau de carte de la caisse est marqué pour être enregistré sans attendre (@41 flagForHotSave ->
 -- IsoChunk.requiresHotSave, lu par IsoChunkMap.updateInternal @400-424 : ChunkSaveWorker.AddHotSave ; serveur :
 -- ServerMap$ServerCell.update @67-76 : saveChunk).
-function S.mergeGiven(d, crate)
-    if crate == nil then return false end
-    local md = crate:getModData()
+local function mergeWith(d, holder)
+    if holder == nil then return false end
+    local md = holder:getModData()
     local box = md.KV_given
     if type(box) ~= "table" then box = {}; md.KV_given = box end
     local changed = false
@@ -2044,6 +2384,13 @@ function S.mergeGiven(d, crate)
             if v and not b[k] then b[k] = true; changed = true end
         end
     end
+    return changed
+end
+
+-- 0.7.2 : la case de la caisse garde aussi la liste : la caisse enlevée du monde l'emportait avec elle.
+function S.mergeGiven(d, crate, sq)
+    if mergeWith(d, sq) then sq:flagForHotSave() end
+    local changed = mergeWith(d, crate)
     if changed then crate:transmitModData() end
     return changed
 end
@@ -2092,13 +2439,13 @@ function S.giveRelic(player, relic)
     if not getScriptManager():FindItem(relic.type) then return nil end
     local container, sq, crate = findK7Container(d)
     if not container and not sq then return nil end
-    S.mergeGiven(d, crate)
+    S.mergeGiven(d, crate, sq)
     local given = d[relic.list]
     if given == nil then given = {}; d[relic.list] = given end
     if given[key] then return nil end
     if alreadyHasOne(player, key, container, relic.type) then
         given[key] = true
-        S.mergeGiven(d, crate)
+        S.mergeGiven(d, crate, sq)
         log(relic.name .. " already there for " .. key .. ": none added")
         return nil
     end
@@ -2120,7 +2467,7 @@ function S.giveRelic(player, relic)
         sq:AddWorldInventoryItem(item, 0.5, 0.5, 0)
     end
     given[key] = true
-    S.mergeGiven(d, crate)
+    S.mergeGiven(d, crate, sq)
     if relic.list == "given" then d.givenCount = (d.givenCount or 0) + 1 end
     log(relic.name .. " for " .. key)
     return item
@@ -2130,7 +2477,8 @@ function S.checkK7()
     local d = data()
     if not d.k7 then return end
     for _, p in ipairs(players()) do
-        if math.floor(p:getZ()) == d.k7.z then
+        -- 0.7.2 : pas à un joueur mort (getOnlinePlayers les donne encore) : son objet serait compté comme donné
+        if not p:isDead() and math.floor(p:getZ()) == d.k7.z then
             local dx, dy = p:getX() - (d.k7.x + 0.5), p:getY() - (d.k7.y + 0.5)
             if dx * dx + dy * dy <= 9 then
                 for _, relic in ipairs(S.RELICS) do S.giveRelic(p, relic) end
@@ -2167,6 +2515,12 @@ function S.serviceRay(player, now)
         if Ray.recharge(gun, now) then syncHandWeaponFields(player, gun) end
         if Ray.repair(gun) then syncItemFields(player, gun) end
     end
+end
+
+-- 0.7.2 : après ISReloadWeaponAction.onShoot du jeu, qui retire la charge (fichier du jeu, chargé avant celui-ci).
+function S.onShot(player, weapon)
+    if not Ray.isRay(weapon) then return end
+    if Ray.shot(weapon, nowHours()) then syncHandWeaponFields(player, weapon) end
 end
 
 function S.serviceAll()
@@ -2258,11 +2612,16 @@ function S.everyMinute()
         S.sweep()
     end
     S.processUnits()
+    local d, p = data(), nil
+    if d.started then p = S.plan() end
+    if p then S.dropOrphans(p, d) end
     S.checkK7()
     S.serviceAll()
 end
 
 function S.everyTenMinutes()
+    -- 0.7.2 : option « Site du crash » rallumée en pleine partie : l'endroit n'est choisi qu'au chargement de la carte
+    if S.mapReady and data().spot == nil and Site.enabled() then S.choose() end
     S.sweep()
 end
 
@@ -2311,6 +2670,7 @@ Events.OnLoadedMapZones.Add(S.onMapReady)
 Events.LoadGridsquare.Add(S.onLoadGridsquare)
 Events.OnTick.Add(S.onTick)
 Events.EveryOneMinute.Add(S.everyMinute)
+Events.OnWeaponSwingHitPoint.Add(S.onShot)
 Events.EveryTenMinutes.Add(S.everyTenMinutes)
 Events.OnClientCommand.Add(S.onClientCommand)
 Events.OnClientCommand.Add(S.onVehicleCommand)

@@ -87,6 +87,9 @@ function BC.toggle(player, blade)
         return
     end
     B.setLit(player, blade, true, true, "player")
+    -- 0.7.2 : notée allumée tout de suite : presque vide, le serveur peut l'éteindre avant le passage suivant, et les
+    -- autres joueurs ne l'apprenaient pas
+    BC.checkPlayer(player)
     halo(player, "IGUI_KV_BladeCharge", true, " " .. B.percent(B.chargeAt(blade, now())) .. " %")
     if player:isInvisible() then
         B.log("note: player invisible, the game mutes the character's sounds (debug cheat)")
@@ -240,6 +243,21 @@ local function updateHum(player, num, lit)
     end
 end
 
+-- 0.7.2 : une lame allumée, reprise d'une caisse et gardée dans l'inventaire, s'éteint (environ une fois par seconde, comme
+-- le Ray Saber). Le serveur l'éteint aussi de son côté, mais son message n'atteint qu'une lame tenue en main.
+local BAG_EVERY = 6             -- passages
+local bagPass = {}
+local function checkBag(player, num)
+    bagPass[num] = (bagPass[num] or 0) + 1
+    if bagPass[num] < BAG_EVERY then return end
+    bagPass[num] = 0
+    local blades = player:getInventory():getAllTypeRecurse(B.TYPE)
+    for i = 0, blades:size() - 1 do
+        local blade = blades:get(i)
+        if blade:isActivated() and not player:isHandItem(blade) then B.setLit(player, blade, false, true, "put away") end
+    end
+end
+
 function BC.checkPlayer(player)
     local num = player:getPlayerNum()
     local litNow = {}
@@ -263,6 +281,7 @@ function BC.checkPlayer(player)
         end
     end
     lastLit[num] = litNow
+    checkBag(player, num)
     updateHum(player, num, #litNow > 0)
 end
 
@@ -275,14 +294,67 @@ function BC.onPlayerUpdate(player)
     BC.checkPlayer(player)
 end
 
+-- 0.7.2 : changer de prise (à deux mains, dans l'autre main) n'éteint pas la lame. L'action du jeu vide les mains, puis y
+-- remet l'arme (ISEquipWeaponAction.complete), et OnEquipPrimary part entre les deux : la lame semblait rangée. Pendant
+-- cette action, le passage suivant décide (OnPlayerUpdate). Une lame qui tombe, elle, s'éteint tout de suite : au
+-- serveur, le message doit arriver avant que l'objet touche le sol.
+local gripped                   -- dernière arme équipée par ce jeu : { id, ms }
+function BC.changingGrip(player, blade)
+    local id, q = blade:getID(), ISTimedActionQueue.queues[player]
+    local action = q and q.queue and q.queue[1]
+    if action and action.Type == "ISEquipWeaponAction" and action.item and action.item:getID() == id then return true end
+    return gripped ~= nil and gripped.id == id and getTimestampMs() - gripped.ms < 1000
+end
+
+-- L'action sort de la file à la fin de perform ; selon la partie, les mains changent juste avant ou juste après.
+function BC.installGrip()
+    if ISEquipWeaponAction == nil or ISEquipWeaponAction.KV_grip then return end
+    ISEquipWeaponAction.KV_grip = true
+    local perform = ISEquipWeaponAction.perform
+    function ISEquipWeaponAction:perform(...)
+        if B.isBlade(self.item) then gripped = { id = self.item:getID(), ms = getTimestampMs() } end
+        return perform(self, ...)
+    end
+end
+BC.installGrip()
+
 function BC.onEquip(character, item)
     if instanceof(character, "IsoPlayer") and character:isLocalPlayer() then
+        for _, blade in ipairs(lastLit[character:getPlayerNum()] or {}) do
+            if not character:isHandItem(blade) and BC.changingGrip(character, blade) then return end
+        end
         BC.checkPlayer(character)
     end
 end
 
 -- 4. Multijoueur : la lame des autres joueurs (état reçu par SyncItemActivatedPacket.processClient, qui le pose
 -- sur l'objet tenu en main de ce joueur).
+-- 0.7.2 : sa lame accrochée (ceinture, dos) aussi, toujours éteinte. Le serveur envoie l'objet accroché avec le modèle de sa
+-- copie ; glissée allumée à la ceinture, elle partait parfois avant qu'il ait remis la poignée seule (une fois sur sept, le
+-- 2026-12-27, serveur dédié) : les autres voyaient une lame verte à sa jambe jusqu'à la prochaine prise en main.
+function BC.settleAttached(p)
+    local attached = p:getAttachedItems()
+    if not attached then return end
+    for i = 0, attached:size() - 1 do
+        local blade = attached:getItemByIndex(i)
+        if B.isBlade(blade) and not p:isHandItem(blade) then
+            if blade:isActivated() then blade:setActivated(false) end
+            B.applyState(blade, p)
+        end
+    end
+end
+
+-- 0.7.2 : au sol, elle n'est jamais allumée. Tombée des mains (mort, chute par-dessus une clôture), le jeu du serveur la pose et
+-- l'envoie dans la même image que les mains vidées, encore allumée ; éteinte à l'image suivante sur le serveur, elle le
+-- restait aux yeux de tous (essai du 2026-12-28, serveur dédié). Chaque jeu l'éteint en la recevant.
+function BC.settleGround(object)
+    if not instanceof(object, "IsoWorldInventoryObject") then return end
+    local blade = object:getItem()
+    if not B.isBlade(blade) or not blade:isActivated() then return end
+    blade:setActivated(false)
+    B.applyState(blade, nil)
+end
+
 local remoteTick = 0
 function BC.watchRemote()
     if not isClient() then return end
@@ -295,6 +367,7 @@ function BC.watchRemote()
         local p = list:get(i)
         if p and not p:isLocalPlayer() then
             for _, blade in ipairs(B.handBlades(p)) do B.applyState(blade, p) end
+            BC.settleAttached(p)
         end
     end
 end
@@ -304,6 +377,17 @@ end
 
 BC.MINT = { 0.55, 1.0, 0.8 }
 
+-- 0.7.2 : allumée, elle n'éclaire que dans les mains. Glissée allumée dans une caisse, elle est éteinte pour le serveur, mais
+-- la copie des joueurs garde l'ancien état jusqu'à ce que quelqu'un la reprenne : l'infobulle la disait allumée.
+function BC.isLitInHands(blade)
+    if not blade:isActivated() then return false end
+    for i = 0, getNumActivePlayers() - 1 do
+        local player = getSpecificPlayer(i)
+        if player and player:isHandItem(blade) then return true end
+    end
+    return false
+end
+
 function BC.addTooltipRows(tooltip, blade)
     local t = now()
     local c = B.chargeAt(blade, t)
@@ -312,7 +396,7 @@ function BC.addTooltipRows(tooltip, blade)
     row:setLabel(getText("Tooltip_KV_BladeCharge"), 1, 1, 0.8, 1)
     row:setValue(B.percent(c) .. " %", BC.MINT[1], BC.MINT[2], BC.MINT[3], 1)
     row = layout:addItem()
-    if blade:isActivated() then
+    if BC.isLitInHands(blade) then
         row:setLabel(getText("Tooltip_KV_BladeLitLeft"), 1, 1, 0.8, 1)
         row:setValue(BC.timeText(B.minutesLeft(blade, t)), 1, 1, 1, 1)
     elseif c < 1 then
@@ -335,9 +419,11 @@ function BC.tooltipRelay(item)
         item:DoTooltip(tooltip)
         BC.addTooltipRows(tooltip, item)
     end
-    return setmetatable(relay, { __index = function(_, k)
+    -- 0.7.2 : __index est une table (bibliothèque Starlit), voir RT.relay de KV_RayTooltip.lua
+    local methods = setmetatable({}, { __index = function(_, k)
         return function(_, ...) return item[k](item, ...) end
     end })
+    return setmetatable(relay, { __index = methods })
 end
 
 -- Le Rayon du Visiteur (KV_RayTooltip.lua) et d'autres mods enveloppent aussi ISToolTipInv.render : chacun garde la
@@ -369,12 +455,13 @@ Events.OnPlayerUpdate.Add(BC.onPlayerUpdate)
 Events.OnEquipPrimary.Add(BC.onEquip)
 Events.OnEquipSecondary.Add(BC.onEquip)
 Events.OnTick.Add(BC.watchRemote)
+Events.OnObjectAdded.Add(BC.settleGround)
 
 -- Multijoueur (0.5.2) : la charge de sa lame, envoyée par le serveur à lui seul (KV_BladeServer.lua, sendCharge).
 -- getItemById cherche aussi dans les sacs (ItemContainer.getItemById, jar 42.22.2).
 function BC.onServerCommand(module, command, args)
     if module ~= "KnoxVisitor" or command ~= B.CMD_CHARGE or type(args) ~= "table" then return end
-    local player = getSpecificPlayer(0)
+    local player = KV.localPlayer(args.onlineID)
     local id = tonumber(args.id)
     local blade = player and id and player:getInventory():getItemById(id)
     if not blade or not B.isBlade(blade) then

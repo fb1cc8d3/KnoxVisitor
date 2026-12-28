@@ -241,6 +241,9 @@ end
 -- Modèle 3D, dégâts et sons qui vont avec l'état allumé / éteint. Ne refait rien si c'est déjà fait (appelé
 -- souvent). HandWeapon.setWeaponSprite / setMinDamage / … / setHitFloorSound : stubs Umbrella HandWeapon ; le
 -- modèle en main est refait par IsoGameCharacter.resetEquippedHandsModels (pas sur le serveur : il ne dessine rien).
+-- 0.7.2 : la valeur « portes » de l'objet est relue. Le jeu sauvegarde le modèle, pas les dégâts aux portes et aux
+-- arbres, le critique ni les sons : quelqu'un parti lame allumée puis revenu avait, sur un serveur resté allumé, un
+-- objet neuf au même numéro, que `applied` croyait déjà réglé.
 local applied = {}
 
 function B.applyState(item, character)
@@ -248,8 +251,8 @@ function B.applyState(item, character)
     local key = lit and "on" or "off"
     local sprite = lit and B.SPRITE_ON or B.SPRITE_OFF
     local id = item:getID()
-    if applied[id] == key and item:getWeaponSprite() == sprite then return false end
     local s = lit and B.STATS.on or B.STATS.off
+    if applied[id] == key and item:getWeaponSprite() == sprite and item:getDoorDamage() == s.door then return false end
     item:setWeaponSprite(sprite)
     item:setMinDamage(s.min)
     item:setMaxDamage(s.max)
@@ -303,12 +306,18 @@ local doomed = {}
 local doomedCount = 0 -- Kahlua n'a pas next() : on tient le compte
 
 local function doom(zombie, attacker)
-    local health = zombie:getHealth()
-    if health <= B.KILL_HEALTH then return end
-    if doomed[zombie] == nil then
+    local health, d = zombie:getHealth(), doomed[zombie]
+    -- Deux coups avant le tick : on garde la santé d'avant le premier et tous les attaquants. Le jeu peut ignorer le
+    -- premier et tuer avec le second (0.7.2).
+    if d == nil then
+        -- déjà presque mort : pas de santé à rendre ; l'attaquant compte quand même : une autre de nos armes a pu la
+        -- descendre dans ce tick (0.7.2)
+        d = { health = health > B.KILL_HEALTH and health or nil, attackers = {} }
         doomedCount = doomedCount + 1
-        doomed[zombie] = { health = health, attacker = attacker }
+        doomed[zombie] = d
     end
+    if attacker ~= nil then d.attackers[attacker] = true end
+    if health <= B.KILL_HEALTH then return end
     zombie:setHealth(B.KILL_HEALTH)
     B.log(string.format("one-hit kill: health %.2f -> %.4f", health, zombie:getHealth()))
 end
@@ -318,15 +327,15 @@ function B.restoreIgnored()
     if doomedCount == 0 then return end
     local list = {}
     for zombie, d in pairs(doomed) do
-        table.insert(list, { zombie = zombie, health = d.health, attacker = d.attacker })
+        table.insert(list, { zombie = zombie, health = d.health, attackers = d.attackers })
     end
     doomed = {}
     doomedCount = 0
     for _, e in ipairs(list) do
         local zombie = e.zombie
         if zombie:isDead() then
-            KV.sendKills(e.attacker)   -- 0.5.7 : le tueur voit ce zombie dans ses tués (KV_Core.lua)
-        elseif math.abs(zombie:getHealth() - B.KILL_HEALTH) < B.KILL_HEALTH * 0.01 then
+            for attacker in pairs(e.attackers) do KV.sendKills(attacker) end   -- 0.5.7 : le tueur voit ce zombie dans ses tués (KV_Core.lua)
+        elseif e.health ~= nil and math.abs(zombie:getHealth() - B.KILL_HEALTH) < B.KILL_HEALTH * 0.01 then
             zombie:setHealth(e.health)
             B.log(string.format("one-hit kill: health back to %.2f", e.health))
         end

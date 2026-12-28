@@ -69,9 +69,12 @@ function RT.relay(item)
         item:DoTooltip(tooltip)
         RT.addRows(tooltip, item)
     end
-    return setmetatable(relay, { __index = function(_, k)
+    -- 0.7.2 : __index est une table, comme pour un objet du jeu : la bibliothèque Starlit (et d'autres mods) y remplace
+    -- DoTooltip le temps du dessin ; avec une fonction, erreur à chaque image et pas d'infobulle.
+    local methods = setmetatable({}, { __index = function(_, k)
         return function(_, ...) return item[k](item, ...) end
     end })
+    return setmetatable(relay, { __index = methods })
 end
 
 function RT.install()

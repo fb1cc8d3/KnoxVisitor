@@ -16,7 +16,7 @@
     "Tooltip_KV_BladeFullIn": "充满还需:",
     "Tooltip_KV_BladeLitLeft": "开启中, 剩余:",
     "Tooltip_KV_BladeFull": "已充满",
-    "Tooltip_KV_VisitorCore": "无穷能源. 飞碟引擎的核心, 被军方扣押.<br>像发电机一样放置, 接线并启动: 它永不耗尽, 永不磨损, 不排放有毒气体, 只发出轻微的嗡嗡声 (沙盒选项, 默认开启).",
+    "Tooltip_KV_VisitorCore": "无穷能源. 飞碟引擎的核心, 被军方扣押.<br>像发电机一样放置, 接线并启动: 它永不耗尽, 永不磨损,<br>不排放有毒气体, 只发出轻微的嗡嗡声 (沙盒选项, 默认开启).",
     "Tooltip_KV_RadioLog": "一本军方日志, 用铅笔逐小时记录.",
     "Tooltip_KV_DistressBeacon": "一个军用遇险信标, 设定在243.0 MHz. 外壳上喷印着: WHIPPOORWILL 2."
 }

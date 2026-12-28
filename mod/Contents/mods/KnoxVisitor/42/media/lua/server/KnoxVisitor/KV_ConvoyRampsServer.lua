@@ -50,7 +50,7 @@ RS.jobs = RS.jobs or {}   -- mouvements en cours : { v, steps, start, i, lands, 
 function RS.tell(player, key)
     if player == nil then return end
     if isServer() then
-        sendServerCommand(player, R.MODULE, R.REPLY, { key = key })
+        sendServerCommand(player, R.MODULE, R.REPLY, { key = key, onlineID = player:getOnlineID() })
         return
     end
     local RC = KV.ConvoyRampsClient

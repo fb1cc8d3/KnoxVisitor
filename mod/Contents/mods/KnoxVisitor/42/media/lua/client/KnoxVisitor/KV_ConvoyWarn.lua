@@ -117,7 +117,7 @@ function W.convoyTrailer(player)
 end
 
 W.state = W.state or {}
-W.count = W.count or 0
+W.counts = W.counts or {}      -- par joueur (0.7.2) : commun, il oubliait le premier de deux joueurs en écran partagé
 
 function W.onPlayerUpdate(player)
     if player == nil or not player:isLocalPlayer() then return end
@@ -132,8 +132,8 @@ function W.onPlayerUpdate(player)
             W.state[n].braking = nil
         end
     end
-    W.count = W.count + 1
-    if W.count % W.EVERY ~= 0 then return end
+    W.counts[n] = (W.counts[n] or 0) + 1
+    if W.counts[n] % W.EVERY ~= 0 then return end
     local v, t = W.convoyTrailer(player)
     if v == nil then
         W.state[n] = nil

@@ -247,6 +247,178 @@ case("rechargement du fichier (même session) : un seul gestionnaire OnGameStart
     expect(#onGameStart == 1, "deux chargements : " .. #onGameStart .. " gestionnaires")
 end)
 
+-- 0.7.2 : la fenêtre du jeu, ouverte à côté du convoi garé dans tous les sens. La vraie fonction du jeu si elle est là.
+local GAME_UPDATE = readMaybe(GAME .. "/lua/client/Vehicles/ISUI/ISVehicleMechanics.lua")
+GAME_UPDATE = GAME_UPDATE and GAME_UPDATE:gsub("\r", ""):match("(function ISVehicleMechanics:update%(%).-\nend\n)") or [[
+function ISVehicleMechanics:update()
+    if self.vehicle and self.chr:DistTo(self.vehicle:getX(), self.vehicle:getY()) > 6 then self:close()
+    elseif not self.vehicle or not self.vehicle:getSquare() or self.vehicle:getSquare():getMovingObjects():indexOf(self.vehicle) < 0 then self:close()
+    else self:recalculGeneralCondition() end
+end
+]]
+-- Pour 24 caps et 4 places dans la case : nombre de fois où la fenêtre se ferme, joueur en (lx, lz) du véhicule.
+local function closings(script, lx, lz, gone)
+    local env = setmetatable({
+        ISVehicleMechanics = {},
+        Vector3f = { new = function()
+            local v = {}
+            v.x = function() return v[1] end
+            v.y = function() return v[2] end
+            return v
+        end },
+        Events = { OnGameStart = { Add = function() end } },
+    }, { __index = _G })
+    env.KnoxVisitor = nil
+    assert(load(GAME_UPDATE, "=jeu", "t", env))()
+    assert(load(SRC.lua, "KV_ConvoyMechanics.lua", "t", env))()
+    local once = env.ISVehicleMechanics.update
+    assert(load(SRC.lua, "KV_ConvoyMechanics.lua", "t", env))()
+    expect(env.ISVehicleMechanics.update == once, "fichier rechargé : fenêtre enveloppée deux fois")
+    local shut, total, refreshed = 0, 0, 0
+    for yaw = 0, 345, 15 do
+        for _, f in ipairs({ 0, 0.3, 0.6, 0.95 }) do
+            local c, s = math.cos(math.rad(yaw)), math.sin(math.rad(yaw))
+            local vx, vy = 1000 + f, 2000 + (f * 7) % 1
+            local function world(x, z) return vx + x * c + z * s, vy - x * s + z * c end
+            local v = { getX = function() return vx end, getY = function() return vy end,
+                getScriptName = function() return script end,
+                getWorldPos = function(_, x, _, z, out) out[1], out[2] = world(x, z) end }
+            v.getSquare = function() return { getMovingObjects = function()
+                return { indexOf = function(_, o) return (o == v and not gone) and 0 or -1 end } end } end
+            local px, py = world(lx, lz)
+            local chr = { getX = function() return px end, getY = function() return py end,
+                DistTo = function(_, x, y) return math.abs(math.floor(x) - px) + math.abs(math.floor(y) - py) end }
+            env.ISVehicleMechanics.update({ vehicle = v, chr = chr, close = function() shut = shut + 1 end,
+                recalculGeneralCondition = function() refreshed = refreshed + 1 end })
+            total = total + 1
+        end
+    end
+    expect(shut + refreshed == total, "ni fermée ni tenue à jour, ou les deux")
+    return shut, total
+end
+
+case("fenêtre (0.7.2) : reste ouverte à côté du convoi garé de biais, se ferme plus loin ou véhicule parti", function()
+    local T, R = "Base.KV_ArmyTractor", "Base.KV_ArmyLowboyTrailer"
+    for _, w in ipairs({ { T, 0, 4.80 }, { T, -1.65, -3.88 }, { T, 1.65, 2.20 }, { R, -1.95, -4.40 }, { R, 0, -10.0 }, { R, 2.2, 3 } }) do
+        local shut = closings(w[1], w[2], w[3])
+        expect(shut == 0, string.format("%s, joueur en %.2f, %.2f : fermée %d fois", w[1], w[2], w[3], shut))
+        local gone, all = closings(w[1], w[2], w[3], true)
+        expect(gone == all, w[1] .. " retiré du monde : la fenêtre reste ouverte")
+    end
+    for _, w in ipairs({ { T, 0, 14 }, { T, 0, -14 }, { T, 10, 0 }, { R, 11, -4 }, { R, 0, -18 }, { R, 0, 14 } }) do
+        local shut, all = closings(w[1], w[2], w[3])
+        expect(shut == all, string.format("%s, joueur loin en %.0f, %.0f : fermée %d fois sur %d", w[1], w[2], w[3], shut, all))
+    end
+    local shut, all = closings("Base.CarNormal", 0, 9)
+    expect(shut == all, "véhicule du jeu : sa règle a changé")
+    expect(closings("Base.CarNormal", 0, 2) == 0, "véhicule du jeu, tout près : fermée")
+end)
+
+-- 0.7.2 : un autre mod remplace la fonction du jeu en entier, sans rappeler l'ancienne (tsarslib le fait pour la fenêtre de
+-- mécanique), avant le nôtre ou après : dans les deux cas notre enveloppe est en place à OnGameStart, une seule fois.
+case("fenêtres (0.7.2) : un autre mod remplace update, avant ou après nous", function()
+    for _, order in ipairs({ "avant", "après" }) do
+        for _, w in ipairs({ { class = "ISVehicleMechanics", who = "chr" }, { class = "ISVehicleSeatUI", who = "character" } }) do
+            local starts, theirs, ours = {}, 0, 0
+            local env = setmetatable({ ISPanelJoypad = { update = function() end },
+                ISVehicleMechanics = { update = function() end }, ISVehicleSeatUI = { update = function() end },
+                Vector3f = { new = function()
+                    local v = {}
+                    v.x = function() return v[1] end
+                    v.y = function() return v[2] end
+                    return v
+                end },
+                Events = { OnGameStart = { Add = function(fn) starts[#starts + 1] = fn end } } }, { __index = _G })
+            env.KnoxVisitor = nil
+            local function other() env[w.class].update = function() theirs = theirs + 1 end end
+            if order == "avant" then other() end
+            assert(load(SRC.lua, "KV_ConvoyMechanics.lua", "t", env))()
+            if order == "après" then other() end
+            for _, fn in ipairs(starts) do fn() end
+            local put = env[w.class].update
+            for _, fn in ipairs(starts) do fn() end
+            expect(env[w.class].update == put, w.class .. " : enveloppée une seconde fois sans raison")
+            local v = { getScriptName = function() return "Base.KV_ArmyLowboyTrailer" end,
+                getWorldPos = function(_, x, _, z, out) out[1], out[2] = 1000 + x, 2000 + z end }
+            v.getSquare = function() return { getMovingObjects = function() return { indexOf = function() return 0 end } end } end
+            local ui = { vehicle = v, recalculGeneralCondition = function() ours = ours + 1 end, centerOnScreen = function() ours = ours + 1 end }
+            local z = 2000 - 9.2                                  -- derrière la remorque, à 9,2 cases de son centre
+            ui[w.who] = { getX = function() return 1000 end, getY = function() return z end }
+            env[w.class].update(ui)
+            expect(ours == 1 and theirs == 0, w.class .. ", l'autre mod " .. order .. " : notre règle ne sert pas")
+            z = 2000 - 20
+            env[w.class].update(ui)
+            expect(ours == 1 and theirs == 1, w.class .. ", l'autre mod " .. order .. " : la sienne ne sert plus, plus loin")
+        end
+    end
+end)
+
+-- La fenêtre des sièges : la vraie fonction du jeu si elle est là.
+local GAME_SEATS = readMaybe(GAME .. "/lua/client/Vehicles/ISUI/ISVehicleSeatUI.lua")
+GAME_SEATS = GAME_SEATS and GAME_SEATS:gsub("\r", ""):match("(function ISVehicleSeatUI:update%(%).-\nend\n)") or [[
+function ISVehicleSeatUI:update()
+    ISPanelJoypad.update(self)
+    self:centerOnScreen()
+    if self.vehicle and self.character:DistTo(self.vehicle:getX(), self.vehicle:getY()) > 6 then self:closeSelf() end
+end
+]]
+local function seatClosings(script, lx, lz)
+    local drawn, centred = 0, 0
+    local env = setmetatable({ ISVehicleSeatUI = {}, ISPanelJoypad = { update = function() drawn = drawn + 1 end },
+        Vector3f = { new = function()
+            local v = {}
+            v.x = function() return v[1] end
+            v.y = function() return v[2] end
+            return v
+        end }, Events = { OnGameStart = { Add = function() end } } }, { __index = _G })
+    env.KnoxVisitor = nil
+    assert(load(GAME_SEATS, "=jeu", "t", env))()
+    assert(load(SRC.lua, "KV_ConvoyMechanics.lua", "t", env))()
+    local once = env.ISVehicleSeatUI.update
+    assert(load(SRC.lua, "KV_ConvoyMechanics.lua", "t", env))()
+    expect(env.ISVehicleSeatUI.update == once, "fichier rechargé : fenêtre des sièges enveloppée deux fois")
+    local shut, total = 0, 0
+    for yaw = 0, 345, 15 do
+        local c, s = math.cos(math.rad(yaw)), math.sin(math.rad(yaw))
+        local function world(x, z) return 1000 + x * c + z * s, 2000 - x * s + z * c end
+        local v = { getX = function() return 1000 end, getY = function() return 2000 end, getScriptName = function() return script end,
+            getWorldPos = function(_, x, _, z, out) out[1], out[2] = world(x, z) end }
+        local px, py = world(lx, lz)
+        local chr = { getX = function() return px end, getY = function() return py end,
+            DistTo = function(_, x, y) return math.abs(x - px) + math.abs(y - py) end }
+        env.ISVehicleSeatUI.update({ vehicle = v, character = chr, closeSelf = function() shut = shut + 1 end,
+            centerOnScreen = function() centred = centred + 1 end })
+        total = total + 1
+    end
+    env.ISVehicleSeatUI.update({ character = {}, closeSelf = function() error("fermée sans véhicule") end,
+        centerOnScreen = function() centred = centred + 1 end })
+    expect(drawn == total + 1 and centred == total + 1, "tenue à jour et centrée une fois par image")
+    return shut, total
+end
+
+case("fenêtre des sièges (0.7.2) : reste ouverte devant le capot du tracteur garé de biais", function()
+    local T = "Base.KV_ArmyTractor"
+    for _, w in ipairs({ { 0, 4.80 }, { 0, -4.9 }, { 1.65, 2.20 } }) do
+        local shut = seatClosings(T, w[1], w[2])
+        expect(shut == 0, string.format("joueur en %.2f, %.2f : fermée %d fois", w[1], w[2], shut))
+    end
+    local shut, all = seatClosings(T, 0, 14)
+    expect(shut == all, "tracteur loin : la fenêtre reste ouverte")
+    shut, all = seatClosings("Base.CarNormal", 0, 9)
+    expect(shut == all and seatClosings("Base.CarNormal", 0, 2) == 0, "véhicule du jeu : sa règle a changé")
+end)
+
+case("fenêtre (0.7.2) : la boîte suit le script (extents, centerOfMassOffset)", function()
+    local M = loadModule(fakeOverlay())
+    for name, box in pairs(M.BOX) do
+        local b = assert(block(SRC.script:gsub("/%*.-%*/", ""), "vehicle " .. name:match("%.(.+)")), name)
+        local w, _, l = b:match("\n%s*extents%s*=%s*([%d.-]+)%s+([%d.-]+)%s+([%d.-]+)")
+        local z = b:match("\n%s*centerOfMassOffset%s*=%s*[%d.-]+%s+[%d.-]+%s+([%d.-]+)")
+        local want = { w / 2, z - l / 2, z + l / 2 }
+        for i = 1, 3 do expect(math.abs(box[i] - want[i]) < 0.011, string.format("%s, valeur %d : %.3f au lieu de %.3f", name, i, box[i], want[i])) end
+    end
+end)
+
 -- ---------------------------------------------------------------------------------------------------------------------
 
 local function runAll(quiet)
@@ -284,6 +456,23 @@ local MUTATIONS = {
     { "lua", "KV_MidAxle            = {  80, 406, 202, 469 }", "KV_MidAxle            = {  80, 470, 202, 500 }" },
     { "lua", "WindowFrontLeft       = {  88, 201,  97, 234 }", "WindowFrontLeft       = {  97, 201,  88, 234 }" },
     { "lua", "M.PREFIX = \"kvm1070_\"", "M.PREFIX = \"kvm1070\"" },
+    { "lua", "M.install()\nM.installWindow()\nM.installSeats()\n", "M.install()\nM.installSeats()\n" },
+    { "lua", "M.install()\nM.installWindow()\nM.installSeats()\n", "M.install()\nM.installWindow()\n" },
+    { "lua", "if W == nil or type(W.update) ~= \"function\" or W.update == M.windowUpdate then return false end\n    local original = W.update\n    W.update = function(self)\n        local v", "local original = W.update\n    W.update = function(self)\n        local v" },
+    { "lua", "if W == nil or type(W.update) ~= \"function\" or W.update == M.seatsUpdate then return false end\n    local original = W.update\n    W.update = function(self)\n        if not", "local original = W.update\n    W.update = function(self)\n        if not" },
+    { "lua", "    M.windowUpdate = W.update\n", "    M.windowUpdate = original\n" },
+    { "lua", "    M.seatsUpdate = W.update\n", "    M.seatsUpdate = original\n" },
+    { "lua", "    Events.OnGameStart.Add(function()\n        M.install()\n        M.installWindow()\n", "    Events.OnGameStart.Add(function()\n        M.install()\n" },
+    { "lua", "        M.installWindow()\n        M.installSeats()\n", "        M.installWindow()\n" },
+    { "lua", "if not M.beside(self.vehicle, self.character) then return original(self) end", "if self.vehicle == nil then return original(self) end" },
+    { "lua", "        ISPanelJoypad.update(self)\n        self:centerOnScreen()\n    end", "    end" },
+    { "lua", "sq:getMovingObjects():indexOf(v) >= 0 and ", "" },
+    { "lua", " and M.beside(v, self.chr) then", " then" },
+    { "lua", "M.REACH = 3", "M.REACH = 0" },
+    { "lua", "side - box[1] <= M.REACH and ", "" },
+    { "lua", " and along - box[3] <= M.REACH", "" },
+    { "lua", " and box[2] - along <= M.REACH", "" },
+    { "lua", "{ 1.655, -8.62, 4.20 }", "{ 1.655, -6.41, 6.41 }" },
 }
 
 if WANT_MUT then

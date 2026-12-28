@@ -633,7 +633,7 @@ end
 
 function RC.onServerCommand(module, command, args)
     if module ~= R.MODULE or command ~= R.REPLY or type(args) ~= "table" then return end
-    RC.refused(getPlayer(), args.key)
+    RC.refused(KV.localPlayer(args.onlineID), args.key)
 end
 
 if R ~= nil then

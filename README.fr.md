@@ -12,7 +12,7 @@ Trouvez le rapport qui mène au site du crash, traversez un camp de l'armée ten
 volant du convoi qui emportait l'autre moitié de la soucoupe, et rapportez chez vous les trois objets des visiteurs :
 le **Rayon**, la **Lame** et le **Cœur du Visiteur**. Sept papiers racontent ce qui s'est passé cette nuit-là.
 
-Version **0.7.1** · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
+Version **0.7.2** · Build 42.22 et plus · solo · multijoueur en test · 6 langues · Mod ID `KnoxVisitor` · Workshop : [3851398407](https://steamcommunity.com/sharedfiles/filedetails/?id=3851398407)
 
 <!-- in-game animation: coming -->
 
@@ -35,7 +35,7 @@ Les cinq d'un coup : [la collection de la série Knox](https://steamcommunity.co
 
 - **Trouvez** le rapport de la Zone Juliette dans le butin de l'armée ou de la police : il marque le site sur la carte.
 - **Explorez** le site du crash, un seul par monde : un camp de l'armée abandonné, la soucoupe cassée en 3D, et 40 à
-  180 zombies, tous militaires.
+  180 zombies, presque tous militaires.
 - **Fouillez** les caisses et casiers du camp, et les tas de caisses du cratère : fusil d'assaut avec chargeur, pistolet et chargeur, une boîte
   de cartouches pour chacun, gilet pare-balles, casque, tenue de combat complète, sac ALICE.
 - **Récupérez** dans la caisse « pièces à conviction K-7 » les trois objets du Visiteur, qui ne s'usent pas.
@@ -166,6 +166,8 @@ partie, **L par défaut**) :
   près de la soucoupe. Sur les cadavres : la **Combinaison NBC de l'armée**, avec sa bouteille d'oxygène. Ils sont
   aussi solides que les autres zombies du monde (option « Résistance » du bac à sable), le pilote aussi.
 - **Les véhicules** n'ont pas de clé : faites les fils (Électricité 1 et Mécanique 2, ou le trait Cambrioleur).
+  Ils se fouillent comme ceux du jeu : boîte à gants, sièges et coffre (depuis la 0.7.2 ; sur un site
+  déjà construit, ceux que personne n'a encore ouverts).
 - **La soucoupe**, inventoriée par l'armée (pochoirs, cordon), bloque le passage ; la masse n'y peut rien.
 
 <details><summary>Spoiler : plans du camp (S, M, L)</summary>
@@ -288,128 +290,33 @@ qui entend une balise sur 243,0 MHz. Textes complets : [docs/histoire.md](docs/h
 
 ### Le convoi de l'armée
 
-Au poste d'écoute (taille L), garé au bord de la piste : le **Tracteur de l'armée M1070**, le porte-char 8x8 de
-l'armée américaine de 1993, attelé à la **Remorque surbaissée M1000**, qui porte l'autre moitié de la soucoupe (fixée
-au plateau) et des caisses militaires comme celles du jeu. Chaque convoi reçoit l'une des trois peintures, la même
-sur les deux véhicules : camouflage OTAN, vert armée ou sable.
+Au poste d'écoute (taille L), garé au bord de la piste : le **Tracteur de l'armée M1070**, le porte-char 8x8 de l'armée
+américaine de 1993, attelé à la **Remorque surbaissée M1000**, qui porte l'autre moitié de la soucoupe.
 
-- **À l'arrivée** : pas de clé (faites les fils), 10 à 25 % d'essence, pièces à 55 à 80 %. Sur un site neuf, un
-  jerrycan de 0 à 5 L attend au pied des fûts de carburant.
-- **Rampes et chargement** : à l'arrière de la remorque, touche **V** : **Abaisser les rampes** ou **Relever les
-  rampes**. Le chargement (« Remorque », 200) se fouille au pied des rampes, une rampe baissée : la fenêtre du butin
-  l'ouvre dès qu'elles touchent le sol. Dedans : un générateur (presque sans essence), deux boîtes de .308 et une
-  mallette à outils. Relevez les rampes avant de rouler.
-- **Treuil** : le tracteur, dételé, tire les véhicules hors de la route, épaves comprises. Collé au véhicule, touche
-  **V** : **Accrocher le câble du treuil** (tracteur à 20 cases au plus) ; puis, moteur du tracteur en marche, **V**
-  collé au tracteur : **Treuil : tirer le véhicule** (5 cases par traction, jusqu'à 6 cases du treuil). Il attire les
-  zombies.
-- **Conduire** : un camion lourd, 50 km/h environ au plus, environ 20 cases de long et 3,3 de large, au braquage
-  large : attention aux arbres et aux rues étroites.
+- **Pour le conduire** : pas de clé, faites les fils. Un camion lourd, 50 km/h environ au plus et 20 cases de long :
+  attention aux arbres et aux rues étroites. Il consomme beaucoup et arrive presque vide.
+- **V** à l'arrière de la remorque abaisse les rampes ; le chargement (un générateur, des .308, des outils) se fouille à
+  leur pied. Relevez-les avant de rouler.
+- **V** collé à un véhicule, puis collé au tracteur dételé : le treuil le tire hors de la route, épaves comprises.
+- Quatre pièces de sa fenêtre de mécanique ne se démontent pas : **Essieu de l'armée (convoi)**, **Rampe de l'armée
+  (convoi)**, **Générateur de l'armée (convoi)** (il montre seulement celui du chargement) et **Moitié de soucoupe
+  (convoi)**.
 
-<details><summary>Le convoi en détail : conduite, attelage, équipement du tracteur, treuil</summary>
-
-- **Roues** : le tracteur a des pneus tout-terrain à crampons en relief, et ses jantes sont creusées dans les pneus ;
-  les pneus plus petits de la remorque ont aussi des jantes creusées. Tous les essieux tournent, ceux du milieu aussi,
-  en avant comme en arrière, et chaque joueur les voit tourner. Le troisième essieu du tracteur et le dernier de la
-  remorque sont une pièce à part, l'**Essieu de l'armée (convoi)**, qu'on ne peut pas démonter.
-- **Équipement**, d'après des photos du vrai camion : calandre à lames en relief, trappe et phares de travail sur le
-  toit, petits rétroviseurs bombés sous les grands, poignées de montée, grilles d'aération, deux antennes fouet,
-  flexibles d'air spiralés au dos de la cabine, coffre à outils ; sur la remorque, poches de ridelles et anneaux
-  d'arrimage le long du plateau, bavettes, coffre à chaînes et flexibles sur le col. C'est du décor : rien ne se prend.
-- **Virages serrés, marche arrière** : comme toute remorque du jeu, la M1000 se décroche après un choc dans
-  l'attelage. Un message vous prévient au-dessus du tracteur : « La remorque va se décrocher : redressez ! » dès 50°,
-  ou « Reculez doucement : la remorque se met en travers ! ». Au-delà de 75° en avançant (60° en marche arrière), les
-  freins se serrent tout seuls ; attelé, la marche arrière est tenue à 10 km/h environ. Si elle se décroche quand
-  même, elle s'attelle de nouveau par le menu radial.
-- **Dételer et atteler** : par le menu radial de l'un ou l'autre véhicule, comme une remorque du jeu : votre
-  personnage va jusqu'à la sellette. Pour atteler, reculez la sellette sous le col de cygne. Dételée, la remorque reste
-  à plat sur ses roues. Garez le convoi sur un sol plat et dégagé : une remorque posée de travers sur un sol encombré
-  peut se décrocher dès que le conducteur démarre. Le site laisse une sortie au convoi : les arbres et les épaves
-  brûlées du jeu sont enlevés de son passage (une voiture en état reste où elle est).
-- **Les rampes** : la gauche, puis la droite, 1,5 s chacune (relevées dans l'ordre inverse) ; tous les joueurs proches
-  les voient bouger. Ce sont deux pièces de carrosserie de la fenêtre de mécanique, « Rampe gauche » et « Rampe
-  droite » (la **Rampe de l'armée (convoi)**), qu'on ne peut pas démonter. Un convoi neuf arrive rampe gauche
-  baissée. Rampes baissées, le conducteur lit « Rampes baissées : relevez-les avant de rouler. » et, à partir de
-  3 km/h, « Les rampes raclent la route ! », qui attire les zombies à 10 cases.
-- **Le générateur sur le plateau** : tant qu'un générateur est dans le chargement, on le voit sur le plateau, rouge
-  comme celui du jeu, entre les caisses et les rampes (une pièce à part, le **Générateur de l'armée (convoi)**, qui sert
-  à le montrer) ; quand un joueur l'a pris, il disparaît pour tout le monde.
-- **La moitié de soucoupe sur le plateau** est aussi une pièce à part, la **Moitié de soucoupe (convoi)**, avec une
-  texture plus fine que celle de la remorque ; on ne peut pas la démonter.
-- **La cabine** : les deux portes avant s'ouvrent sur une cabine aménagée (sièges, planche de bord, radios de l'armée,
-  casques, carte). La banquette de l'équipage a **4 places** : deux de plus derrière les sièges avant, chacune par la
-  porte avant de son côté ; on peut y dormir.
-- **Le capot** se lève en deux volets (« Ouvrir le capot » au menu radial, ou la fenêtre de mécanique) sur la baie du
-  moteur ; il se démonte avec une clé à molette (Mécanique 3), comme celui d'une voiture. En multijoueur, tout le monde
-  voit le capot et les portières s'ouvrir et se fermer.
-- **Roue de secours** sur le flanc droit du tracteur, le même pneu que les roues : elle se démonte avec une clé en
-  croix (Mécanique 1). Elle ne se gonfle pas en place. La **cheminée** derrière la cabine est la pièce du pot
-  d'échappement.
-- **Radio amateur** : la radio du tracteur va de 10 à 500 MHz ; réglée sur 243,0 MHz, elle capte la
-  [balise de détresse](#la-balise-de-détresse-2430-mhz), pour le conducteur comme pour les passagers.
-- **Gyrophare et sirène** : assis dans le tracteur, menu radial « Gyrophares » : le gyrophare orange du toit clignote
-  et éclaire le sol autour, chez tous les joueurs ; la sirène est celle du jeu, entendue de loin par les joueurs et les
-  zombies. Comme sur une voiture de police, il tire sur la batterie moteur arrêté.
-- **La fenêtre de mécanique** montre le M1070 vu de dessus, chaque pièce de la couleur de son état.
-- **Le treuil en détail** : 0,8 case par seconde ; le même joueur peut tirer encore aussitôt, un autre attend la fin de
-  la traction (« Le treuil tourne déjà. »). La traction s'arrête, et dit pourquoi, si quelqu'un monte dans le véhicule
-  tiré, si le tracteur roule, si le joueur s'éloigne des commandes ou si le véhicule n'avance plus. Attelé, le treuil
-  refuse : « Détachez d'abord la remorque du tracteur. ». Il suit les options de remorquage du serveur : « Ce serveur
-  interdit de remorquer ce véhicule. ». Le tracteur et la remorque ne se tirent pas, et un câble ne reste pas
-  accroché d'une partie à l'autre.
-- **L'essence** : le convoi consomme plus qu'un pick-up et arrive presque vide. Le générateur du chargement peut faire
-  marcher une pompe à essence : posez-le près de la pompe, remplissez-le et branchez-le (Électricité 3 ou la revue,
-  comme tout générateur), puis arrêtez le tracteur la pompe contre son flanc gauche, à hauteur de la portière du
-  conducteur.
-- **Sur un serveur** : une fois démarré aux fils, le tracteur démarre pour n'importe qui. Pour le garder, retirez sa
-  batterie quand vous le quittez (un tournevis, depuis la fenêtre de mécanique) et remettez-la pour repartir.
-- **Un monde plus ancien** : un convoi posé avant la 0.6.1 garde ses deux rampes relevées jusqu'à ce qu'un joueur les
-  abaisse, et reçoit une fois sa roue de secours, ses deux places arrière et la radio amateur (à la place de son poste
-  FM). Un tracteur d'avant la 0.6.0, remplacé par le neuf, garde son usure, moteur et chauffage compris (0.6.2). Un
-  site d'avant la 0.6.5 perd une fois le cordon du camp sous les rampes baissées (rien n'y est posé depuis) ; un
-  site d'avant la 0.6.6 reçoit une fois ses tas de caisses ; ce qu'un joueur a construit reste.
-
-<img src="docs/images/rendu_tracteur.png" width="575" alt="Le tracteur M1070 vu de près : nez étroit, calandre haute, camouflage OTAN, feux orange au-dessus du pare-brise, plaque OVERSIZE LOAD sur le pare-chocs, quatre essieux">
-
-*Le tracteur M1070 en camouflage OTAN : calandre haute, feux orange au-dessus du pare-brise, gyrophare, sellette et
-plateau derrière la cabine, quatre essieux (rendu Blender, pas une capture).*
-</details>
-
-Le convoi en détail : [docs/convoi.md](docs/convoi.md#le-convoi-en-jeu).
+Attelage, virages serrés, équipement du tracteur, radio, treuil, essence :
+[guide du joueur](docs/guide.fr.md#le-convoi-de-larmée).
 
 ### La balise de détresse (243,0 MHz)
 
-Dans les bois, à 250 à 500 cases du site, la balise d'un aviateur de l'armée disparu bipe sur **243,0 MHz**.
-
-1. **Une radio qui va jusqu'à 243,0 MHz**, allumée : Talkie-Walkie tactique, Talkie-Walkie de l'Armée américaine,
-   Talkie-Walkie Premium Technologies, Poste radio nomade de l'Armée américaine, un radioamateur posé, ou le
-   radioamateur du tracteur du convoi (et des voitures de police). Les petits talkie-walkies, les radios FM et les
-   télés ne la captent pas.
-2. **Réglez-la** : dans sa fenêtre, « Ajouter un préréglage » à 243,0. La chaîne s'appelle « Balise de détresse ».
-3. **Chaud et froid** : radio allumée sur vous, posée à 3 cases ou dans le véhicule où vous êtes assis, un bip
-   s'affiche au-dessus de votre personnage, de « ...bip... » au loin à « BIP-BIP-BIP » tout près. **Pas de
-   direction** : marchez, et voyez s'il monte ou descend.
-4. **Au bout** : ce que l'aviateur a laissé. Emporter la balise arrête le signal pour tous.
-
-<details><summary>Spoiler : ce que l'aviateur a laissé</summary>
-
-Une voile (un **Parachute à replier** avec Knox Parachute, sinon un **Drap**), une trousse de survie (trousse de
-secours, gourde, lampe torche, couteau de chasse, allumettes, sifflet) et la **Balise de détresse** elle-même.
-</details>
-
-La pile meurt après 30 jours de jeu (option). Les six niveaux et les radios : [docs/ou-trouver.md](docs/ou-trouver.md#la-balise-du-copilote-2430-mhz).
+Dans les bois, à 250 à 500 cases du site, la balise d'un aviateur de l'armée disparu bipe sur **243,0 MHz**. Réglez-y une
+radio qui va jusque-là (talkies-walkies de l'armée et Premium, radioamateurs, radio du tracteur) avec « Ajouter un
+préréglage » : des bips s'affichent au-dessus de votre personnage, plus forts en approchant. Pas de direction : marchez, et
+voyez s'ils montent ou descendent. La pile meurt après 30 jours de jeu (option). Pas à pas :
+[guide du joueur](docs/guide.fr.md#la-balise-de-détresse-2430-mhz).
 
 ### Avec Knox Parachute
 
-<details><summary>Spoiler : le détail</summary>
-
-Seulement si Knox Parachute est actif aussi. Un seul zombie par monde, un aviateur de l'armée (combinaison de vol,
-casque de vol, plaque d'identité), naît pas très loin du site du crash, derrière le camp quand on arrive par la piste,
-à environ 40 à 60 cases du centre ; ensuite, il erre comme tout zombie. Son cadavre a dans son inventaire un **Parachute**
-plié, prêt à servir (un seul, même s'il meurt en brûlant). Sans Knox Parachute, pas de pilote ; si vous ajoutez Knox Parachute
-plus tard à la partie, il vient à son tour. S'il disparaît (le jeu efface parfois des zombies loin des joueurs), il ne
-revient pas. Détail : [docs/histoire.md](docs/histoire.md#le-pilote).
-</details>
+Avec Knox Parachute actif aussi, une surprise de plus attend près du site :
+[guide du joueur](docs/guide.fr.md#avec-knox-parachute) (spoiler).
 
 ### Touches (Options > Mods > « Lame du Visiteur »)
 
@@ -505,7 +412,7 @@ Le détail, avec le code du jeu vérifié pour chaque point : [docs/technique.md
 
 ## Limites connues
 
-- La balise n'indique pas de direction (voulu) ; une radio dans un sac ou un véhicule ne compte pas.
+- La balise n'indique pas de direction (voulu) ; une radio dans un sac ne compte pas (celle du tracteur, si).
 - Le Cœur pris dans un incendie explose comme un générateur plein, puis revient.
 - Le grillage du camp ne s'escalade pas : on passe par la porte.
 - Un joueur qui a plusieurs comptes reçoit un Rayon et une Lame par compte.

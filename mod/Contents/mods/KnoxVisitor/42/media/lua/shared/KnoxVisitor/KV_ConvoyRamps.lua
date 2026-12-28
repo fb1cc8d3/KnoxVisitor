@@ -83,6 +83,7 @@ R.MSG = {
     far = "IGUI_KV_RampsTooFar",         -- refus : trop loin du pied des rampes
     closed = "IGUI_KV_RampsClosed",      -- dans la zone du coffre, rampes relevées : une fois par entrée
     inventory = "IGUI_KV_CargoInventory", -- multijoueur : le coffre ne s'échange qu'avec l'inventaire du joueur
+    worn = "IGUI_KV_CargoWorn",          -- multijoueur, ranger : un vêtement ou un sac porté
 }
 
 function R.isOurs(vehicle)
@@ -128,6 +129,13 @@ function R.nearCargo(vehicle, chr, reach)
     local x, y = R.world(vehicle, { R.AREA_AT[1], 0, R.AREA_AT[2] })
     local dx, dy = chr:getX() - x, chr:getY() - y
     return dx * dx + dy * dy <= reach * reach
+end
+
+-- 0.7.2 : la remorque est-elle dans l'abri d'autrui, sur un serveur où l'on ne peut rien y prendre (SafehouseAllowLoot
+-- décoché) ? Le jeu regarde la case du centre du véhicule, même si le joueur se tient dehors (TransactionManager).
+function R.forbidden(vehicle, chr)
+    local sq = vehicle:getSquare()
+    return sq ~= nil and not SafeHouse.isSafehouseAllowLoot(sq, chr)
 end
 
 -- Le joueur est-il au pied des rampes ? Dans leur zone, ou à reach cases au plus de son centre.

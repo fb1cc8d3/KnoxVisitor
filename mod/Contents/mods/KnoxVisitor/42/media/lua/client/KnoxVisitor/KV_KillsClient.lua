@@ -8,6 +8,6 @@ local KV = KnoxVisitor
 
 local function onServerCommand(module, command, args)
     if module ~= KV.MODULE or command ~= KV.CMD_KILLS then return end
-    KV.receiveKills(getSpecificPlayer(0), args)
+    KV.receiveKills(KV.localPlayer(type(args) == "table" and args.onlineID or nil), args)
 end
 Events.OnServerCommand.Add(onServerCommand)

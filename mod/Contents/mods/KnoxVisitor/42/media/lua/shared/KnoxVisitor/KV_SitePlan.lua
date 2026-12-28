@@ -1238,8 +1238,11 @@ local function stepUnits(B)
         if o.script then
             vehicleN = vehicleN + 1
             local dx, dy, w, h = P.rotRect(side, o.u, o.v, o.w, o.h)
+            -- 0.7.2 : addVehicleDebug pose le centre du véhicule au coin nord-ouest de la case donnée : le milieu d'une
+            -- bande de 2 cases est le coin de la deuxième, pas de la première. Le véhicule était une demi-largeur à côté :
+            -- le pick-up du poste dans une caisse, l'ambulance à travers sa clôture (vu en jeu le 27/12/2026, endroit C).
             local unit = { id = "vehicle" .. vehicleN, kind = "vehicle", script = o.script, dir = P.rotDir(side, o.facing),
-                           x = cx + dx + math.floor((w - 1) / 2), y = cy + dy + math.floor((h - 1) / 2), z = 0, keys = {} }
+                           x = cx + dx + math.floor(w / 2), y = cy + dy + math.floor(h / 2), z = 0, keys = {} }
             for ix = 0, w - 1 do
                 for iy = 0, h - 1 do
                     reserve(cx + dx + ix, cy + dy + iy, "vehicle")

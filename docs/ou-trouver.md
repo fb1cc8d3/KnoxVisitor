@@ -50,6 +50,8 @@ l'option « Site du crash » est coupée, il dit « Les coordonnées de ce rappo
   9 endroits et dans les 3 tailles ; là où le raccord est à l'étroit, ce qui ne tient pas est laissé de côté (à A en L,
   le poste d'écoute et son convoi vont jusqu'au bord de la route : pas de véhicules ni de 4e zombie au barrage ; à I en
   S, la piste tourne tout de suite : pas de pick-up). Avec l'option « Zombies du site » à 0, pas de zombie au barrage.
+  Depuis la 0.7.2, la voiture de police, le pick-up, le van et l'ambulance ont le **butin** du même véhicule du jeu
+  (boîte à gants, sièges, coffre) ; avant, ils étaient toujours vides.
   **Un monde dont le site a commencé avant la 0.4.0 n'a pas de barrage** (voir [Limites connues](technique.md#limites-connues)).
 - **Trois tailles** (option de partie, **L par défaut**) :
 
@@ -218,8 +220,8 @@ Quand un joueur arrive **à 3 cases de la caisse** (au même étage), le serveur
 | **Carnet de bord miniature**, **Badge « Bonjour, je m'appelle »** | un de chaque | dans la caisse, dès sa pose |
 | Cellules des autres mods de la série | 3 à 5, 1 à 2, 1 à 2 | dans la caisse, seulement si le mod est installé (voir [La série](histoire.md#la-série-knox-et-la-promesse-des-années-50)) |
 
-On ne reçoit pas un deuxième Rayon ou une deuxième Lame, même après un arrêt brutal : ce qui est donné est noté deux
-fois, dans les données du site et dans la caisse elle-même.
+On ne reçoit pas un deuxième Rayon ou une deuxième Lame, même après un arrêt brutal : ce qui est donné est noté dans
+les données du site, dans la caisse elle-même et, depuis la 0.7.2, sur sa case : enlever la caisse n'efface plus la liste.
 
 **Les autres caisses du site** (0.5.10, munitions corrigées en 0.5.11) : trois lots de l'armée, posés tour à tour.
 

@@ -50,6 +50,7 @@
     "IGUI_KV_RampsTooFar": "Aproxime-se da traseira do reboque.",
     "IGUI_KV_RampsClosed": "A carga está fechada: baixe uma rampa, na traseira.",
     "IGUI_KV_CargoInventory": "A carga só pode ser movida de ou para o seu inventário.",
+    "IGUI_KV_CargoWorn": "Tire-o primeiro.",
     "IGUI_KV_WinchHook": "Prender o cabo do guincho",
     "IGUI_KV_WinchUnhook": "Soltar o cabo do guincho",
     "IGUI_KV_WinchPull": "Guincho: puxar o veículo",
