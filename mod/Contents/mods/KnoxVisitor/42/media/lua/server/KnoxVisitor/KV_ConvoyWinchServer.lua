@@ -110,7 +110,13 @@ function WS.unhook(player, args)
     log(string.format("%s unhooked tractor %d", tostring(player:getUsername()), tractor:getId()))
 end
 
+-- 0.7.5 : le jeu garantit qu'une commande arrive, pas que deux commandes arrivent dans l'ordre. « Tirer » arrêté aussitôt :
+-- « winchDone » lu avant « winchPull », et le treuil tournait 20 s sans personne. Une traction a pour numéro l'heure de son
+-- départ dans le jeu du joueur ; finie avant d'avoir commencé, elle ne commence pas.
+WS.over = {}      -- [compte] = numéro de la dernière traction finie sans être connue ici
+
 function WS.pull(player, args, now)
+    if args.n ~= nil and WS.over[player:getUsername()] == args.n then return end
     local tractor = W.vehicle(tonumber(args.tractor))
     local why, v = W.whyNotPull(player, tractor)
     if why == nil and v:getId() ~= tonumber(args.target) then why = "bad" end
@@ -135,7 +141,7 @@ function WS.pull(player, args, now)
     WS.save(tractor)
     if isServer() then v:authorizationServerOnSeat(player, true) end
     -- id gardé avec la traction : un véhicule retiré du monde (épave démontée au chalumeau) perd le sien (-1)
-    WS.jobs[v:getId()] = { id = v:getId(), player = player, tractor = tractor, target = v, at = now, noiseAt = now }
+    WS.jobs[v:getId()] = { id = v:getId(), player = player, tractor = tractor, target = v, at = now, noiseAt = now, n = args.n }
     WS.noise(tractor)
     WS.go(player, v)
     log(string.format("%s pulls %s %d with tractor %d", tostring(player:getUsername()), v:getScriptName(), v:getId(),
@@ -192,7 +198,10 @@ end
 
 function WS.done(player, args)
     local job = WS.jobs[tonumber(args.target)]
-    if job == nil or job.player ~= player then return end
+    if job == nil or job.player ~= player or job.n ~= args.n then
+        WS.over[player:getUsername()] = args.n
+        return
+    end
     if job.endAt ~= nil then return end
     -- le treuil s'arrête tout de suite (bruit, son du moteur) ; le véhicule reste au jeu du joueur W.RELEASE_MS, le
     -- temps que sa dernière position arrive (WC.settle), puis WS.check le rend au serveur

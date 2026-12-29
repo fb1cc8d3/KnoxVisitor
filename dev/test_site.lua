@@ -5476,6 +5476,38 @@ local function park(solo, script, x, y)
     table.insert(solo.vehicles, c)
     return c
 end
+
+scenario("véhicule du site (0.7.5) : place prise par la voiture ou le coffre d'un joueur dès le premier passage", function()
+    for _, kind in ipairs({ "voiture", "coffre", "le nôtre" }) do
+        resetWorld()
+        local solo = newProcess("solo", "prise"); forceSpot(solo, "C"); solo:boot()
+        local plan, unit = planOf(solo), nil
+        for _, u in ipairs(plan.units) do if u.kind == "vehicle" and not u.rb and not unit then unit = u end end
+        solo.players = { newPlayer(solo, "solo", unit.x + 40.5, unit.y + 0.5, 0, 0) }
+        local q, bb = plan.squares[unit.keys[1]], plan.bbox
+        solo.vehicles = solo.vehicles or {}
+        loadRect(solo, bb.x0 - 5, bb.y0 - 5, bb.x1 + 5, bb.y1 + 5)
+        local car, chest
+        if kind == "coffre" then chest = playerBuilt(solo, q.x, q.y)
+        elseif kind == "voiture" then car = park(solo, "Base.CarNormal", q.x, q.y)
+        else car = solo.env.addVehicleDebug(unit.script, solo.env.IsoDirections.N, nil, solo.env.getCell():getGridSquare(unit.x, unit.y, 0)) end
+        loadPlan(solo, plan); solo:advance(25)
+        local d = siteOf(solo)
+        local n = #solo.vehicles - (car and 1 or 0)
+        check(n == 9, kind .. " sur la place : " .. n .. " véhicules du site au lieu de 9")
+        check((d.units[unit.id] == true) == (kind == "le nôtre"), kind .. " : unité notée " .. tostring(d.units[unit.id]))
+        if car then car:permanentlyRemove() end
+        if chest then
+            local sq = solo.env.getCell():getGridSquare(q.x, q.y, 0)
+            for i = #sq._objects, 1, -1 do if sq._objects[i] == chest then table.remove(sq._objects, i) end end
+        end
+        solo:advance(12)
+        check(#solo.vehicles == (kind == "le nôtre" and 9 or 10), kind .. " parti : " .. #solo.vehicles .. " véhicules")
+        solo:advance(25)
+        check(#solo.vehicles == (kind == "le nôtre" and 9 or 10), kind .. " : posé une seule fois")
+    end
+    ok("la voiture ou le coffre d'un joueur : le véhicule attend et arrive une fois la place libre ; le nôtre d'avant un plantage : rien de plus")
+end)
 local function there(solo, c) for _, v in ipairs(solo.vehicles) do if v == c then return true end end return false end
 local function convoys(solo)
     local n = 0
@@ -7508,6 +7540,73 @@ scenario("convoi d'avant la 0.6.0 : coffre de la remorque rempli une seule fois 
     noErrorLogged(solo, "solo, coffre d'avant la 0.6.0")
     ok("convoi d'avant la 0.6.0 : objet du coffre posé et chargement mis une seule fois, un peu après le chargement de la "
         .. "remorque, envoyé aux joueurs ; convoi neuf, coffre garni ou vidé, remorque déchargée : pas touchés ; rien chez un joueur")
+end)
+
+scenario("convoi d'avant la 0.6.0 garé n'importe où : tracteur jamais perdu ; convoi neuf dételé, tracteur reculé sous le col de cygne : pas touché", function()
+    -- 28/12/2026. Le banc d'au-dessus laisse le vieux convoi à la place du site, sur des coins de case : conduit puis garé
+    -- ailleurs, la place arrondie du tracteur neuf touchait la remorque une fois sur trois, l'ancien était déjà enlevé.
+    math.randomseed(29)
+    resetWorld()
+    local server = newProcess("server", "serveur, vieux convoi garé ailleurs")
+    SERVER = server
+    forceSpot(server, "G")
+    server:boot()
+    loadPlan(server, planOf(server))
+    server:advance(12)
+    server.env.VehicleUtils = { createPartInventoryItem = function(part)
+        part._item = PartItem.make({ _delta = 1, _fullType = "Base.TrailerTrunk" })
+        return part._item
+    end }
+    local S = srvOf(server)
+    local x0, y0, yaw0
+    local function glove(v) for _, part in ipairs(v._parts) do if part._id == "GloveBox" then return part._container end end end
+    -- tracteur à dist cases devant la remorque, position et cap quelconques ; rend l'ancien, le neuf et son contenu
+    local function park(dist)
+        local trs, tls = convoyOf(server)
+        local tr, tl = trs[1], tls[1]
+        if x0 == nil then x0, y0, yaw0 = tl._x, tl._y, tl._yaw end
+        tr._towing, tl._towedBy = nil, nil
+        if server.towed then server.towed[tr._id] = nil end
+        local yaw = yaw0 + (math.random() - 0.5) * 10
+        local t = math.rad(yaw)
+        tl._yaw, tr._yaw = yaw, yaw
+        tl._x, tl._y = x0 + math.random() - 0.5, y0 + math.random() - 0.5
+        tl._sq = sqAt(server, math.floor(tl._x), math.floor(tl._y))
+        tr._x, tr._y = tl._x + dist * math.sin(t), tl._y + dist * math.cos(t)
+        tr._sq = sqAt(server, math.floor(tr._x), math.floor(tr._y))
+        glove(tr)._items = {}
+        local item = glove(tr):AddItem("Base.Screwdriver")
+        server.env.KnoxVisitor.ConvoyCargoPart.init(tl, tl:getPartById("TrailerTrunk"))
+        server:advance(15)
+        local after = convoyOf(server)[1]
+        return tr, after, tl, after ~= nil and glove(after)._items[1] == item
+    end
+    local hitched = 0
+    for k = 1, 60 do
+        local old, now, tl, kept = park(5)
+        check(now ~= nil and now ~= old, "vieux convoi garé ailleurs, essai " .. k .. " : tracteur remplacé, pas perdu")
+        check(kept, "vieux convoi garé ailleurs, essai " .. k .. " : contenu gardé")
+        if now._towing == tl then hitched = hitched + 1 end
+    end
+    check(hitched == 60, "vieux convoi garé ailleurs : attelé à chaque fois (" .. hitched .. " sur 60)")
+    for k = 1, 40 do
+        local old, now = park(9 - 1 - math.random() * 0.84)
+        check(now == old, "convoi neuf dételé, tracteur trop reculé, essai " .. k .. " : gardé")
+    end
+    -- aucun des quatre coins ne va : plus loin devant, dételé, avec son contenu
+    local real, calls = S.spawnConvoyVehicle, 0
+    S.spawnConvoyVehicle = function(...)
+        calls = calls + 1
+        if calls <= 4 * S.REFIT_TRIES then return nil end
+        return real(...)
+    end
+    local old, now, tl, kept = park(5)
+    S.spawnConvoyVehicle = real
+    check(now ~= nil and now ~= old and kept, "quatre coins refusés : tracteur posé plus loin devant, contenu gardé")
+    check(now._towing == nil, "posé plus loin : pas attelé")
+    noErrorLogged(server, "serveur, vieux convoi garé ailleurs")
+    ok("vieux convoi garé ailleurs : 60 tracteurs sur 60 remplacés, attelés, avec leur contenu ; 40 convois neufs dételés laissés ; "
+        .. "quatre coins refusés : posé plus loin devant")
 end)
 
 scenario("convoi d'avant la 0.6.0 : le tracteur avance de 4 cases, garde son état et s'attelle (serveur, solo) ; pas avec quelqu'un dans la cabine, moteur en marche, clé sur le contact, sans place devant ; convoi neuf, remorque pliée ou tirée par un autre, tracteur qui tire autre chose : pas touchés", function()
@@ -10279,7 +10378,10 @@ end
 
 -- Mutations : chaque version cassée du mod doit faire échouer le banc.
 local MUTATIONS = {
-    { "0.7.2 : véhicule du site posé sur une construction", "server/KnoxVisitor/KV_SiteServer.lua", '            if not sq:isOutside() or not clearSquare(sq, false) then\n                log("vehicle "', '            if false then\n                log("vehicle "' },
+    { "0.7.5 : véhicule du site abandonné, voiture d'un joueur sur sa place", "server/KnoxVisitor/KV_SiteServer.lua", 'another vehicle is on its place, not placed yet")\n                return "retry"', 'another vehicle is on its place, not placed yet")\n                return false' },
+    { "0.7.5 : case bloquée au premier passage, jamais regardée de nouveau", "server/KnoxVisitor/KV_SiteServer.lua", "if not squareUsable(sq) or not sq:isOutside()", "if sq:getModData().KV_sq ~= 1 or not sq:isOutside()" },
+    { "0.7.5 : notre véhicule d'avant un plantage pris pour un autre", "server/KnoxVisitor/KV_SiteServer.lua", "if there and there:getScriptName() == unit.script then", "if false then" },
+    { "0.7.2 : véhicule du site posé sur une construction", "server/KnoxVisitor/KV_SiteServer.lua", "            if not squareUsable(sq) or not sq:isOutside() or not clearSquare(sq, false) then\n", "            if false then\n" },
     { "0.7.2 : véhicule du site posé sur un joueur", "server/KnoxVisitor/KV_SiteServer.lua", '                logOnce(unit, "vehicle " .. unit.id .. ": a player is standing there, not placed yet")\n                return "retry"\n', "" },
     { "0.7.2 : véhicule du site abandonné si un joueur est là", "server/KnoxVisitor/KV_SiteServer.lua", 'a player is standing there, not placed yet")\n                return "retry"', 'a player is standing there, not placed yet")\n                return false' },
     { "0.7.2 : option rallumée, pas de site", "server/KnoxVisitor/KV_SiteServer.lua", "    if S.mapReady and data().spot == nil and Site.enabled() then S.choose() end\n", "" },
@@ -10300,7 +10402,12 @@ local MUTATIONS = {
     { "remorque attelée prise pour un vieux convoi", "server/KnoxVisitor/KV_SiteServer.lua", "    if trailer == nil or trailer:getVehicleTowedBy() ~= nil then return nil end\n", "    if trailer == nil then return nil end\n" },
     { "tracteur qui tire autre chose pris", "server/KnoxVisitor/KV_SiteServer.lua", " or tractor:getVehicleTowing() ~= nil then return nil end", " then return nil end" },
     { "remorque pliée prise", "server/KnoxVisitor/KV_SiteServer.lua", " or fx * rx + fy * ry < C.refitAlign then return nil end", " then return nil end" },
-    { "convoi neuf dételé pris (sellette sous le pivot)", "server/KnoxVisitor/KV_SiteServer.lua", "    if along < 1 or along > C.gap", "    if along > C.gap" },
+    { "convoi neuf dételé pris (sellette sous le pivot)", "server/KnoxVisitor/KV_SiteServer.lua", "    if along < C.refitMin or along > C.gap", "    if along > C.gap" },
+    { "convoi neuf dételé, tracteur trop reculé, pris", "server/KnoxVisitor/KV_SiteServer.lua", "    refitMin = 2.5, ", "    refitMin = 1, " },
+    { "vieux convoi : une seule place essayée", "server/KnoxVisitor/KV_SiteServer.lua", "        if new ~= nil then break end\n", "        break\n" },
+    { "vieux convoi : un seul coin essayé", "server/KnoxVisitor/KV_SiteServer.lua", "ipairs({ math.floor(ex), math.floor(ex) + 1 })", "ipairs({ math.floor(ex + 0.5) })" },
+    { "vieux convoi : pas de dernier recours", "server/KnoxVisitor/KV_SiteServer.lua", "S.REFIT_FAR = 6", "S.REFIT_FAR = 0" },
+    { "vieux convoi : coins pas triés", "server/KnoxVisitor/KV_SiteServer.lua", "    table.sort(near, function(a, b) return a[3] < b[3] end)\n", "    table.sort(near, function(a, b) return a[3] > b[3] end)\n" },
     { "tracteur remplacé avec quelqu'un dans la cabine", "server/KnoxVisitor/KV_SiteServer.lua", "            log(tag .. \"someone in the cab, not moved now\")\n            return nil\n", "" },
     { "tracteur remplacé moteur en marche", "server/KnoxVisitor/KV_SiteServer.lua", "    if tractor:isEngineRunning() or tractor:isKeysInIgnition() then\n", "    if tractor:isKeysInIgnition() then\n" },
     { "tracteur remplacé clé sur le contact", "server/KnoxVisitor/KV_SiteServer.lua", "    if tractor:isEngineRunning() or tractor:isKeysInIgnition() then\n", "    if tractor:isEngineRunning() then\n" },
@@ -10352,8 +10459,8 @@ local MUTATIONS = {
     { "ancien tracteur gardé", "server/KnoxVisitor/KV_SiteServer.lua", "    tractor:permanentlyRemove()\n", "" },
     { "tracteur neuf pas attelé", "server/KnoxVisitor/KV_SiteServer.lua", "    local hitched = S.hitchConvoy(new, trailer)\n", "    local hitched = false\n" },
     { "portes du tracteur neuf verrouillées", "server/KnoxVisitor/KV_SiteServer.lua", "    S.unlockCabDoors(new)\n    log(string.format(\"%smoved", "    log(string.format(\"%smoved" },
-    { "tracteur neuf pas avancé en x", "server/KnoxVisitor/KV_SiteServer.lua", "math.floor(tractor:getX() + dx + 0.5)", "math.floor(tractor:getX() + 0.5)" },
-    { "tracteur neuf pas avancé en y", "server/KnoxVisitor/KV_SiteServer.lua", "math.floor(tractor:getY() + dy + 0.5)", "math.floor(tractor:getY() + 0.5)" },
+    { "tracteur neuf une case trop loin en x", "server/KnoxVisitor/KV_SiteServer.lua", "refitPlaces(tractor:getX() + dx,", "refitPlaces(tractor:getX() + dx + 1," },
+    { "tracteur neuf pas avancé en y", "server/KnoxVisitor/KV_SiteServer.lua", "tractor:getY() + dy, fx, fy)", "tractor:getY(), fx, fy)" },
     { "cap du tracteur neuf faux", "server/KnoxVisitor/KV_SiteServer.lua", "{ h[1], h[2], h[3], yaw }", "{ h[1], h[2], h[3], yaw + 5 }" },
     -- 15/12/2026 : coffre d'un convoi d'avant la 0.6.0 (KV_ConvoyCargoPart.lua)
     { "coffre d'avant la 0.6.0 jamais rempli", "shared/KnoxVisitor/KV_ConvoyCargoPart.lua", "    table.insert(P.pending, { v = vehicle, left = P.DELAY_TICKS })\n", "" },

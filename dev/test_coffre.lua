@@ -22,7 +22,7 @@
 --   - la file : isValid puis waitToStart tant qu'elle n'a pas commencé (isValid faux : action retirée SANS stop, comme
 --     le jeu, banc du 18/12/2026), start, puis isValid et update à chaque image ; perform après forceComplete, stop
 --     après forceStop ou isValid faux ;
---   - KV.ConvoyRampsClient (say, speed, refreshLoot) et KV.ConvoyRampsServer (rolling) sont remplacés par des maquettes :
+--   - KV.ConvoyRampsClient (say, speed, face, refreshLoot) et KV.ConvoyRampsServer (rolling) sont remplacés par des maquettes :
 --     leurs vrais fichiers sont essayés par dev/test_rampes.lua.
 -- Kahlua : ni next, ni math.huge dans le Lua du mod.
 --
@@ -322,6 +322,9 @@ local function makePlayer(P, user)
             W.players[user].attached[item._id] = nil
         end,
         isTimedActionInstant = function() return W.instant end,
+        -- 0.7.5 : ce que l'action du jeu lit pour sa durée
+        hasTrait = function(self, t) if t == nil then error("hasTrait(nil)", 2) end return (W.players[user].traits or {})[t] == true end,
+        isWearingAwkwardGloves = function() return W.players[user].gloves == true end,
         getEmitter = function() return strict("Emitter", { playSound = function(self, s) P.sounds[#P.sounds + 1] = s return 1 end }) end,
     })
     P.playerObjs[user] = o
@@ -488,6 +491,7 @@ local function makeEnv(P)
         env.getNumActivePlayers = function() return #P.users end
         env.getSpecificPlayer = function(i) return P.playerObjs[P.users[i + 1]] end
         env.ISInventoryPage = { renderDirty = false }
+        env.CharacterTrait = strict("CharacterTrait", { DEXTROUS = "DEXTROUS", ALL_THUMBS = "ALL_THUMBS" })
         P.page = env.ISInventoryPage
         -- ISBaseTimedAction : stop vide la file (resetQueue), perform passe à la suivante (onCompleted)
         local Base = { Type = "ISBaseTimedAction" }
@@ -596,6 +600,7 @@ local function newProc(kind, users, name)
                 P.env.HaloTextHelper.addBadText(player, P.env.getText(key))
             end,
             speed = function(v) return W.kmh end,
+            face = function(chr, v) P.faced = v end,                                  -- 0.7.5
             refreshLoot = function() P.refreshes = P.refreshes + 1 end,
         }
         load1(P, "client", "KV_ConvoyCargoClient.lua")
@@ -786,6 +791,7 @@ case("dédié : bob prend une boîte de .308 dans le coffre ; le serveur la dép
     run(32)
     expect(a._started and a._anim and bob.sounds[1] == "RummageInInventory", "geste du jeu : animation et bruit de fouille")
     expect(#bob.sent == 0, "rien d'envoyé pendant le geste")
+    expect(bob.faced == bob.trailer, "0.7.5 : tourné vers la remorque")
     run(480)
     expect(#bob.sent == 1, "une demande au bout du geste")
     local args = bob.sent[1].args
@@ -1284,6 +1290,17 @@ case("solo : le transfert du jeu sert (pas de limite des 5 cases), rien d'envoy�
     local chr = P.playerObjs.bob
     expect(P.CC.duration(chr, P.byId[504]) == 3 * 800 and P.CC.duration(chr, P.byId[701]) == 0.3 * 800,
         "durée bornée entre 0,3 et 3 kg")
+    -- 0.7.5 : Adroit, Maladroit, gants encombrants, comme pour tout transfert du jeu
+    local B = W.players.bob
+    B.traits = { DEXTROUS = true }
+    expect(P.CC.duration(chr, P.byId[504]) == 3 * 400, "Adroit : moitié moins long")
+    B.traits = { ALL_THUMBS = true }
+    expect(P.CC.duration(chr, P.byId[504]) == 3 * 1600, "Maladroit : deux fois plus long")
+    B.gloves = true
+    expect(P.CC.duration(chr, P.byId[504]) == 3 * 1600, "Maladroit et gants encombrants : deux fois, pas quatre")
+    B.traits = nil
+    expect(P.CC.duration(chr, P.byId[504]) == 3 * 1600, "gants encombrants : deux fois plus long")
+    B.gloves = nil
     W.instant = true
     expect(P.CC.duration(chr, P.byId[504]) == 0, "personnage instantané : 0")
     -- si une demande arrivait quand même en solo : la réponse par l'événement, aucune faute
@@ -1389,8 +1406,12 @@ local MUTATIONS = {
     { "joueur : pas de bruit de fouille", "client", "        self.loopSound = self.character:getEmitter():playSound(\"RummageInInventory\")\n", "" },
     { "joueur : bruit jamais arrêté", "client", "    function Act:perform()\n        self:stopLoopingSound()\n", "    function Act:perform()\n" },
     { "joueur : fenêtres pas relues", "client", "        ISInventoryPage.renderDirty = true\n", "" },
-    { "joueur : durée fixe", "client", "    local kg = math.max(CC.MIN_KG, math.min(CC.MAX_KG, item:getActualWeight()))\n", "    local kg = 1\n" },
-    { "joueur : durée sans borne", "client", "    local kg = math.max(CC.MIN_KG, math.min(CC.MAX_KG, item:getActualWeight()))\n", "    local kg = item:getActualWeight()\n" },
+    { "joueur : durée fixe", "client", "    local ms = math.max(CC.MIN_KG, math.min(CC.MAX_KG, item:getActualWeight())) * CC.MS_PER_KG\n", "    local ms = CC.MS_PER_KG\n" },
+    { "joueur : durée sans borne", "client", "    local ms = math.max(CC.MIN_KG, math.min(CC.MAX_KG, item:getActualWeight())) * CC.MS_PER_KG\n", "    local ms = item:getActualWeight() * CC.MS_PER_KG\n" },
+    { "joueur : Adroit oublié", "client", "    if chr:hasTrait(CharacterTrait.DEXTROUS) then ms = ms * 0.5 end\n", "" },
+    { "joueur : Maladroit oublié", "client", "chr:hasTrait(CharacterTrait.ALL_THUMBS) or chr:isWearingAwkwardGloves()", "chr:isWearingAwkwardGloves()" },
+    { "joueur : gants encombrants oubliés", "client", "chr:hasTrait(CharacterTrait.ALL_THUMBS) or chr:isWearingAwkwardGloves()", "chr:hasTrait(CharacterTrait.ALL_THUMBS)" },
+    { "joueur : dos à la remorque", "client", "        if RC ~= nil then RC.face(self.character, self.KV_vehicle) end", "" },
     { "serveur : chargé chez un joueur", "server", "if isClient() then return end\n", "" },
     { "serveur : autre véhicule accepté", "server", "    if not R.isOurs(v) or v:isRemovedFromWorld() or player:getVehicle() ~= nil or player:isDead() then\n", "    if v == nil then\n" },
     { "serveur : convoi qui roule accepté", "server", "    if RS ~= nil and RS.rolling(v, R.track(v), now) then\n", "    if false then\n" },

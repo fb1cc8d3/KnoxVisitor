@@ -212,7 +212,7 @@ Où : seulement dans la caisse J-07 de la salle radio du poste d'écoute (taille
 
 ## Le pilote
 
-Seulement si le mod **Knox Parachute** est actif aussi (depuis Knox Visitor 0.3.0 ; ⏳ pas encore vu en jeu).
+Seulement si le mod **Knox Parachute** est actif aussi (depuis Knox Visitor 0.3.0 ; ✅ vu en jeu).
 
 - **Qui** : un seul zombie par monde, un aviateur de l'armée : combinaison de vol, casque de vol, plaque d'identité au
   cou, ceinture, chaussures noires (vêtements du jeu, tenue `KV_Pilot`). Le plus souvent un homme (15 % de femmes,

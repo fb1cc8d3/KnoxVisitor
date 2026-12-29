@@ -2,7 +2,7 @@
 
 [← Index de docs](README.md) · [README du mod](../README.fr.md) · [English README](../README.md)
 
-Version du mod : 0.7.4 ; code du jeu vérifié : 42.22.2. Ce fichier reprend en entier la section « Comment ça marche »
+Version du mod : 0.7.5 ; code du jeu vérifié : 42.22.2. Ce fichier reprend en entier la section « Comment ça marche »
 de l'ancien README (avant la refonte publique du 2026-12-04), avec chaque preuve : `Classe.méthode`, lignes `@n` du
 bytecode lu avec `dev/jdis.py`, fichiers Lua du jeu. S'y ajoutent les parties techniques des anciennes sections
 « Compatibilité », « Limites connues », « Langues » et « Menu de debug ». Le README garde la version courte pour les
@@ -893,9 +893,13 @@ Liste complète de l'ancien README (la version courte est dans le README).
   le porteur de la Lame. Voir [Le Rayon du Visiteur](#le-rayon-du-visiteur), [La Lame du Visiteur](#la-lame-du-visiteur)
   et [La balise](#la-balise-de-détresse-050). Cas rare laissé : un zombie achevé d'un coup de pied par un joueur qui a
   le Rayon en main devient squelette chez les autres joueurs, et reste un cadavre normal chez lui et au serveur.
-- ⏳ **Lame sans l'option « un coup tue »** : en multijoueur, juste après l'allumage, la copie de la lame sur le serveur
-  peut garder ses dégâts « éteinte » jusqu'à la minute de jeu suivante (quelques secondes réelles). Avec l'option
-  (par défaut), le coup tue quand même.
+- ✅ **Lame qu'on vient d'allumer, corrigé en 0.7.5** : en multijoueur, la copie de la lame sur le serveur, celle qui compte, gardait
+  ses dégâts « éteinte » jusqu'à la minute de jeu suivante (0,8 à 3,2 s mesurées). Un coup porté à un joueur juste après l'allumage
+  comptait 0,16 de dégâts ; il en compte 17 (`BS.settleHands`). Avec l'option « un coup tue », les zombies mouraient quand même.
+- ✅ **Lame tenue à une main, corrigé en 0.7.5** : minimum et maximum égaux (8,5), comme le katana. Avec 7 et 10, le jeu tirait bien
+  plus bas une arme à deux mains tenue à une main : 0,4 à 6 par coup, au hasard ; environ 6,5 maintenant.
+- ✅ **Zombie en gilet, armure à 100, corrigé en 0.7.5** : tué par le serveur, il revivait en un dixième de seconde, car le jeu du joueur
+  qui le faisait bouger renvoyait son ancien état (`KV.killArmored`).
 
 ## Langues
 

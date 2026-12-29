@@ -24,14 +24,17 @@
 -- Usage (Lua 5.4 ou 5.5, depuis la racine du dépôt) :
 --   lua dev/test_balise.lua [dossier media du mod]               tous les cas
 --   lua dev/test_balise.lua [dossier media du mod] --mutations   chaque version cassée doit faire échouer le banc
+--   lua dev/test_balise.lua --mutations --part=i/n               une mutation sur n (i de 0 à n - 1), à lancer côte à côte
 --   lua dev/test_balise.lua --mutation=N                         la mutation N seule, avec ses échecs
 
 local MEDIA = "mod/Contents/mods/KnoxVisitor/42/media"
 local RUN_MUT = false
 local ONLY = nil
+local PART, PARTS = 0, 1
 for _, a in ipairs(arg) do
     if a:match("^%-%-mutation=%d+$") then RUN_MUT = true; ONLY = tonumber(a:match("%d+"))
     elseif a == "--mutations" then RUN_MUT = true
+    elseif a:match("^%-%-part=%d+/%d+$") then PART, PARTS = tonumber(a:match("=(%d+)")), tonumber(a:match("/(%d+)"))
     elseif a:sub(1, 2) ~= "--" then MEDIA = a end
 end
 MEDIA = MEDIA:gsub("/$", "")
@@ -130,6 +133,7 @@ function DeviceData.methods:getIsTelevision() return self._tv == true end
 
 local Item = Class("InventoryItem")
 function Item.methods:getFullType() return self._t end
+function Item.methods:getModData() self._md = self._md or {} return self._md end
 local Radio = Class("Radio", Item)          -- zombie.inventory.types.Radio
 function Radio.methods:getDeviceData() return self._dd end
 
@@ -141,6 +145,19 @@ function Container.methods:containsTypeRecurse(t)
         if it._inv and it._inv:containsTypeRecurse(t) then return true end
     end
     return false
+end
+function Container.methods:getAllType(t)
+    local out = {}
+    for _, it in ipairs(self._items) do if it._t == t then table.insert(out, it) end end
+    return list(out)
+end
+function Container.methods:getAllTypeRecurse(t)
+    local out = {}
+    for _, it in ipairs(self._items) do
+        if it._t == t then table.insert(out, it) end
+        if it._inv then for _, o in ipairs(it._inv:getAllTypeRecurse(t)._t) do table.insert(out, o) end end
+    end
+    return list(out)
 end
 local function newContainer() return Container.make({ _items = {} }) end
 
@@ -1325,6 +1342,47 @@ local function run_all()
         check(#P.faults == 0 and #again.faults == 0, "fautes")
     end
 
+    -------------------------------------------------------------------------------- 6 ter. balise créée par un administrateur (0.7.5)
+    do
+        local W = newWorld()
+        local list = SPOTS.B
+        local want = list[expectedIndex(4242, "B", #list)]
+        local S = boot(newProcess("server", W, { moddata = siteData("B", true), worldNumber = 4242 }))
+        W.server = S
+        local function join(user, x, y)
+            local C = boot(newProcess("client", W))
+            C.serverPlayer = newPlayer(S, x, y, user)
+            C.player = newPlayer(C, x, y, user)
+            table.insert(W.clients, C)
+            return C
+        end
+        local admin = join("admin", want.x + 6000, want.y + 3000)
+        local bob = join("bob", want.x + 400, want.y)
+        table.insert(bob.player._inv._items, radioItem(true, 243000))
+        run(W, { S, admin, bob }, 16)
+        table.insert(admin.serverPlayer._inv._items, Item.make({ _t = "KnoxVisitor.DistressBeacon" }))
+        run(W, { S, admin, bob }, 2)
+        bob.player._lines = {}
+        run(W, { S, admin, bob }, 20)
+        check(not S.moddata[SITE_MODDATA].beacon.found, "balise d'administrateur : la vraie passe pour trouvée")
+        check(#bob.player._lines >= 1 and S.channels[243000]._airing ~= nil, "balise d'administrateur : la vraie s'est tue")
+        -- la vraie, posée par une version d'avant (sans marque) : marquée quand sa case est chargée, puis trouvée
+        W.fill(want.x, want.y, 7)
+        run(W, { S, admin, bob }, 5)
+        local sq = W.at(want.x, want.y)
+        local idx = nil
+        for k, it in ipairs(sq._items) do if it.t == "KnoxVisitor.DistressBeacon" then idx = k end end
+        check(idx ~= nil and not S.moddata[SITE_MODDATA].beacon.found, "la vraie balise est posée")
+        sq._items[idx].item._md = nil
+        run(W, { S, admin, bob }, 2)
+        local beacon = table.remove(sq._items, idx)
+        table.insert(bob.serverPlayer._inv._items, beacon.item)
+        run(W, { S, admin, bob }, 1)
+        local b = S.moddata[SITE_MODDATA].beacon
+        check(b.found and b.foundBy == "bob", "balise d'une version d'avant ramassée : pas trouvée par bob")
+        check(#S.faults == 0 and #bob.faults == 0, "fautes")
+    end
+
     -------------------------------------------------------------------------------- 7. la pile
     say("== 7. la pile : option « Pile de la balise » (jours de jeu depuis la mise en route de la balise, 0.5.1)")
     do
@@ -1668,8 +1726,8 @@ local MUTATIONS = {
     { "server", { { "if nowHours() - (tonumber(b.since) or 0) >= days * 24 then", "if nowHours() >= days * 24 then" } }, "0.5.1 : pile comptée depuis le début de la partie" },
     { "server", { { "    if b.since == nil then b.since = nowHours() end\n", "" } }, "0.5.1 : balise de la 0.5.0 sans heure" },
     { "server", { { "            if not b.found then S.checkGone(d) end\n", "" } }, "0.5.1 : balise glissée dans un coffre jamais trouvée" },
-    { "server", { { "        if item and item:getFullType() == B.ITEM then return", "        if item then return" } }, "0.5.1 : n'importe quel objet au sol compte comme la balise" },
-    { "server", { { "return KV.keepOnGround(objs:get(i)) end", "return end" } }, "0.7.3 : balise déjà posée, effacée par le nettoyage" },
+    { "server", { { "        if item and item:getFullType() == B.ITEM then\n", "        if item then\n" } }, "0.5.1 : n'importe quel objet au sol compte comme la balise" },
+    { "server", { { "return KV.keepOnGround(objs:get(i)) ", "return " } }, "0.7.3 : balise déjà posée, effacée par le nettoyage" },
     { "server", { { "    KV.layDown(sq, item, pos[1], pos[2], pos[3])", "    sq:AddWorldInventoryItem(item, pos[1], pos[2], pos[3])" } }, "0.7.3 : affaires du copilote effacées par le nettoyage" },
     { "server", { { "scriptManager:AddChannel(ch, false)", "scriptManager:AddChannel(ch, true)" } }, "chaîne forcée sur la fréquence d'un autre" },
     { "server", { { "local got = scriptManager:getRadioChannel(B.UUID)", "local got = ch" } }, "chaîne pas relue" },
@@ -1724,7 +1782,9 @@ local MUTATIONS = {
     { "server", { { "    elseif why == \"none\" then", "    elseif why == \"jamais\" then" } }, "pas de renoncement" },
     { "server", { { "    if sq then sq:getModData().KV_beacon = 2 end\n", "" } }, "case pas marquée trouvée" },
     { "server", { { "        if sq and sq:getModData().KV_beacon == 2 and not b.found then", "        if false then" } }, "marque 2 pas relue" },
-    { "server", { { "inv:containsTypeRecurse(B.ITEM)", "inv:contains(B.ITEM)" } }, "sac porté pas fouillé" },
+    { "server", { { "inv:getAllTypeRecurse(B.ITEM)", "inv:getAllType(B.ITEM)" } }, "sac porté pas fouillé" },
+    { "server", { { "if l:get(i):getModData()[S.REAL] then return S.markFound(d, p) end", "return S.markFound(d, p)" } }, "0.7.5 : une balise d'administrateur éteint la vraie" },
+    { "server", { { "            item:getModData()[S.REAL] = true ", "            local _ = true " } }, "0.7.5 : balise d'avant jamais marquée" },
     { "server", { { "(tonumber(b.since) or 0) >= days * 24 then", "(tonumber(b.since) or 0) >= days then" } }, "pile en heures" },
     { "server", { { "    if days <= 0 then return end\n", "" } }, "0 = morte tout de suite" },
     { "server", { { "        d.beacon.seq = (d.beacon.seq or 0) + 1\n", "" } }, "pas de numéro d'état" },
@@ -1768,7 +1828,7 @@ for k, v in pairs(SRC) do ORIG[k] = v end
 local killed, total = 0, 0
 QUIET = ONLY == nil
 for i, m in ipairs(MUTATIONS) do
-  if ONLY == nil or ONLY == i then
+  if (ONLY == nil and i % PARTS == PART) or ONLY == i then
     total = total + 1
     local src = ORIG[m[1]]
     local found = true

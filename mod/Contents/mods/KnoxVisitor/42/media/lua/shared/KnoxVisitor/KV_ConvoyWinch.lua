@@ -80,6 +80,10 @@ W.REACH = 2.5                            -- joueur : à 2,5 cases au plus des co
 W.MENU_REACH = 6.0                       -- menu radial : à 6 cases au plus
 W.STILL_KMH = 1.0                        -- tracteur et véhicule arrêtés : moins de 1 km/h
 W.AHEAD = 0.25                           -- obstacle cherché un peu devant le bord qui avance
+W.EDGE_STEP = 0.45                       -- un point regardé au moins toutes les 0,45 case du bord qui avance
+W.EDGE_ADV = 0.05                        -- un côté avance quand il fait plus de 3 degrés avec la direction de la traction
+W.TRUNK = 0.4                            -- sur un flanc : obstacle à moins de 0,4 case d'un tronc, 0,5 d'une personne
+W.BODY = 0.5
 W.GO_WAIT_MS = 4000                      -- l'action attend l'accord du serveur au plus 4 s
 W.HOLD_WAIT_MS = 1000                    -- le jeu attend au plus 1 s que le serveur lui confie le véhicule
 W.STALL_MIN = 0.2                        -- une traction qui n'a pas avancé de 0,2 case...
@@ -304,6 +308,8 @@ function W.whyNotHook(chr, v)
     if W.bestEnd(v, wx0, wy0) == nil then return W.MSG.noHook end
     local t, hookEnd = W.tractorFor(v)
     if t == nil then return hookEnd end
+    local holder = W.holder(v)      -- 0.7.5 : un seul câble par véhicule (le tracteur qui le tient vient d'être attelé)
+    if holder ~= nil and holder ~= t then return W.MSG.towed end
     if W.pulling(t) then return W.MSG.turning end    -- 0.7.2 : un second « Accrocher » effaçait la traction en cours
     if W.speed(t) >= W.STILL_KMH then return W.MSG.moving end
     local hx, hy = W.hookPos(v, hookEnd)
@@ -333,12 +339,14 @@ end
 
 -- Une traction en cours doit-elle s'arrêter ? nil si elle continue, sinon la clé du texte ("bad" : rien à dire).
 -- Vu dans le jeu du joueur qui tire, à chaque image : quelqu'un monté dans le véhicule tiré (en multijoueur, le jeu de
--- ce joueur voudrait le tenir), le tracteur qui roule, le joueur parti des commandes, le tracteur attelé.
+-- ce joueur voudrait le tenir), le tracteur qui roule ou dont le moteur s'arrête, le joueur parti des commandes, le
+-- tracteur attelé.
 function W.whyStopPull(chr, tractor, target)
     if chr == nil or chr:getVehicle() ~= nil or W.gone(tractor) or W.gone(target) then return "bad" end
     if W.hitched(tractor) then return W.MSG.hitched end
     if W.occupied(target) then return W.MSG.occupied end
     if W.speed(tractor) >= W.STILL_KMH then return W.MSG.moving end
+    if not tractor:isEngineRunning() then return W.MSG.engine end       -- 0.7.5 : panne d'essence, contact coupé
     local cx, cy = W.controls(tractor)
     if W.dist(chr:getX(), chr:getY(), cx, cy) > W.MENU_REACH then return W.MSG.far end
     return nil
@@ -371,29 +379,28 @@ function W.step(hx, hy, wx, wy, moved, dt)
     return (wx - hx) / d * s, (wy - hy) / d * s
 end
 
--- Les points du bord du véhicule qui avance dans la direction (ux, uy) : coins et milieux des côtés de sa boîte
--- (getExtents, en cases), ceux qui sont au plus à 0,3 case du plus avancé.
+-- Les points des côtés du véhicule qui avancent dans la direction (ux, uy), un au moins toutes les W.EDGE_STEP case :
+-- { x, y, flanc }. flanc = true : le point est à plus de 0,3 case en arrière du plus avancé. Jusqu'à la 0.7.4, seuls les
+-- coins et les milieux des côtés à moins de 0,3 case du plus avancé étaient regardés : tiré de biais, il ne restait qu'un
+-- coin, et l'épave passait sur une personne ou un arbre placé devant l'autre moitié du pare-chocs (relecture du 28/12/2026).
 function W.leadingPoints(cx, cy, fx, fy, width, length, ux, uy)
     local n = math.sqrt(fx * fx + fy * fy)
     if n < 0.0001 then fx, fy, n = 0, 1, 1 end
     fx, fy = fx / n, fy / n
-    local rx, ry = -fy, fx
     local hw, hl = width / 2, length / 2
-    local pts, best = {}, nil
-    for _, a in ipairs({ -1, 0, 1 }) do
-        for _, b in ipairs({ -1, 0, 1 }) do
-            if a ~= 0 or b ~= 0 then
-                local px = cx + fx * hl * a + rx * hw * b
-                local py = cy + fy * hl * a + ry * hw * b
-                local proj = (px - cx) * ux + (py - cy) * uy
-                table.insert(pts, { px, py, proj })
-                if best == nil or proj > best then best = proj end
+    local best = math.abs(fx * ux + fy * uy) * hl + math.abs(fx * uy - fy * ux) * hw     -- l'avancée du coin le plus avancé
+    local out = {}
+    -- côtés : normale vers l'extérieur, distance au centre, demi-longueur
+    for _, s in ipairs({ { fx, fy, hl, hw }, { -fx, -fy, hl, hw }, { -fy, fx, hw, hl }, { fy, -fx, hw, hl } }) do
+        local nx, ny, dist, half = s[1], s[2], s[3], s[4]
+        if nx * ux + ny * uy > W.EDGE_ADV then
+            local steps = math.ceil(2 * half / W.EDGE_STEP)
+            for i = 0, steps do
+                local k = 2 * half * i / steps - half
+                local ox, oy = nx * dist - ny * k, ny * dist + nx * k
+                table.insert(out, { cx + ox, cy + oy, ox * ux + oy * uy < best - 0.3 })
             end
         end
-    end
-    local out = {}
-    for _, p in ipairs(pts) do
-        if p[3] >= best - 0.3 then table.insert(out, { p[1], p[2] }) end
     end
     return out
 end

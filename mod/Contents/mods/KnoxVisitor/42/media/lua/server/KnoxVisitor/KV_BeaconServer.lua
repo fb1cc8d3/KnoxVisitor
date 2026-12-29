@@ -366,14 +366,17 @@ function S.choose(cx, cy, cz, look)
     return nil, "none"
 end
 
+S.REAL = "KV_copilot"
 local function addAt(sq, fullType, pos)
     local item = instanceItem(fullType)
     if not item then return nil end
+    if fullType == B.ITEM then item:getModData()[S.REAL] = true end
     KV.layDown(sq, item, pos[1], pos[2], pos[3])
     return item
 end
 
 -- Pose la voile, la trousse et la balise : drapeau et marque AVANT les objets.
+-- S.REAL : la balise du copilote (S.checkFound ne croit qu'elle).
 function S.place(d, spot)
     local sq = getCell():getGridSquare(spot.x, spot.y, spot.z)
     if sq == nil then return false end
@@ -428,15 +431,17 @@ function S.markFound(d, player)
     log("beacon picked up by " .. b.foundBy .. ": the signal stops for everyone")
 end
 
--- Un joueur a la balise dans son inventaire (ou dans un sac qu'il porte) ?
+-- Un joueur a la balise dans son inventaire (ou dans un sac qu'il porte) ? 0.7.5 : celle du copilote, marquée à la pose.
+-- Une balise créée par un administrateur, à l'autre bout de la carte, éteignait la vraie pour toujours. Celle posée par
+-- une version d'avant n'a pas la marque : S.checkGone la lui donne, ou voit qu'elle est partie.
 function S.checkFound(d)
     local srv = Site.server
     if not srv or type(srv.players) ~= "function" then return end
     for _, p in ipairs(srv.players()) do
         local inv = p:getInventory()
-        if inv and inv:containsTypeRecurse(B.ITEM) then
-            S.markFound(d, p)
-            return
+        local l = inv and inv:getAllTypeRecurse(B.ITEM)
+        for i = 0, l and l:size() - 1 or -1 do
+            if l:get(i):getModData()[S.REAL] then return S.markFound(d, p) end
         end
     end
 end
@@ -455,7 +460,10 @@ function S.checkGone(d)
     local objs = sq:getWorldObjects()
     for i = 0, objs:size() - 1 do
         local item = objs:get(i):getItem()
-        if item and item:getFullType() == B.ITEM then return KV.keepOnGround(objs:get(i)) end    -- posée avant la 0.7.3
+        if item and item:getFullType() == B.ITEM then
+            item:getModData()[S.REAL] = true              -- posée avant la 0.7.5
+            return KV.keepOnGround(objs:get(i))           -- posée avant la 0.7.3
+        end
     end
     log("beacon no longer on its square: taken away")
     S.markFound(d, nil)

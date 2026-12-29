@@ -48,6 +48,7 @@ function E.normRot(rot)
     rot = tonumber(rot)
     if rot == nil then return nil end
     rot = math.floor(rot + 0.5) % 360
+    if rot < 0 then rot = rot + 360 end          -- 0.7.5 : dans le jeu, -90 % 360 donne -90 (reste de Java)
     if rot == 0 or rot == 90 or rot == 180 or rot == 270 then return rot end
     return nil
 end

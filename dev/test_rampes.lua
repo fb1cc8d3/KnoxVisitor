@@ -367,6 +367,7 @@ makePlayer = function(P, user)
         getUsername = function() return user end,
         getPlayerNum = function() return 0 end,
         getOnlineID = function() return user == "bob" and 11 or 12 end,
+        setBannedAttacking = function(self, b) P.banned = b end,
         faceLocationF = function(self, x, y)
             if type(x) ~= "number" or type(y) ~= "number" then error("faceLocationF : nombres attendus", 2) end
         end,
@@ -505,6 +506,13 @@ local function makeEnv(P)
                 clearMaxDrawHeight = function(self) self.cleared = true end }
             return P.loot
         end
+        -- 0.7.5 : la manette de ce joueur (W.joypad = son nom), comme JoyPadSetup.lua
+        env.getJoypadData = function(n)
+            if W.joypad == nil or P.users[n + 1] ~= W.joypad then return nil end
+            P.joypad = P.joypad or { player = n }
+            return P.joypad
+        end
+        env.updateJoypadFocus = function(data) P.focused = data.focus end
         P.dirty = 0
         env.ISInventoryPage = { dirtyUI = function()
             P.dirty = P.dirty + 1
@@ -1582,6 +1590,27 @@ case("abaissement fini : le coffre s'ouvre dans la fenêtre du butin, sans un mo
     noFaults()
 end)
 
+case("0.7.5 : à la manette, la fenêtre du butin prend la main sur le coffre ; à la souris, rien ne change", function()
+    for _, who in ipairs({ "bob", "alice" }) do
+        newWorld()
+        newProc("server")
+        local bob = newProc("client", { "bob" }, "bob")
+        W.joypad = who
+        putAtTrunk("bob")
+        run(100)
+        choose(openMenu(bob, "bob"), "IGUI_KV_RampsLower")
+        run(4500)
+        expect(bob.loot ~= nil and bob.loot.visible and bob.loot.shown == bob.container, who .. " : fenêtre ouverte sur le coffre")
+        if who == "bob" then
+            expect(bob.focused == bob.loot and bob.banned == true, "manette de bob : la fenêtre a la main, le personnage ne frappe pas")
+        else
+            expect(bob.focused == nil and bob.banned == nil and not bob.loot.isCollapsed, "bob à la souris : fenêtre dépliée, rien d'autre")
+        end
+        noFaults()
+    end
+    W.joypad = nil
+end)
+
 case("touche V au pied des rampes baissées : le jeu ne trouve rien, la remorque est prise ; ailleurs le choix du jeu", function()
     newWorld({ md = { KV_rampL = true, KV_rampR = true } })
     local S = newProc("server")
@@ -1647,7 +1676,10 @@ local MUTATIONS = {
     { "coffre fermé : dit aussi rampes baissées", "client", "    return not down\n", "    return true\n" },
     { "abaissement fini : coffre pas montré", "client", "        if self.lower then RC.showTrunk(self.character, self.vehicle) end\n", "" },
     { "coffre montré même fermé", "client", "    if cont == nil or not v:canAccessContainer(part:getIndex(), chr) then return false end\n", "    if cont == nil then return false end\n" },
-    { "coffre montré mais fenêtre pliée", "client", "        loot.isCollapsed = false\n", "" },
+    { "coffre montré mais fenêtre pliée", "client", "            loot.isCollapsed = false\n", "" },
+    { "manette : la fenêtre ne prend pas la main", "client", "        updateJoypadFocus(joypad)\n", "" },
+    { "manette : main donnée à autre chose", "client", "        joypad.focus = loot\n", "" },
+    { "manette : le personnage frappe pendant la fouille", "client", "        chr:setBannedAttacking(true)\n", "" },
     { "coffre fermé : dit à qui manœuvre les rampes", "client", "                if inside and RC.handlingRamps(player) then\n", "                if false then\n" },
     { "action en file pas vue", "client", "    for _, a in ipairs(q.queue or {}) do\n        if a.KV_convoyRamps then return true end\n", "    for _, a in ipairs({}) do\n        if a.KV_convoyRamps then return true end\n" },
     { "V : enveloppe jamais posée", "client", "    M.getVehicleToInteractWith = function(playerObj)\n", "    local _ = function(playerObj)\n" },

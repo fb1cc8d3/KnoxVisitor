@@ -75,8 +75,14 @@ function KV.armorStops(attacker, damage)
 end
 
 -- Là où le jeu décide (solo, serveur) : le jeu transmet ensuite la mort aux joueurs.
+-- 0.7.5 : sur un serveur, le zombie est d'abord retiré au joueur dont le jeu le fait bouger. Sinon ce jeu, qui ne sait rien de cette
+-- mort, renvoie aussitôt l'état d'avant, et le zombie revit pour tous un dixième de seconde plus tard (vu en jeu le 29/12/2026).
 function KV.killArmored(zombie, hit)
     if instanceof(hit.attacker, "IsoPlayer") then hit.attacker:setZombieKills(hit.attacker:getZombieKills() + 1) end
+    if isServer() then
+        zombie:setOwner(nil)
+        zombie:setOwnerPlayer(nil)
+    end
     zombie:Kill(hit.weapon, hit.attacker)
     KV.sendKills(hit.attacker)
 end

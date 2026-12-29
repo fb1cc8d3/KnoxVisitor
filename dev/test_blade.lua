@@ -357,7 +357,11 @@ local function newZombie(h, remote) return Zombie.make({ _h = float(h), _dead = 
 function Zombie.methods:getHealth() return self._h end
 function Zombie.methods:setHealth(v) self._h = float(v); self._sets = self._sets + 1 end
 function Zombie.methods:isDead() return self._dead end
-function Zombie.methods:Kill() self._h, self._dead = 0, true end
+local ON_SERVER = false
+-- sur un serveur, un zombie conduit par le jeu d'un joueur et tué sans lui être retiré revit en 0,1 s (vu en jeu, 42.23.0)
+function Zombie.methods:setOwner(o) self._freed = o == nil end
+function Zombie.methods:setOwnerPlayer(o) self._freed = self._freed and o == nil end
+function Zombie.methods:Kill() if ON_SERVER and not self._freed then return end self._h, self._dead = 0, true end
 
 -- Infobulle
 local function newTooltip() return Tooltip.make({ _y = 5, _h = 130, _w = 50, _measure = false, _lines = {}, _drawn = {} }) end
@@ -1008,7 +1012,7 @@ scenario("solo : lame neuve, allumée par le menu, vidée en 60 minutes, éteint
     p:fire("OnEquipPrimary", pl, blade)
     ignite(p, pl, blade)
     check(blade._act and blade._sprite == "KnoxVisitor.KV_BladeLit", "allumée : modèle allumé")
-    check(blade._stats.setMinDamage == 7.0 and blade._stats.setSwingSound == "KV_BladeSwing"
+    check(blade._stats.setMinDamage == 8.5 and blade._stats.setMaxDamage == 8.5 and blade._stats.setSwingSound == "KV_BladeSwing"
         and blade._stats.setHitFloorSound == "KV_BladeHit", "allumée : dégâts et sons de la lame")
     check(p.sounds[#p.sounds] == "KV_BladeIgnite" and (p.vanillaActivate or 0) == 0, "son d'allumage, pas l'action du jeu")
     check(lastHalo(pl) == "+Charge: 100 %", "message de charge : " .. lastHalo(pl))
@@ -1255,6 +1259,12 @@ scenario("solo : un coup de lame allumée tue ; éteinte, vide ou option coupée
     local kills = pl:getZombieKills()
     local vest = newZombie(1.5); hit(p, pl, vest, blade, 0); ticks(1)
     check(vest._dead and pl:getZombieKills() == kills + 1, "armure à 100 : tué, compté une fois")
+    local solo = p.env.isServer    -- 0.7.5 : retiré à son conducteur avant d'être tué, sinon il revit
+    local send = p.env.sendServerCommand
+    p.env.isServer, p.env.sendServerCommand, ON_SERVER = function() return true end, function() end, true
+    local vest1 = newZombie(1.5); hit(p, pl, vest1, blade, 0); ticks(1)
+    p.env.isServer, p.env.sendServerCommand, ON_SERVER = solo, send, false
+    check(vest1._dead, "armure à 100, sur un serveur : la mort tient")
     p.env.SandboxVars.ZombieLore.ZombiesMaxDefense = 85
     local vest2 = newZombie(1.5); hit(p, pl, vest2, blade, 0); ticks(1)
     check(not vest2._dead and vest2._h == 1.5, "réglage d'origine : un coup sans dégâts ne tue pas")
@@ -1571,6 +1581,17 @@ scenario("lame allumée lâchée, rangée ou glissée à la ceinture (0.7.2) : l
             check(sb._sprite == BLADE.WeaponSprite, "mains vidées, puis lame éteinte : modèle encore allumé au tick suivant")
         end
     end
+    -- 0.7.5 : à peine allumée, elle frappe déjà avec sa lame (le serveur compte les dégâts avec sa copie)
+    local BB = SERVER:B()
+    sb = giveBlade("alice")
+    equip("alice", sb._id); sb._act = true; MS = MS + 300; SERVER:fire("OnTick")
+    check(sb:getDoorDamage() == BB.STATS.on.door, "allumée depuis un quart de seconde : dégâts de la poignée")
+    sb._act = false; MS = MS + 300; SERVER:fire("OnTick")
+    check(sb:getDoorDamage() == BB.STATS.off.door, "éteinte depuis un quart de seconde : dégâts de la lame")
+    sb:getModData()[BB.KEY_CHARGE] = 0; sb:getModData()[BB.KEY_CLOCK] = WORLD.hours
+    sb._act = true; MS = MS + 300; SERVER:fire("OnTick")
+    check(sb:getDoorDamage() == BB.STATS.off.door, "allumée sans charge : dégâts de la lame")
+    sb._act = false; unequip("alice")
     -- d'une main à deux mains (l'action du jeu vide les mains puis les remplit) : elle reste allumée
     sb = giveBlade("alice")
     equip("alice", sb._id); ignite(ca, ca:player("alice"), ca:findItem(sb._id)); advance(1)
@@ -1749,6 +1770,8 @@ local MUTATIONS = {
     { "charge envoyée à tous les joueurs proches (comme avant la 0.5.2)", V, "    local md = blade:getModData()\n    sendServerCommand", "    syncItemModData(player, blade)\n    local md = blade:getModData()\n    sendServerCommand" },
     { "le porteur n'écrit pas la charge reçue", C, "    md[B.KEY_CHARGE] = tonumber(args.c)", "" },
     { "charge reçue cherchée hors des sacs", C, "player:getInventory():getItemById(id)", "player:getPrimaryHandItem()" },
+    { "0.7.5 : serveur, coups de poignée éteinte jusqu'à la minute", V, "    Events.OnTick.Add(BS.settleHands)\n", "" },
+    { "0.7.5 : allumée sans charge, dégâts de lame", V, "if not blade:isActivated() or B.chargeAt(blade, now) > 0 then B.applyState", "if true then B.applyState" },
     { "lame vide qui reste allumée (serveur)", V, 'B.setLit(player, blade, false, not isServer(), "empty")', "" },
     { "lame vide qui reste allumée (joueur)", C, 'B.setLit(player, blade, false, true, "empty")', "" },
     { "un coup tue lame éteinte", S, "if not B.isBlade(weapon) or not weapon:isActivated() then return end", "if not B.isBlade(weapon) then return end" },

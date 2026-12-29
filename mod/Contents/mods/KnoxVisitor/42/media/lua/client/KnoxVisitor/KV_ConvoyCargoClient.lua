@@ -111,11 +111,14 @@ function CC.whyNot(chr, v, item, src, dest)
     return nil
 end
 
--- Durée du geste, en millisecondes.
+-- Durée du geste, en millisecondes. 0.7.5 : Adroit, Maladroit et gants encombrants, comme pour tout transfert du jeu
+-- (ISInventoryTransferAction.new, et la transaction du serveur en multijoueur).
 function CC.duration(chr, item)
     if chr:isTimedActionInstant() then return 0 end
-    local kg = math.max(CC.MIN_KG, math.min(CC.MAX_KG, item:getActualWeight()))
-    return kg * CC.MS_PER_KG
+    local ms = math.max(CC.MIN_KG, math.min(CC.MAX_KG, item:getActualWeight())) * CC.MS_PER_KG
+    if chr:hasTrait(CharacterTrait.DEXTROUS) then ms = ms * 0.5 end
+    if chr:hasTrait(CharacterTrait.ALL_THUMBS) or chr:isWearingAwkwardGloves() then ms = ms * 2 end
+    return ms
 end
 
 -- La demande au serveur, au bout du geste. Rend faux si elle ne peut pas partir.
@@ -177,6 +180,8 @@ function CC.actionClass()
 
     function Act:update()
         if self.gone then return self:forceComplete() end
+        local RC = KV.ConvoyRampsClient
+        if RC ~= nil then RC.face(self.character, self.KV_vehicle) end      -- 0.7.5 : tourné vers la remorque, comme dans le jeu
         local now = getTimestampMs()
         if self.sentAt == nil then
             self.item:setJobDelta(math.min(1, (now - self.startMs) / math.max(1, self.durationMs)))

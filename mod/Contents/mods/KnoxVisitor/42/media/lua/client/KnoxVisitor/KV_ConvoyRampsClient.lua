@@ -388,7 +388,8 @@ function RC.handlingRamps(player)
 end
 
 -- Le coffre ouvert dans la fenêtre du butin, s'il est accessible à ce joueur (comme
--- ISOpenVehicleDoor:selectContainerInLootWindow pour le coffre d'une voiture, à la souris).
+-- ISOpenVehicleDoor:selectContainerInLootWindow pour le coffre d'une voiture). 0.7.5 : à la manette, la fenêtre prend la main ;
+-- sans cela elle restait à l'écran sans répondre.
 function RC.showTrunk(chr, v)
     if chr == nil or v == nil or chr:getVehicle() ~= nil or v:isRemovedFromWorld() then return false end
     local part = v:getPartById(R.CARGO)
@@ -398,11 +399,18 @@ function RC.showTrunk(chr, v)
     if loot == nil then return false end
     loot:setForceSelectedContainer(cont, 100)
     loot:setVisible(true)
-    loot.collapseCounter = 0
-    if loot.isCollapsed then
-        loot.isCollapsed = false
-        loot:clearMaxDrawHeight()
-        loot.collapseCounter = -30
+    local joypad = getJoypadData(chr:getPlayerNum())
+    if joypad then
+        joypad.focus = loot
+        updateJoypadFocus(joypad)
+        chr:setBannedAttacking(true)
+    else
+        loot.collapseCounter = 0
+        if loot.isCollapsed then
+            loot.isCollapsed = false
+            loot:clearMaxDrawHeight()
+            loot.collapseCounter = -30
+        end
     end
     RC.refreshLoot()             -- la relecture qui suit lit le choix forcé (le coffre y est mis par RC.addTrunkButton)
     return true

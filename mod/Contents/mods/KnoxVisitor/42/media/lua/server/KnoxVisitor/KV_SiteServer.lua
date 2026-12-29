@@ -1082,17 +1082,19 @@ function S.markUnit(p, unit, d)
     S.unitsMarked[unit.id] = true
 end
 
--- Une case possible de la caisse K-7 est-elle libre maintenant ? Une case bloquée à sa construction (KV_sq = 2 : un
--- objet d'un joueur) est regardée de nouveau à chaque essai : si l'objet est parti, sa végétation est enlevée et elle
--- sert (revue M-7 : sinon la caisse ne serait jamais posée).
-local function k7SquareFree(sq)
+-- Une case de la caisse K-7 ou d'un véhicule (0.7.5) sert-elle maintenant ? Une case bloquée à sa construction
+-- (KV_sq = 2 : un objet d'un joueur) est regardée de nouveau à chaque essai : si l'objet est parti, sa végétation est
+-- enlevée et elle sert (revue M-7 : sinon la caisse ne serait jamais posée).
+local function squareUsable(sq)
     local md = sq:getModData()
     if md.KV_sq == 2 then
         if sq:getFloor() == nil or not sq:isOutside() or not clearSquare(sq, false) then return false end
         md.KV_sq = 1
     end
-    return md.KV_sq == 1 and sq:isFree(false)
+    return md.KV_sq == 1
 end
+
+local function k7SquareFree(sq) return squareUsable(sq) and sq:isFree(false) end
 
 -- Le toit plat de la baraque radio (unité « roof » du plan, KV_SitePlan.lua stepHuts) : une tuile de SOL (solidfloor)
 -- posée à z = 1 au-dessus de chaque case intérieure construite (KV_sq = 1), salie de suie, envoyée aux joueurs.
@@ -1360,16 +1362,19 @@ function S.runUnit(p, unit, d)
             end
         end
         for _, sq in ipairs(squares) do
-            if sq:getVehicleContainer() then
-                log("vehicle " .. unit.id .. ": a vehicle is already there")
+            local there = sq:getVehicleContainer()
+            if there and there:getScriptName() == unit.script then      -- le nôtre, posé juste avant un arrêt brutal
+                log("vehicle " .. unit.id .. ": already there")
                 return false
             end
-            if sq:getModData().KV_sq ~= 1 then
-                log("vehicle " .. unit.id .. ": square blocked, not placed")
-                return false
+            -- 0.7.5 : la voiture ou le coffre d'un joueur déjà là au premier passage : on attend aussi, comme le convoi.
+            -- Jusqu'à la 0.7.4, ce véhicule et son butin étaient abandonnés pour toujours (relecture du 28/12/2026)
+            if there then
+                logOnce(unit, "vehicle " .. unit.id .. ": another vehicle is on its place, not placed yet")
+                return "retry"
             end
             -- 0.7.2 : KV_sq date de la pose du sol ; pendant l'attente, un joueur a pu bâtir ici (comme pour le convoi)
-            if not sq:isOutside() or not clearSquare(sq, false) then
+            if not squareUsable(sq) or not sq:isOutside() or not clearSquare(sq, false) then
                 logOnce(unit, "vehicle " .. unit.id .. ": something is built on its place, not placed yet")
                 return "retry"
             end
@@ -1642,6 +1647,8 @@ S.CONVOY = {
                           -- avant les cotes du M1070A0 du 14/12/2026 : math.ceil donne toujours 5, même place)
     width = 2.60,         -- largeur du tracteur (extents x de KV_Convoy.txt), pour la place devant lui (S.refitOldConvoy)
     refitAlign = 0.985,   -- convoi d'avant la 0.6.0 : tracteur et remorque alignés à 10 degrés près (cosinus)
+    refitMin = 2.5,       -- 0.7.5 : et sellette au moins 2,5 cases derrière le pivot. Un vieux convoi : 4. Un convoi neuf
+                          -- dételé, tracteur reculé jusqu'à buter sous le col de cygne : 1,84 au plus (boîtes physics)
     hitch = "trailer",    -- attache du tracteur (sellette) et de la remorque (pivot)
     fuel = { 10, 25 },    -- essence du tracteur, en % du réservoir
     battery = { 55, 80 }, -- charge de la batterie, en %
@@ -1969,7 +1976,7 @@ function S.oldConvoyTractor(trailer)
     if fx == nil or hx == nil or fx * rx + fy * ry < C.refitAlign then return nil end
     local dx, dy = px - hx, py - hy
     local along, side = dx * fx + dy * fy, dx * fy - dy * fx
-    if along < 1 or along > C.gap or math.abs(side) > 1 then return nil end
+    if along < C.refitMin or along > C.gap or math.abs(side) > 1 then return nil end
     return tractor, dx, dy, fx, fy
 end
 
@@ -2069,6 +2076,31 @@ local function giveState(v, st)
     return moved
 end
 
+-- 0.7.5 : où poser le tracteur neuf, dans l'ordre à essayer. Le jeu ne pose un véhicule que sur un coin de case, tourné
+-- au hasard de ±0,2 radian ; entre les boîtes du tracteur et de la remorque, il n'y a que 0,24 case. Un convoi garé
+-- ailleurs qu'à la place du site n'est pas sur un coin : la place arrondie peut toucher la remorque. Si le jeu refusait
+-- le neuf, l'ancien, déjà enlevé, serait perdu avec son contenu. Simple précaution : sur serveur dédié (42.23.0), aucun
+-- refus en 26 poses, même l'un dans l'autre. Les quatre coins autour de la place exacte, du plus proche au plus loin,
+-- trois fois chacun ; puis plus loin devant (dételé).
+S.REFIT_TRIES = 3
+S.REFIT_FAR = 6
+local function refitPlaces(ex, ey, fx, fy)
+    local near, places = {}, {}
+    for _, cx in ipairs({ math.floor(ex), math.floor(ex) + 1 }) do
+        for _, cy in ipairs({ math.floor(ey), math.floor(ey) + 1 }) do
+            table.insert(near, { cx, cy, math.sqrt((cx - ex) ^ 2 + (cy - ey) ^ 2) })
+        end
+    end
+    table.sort(near, function(a, b) return a[3] < b[3] end)
+    for _, place in ipairs(near) do
+        for _ = 1, S.REFIT_TRIES do table.insert(places, place) end
+    end
+    for k = 2, S.REFIT_FAR do
+        table.insert(places, { math.floor(ex + fx * k + 0.5), math.floor(ey + fy * k + 0.5) })
+    end
+    return places
+end
+
 -- Remplace le tracteur d'un convoi d'avant la 0.6.0 (voir plus haut). Renvoie le tracteur neuf, ou nil (pas un vieux
 -- convoi, ou pas maintenant : quelqu'un dans la cabine, moteur en marche, clé sur le contact, pas de place devant).
 function S.refitOldConvoy(trailer)
@@ -2093,16 +2125,21 @@ function S.refitOldConvoy(trailer)
         return nil
     end
     local sq = tractor:getSquare()
-    local x, y, z = math.floor(tractor:getX() + dx + 0.5), math.floor(tractor:getY() + dy + 0.5), sq:getZ()
+    local places, z = refitPlaces(tractor:getX() + dx, tractor:getY() + dy, fx, fy), sq:getZ()
     local letter
     if math.abs(fx) > math.abs(fy) then letter = fx > 0 and "E" or "W" else letter = fy > 0 and "S" or "N" end
     local h = S.HEADINGS[letter]
     local yaw = math.deg(math.atan2(fx, fy)) % 360     -- lacet 0 : l'avant vers le sud (S.HEADINGS)
     local st = tractorState(tractor)
     tractor:permanentlyRemove()
-    local new = S.spawnConvoyVehicle(C.tractor, x, y, z, { h[1], h[2], h[3], yaw })
+    local new, x, y = nil, places[1][1], places[1][2]
+    for _, place in ipairs(places) do
+        x, y = place[1], place[2]
+        new = S.spawnConvoyVehicle(C.tractor, x, y, z, { h[1], h[2], h[3], yaw })
+        if new ~= nil then break end
+    end
     if new == nil then
-        log(tag .. "ERROR: tractor removed but the new one was not placed at " .. x .. "," .. y)
+        log(tag .. "ERROR: tractor removed but the new one was not placed near " .. places[1][1] .. "," .. places[1][2])
         return nil
     end
     local moved = giveState(new, st)
@@ -2668,7 +2705,7 @@ end
 -- démarrage du conducteur ; posée sur un sol dégagé, elle est restée attelée. En solo, le jeu n'envoie pas cette commande.
 function S.onVehicleCommand(module, command, player, args)
     if module ~= "vehicle" or command ~= "detachTrailerSpontaneous" then return end
-    local v = type(args) == "table" and args.vehicle ~= nil and getVehicleById(args.vehicle) or nil
+    local v = type(args) == "table" and type(args.vehicle) == "number" and getVehicleById(args.vehicle) or nil
     if v == nil then return end
     local name = v:getScriptName()
     if name ~= S.CONVOY.tractor and name ~= S.CONVOY.trailer then return end

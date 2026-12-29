@@ -191,9 +191,9 @@ Fichiers :
      (`physics != null`, `vehicleTowingId != -1`, `vehicleTowing == null`) ; chez un joueur, cette fonction prend la
      remorque dans `VehicleManager.getTowedVehicleID`, vérifie `canAttachTrailer(…, true)` et refait
      `addPointConstraint`.
-- ⏳ **Après un redémarrage du serveur** : le serveur crée aussi le contrôleur physique des véhicules
+- ✅ **Après un redémarrage du serveur**, le jeu rattelle le convoi tout seul (vu en jeu) : le serveur crée aussi le contrôleur physique des véhicules
   (`BaseVehicle.createPhysics @232-241`, sans condition), donc sa propre branche de `tryReconnectToTowedVehicle`
-  (recherche par `getSqlId`) devrait refaire l'attelage et remplir sa table ; à confirmer en jeu.
+  (recherche par `getSqlId`) refait l'attelage et remplit sa table.
 - Le banc (`dev/test_site.lua`) simule ces paquets : serveur + 2 joueurs, puis un 3e joueur qui se connecte après
   l'attelage.
 - **Le décrochage de la remorque** se décide chez le conducteur, pas sur le serveur (règle du jeu, voir
@@ -517,7 +517,7 @@ porte, du plus grand au plus petit**.
 
 *Liste de la 0.2.0 à la 0.5.11. Les essais de la 0.6.0 : [La refonte de la 0.6.0](#la-refonte-de-la-060).*
 
-- ⏳ **Rien n'a encore été essayé en jeu.** Les valeurs de conduite (masse 1 800 + 1 400, force du moteur 9 000,
+- (Écrit pour la 0.2.0 ; le convoi roule en jeu depuis la 0.4.0.) Les valeurs de conduite (masse 1 800 + 1 400, force du moteur 9 000,
   freins 160, suspensions) sont des premières valeurs.
 - ✅ 0.5.3 : dans les virages serrés, le tracteur reste à plat (8 et 45-50 km/h) ; la remorque se décroche vers 85-90°
   d'angle, ou en marche arrière rapide : règle du jeu, un message prévient avant
@@ -1102,7 +1102,10 @@ Comment le véhicule bouge, mesuré au banc le 17/12/2026 (dédié, jeu 42.23) :
   en dédié, 1,2 case par seconde au lieu de 0,8 en partie hébergée, alors qu'un seul pas d'une case tombe à 1,000
   (mesuré l'après-midi du 17/12/2026, position suivie à chaque image dans le jeu qui tire). Le jeu qui tire compte
   donc le chemin sur la position du crochet depuis son départ, et règle le pas de chaque image sur le temps écoulé
-  moins ce chemin (0,1 s au plus, sans rattraper d'un coup un retard) : 4,99 cases à 0,80 case par seconde en dédié,
+  moins ce chemin (0,1 s au plus, sans rattraper d'un coup un retard). La cause, trouvée le 28/12/2026 : ce repère est en « float », et à
+  64 000 cases de zéro ces nombres avancent par pas de 0,0078 case. Un pas de 0,013 devenait 0,0156, et sa petite part de travers, zéro : avec un
+  câble à 12 ou 15° d'un axe de la carte, l'épave finissait à 0,98 et 1,24 case du câble. `WC.moveBy` rend ce que l'arrondi a mangé, et
+  le pas suivant le reprend (0.7.5). Mesuré le 17/12 : 4,99 cases à 0,80 case par seconde en dédié,
   en partie hébergée et en solo ;
 - en solo, `setWorldTransform` suffit.
 
@@ -1342,7 +1345,7 @@ crampons se voit, leurs arêtes peintes non.
 Les images du README (`rendu_convoi.png`, `rendu_tracteur.png`) sont refaites ; elles dataient de la 0.6.0.
 `rendus_roues.py` fait les rendus de la page de choix (texture réduite à 512 px).
 
-**Essais en jeu** (19/12/2026, films `Films/KnoxVisitor/2026-12-19_v068_*`). Ils sont faits en solo, en dédié et en
+**Essais en jeu** (19/12/2026, filmés). Ils sont faits en solo, en dédié et en
 partie hébergée, sur un convoi neuf. Chaque essai change les trois peintures, fait rouler le convoi à 6 km/h, puis
 démonte et remonte un pneu avant. Tout est ✅ et aucune erreur Lua (détail dans le CHANGELOG). Dans le monde neuf du
 dédié, le site du crash est tiré au point H (10192,14032), sur le champ du solo. L'essai multijoueur se fait donc sur
@@ -1554,13 +1557,14 @@ Aucun code du jeu ne déplace un véhicule. `S.refitOldConvoy` (`KV_SiteServer.l
 le chargement de chaque remorque (`KV_ConvoyCargoPart.lua`, avant le coffre), sur le serveur ou en solo :
 
 1. cherche le tracteur sur les cases devant le pivot de la remorque (`getAttachmentWorldPos("trailer")`,
-   `getVehicleContainer`) ; garde le cas seulement si le pivot est de 1 à 9 cases devant la sellette, à moins d'une
-   case de l'axe, les deux véhicules alignés à 10° près (`getForwardVector` : x et z du vecteur = x et y du monde,
+   `getVehicleContainer`) ; garde le cas seulement si le pivot est de 2,5 à 9 cases devant la sellette (`refitMin`,
+   0.7.5 ; 1 case avant : un convoi neuf dételé, tracteur reculé à fond, y passait), à moins d'une case de l'axe, les deux véhicules alignés à 10° près (`getForwardVector` : x et z du vecteur = x et y du monde,
    mesuré au banc ; `getAngleY` donne 0 pour un cap nord, inutilisable), aucun des deux attelé ;
 2. attend un autre chargement si quelqu'un est dans la cabine, si le moteur tourne, si une clé est sur le contact, ou
    si la place devant n'est pas libre (case pas chargée, autre véhicule, objet plein : `isFree(false)`) ;
 3. lit l'état du tracteur, l'enlève (`permanentlyRemove`, comme `VehicleCommands.lua`), en pose un neuf, la sellette
-   sous le pivot (`S.spawnConvoyVehicle`, cap exact), et lui rend dans le même tick : les objets des pièces (une pièce
+   sous le pivot (`S.spawnConvoyVehicle`, cap exact ; 0.7.5 : `refitPlaces`, les quatre coins de case autour de la place
+   exacte, trois fois chacun, puis 2 à 6 cases plus loin devant, dételé), et lui rend dans le même tick : les objets des pièces (une pièce
    enlevée par un joueur le reste), leur état (0.6.2 : aussi celui des pièces qui ne portent jamais d'objet, moteur,
    chauffage, habitacle, gyrophare ; en 0.6.0 et 0.6.1 elles repartaient à 100 %), l'essence et l'air des pneus, le contenu des conteneurs (le butin tiré à
    la création est retiré), la peinture, la rouille, le moteur (`setEngineFeature`), le numéro de clé, les fils, le

@@ -216,7 +216,26 @@ function BS.settleLoose()
     end
 end
 
+-- 0.7.5 : la lame en main suit l'état allumé quatre fois par seconde. Le serveur compte les dégâts d'un coup avec SA copie de l'arme
+-- (42.23, Hit.getHitDamageData), et le message du porteur n'y change que l'état, sans appeler de Lua (SyncItemActivatedPacket) :
+-- jusqu'à la minute de jeu suivante, une lame allumée frappait un joueur, un animal ou une porte comme une poignée éteinte.
+-- Allumée sans charge (jeu modifié), elle garde les valeurs de la poignée : la minute l'éteint.
+BS.HANDS_MS = 250
+local nextHands = 0
+function BS.settleHands()
+    local ms = getTimestampMs()
+    if ms < nextHands and nextHands - ms <= BS.HANDS_MS then return end
+    nextHands = ms + BS.HANDS_MS
+    local now = nowHours()
+    for _, player in ipairs(players()) do
+        for _, blade in ipairs(B.handBlades(player)) do
+            if not blade:isActivated() or B.chargeAt(blade, now) > 0 then B.applyState(blade, player) end
+        end
+    end
+end
+
 if isServer() then
+    Events.OnTick.Add(BS.settleHands)
     Events.OnEquipPrimary.Add(BS.outOfHands)
     Events.OnEquipSecondary.Add(BS.outOfHands)
     Events.OnTick.Add(BS.settleLoose)

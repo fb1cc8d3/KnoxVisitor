@@ -144,6 +144,13 @@ local function isShove(attacker)
     return attacker ~= nil and instanceof(attacker, "IsoPlayer") and attacker:isDoShove() == true
 end
 
+-- 0.7.5 : dans le jeu d'un joueur, le personnage d'un AUTRE joueur ? Son coup, relayé par le serveur, peut arriver entre
+-- notre tir et la mort envoyée par le serveur : il ne pose ni n'efface plus la marque du rayon, et une mort de sa main se
+-- lit à l'arme qu'il tient (killedByRemoteRay). Avant, à deux sur le même zombie, l'un voyait un squelette, l'autre non.
+local function otherPlayer(chr)
+    return isClient() and chr ~= nil and instanceof(chr, "IsoPlayer") and not chr:isLocalPlayer()
+end
+
 -- Appelé AVANT que le jeu applique les dégâts du coup.
 local function onWeaponHitCharacter(attacker, target, weapon, damage)
     if not instanceof(target, "IsoZombie") or target:isDead() then return end
@@ -151,7 +158,7 @@ local function onWeaponHitCharacter(attacker, target, weapon, damage)
     local shove = isRay and isShove(attacker)
     if not isRay or shove then
         -- Touché ensuite par une autre arme, ou par un coup qui n'est pas un tir : pas un « kill » du rayon.
-        if target:hasModData() then
+        if not otherPlayer(attacker) and target:hasModData() then
             local md = target:getModData()
             if md.KV_rayHit then md.KV_rayHit = nil; md.KV_rayHitAt = nil end
             if md.KV_disintegrated then md.KV_disintegrated = nil end
@@ -162,7 +169,7 @@ local function onWeaponHitCharacter(attacker, target, weapon, damage)
         end
         return
     end
-    local md = target:getModData()
+    local md = otherPlayer(attacker) and {} or target:getModData()
     md.KV_rayHit = true
     md.KV_rayHitAt = getTimestampMs()   -- 0.5.9 : la marque expire (KV.RAY_HIT_MS), voir onZombieDead
     local chance = KV.disintegrateChance()
@@ -216,9 +223,8 @@ end
 -- le coup relayé). Le tueur vient du paquet de mort (IsoGameCharacter.Kill -> setAttackedBy, puis OnZombieDead dans
 -- IsoZombie.onKilled) ; l'arme tenue par un autre joueur est connue de tous (on la voit dans ses mains).
 local function killedByRemoteRay(zombie)
-    if not isClient() then return false end
     local killer = zombie:getAttackedBy()
-    if killer == nil or not instanceof(killer, "IsoPlayer") or killer:isLocalPlayer() then return false end
+    if not otherPlayer(killer) then return false end
     return KV.isRayWeapon(killer:getPrimaryHandItem())
 end
 
@@ -231,6 +237,7 @@ local function onZombieDead(zombie)
         -- 0.5.9 : une marque trop vieille ne compte plus, le zombie meurt d'autre chose ; sans heure (partie d'avant la
         -- 0.5.9), elle compte
         rayKill = at == nil or getTimestampMs() - at <= KV.RAY_HIT_MS
+        if otherPlayer(zombie:getAttackedBy()) then rayKill = false end      -- 0.7.5
         if rayKill then disintegrated = md.KV_disintegrated == true end
         md.KV_rayHit, md.KV_disintegrated, md.KV_rayHitAt = nil, nil, nil
     end

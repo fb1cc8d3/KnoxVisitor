@@ -2,6 +2,75 @@
 
 Légende des tests en jeu : ✅ vérifié · ❌ problème · ⏳ pas encore testé
 
+## 0.7.5 — 28/12/2026 (le convoi à plusieurs)
+
+### Ce qui change pour les joueurs
+- **Un tracteur dételé, reculé trop loin sous la remorque, sautait d'une case ou deux et s'attelait tout seul** quand on revenait
+  le voir, portes déverrouillées. Il reste où on l'a laissé.
+- **À plusieurs, ranger dans le coffre de la remorque M1000 ou y prendre un objet prenait le même temps pour tout le monde.**
+  Comme pour les autres coffres du jeu, *Adroit* divise maintenant ce temps par deux ; *Maladroit* et des gants gênants le
+  doublent.
+- **Le personnage se tourne vers la remorque** pendant qu'il y range ou y prend quelque chose. Il restait tourné comme il était.
+- **À la manette, la fenêtre du butin s'ouvrait sur le coffre du convoi sans répondre aux boutons.** Elle répond maintenant tout de suite.
+- **Avec une mauvaise connexion, le treuil arrêté aussitôt lancé pouvait tourner vingt secondes sans personne**, en attirant
+  les zombies. Il s'arrête.
+- **Le treuil finissait sa traction moteur arrêté**, après une panne d'essence par exemple. Il s'arrête et dit pourquoi.
+- **Le véhicule treuillé ne suivait pas son câble** quand celui-ci était un peu de travers : il finissait jusqu'à une case et quart à côté. Il le suit
+  maintenant.
+- **Un véhicule treuillé de biais passait sur une personne ou un arbre** placé devant l'autre moitié de son pare-chocs, ou contre son
+  flanc. Le treuil s'arrête maintenant devant.
+- **Un véhicule pouvait être accroché au treuil de deux tracteurs à la fois.** Un seul câble, maintenant.
+- **Mod ajouté à une partie en cours : un véhicule du site dont la place était prise par votre voiture ou votre coffre ne venait
+  jamais**, avec son butin. Il attend maintenant que la place se libère, comme le convoi.
+- **À plusieurs, un zombie tué par deux joueurs en même temps pouvait finir en squelette dans un jeu et en cadavre ordinaire dans
+  l'autre** : l'un au Rayon, l'autre à la hache. Tout le monde voit maintenant la même chose, selon l'arme qui l'a tué.
+- **Sur un serveur, la Lame du Visiteur frappait comme une poignée éteinte pendant les trois premières secondes** après l'allumage :
+  contre un joueur, un animal ou une porte, et contre les zombies si « un coup de lame allumée tue » est décochée.
+- **La Lame tenue à une main frappait presque dix fois moins fort que prévu, au hasard**, dans ces mêmes cas. Elle frappe maintenant
+  comme le katana du jeu.
+- **Sur un serveur où l'armure des zombies peut tout arrêter** (*Défense maximum des armures de zombies* à 100), **un zombie en gilet
+  pare-balles touché par le Rayon ou la Lame se relevait aussitôt.** Il meurt.
+- **Une balise de détresse créée par un administrateur éteignait pour toujours celle du copilote**, où qu'elle soit. Seule la vraie
+  compte maintenant.
+
+### Technique
+- Vieux convoi (`S.refitOldConvoy`, qui avance le tracteur d'un convoi d'avant la 0.6.0) : il prenait aussi un convoi neuf dételé dont
+  la sellette avait dépassé le pivot d'une case. `S.CONVOY.refitMin` : 2,5 cases ; un vieux convoi en a 4, un convoi neuf 1,84 au
+  plus. `refitPlaces` essaie d'autres places si le jeu refuse celle du tracteur neuf, au lieu de le perdre ; jamais vu en jeu,
+  seulement au banc hors jeu.
+- Rotation des accessoires et de la soucoupe (`E.normRot`, `KV_Props.lua`) : dans le jeu, `-90 % 360` donne -90, pas 270 ; un angle négatif était
+  refusé. Le mod n'en donne aucun : seul un autre mod aurait pu le voir.
+- Coffre M1000 : l'action du mod remplace, à plusieurs, celle du jeu (`ISInventoryTransferAction`), qui lisait déjà les traits et
+  les gants. `CC.duration` fait de même, et `Act:update` tourne le personnage (`KV_ConvoyCargoClient.lua`).
+- Manette : `RC.showTrunk` donne la main à la fenêtre (`joypad.focus`, `updateJoypadFocus`), comme `ISOpenVehicleDoor` du jeu.
+- Treuil : le jeu garantit qu'une commande arrive, pas que deux commandes arrivent dans l'ordre. « winchDone » lu avant « winchPull »
+  laissait une traction sans joueur jusqu'à `TIMEOUT_MS`. Chaque traction a maintenant un numéro.
+  `W.whyNotHook` refuse aussi un véhicule déjà tenu par un autre tracteur (`W.holder`) ; `W.whyStopPull` regarde le moteur.
+- Obstacles du treuil : `W.leadingPoints` ne rendait que les coins et milieux de côté à moins de 0,3 case du plus avancé ; de biais, un
+  seul coin. Elle rend un point toutes les 0,45 case de chaque côté qui avance. Sur un flanc, une case que l'épave touche déjà ne
+  compte pas, et un arbre ou une personne compte à sa vraie place (`WC.blocked`) : garée le long d'un arbre, elle part quand même.
+- Traction de travers : le repère physique du véhicule est en « float », à 64 000 cases de zéro, où ces nombres avancent par pas de 0,0078 case. À
+  60 images par seconde, la petite part de travers de chaque pas était arrondie à zéro. `WC.moveBy` rend ce que l'arrondi a mangé, et le pas
+  suivant le reprend. C'est aussi la cause des pas trop longs mesurés le 17/12/2026 (5,77 cases pour 5).
+- Véhicules du site : une case prise au premier passage (`KV_sq` = 2) ou un autre véhicule donnent un nouvel essai toutes les
+  10 minutes de jeu, au lieu de clore l'unité (`S.runUnit`).
+- Rayon : dans le jeu d'un joueur, le coup d'un autre joueur, relayé par le serveur, ne pose ni n'efface plus la marque du rayon ; une
+  mort de la main d'un autre se lit à l'arme qu'il tient (`otherPlayer`, `KV_Effect.lua`).
+- Lame à plusieurs : le serveur calcule les dégâts avec SA copie de l'arme, et l'allumage n'y change que l'état. Il règle maintenant les
+  lames en main quatre fois par seconde (`BS.settleHands`), sauf une lame allumée sans charge. Vu en jeu entre deux joueurs : 0,16 de
+  dégâts avant, 17 après.
+- Lame à une main : le jeu tire bien plus bas les dégâts d'une arme à deux mains tenue à une main, sauf si son minimum et son maximum
+  sont égaux (katana : 8 et 8). `B.STATS.on` passe de 7–10 à 8,5–8,5 : même moyenne à deux mains, environ 6,5 par coup à une main au lieu
+  de 0,4 à 6.
+- Mort donnée par le serveur (`KV.killArmored`) : le zombie est d'abord retiré au joueur dont le jeu le fait bouger (`setOwner(nil)`,
+  `setOwnerPlayer(nil)`). Sinon ce jeu renvoie l'état d'avant, et le zombie revit pour tous en un dixième de seconde.
+- Balise : la vraie porte une marque dans ses données (`S.REAL`), posée avec elle. Une balise posée par une version d'avant la reçoit
+  quand sa case est chargée (`S.checkGone`).
+- Essais hors jeu : `dev/test_coffre.lua` (18 cas, 83 mutations), `dev/test_rampes.lua` (19 cas), `dev/test_treuil.lua` (50 cas,
+  78 mutations), `dev/test_balise.lua` (1 450 contrôles), `dev/test_effect.lua` (30 mutations), `dev/test_blade.lua` (17 cas,
+  85 mutations) et `dev/test_site.lua` (84 cas ; 60 vieux
+  convois garés au hasard, 8 mutations nouvelles).
+
 ## 0.7.4 — 28/12/2026 (les sons)
 
 ### Ce qui change pour les joueurs

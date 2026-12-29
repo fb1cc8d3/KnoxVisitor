@@ -125,8 +125,8 @@ En solo, la 0.5.1 a été essayée le 2026-12-04 (site, convoi, caisse K-7, bali
 quatre des cinq défauts de l'essai local (tous sauf l'éclair, 0.5.2), et le banc `dev/test_site.lua` simule un serveur et 2 joueurs (site L entier, convoi attelé vu par les deux joueurs et par un 3e qui se connecte après, caisse K-7,
 objets dans l'inventaire de leur propriétaire, toit de la baraque, guérite et mirador vus par les joueurs connectés et
 par un joueur arrivé après la construction ; 0.4.0 : le barrage de police, ses véhicules et ses zombies, vus par un
-joueur connecté et par un joueur arrivé plus tard). ⏳ Après un redémarrage du serveur, l'attelage devrait revenir tout seul
-(`tryReconnectToTowedVehicle`) : à confirmer.
+joueur connecté et par un joueur arrivé plus tard). ✅ Après un redémarrage du serveur, l'attelage revient tout seul
+(`tryReconnectToTowedVehicle`).
 
 Corrigé en 0.5.1 après l'audit (voir le [CHANGELOG](../CHANGELOG.md)) : le crépitement en double ; le menu [KV debug]
 caché à un joueur `-debug` qui n'est pas administrateur ; les refus (décharger le Rayon, la masse sur le Cœur ou la

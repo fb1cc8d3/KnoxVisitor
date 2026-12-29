@@ -39,8 +39,11 @@ B.KILL_HEALTH = 0.0001
 -- Valeurs allumée / éteinte. Éteinte = mêmes valeurs que le script (KV_Blade.txt). Comme le Ray Saber.
 -- Pour comparer : katana du jeu 8 / 8. Avec l'option « Un coup de lame allumée tue un zombie », les dégâts allumés
 -- ne comptent plus contre les zombies.
+-- 0.7.5 : allumée, minimum et maximum égaux, comme le katana du jeu (8 et 8). Avec 7 et 10, une lame tenue à une main frappait
+-- presque dix fois moins fort, au hasard (mesuré en jeu le 29/12/2026) : le jeu tire bien plus bas une arme à deux mains tenue à
+-- une main, sauf si les deux sont égaux.
 B.STATS = {
-    on  = { min = 7.0, max = 10.0, crit = 40.0, door = 15, tree = 10,
+    on  = { min = 8.5, max = 8.5, crit = 40.0, door = 15, tree = 10,
             swing = "KV_BladeSwing", hit = "KV_BladeHit", doorHit = "KV_BladeHitHard", floorHit = "KV_BladeHit" },
     off = { min = 0.2, max = 0.4, crit = 5.0, door = 1, tree = 0,
             swing = "LeadPipeSwing", hit = "LeadPipeHit", doorHit = "LeadPipeHit", floorHit = "LeadPipeHit" },

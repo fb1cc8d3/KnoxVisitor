@@ -6,6 +6,33 @@ L'historique des essais, version par version et avec les journaux, est dans le [
 page reprend la liste « Essais en jeu » de l'ancien README et le tableau des bancs d'essai hors jeu, mis à jour pour la
 0.5.6. Le README n'en garde qu'une ligne (section « Multijoueur »).
 
+## Essais de la 0.7.5 (2026-12-28 et 29)
+
+Banc multijoueur local de pz-modkit, jeu 42.23.0, avec les six mods de la série et Deadhide, en solo, sur serveur dédié à deux et en
+partie hébergée ; filmés. Aucune erreur Lua du mod.
+
+- ✅ **Coffre de la M1000**, dédié et hébergé : 2,4 s pour une bouteille de gaz, 1,2 s avec *Adroit*, 4,8 s avec *Maladroit* ; le
+  personnage se tourne vers la remorque. En solo, c'est le transfert du jeu : l'objet arrive.
+- ✅ **Treuil**, trois modes : traction jusqu'à « tout près » ; arrêté 0,06 s après le départ, il ne tourne plus et repart ; moteur
+  coupé en pleine traction, il s'arrête et le dit.
+- ✅ **Treuil de biais**, épave tournée de 42° : arrêt à 0,8 case d'un joueur (dédié, hébergé) et à 0,55 case d'un arbre (trois modes),
+  puis reprise une fois la place libre. En 0.7.4, l'épave avançait de 3,2 cases et traversait le joueur.
+- ✅ **Tracteur dételé reculé trop loin** : il reste où il est ; un convoi d'avant la 0.6.0 est toujours avancé de 4 cases, attelé, ses
+  objets gardés (trois modes).
+- ✅ **Véhicule du site dont la place est prise** : il attend tant que la voiture est là et arrive une fois la voiture enlevée, vu par les
+  deux joueurs (trois modes).
+- ✅ **Balise créée par un administrateur** : celle du copilote bipe toujours (trois modes).
+- ✅ **Rayon et hache sur le même zombie** : vrai tir, puis le coup de hache de l'autre joueur rejoué ; squelette partout (dédié,
+  hébergé).
+- ✅ **Câble du treuil de travers** : l'épave suit son câble et finit à sa place (trois modes).
+- ✅ **Lame juste allumée**, sur un serveur : le serveur frappe fort après 0,1 s, dédié et hébergé (0,8 à 3,2 s sans la correction). Un coup sur l'autre
+  joueur, dédié : 17 de dégâts, au lieu de 0,2 à 0,3.
+- ✅ **Lame à une main**, « un coup tue » décochée : 6,1 à 6,6 par coup sur un serveur (dédié, hébergé) ; quatre coups pour un zombie à 10 de
+  santé, hébergé et solo. Option cochée : un coup tue toujours.
+- ✅ **Zombie en gilet pare-balles, armure à 100** : le Rayon et la Lame le tuent, et il reste mort sur le serveur et dans les deux jeux (trois modes).
+  Avant la correction, il revivait en 0,1 s.
+- ⏳ La fenêtre du butin à la manette n'a pas été vue en jeu : le banc n'a pas de manette.
+
 ## Essais de la 0.7.4 (2026-12-28)
 
 Banc multijoueur local de pz-modkit, jeu 42.23.0, avec les six mods de la série et Deadhide, en solo, sur serveur dédié à deux et en
@@ -90,7 +117,7 @@ Banc de pz-modkit 0.4.2 (serveur dédié + 1 joueur, puis une partie solo) ; auc
 - ✅ **Serveur dédié** : pilote tué, le parachute est sur son cadavre, au serveur et chez le joueur ; zombie ordinaire
   tué à côté : pas de parachute.
 - ✅ **Solo** : pilote femme (numéro négatif) tué avec son parachute ; zombie ordinaire sans.
-- ⏳ Partie hébergée (même code serveur que le serveur dédié).
+- ✅ Partie hébergée : vue depuis, avec les campagnes des versions suivantes (plus haut).
 Détail : [CHANGELOG](../CHANGELOG.md) (0.5.6) et [technique.md](technique.md#le-pilote-030).
 
 ## Essai de la 0.5.4 (2026-12-06, multijoueur local et solo)
@@ -203,15 +230,15 @@ l'option du Rayon coupée, les langues. Détail : [CHANGELOG](../CHANGELOG.md) (
   [CHANGELOG](../CHANGELOG.md).
 - ⏳ **La petite cage de la remorque (0.2.1)** (retirée en 0.6.0) : posée sur le plateau arrière, vue dans les 4 sens du convoi, aux zooms
   1 et 2, en conduite et à 2 joueurs. Liste dans la 0.2.1 du [CHANGELOG](../CHANGELOG.md).
-- ⏳ **Le pilote (0.3.0)** : sa place derrière le camp, sa tenue, le parachute sur son cadavre (aussi s'il brûle), une
-  seule fois, sans Knox Parachute puis avec, en solo et à 2 en multijoueur. Liste dans la 0.3.0 du
+- ✅ **Le pilote (0.3.0)** : sa place, sa tenue et le parachute sur son cadavre, vus depuis en solo, sur serveur dédié et en partie
+  hébergée ; tué par le feu, un seul parachute sur son corps, vu par le serveur et l'autre joueur (dédié, 2026-12-29). Liste dans la 0.3.0 du
   [CHANGELOG](../CHANGELOG.md).
 - ⏳ **Les soldats en tenue de base (0.4.1)** : plus aucun zombie en culotte au site ni au poste, des vêtements qui ne
   changent plus ; le pilote en combinaison de vol. **Les combinaisons (0.4.0)** : kaki et jaunes (les
   jaunes au cratère), la combinaison kaki bien texturée (homme, femme, au sol, son icône) et sur les cadavres, au
   poste et en multijoueur. Liste dans la 0.4.0 du [CHANGELOG](../CHANGELOG.md).
-- ⏳ **Tout le reste** : site, zombies, camion, caisse K-7, Rayon, Lame, Cœur, papiers, carte, en solo et en
-  multijoueur. La liste des essais (étapes 1 à 33) est dans « À essayer en jeu » de la 0.1.0 du [CHANGELOG](../CHANGELOG.md).
+- ✅ **Le reste** : site, zombies, reliques, caisse K-7, Rayon, Lame, Cœur, papiers et convoi ont été revus depuis sur serveur
+  dédié, en partie hébergée et en solo (sections du haut). La liste d'origine des essais (étapes 1 à 33) est dans « À essayer en jeu » de la 0.1.0 du [CHANGELOG](../CHANGELOG.md).
 
 ## Bancs d'essai hors jeu
 

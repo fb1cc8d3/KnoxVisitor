@@ -32,10 +32,16 @@
 -- Usage (Lua 5.4 ou 5.5, depuis la racine du dépôt) :
 --   lua dev/test_treuil.lua [dossier media du mod]               tous les cas
 --   lua dev/test_treuil.lua [dossier media] --mutations          chaque version cassée doit faire échouer le banc
+--   … --mutations --part=2/6                                     une part seulement (plusieurs côte à côte : plus court)
 
 local MEDIA = (arg[1] and not arg[1]:match("^%-%-") and arg[1] or "mod/Contents/mods/KnoxVisitor/42/media"):gsub("/+$", "")
 local WANT_MUT = false
-for _, a in ipairs(arg) do if a == "--mutations" then WANT_MUT = true end end
+local PART, PARTS = 1, 1
+for _, a in ipairs(arg) do
+    if a == "--mutations" then WANT_MUT = true end
+    local i, n = a:match("^%-%-part=(%d+)/(%d+)$")
+    if i then PART, PARTS = tonumber(i), tonumber(n) end
+end
 
 local function readAll(p)
     local f = assert(io.open(p, "rb"), "fichier introuvable : " .. p)
@@ -66,12 +72,14 @@ local function strict(t, what)
     return setmetatable(t, { __index = function(_, k) error(what .. " : pas de " .. tostring(k), 2) end })
 end
 
+-- un « float » du jeu (Vector3f, charge d'une cellule) : le nombre rangé n'est pas toujours celui qu'on donne
+local function F32(v) return (string.unpack("f", string.pack("f", v))) end
 local function vec(x, y, z)
     local v = { _x = x or 0, _y = y or 0, _z = z or 0 }
     function v:x() return self._x end
     function v:y() return self._y end
     function v:z() return self._z end
-    function v:set(a, b, c) self._x, self._y, self._z = a, b, c; return self end
+    function v:set(a, b, c) self._x, self._y, self._z = F32(a), F32(b), F32(c); return self end
     return strict(v, "Vector3f")
 end
 
@@ -115,7 +123,7 @@ World.__index = World
 
 -- spec d'un véhicule : id, script, x, y, fx, fy (avant, unitaire), width, length, ends (points d'attache), engine
 local function newWorld(mode)
-    local w = setmetatable({ mode = mode, t = 0, games = {}, net = {}, specs = {}, bodies = {}, solid = {},
+    local w = setmetatable({ mode = mode, t = 0, games = {}, net = {}, specs = {}, bodies = {}, solid = {}, trees = {}, walls = {},
         noises = 0, log = {}, options = {}, offline = {} }, World)
     return w
 end
@@ -259,11 +267,19 @@ end
 
 function Game:square(x, y, z)
     local g, w = self, self.world
+    self.squares = self.squares or {}           -- une case = toujours le même objet, comme dans le jeu
+    local key = x .. "," .. y .. "," .. z
+    if self.squares[key] then return self.squares[key] end
     local sq = { x = x, y = y, z = z }
+    function sq:getX() return x end
+    function sq:getY() return y end
     function sq:isSolid() return w.solid[x .. "," .. y] == true end
     function sq:isSolidTrans() return false end
-    function sq:getTree() return nil end
-    function sq:isBlockedTo() return false end
+    function sq:getTree() return w.trees[x .. "," .. y] and "arbre" or nil end
+    -- w.walls["x,y"] : mur sur le bord ouest de cette case
+    function sq:isBlockedTo(o)
+        return o.y == y and (o.x == x + 1 and w.walls[o.x .. "," .. y] or o.x == x - 1 and w.walls[x .. "," .. y]) == true
+    end
     function sq:getVehicleContainer()
         for _, v in pairs(g.vehicles) do
             -- la case appartient au véhicule si son centre est dans sa boîte (plus 0,35 case)
@@ -281,7 +297,8 @@ function Game:square(x, y, z)
         end
         return jlist(out)
     end
-    return strict(sq, "IsoGridSquare")
+    self.squares[key] = strict(sq, "IsoGridSquare")
+    return sq
 end
 
 local EVENTS = { OnClientCommand = true, OnServerCommand = true, OnTick = true, OnGameStart = true, OnPreUIDraw = true }
@@ -352,7 +369,9 @@ local function newGame(w, kind, me)
         local a = deepcopy(args)
         if type(a) == "table" and isEmpty(a) then a = nil end
         local name = player:getUsername()
-        w:at(60, function() w.server:fire("OnClientCommand", module, cmd, w.server:player(name), a) end)
+        -- 0.7.5 : une commande peut en doubler une autre (w.lateCmd arrive w.lateMs plus tard)
+        w:at(60 + (w.lateCmd == cmd and w.lateMs or 0),
+            function() w.server:fire("OnClientCommand", module, cmd, w.server:player(name), a) end)
     end
     env.getText = function(key)
         if TEXTS[key] == nil then error("texte absent : " .. tostring(key), 2) end
@@ -476,7 +495,7 @@ function Game:runQueue()
 end
 
 function World:step()
-    self.t = self.t + 16
+    self.t = self.t + (self.frame or 16)
     local due = {}
     local keep = {}
     for _, m in ipairs(self.net) do
@@ -630,8 +649,73 @@ case("W.leadingPoints : le bord qui avance, coins et milieu", function()
     local w, g = scene("solo")
     -- voiture vers l'est (4 x 2) tirée vers le nord : son flanc nord
     local pts = g.W.leadingPoints(0, 0, 1, 0, 2, 4, 0, -1)
-    expect(#pts == 3, #pts .. " points au lieu de 3")
-    for _, p in ipairs(pts) do expect(near(p[2], -1, 1e-9), "point hors du flanc nord : " .. p[1] .. "," .. p[2]) end
+    expect(#pts == 10, #pts .. " points au lieu de 10")
+    for i, p in ipairs(pts) do
+        expect(near(p[2], -1, 1e-9), "point hors du flanc nord : " .. p[1] .. "," .. p[2])
+        expect(p[3] == false, "tout le flanc nord est le bord le plus avancé")
+        expect(i == 1 or math.abs(p[1] - pts[i - 1][1]) <= g.W.EDGE_STEP + 1e-9, "trou de plus de 0,45 case")
+    end
+    -- tirée de biais (30 degrés vers le sud) : le pare-chocs et le flanc sud, le coin sud-est en tête
+    local lead, flank = 0, 0
+    for _, p in ipairs(g.W.leadingPoints(0, 0, 1, 0, 2, 4, math.cos(math.pi / 6), 0.5)) do
+        expect(near(p[1], 2, 1e-9) or near(p[2], 1, 1e-9), "point hors des deux côtés qui avancent")
+        if p[3] then flank = flank + 1 else lead = lead + 1 end
+    end
+    expect(lead >= 2 and flank >= 8, lead .. " points en tête, " .. flank .. " en retrait")
+    -- à 2 degrés de l'axe : le pare-chocs seulement
+    for _, p in ipairs(g.W.leadingPoints(0, 0, 1, 0, 2, 4, math.cos(0.035), math.sin(0.035))) do
+        expect(near(p[1], 2, 1e-9), "un flanc presque parallèle à la traction ne compte pas")
+    end
+end)
+
+-- l'épave est à 28 degrés de l'axe du câble : l'autre moitié du pare-chocs et le flanc sud avancent aussi
+local function inBox(x, y, px, py) return math.min(WRECK.length / 2 - math.abs(px - x), WRECK.width / 2 - math.abs(py - y)) end
+local function deepest(x1, y1, px, py)
+    local n = -9
+    for k = 0, 1, 0.002 do n = math.max(n, inBox(WRECK.x + (x1 - WRECK.x) * k, WRECK.y + (y1 - WRECK.y) * k, px, py)) end
+    return n
+end
+
+case("0.7.5 : tirée de biais, une personne ou un arbre devant n'importe quelle moitié du pare-chocs arrête", function()
+    for _, m in ipairs({ "solo", "mp" }) do
+        for _, e in ipairs({ { "alice", 7640.5, 10812.9 }, { "alice", 7640.5, 10813.4 }, { "arbre", 7640, 10812 },
+            { "arbre", 7640, 10813 }, { "alice", 7637.5, 10813.9 }, { "arbre", 7637, 10813 }, { "mur", 7640, 10812 } }) do
+            local w, g, s = scene(m)
+            hook(w, g, 247)
+            local px, py = e[2] + 0.5, e[3] + 0.5
+            if e[1] == "alice" then
+                px, py = e[2], e[3]
+                w.bodies.alice.x, w.bodies.alice.y = px, py
+            elseif e[1] == "arbre" then w.trees[e[2] .. "," .. e[3]] = true
+            else w.walls[e[2] .. "," .. e[3]], px = true, e[2] end
+            if m == "mp" or e[1] ~= "alice" then
+                local res = pull(w, g)
+                local x, y = pos(s, 247)
+                local what = m .. ", " .. e[1] .. " en " .. e[2] .. "," .. e[3]
+                expect(res == "stuck", what .. " : fin " .. tostring(res))
+                expect(deepest(x, y, px, py) < 0, what .. " : dans la caisse de " .. deepest(x, y, px, py))
+            end
+        end
+    end
+end)
+
+case("0.7.5 : ce que l'épave touche déjà de côté, ou ce qui est à côté sans être sur son chemin, ne la retient pas", function()
+    -- objet plein sous le flanc sud, sous le flanc nord ; arbres collés derrière et au nord ; arbre dont le bord sud de la
+    -- caisse frôle la case sans approcher du tronc
+    for _, e in ipairs({ { "solid", 7635, 10812 }, { "solid", 7636, 10811 }, { "trees", 7636, 10810 }, { "trees", 7633, 10812 },
+        { "trees", 7632, 10813 } }) do
+        local w, g = scene("solo")
+        hook(w, g, 247)
+        w[e[1]][e[2] .. "," .. e[3]] = true
+        local res = pull(w, g)
+        expect(res == "pulled", e[1] .. " en " .. e[2] .. "," .. e[3] .. " : fin " .. tostring(res))
+    end
+    -- alice debout contre le flanc nord, qui n'avance pas
+    local w, g = scene("mp")
+    hook(w, g, 247)
+    w.bodies.alice.x, w.bodies.alice.y = 7636.5, 10811.1
+    local res = pull(w, g)
+    expect(res == "pulled", "alice du côté qui s'éloigne : fin " .. tostring(res))
 end)
 
 case("tractorFor : le plus proche, câble trop court, treuil déjà pris", function()
@@ -798,9 +882,11 @@ case("dédié : le véhicule confié au jeu de bob, puis rendu 1 s après ; mêm
 end)
 
 case("le jeu allonge les petits pas de 15 % (banc du 17/12) : 5 cases réelles à 0,8 case/s, en solo et en dédié", function()
-    for _, mode in ipairs({ "solo", "mp" }) do
+    -- la même durée à 100 images par seconde qu'à 60
+    for _, m in ipairs({ { "solo", 16 }, { "mp", 16 }, { "solo", 10 }, { "mp", 10 } }) do
+        local mode = m[1]
         local w, g, s = scene(mode)
-        w.drift = 0.15
+        w.drift, w.frame = 0.15, m[2]
         hook(w, g, 247)
         local Act = g.WC.pullClass()
         local up, fin = Act.update, Act.finish
@@ -1082,6 +1168,22 @@ case("le serveur seul voit le tracteur rouler : bob prévenu, véhicule rendu ap
     expect(sx < WRECK.x + 3, "arrêtée en chemin : " .. sx)
 end)
 
+case("panne d'essence en pleine traction (0.7.5) : le treuil s'arrête et dit pourquoi, en solo et en dédié", function()
+    for _, mode in ipairs({ "solo", "mp" }) do
+        local w, g, s = scene(mode)
+        local W = g.W
+        hook(w, g, 247)
+        w:at(2000, function() g.vehicles[250].engine = false; if s then s.vehicles[250].engine = false end end)
+        local nh = #g.halos
+        pull(w, g)
+        w:run(2000)
+        local x = pos(g, 247)
+        expect(#g.halos == nh + 1 and g.halos[#g.halos] == TEXTS[W.MSG.engine], mode .. " : un message : " .. tostring(g.halos[#g.halos]))
+        expect(x > WRECK.x and x < WRECK.x + 3, mode .. " : arrêtée en chemin : " .. x)
+        expect(not W.pulling(g.vehicles[250]), mode .. " : le treuil ne tourne plus")
+    end
+end)
+
 case("traction protégée : passager seulement, le serveur reprend l'épave ; serveur seul : il clôt aussi", function()
     local w, g, s = scene("mp")
     hook(w, g, 247)
@@ -1205,7 +1307,7 @@ case("le serveur ne confie jamais le véhicule à bob : rien ne bouge, fin en 1 
     s.vehicles[247].authorizationServerOnSeat = auth
     expect(res == "stalled", "fin : " .. tostring(res))
     local x1, y1 = pos(g, 247)
-    expect(near(x0, x1, 0.001) and near(y0, y1, 0.001), string.format("pas bougé chez bob : %.3f,%.3f", x1, y1))
+    expect(near(x0, x1, 0.003) and near(y0, y1, 0.003), string.format("pas bougé chez bob : %.3f,%.3f", x1, y1))
 end)
 
 case("bob se déconnecte en pleine traction : le serveur clôt tout de suite, le treuil n'est pas bloqué", function()
@@ -1225,6 +1327,44 @@ case("bob se déconnecte en pleine traction : le serveur clôt tout de suite, le
     w.bodies.alice.x, w.bodies.alice.y = a.W.controls(a.vehicles[250])
     w:run(200)
     expect(a.W.whyNotPull(a:player("alice"), a.vehicles[250]) == nil, "alice peut tirer à son tour")
+end)
+
+case("« tirer » lu après « fini » (0.7.5) : rien ne tourne sans personne, et on peut tirer de nouveau", function()
+    local w, g, s = scene("mp")
+    local W = s.W
+    hook(w, g, 247)
+    goControls(w, g)
+    w.lateCmd, w.lateMs = W.CMD.pull, 300
+    g.WC.onPull(g:player("bob"), g.vehicles[250])
+    for _ = 1, 400 do
+        w:step()
+        if g.current ~= nil and (g.current.startMs or 0) > 0 then break end
+    end
+    w:run(100)
+    local act, noises = g.current, w.noises
+    act:stop()                                       -- bob bouge aussitôt : l'action s'arrête
+    g.current, g.queue = nil, {}
+    w:run(1000)
+    expect(s.WS.jobs[247] == nil and s.vehicles[250].md[W.KEY.pulling] == nil, "le treuil tourne sans personne")
+    expect(w.noises == noises, "bruit pour les zombies")
+    expect(W.whyNotPull(s:player("bob"), s.vehicles[250]) == nil, "le treuil reste pris")
+    w.lateCmd = nil
+    goControls(w, g)
+    g.WC.onPull(g:player("bob"), g.vehicles[250])
+    w:run(2000)
+    expect(s.WS.jobs[247] ~= nil, "la traction suivante est refusée")
+end)
+
+case("« fini » d'avant lu après le « tirer » suivant (0.7.5) : la nouvelle traction continue", function()
+    local w, g, s = scene("mp")
+    hook(w, g, 247)
+    goControls(w, g)
+    g.WC.onPull(g:player("bob"), g.vehicles[250])
+    w:run(2500)
+    local job = s.WS.jobs[247]
+    expect(job ~= nil and job.n ~= nil, "traction en cours, numérotée")
+    s:fire("OnClientCommand", s.W.MODULE, s.W.CMD.done, s:player("bob"), { tractor = 250, target = 247, n = job.n - 5000 })
+    expect(job.endAt == nil, "arrêtée par la fin d'une autre traction")
 end)
 
 case("épave démontée au chalumeau en pleine traction (0.7.2) : close une fois, câble décroché", function()
@@ -1339,6 +1479,30 @@ case("un second « Accrocher » arrivé pendant la traction (0.7.2) : refusé, l
     expect(s.W.pulling(s.vehicles[250]) and s.WS.jobs[247] ~= nil, "la traction a perdu sa marque")
     s:fire("OnClientCommand", s.W.MODULE, s.W.CMD.unhook, s:player("alice"), { tractor = 250 })
     expect(s.W.hooked(s.vehicles[250]) == 247, "décroché en pleine traction")
+end)
+
+case("un véhicule déjà tenu par un autre tracteur (0.7.5) : un seul câble", function()
+    local other = deepcopy(TRACTOR)
+    other.id, other.x = 251, TRACTOR.x - 4
+    local w, g, s = scene("mp", { other })
+    local W = s.W
+    local first = s.W.tractorFor(s.vehicles[247])
+    hook(w, g, 247)
+    expect(W.hooked(first) == 247, "préparation : pas accroché")
+    local px, py = W.hookPos(s.vehicles[247], "trailerfront")
+    w.bodies.alice.x, w.bodies.alice.y = px, py
+    expect(W.whyNotHook(s:player("alice"), s.vehicles[247]) == nil, "le même tracteur, par l'autre bout : refusé")
+    -- le tracteur qui le tient vient d'être attelé à sa remorque : le treuil de l'autre était proposé à sa place
+    first.towing = s.vehicles[249]
+    expect(W.tractorFor(s.vehicles[247]) ~= first, "préparation : le même tracteur")
+    local hx, hy = W.hookPos(s.vehicles[247], "trailerfront")
+    w.bodies.alice.x, w.bodies.alice.y = hx, hy
+    s:fire("OnClientCommand", W.MODULE, W.CMD.hook, s:player("alice"), { target = 247 })
+    local n = 0
+    for _, t in ipairs(W.tractors()) do if W.hooked(t) == 247 then n = n + 1 end end
+    expect(n == 1, "câbles accrochés : " .. n)
+    expect(W.whyNotHook(s:player("alice"), s.vehicles[247]) == W.MSG.towed, "refus : "
+        .. tostring(W.whyNotHook(s:player("alice"), s.vehicles[247])))
 end)
 
 case("options du serveur : épave brûlée, voiture, remorque ; refus dit ; en solo, rien d'interdit", function()
@@ -1548,9 +1712,18 @@ end)
 -- ---------------------------------------------------------------- mutations : chaque faute vue doit casser le banc
 
 local MUTATIONS = {
+    { "0.7.5 : reste de l'arrondi oublié, le véhicule quitte le câble", "client", "dx + (self.restX or 0), dy + (self.restY or 0)", "dx, dy" },
+    { "0.7.5 : reste de l'arrondi compté à l'envers", "client", "local restX, restY = dx - (o:x() - x), dy - (o:z() - z)", "local restX, restY = (o:x() - x) - dx, (o:z() - z) - dy" },
+    { "0.7.5 : « tirer » en retard, traction fantôme", "server", "    if args.n ~= nil and WS.over[player:getUsername()] == args.n then return end\n", "" },
+    { "0.7.5 : fin inconnue pas retenue", "server", "        WS.over[player:getUsername()] = args.n\n", "" },
+    { "0.7.5 : le numéro refuse toutes les tractions suivantes", "server", "WS.over[player:getUsername()] == args.n then return", "WS.over[player:getUsername()] ~= nil then return" },
+    { "0.7.5 : la fin d'une autre traction arrête celle-ci", "server", " or job.n ~= args.n then", " then" },
+    { "0.7.5 : « fini » sans numéro", "client", "target = self.target:getId(), n = self.sentN, moved", "target = self.target:getId(), moved" },
     { "0.7.2 : épave démontée en pleine traction, jamais close", "server", "WS.jobs[job.id] = nil", "WS.jobs[job.target:getId()] = nil" },
     { "0.7.2 : treuil bloqué après une zone déchargée", "server", "        if W.pulling(t) and not busy[t] then", "        if false then" },
     { "0.7.2 : traction en cours effacée à chaque contrôle", "server", "        if W.pulling(t) and not busy[t] then", "        if W.pulling(t) then" },
+    { "0.7.5 : un véhicule tenu par deux tracteurs", "shared", "    if holder ~= nil and holder ~= t then return W.MSG.towed end\n", "" },
+    { "0.7.5 : raccrocher au même tracteur refusé", "shared", "    if holder ~= nil and holder ~= t then", "    if holder ~= nil then" },
     { "0.7.2 : second accrochage accepté pendant la traction", "shared", "    if W.pulling(t) then return W.MSG.turning end    --", "    --" },
     { "câble tout droit du treuil au crochet (avant le choix du 17/12, en travers du plateau)", "client",
         "local rx, ry, rh = W.point(c.t, W.ROLLER)", "local rx, ry, rh = wx, wy, wh" },
@@ -1591,13 +1764,22 @@ local MUTATIONS = {
     { "les autres véhicules ne sont plus des obstacles", "client",
         "if other ~= nil and other ~= v then return true end", "" },
     { "plus de mur", "client", "if sq == nil or sq:isSolid() or", "if sq == nil or" },
-    { "moteur pas demandé", "shared", "if not tractor:isEngineRunning() then return W.MSG.engine end", "" },
+    { "0.7.5 : un seul point sur trois mètres de bord", "shared", "W.EDGE_STEP = 0.45", "W.EDGE_STEP = 3" },
+    { "0.7.5 : seul le côté bien en face compte (défaut d'avant)", "shared", "W.EDGE_ADV = 0.05", "W.EDGE_ADV = 0.6" },
+    { "0.7.5 : un flanc parallèle à la traction compte", "shared", "W.EDGE_ADV = 0.05", "W.EDGE_ADV = -0.1" },
+    { "0.7.5 : les flancs regardés comme le bord de tête", "shared", "ox * ux + oy * uy < best - 0.3 }", "false }" },
+    { "0.7.5 : une case déjà sous l'épave la retient", "client", "or not under[sq] then", "or true then" },
+    { "0.7.5 : plus d'arbre sur un flanc", "client", "closer(ax, ay, sq:getX() + 0.5, sq:getY() + 0.5, W.TRUNK)", "false" },
+    { "0.7.5 : plus de personne sur un flanc", "client", "closer(ax, ay, o:getX(), o:getY(), W.BODY)", "false" },
+    { "plus de mur entre deux cases", "client", "if from ~= nil and from ~= sq and from:isBlockedTo(sq) then return true end", "" },
+    { "moteur pas demandé", "shared", "if not tractor:isEngineRunning() then return W.MSG.engine end\n", "\n" },
+    { "0.7.5 : la traction continue moteur arrêté", "shared", "    if not tractor:isEngineRunning() then return W.MSG.engine end       -- 0.7.5", "    --" },
     { "0.7.2 : câble passé à la voiture qui reprend l'id", "server", "local drop = v == nil or WS.hooks[t:getId()] ~= v",
         "local drop = v == nil or WS.hooks[t:getId()] == nil" },
     { "câble d'avant le démarrage gardé", "server", "local drop = v == nil or WS.hooks[t:getId()] ~= v",
         "local drop = v == nil" },
-    { "n'importe quel joueur finit la traction", "server", "if job == nil or job.player ~= player then return end",
-        "if job == nil then return end" },
+    { "n'importe quel joueur finit la traction", "server", "if job == nil or job.player ~= player or job.n ~= args.n then",
+        "if job == nil then" },
     { "tracteur attelé : on tire quand même", "shared", "    if W.hitched(tractor) then return W.MSG.hitched end\n", "" },
     { "tracteur attelé : son treuil est choisi quand même", "shared", "            if W.hitched(t) then\n",
         "            if false then\n" },
@@ -1616,7 +1798,7 @@ local MUTATIONS = {
     { "quelqu'un monte dans l'épave : la traction continue", "shared",
         "    if W.occupied(target) then return W.MSG.occupied end\n    if W.speed(tractor)", "    if W.speed(tractor)" },
     { "le tracteur roule : la traction continue", "shared",
-        "    if W.speed(tractor) >= W.STILL_KMH then return W.MSG.moving end\n    local cx, cy = W.controls(tractor)\n    if W.dist(chr:getX(), chr:getY(), cx, cy) > W.MENU_REACH",
+        "    if W.speed(tractor) >= W.STILL_KMH then return W.MSG.moving end\n    if not tractor:isEngineRunning() then return W.MSG.engine end       -- 0.7.5 : panne d'essence, contact coupé\n    local cx, cy = W.controls(tractor)\n    if W.dist(chr:getX(), chr:getY(), cx, cy) > W.MENU_REACH",
         "    local cx, cy = W.controls(tractor)\n    if W.dist(chr:getX(), chr:getY(), cx, cy) > W.MENU_REACH" },
     { "bob parti des commandes : la traction continue", "shared",
         "if W.dist(chr:getX(), chr:getY(), cx, cy) > W.MENU_REACH then return W.MSG.far end", "" },
@@ -1690,7 +1872,9 @@ if fails > 0 then
 end
 if WANT_MUT then
     local caught = 0
-    for _, m in ipairs(MUTATIONS) do
+    local mine = {}
+    for i, m in ipairs(MUTATIONS) do if i % PARTS == PART % PARTS then table.insert(mine, m) end end
+    for _, m in ipairs(mine) do
         local name, file, from, to = m[1], m[2], m[3], m[4]
         local src = ORIG[file]
         local a, b = src:find(from, 1, true)
@@ -1710,7 +1894,7 @@ if WANT_MUT then
         end
     end
     SRC = ORIG
-    print(string.format("test_treuil : %d mutation(s) attrapée(s) sur %d", caught, #MUTATIONS))
-    if caught < #MUTATIONS then os.exit(1) end
+    print(string.format("test_treuil : %d mutation(s) attrapée(s) sur %d", caught, #mine))
+    if caught < #mine then os.exit(1) end
 end
 print("test_treuil : " .. #CASES .. " cas OK")

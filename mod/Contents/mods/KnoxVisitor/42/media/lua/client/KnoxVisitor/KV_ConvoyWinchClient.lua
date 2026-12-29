@@ -97,32 +97,56 @@ end
 -- ---------------------------------------------------------------- mouvement et obstacles
 
 -- Déplace le véhicule de (dx, dy) cases. Repère physique : x = case x + 64 000, y = hauteur, z = case y + 64 000.
+-- Rend ce que l'arrondi a mangé, à ajouter au pas suivant (0.7.5) : ces nombres sont des « float », qui avancent à cette
+-- distance par pas de 0,0078 case. À chaque image, la petite part de travers était arrondie à zéro : le véhicule
+-- partait droit le long d'un axe au lieu de suivre le câble, jusqu'à 1,3 case à côté.
 function WC.moveBy(v, dx, dy)
     local tr = v:getWorldTransform(Transform.new())
     local o = tr:getOrigin()
-    o:set(o:x() + dx, o:y(), o:z() + dy)
+    local x, z = o:x(), o:z()
+    o:set(x + dx, o:y(), z + dy)
+    local restX, restY = dx - (o:x() - x), dy - (o:z() - z)
     v:setWorldTransform(tr)
     if isClient() then v:updatePhysicsNetwork() end
+    return restX, restY
 end
 
--- Un obstacle devant le bord du véhicule qui avance de d cases dans la direction (ux, uy) ?
+local function closer(ax, ay, x, y, d) return (ax - x) * (ax - x) + (ay - y) * (ay - y) < d * d end
+
+-- Un obstacle devant le bord du véhicule qui avance de d cases dans la direction (ux, uy) ? Sur un flanc (0.7.5), une
+-- case que l'épave touche déjà ne compte pas, et un arbre ou une personne compte à sa vraie place : sinon une épave
+-- garée le long d'un arbre ne partirait plus.
 function WC.blocked(v, ux, uy, d)
     local f = v:getForwardVector(Vector3f.new())
     local ex = v:getScript():getExtents()
     local z = math.floor(v:getZ())
     local cell = getCell()
-    for _, p in ipairs(W.leadingPoints(v:getX(), v:getY(), f:x(), f:z(), ex:x(), ex:z(), ux, uy)) do
-        local ax, ay = p[1] + ux * (d + W.AHEAD), p[2] + uy * (d + W.AHEAD)
+    local pts = W.leadingPoints(v:getX(), v:getY(), f:x(), f:z(), ex:x(), ex:z(), ux, uy)
+    local under = {}
+    for _, p in ipairs(pts) do
+        p.from = cell:getGridSquare(math.floor(p[1]), math.floor(p[2]), z)
+        if p.from ~= nil then under[p.from] = true end
+    end
+    for _, p in ipairs(pts) do
+        local ax, ay, flank, from = p[1] + ux * (d + W.AHEAD), p[2] + uy * (d + W.AHEAD), p[3], p.from
         local sq = cell:getGridSquare(math.floor(ax), math.floor(ay), z)
-        if sq == nil or sq:isSolid() or sq:isSolidTrans() or sq:getTree() ~= nil then return true end
-        local from = cell:getGridSquare(math.floor(p[1]), math.floor(p[2]), z)
-        if from ~= nil and from ~= sq and from:isBlockedTo(sq) then return true end
-        local other = sq:getVehicleContainer()
-        if other ~= nil and other ~= v then return true end
-        local objs = sq:getMovingObjects()
-        for i = 0, objs:size() - 1 do
-            local o = objs:get(i)
-            if (instanceof(o, "BaseVehicle") and o ~= v) or instanceof(o, "IsoPlayer") then return true end
+        if not flank or sq == nil or not under[sq] then
+            if sq == nil or sq:isSolid() or sq:isSolidTrans() then return true end
+            if from ~= nil and from ~= sq and from:isBlockedTo(sq) then return true end
+            local other = sq:getVehicleContainer()
+            if other ~= nil and other ~= v then return true end
+        end
+        if sq ~= nil then
+            if sq:getTree() ~= nil and (not flank or closer(ax, ay, sq:getX() + 0.5, sq:getY() + 0.5, W.TRUNK)) then return true end
+            local objs = sq:getMovingObjects()
+            for i = 0, objs:size() - 1 do
+                local o = objs:get(i)
+                if instanceof(o, "BaseVehicle") then
+                    if o ~= v and not flank then return true end
+                elseif instanceof(o, "IsoPlayer") and (not flank or closer(ax, ay, o:getX(), o:getY(), W.BODY)) then
+                    return true
+                end
+            end
         end
     end
     return false
@@ -277,9 +301,10 @@ function WC.pullClass()
         self:setActionAnim("VehicleTrailer")
         self.startMs = now()
         self.goMs = self.startMs
+        self.sentN = self.startMs           -- 0.7.5 : le numéro de cette traction (startMs, lui, saute les pauses du solo)
         WC.go[self.target:getId()] = nil
         sendClientCommand(self.character, W.MODULE, W.CMD.pull,
-            { tractor = self.tractor:getId(), target = self.target:getId() })
+            { tractor = self.tractor:getId(), target = self.target:getId(), n = self.sentN })
     end
 
     function Act:update()
@@ -356,7 +381,7 @@ function WC.pullClass()
             self:forceComplete()
             return
         end
-        WC.moveBy(self.target, dx, dy)
+        self.restX, self.restY = WC.moveBy(self.target, dx + (self.restX or 0), dy + (self.restY or 0))
     end
 
     function Act:finish()
@@ -370,7 +395,7 @@ function WC.pullClass()
         if key == nil and not self.refused then key = self.stopWhy end
         WC.halo(self.character, key)
         sendClientCommand(self.character, W.MODULE, W.CMD.done, { tractor = self.tractor:getId(),
-            target = self.target:getId(), moved = self.moved, result = self.result or self.stopWhy or "stopped" })
+            target = self.target:getId(), n = self.sentN, moved = self.moved, result = self.result or self.stopWhy or "stopped" })
     end
 
     function Act:stop()
