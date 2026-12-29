@@ -6,7 +6,7 @@ Preuves : bytecode de `$PZ/projectzomboid.jar` (classes extraites dans le dossie
 `$PZ/media/lua/shared/Translate/EN|FR/UI.json`. Le jeu n'a pas été lancé.
 ✅ vérifié dans le code · 🌐 source web (lien ouvert) · ⏳ pas vérifiable sans essai.
 
-Déjà établi (à ne pas refaire) : `DragonBloodline/docs/recherche/05_mp_reseau.md` §1.2 : « Héberger » =
+Déjà établi (à ne pas refaire) : recherche `05_mp_reseau.md` d'un autre mod du même auteur (hors dépôt), §1.2 : « Héberger » =
 `CoopMaster.launchServer` lance **un autre processus Java** `zombie.network.GameServer -coop -servername … -adminusername …` ;
 §1.1 : le serveur exécute shared/ et server/, pas client/.
 

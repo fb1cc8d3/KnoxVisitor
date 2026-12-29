@@ -101,7 +101,7 @@ end
 -- alors la clé, que les joueurs voyaient telle quelle dans la liste des chaînes et sur la radio. Repli : le texte
 -- anglais de Translate/EN/IG_UI.json.
 -- 0.5.4 : un serveur (dédié ou hébergé) ne charge JAMAIS les traductions des mods ; le nom de la chaîne et le texte
--- de la radio étaient donc en anglais pour tout le monde. Comme Dragon Bloodline 0.10.0 (DBL_Radio.lua, Radio.text,
+-- de la radio étaient donc en anglais pour tout le monde. Même méthode que dans un autre mod du même auteur (
 -- vérifié sur serveur dédié et en partie hébergée le 06/12/2026) : le serveur lit lui-même nos fichiers
 -- Translate/<langue>/IG_UI.json (getModFileReader, chemin depuis le dossier 42 du mod). La langue d'un serveur dédié
 -- est celle de Java (-Duser.language=fr -Duser.country=FR), pas options.ini ; en partie hébergée, celle de l'hôte.

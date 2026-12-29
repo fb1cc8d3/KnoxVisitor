@@ -1,4 +1,4 @@
-"""Petite bibliotheque de pixel art (bibliotheque standard seulement) pour les icones du mod Dragon Bloodline.
+"""Petite bibliotheque de pixel art (bibliotheque standard seulement) pour les icones de mes mods.
 
 Img : image RVBA ou chaque pixel vaut None (transparent) ou un tuple (r, g, b).
 Les formes sont remplies par echantillonnage au centre des pixels (pas de flou, alpha 0 ou 255 comme le jeu).

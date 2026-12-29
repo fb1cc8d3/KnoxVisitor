@@ -1,5 +1,4 @@
-"""Éléments communs aux icônes des papiers de l'histoire (repris de Dragon Bloodline, docs/outils/icones/commun.py et
-style_a.py) : repère 2:1 des feuilles posées en biais, écriture simulée, livre vu de 3/4, liste des objets."""
+"""Éléments communs aux icônes des papiers de l'histoire (repris d'un autre mod du même auteur) : repère 2:1 des feuilles posées en biais, écriture simulée, livre vu de 3/4, liste des objets."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pixlib import Img, Frame, C, mix, hsh

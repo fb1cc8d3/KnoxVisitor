@@ -31,7 +31,7 @@ du 04/12/2026), même dossier. Les libellés des boutons viennent de `media/lua/
 - **Aucun lien symbolique vers un mod sur l'ordinateur qui héberge.** Le serveur (dédié ou « HÉBERGER ») compare le
   chemin réel du dossier d'un mod et le chemin par lequel il le parcourt ; avec un lien, ils diffèrent, il ne retrouve
   plus les animations du mod (« couldn't find … kp_canopyfall.xml ») et s'arrête au démarrage. Knox Parachute et
-  Dragon Bloodline ont des animations. Or tes dossiers `~/Zomboid/Workshop/<Mod>` sont des liens vers les dépôts :
+  d'autres mods ont des animations. Or tes dossiers `~/Zomboid/Workshop/<Mod>` sont des liens vers les dépôts :
   l'hôte doit jouer sur des **copies** (`deux_jeux.sh preparer`, façons A et B). Le jeu solo ne fait pas ce calcul,
   d'où l'absence de problème jusqu'ici. ✅ (`AdvancedAnimator.loadModMedia` prend `getCanonicalFile`,
   `AdvancedAnimator$1.visitFile` le chemin parcouru, `buildChecksum` lève l'erreur ; vu le 05/12/2026 sur un serveur
@@ -170,7 +170,7 @@ planté là : l'invincibilité (§ 2.2) le protège. Quand une étape dit « J2 
 | Sans Steam, le compte de l'hôte est admin du serveur hébergé | ✅ | `CoopMaster.launchServer` (`-adminusername`, `-adminpassword`) |
 | La pause quand la fenêtre perd la main ne joue pas en multijoueur | ✅ | `IngameState` (`getOptionPauseOnFocusloss`, sauté si client ou serveur) |
 | Libellés : HÉBERGER, « Modifier les réglages ... », « Modifier les réglages sélectionnés », « Ajouter à la liste un mod installé : », MULTIJOUEUR, FAVORIS, « Ajouter un serveur », SE CONNECTER | ✅ | `Translate/FR/UI.json` (`UI_coopscreen_*`, `UI_ServerSettings_*`, `UI_servers_*`) |
-| Un mod atteint par un lien symbolique arrête le serveur au démarrage s'il a des animations (Knox Parachute, Dragon Bloodline) | ✅ | `AdvancedAnimator.loadModMedia`, `AdvancedAnimator$1.visitFile`, `buildChecksum` ; serveur local du 05/12/2026 |
+| Un mod atteint par un lien symbolique arrête le serveur au démarrage s'il a des animations (Knox Parachute, par exemple) | ✅ | `AdvancedAnimator.loadModMedia`, `AdvancedAnimator$1.visitFile`, `buildChecksum` ; serveur local du 05/12/2026 |
 | Partie hébergée avec Steam : seuls l'hôte et les amis invités entrent | ✅ | `SteamUtils.clientInitiateConnectionCallback` |
 | Jeu 42.22 : `/godmod` ne prend plus de nom (`/godmod -true` pour soi) ; pour un autre, `/godmodplayer "nom" -true` | ✅ | serveur local du 05/12/2026 |
 | Devenir admin rend aussitôt invisible et fantôme ; l'admin le redevient parfois tout seul ; `/invisible -false` | ✅ | `GameServer.changeRole` ; serveur local du 05/12/2026 |

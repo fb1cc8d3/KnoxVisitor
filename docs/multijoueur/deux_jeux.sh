@@ -12,7 +12,7 @@
 # changement d'un mod. Pas de lien symbolique : le serveur (dédié ou HÉBERGER) compare le chemin réel d'un mod et le
 # chemin par lequel il le parcourt ; un lien les rend différents, il ne retrouve plus les animations du mod
 # (AdvancedAnimator.buildChecksum : « couldn't find … ») et s'arrête au démarrage (vu le 05/12/2026 avec Knox Parachute
-# et Dragon Bloodline). Votre dossier ~/Zomboid habituel n'est pas modifié.
+# et un autre mod). Votre dossier ~/Zomboid habituel n'est pas modifié.
 set -eu
 
 APP="${PZ_APP:-$HOME/Library/Application Support/Steam/steamapps/common/ProjectZomboid/Project Zomboid.app}"

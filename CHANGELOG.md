@@ -2179,7 +2179,7 @@ outil `fix_translations`. Rien d'autre ne change, ni dans le monde ni dans une p
 Un serveur, dédié ou hébergé, ne charge pas les traductions des mods. Jusqu'ici, la chaîne de la balise s'appelait donc
 « Distress beacon » et la radio disait « beep... ... beep... ... beep... » pour tout le monde en multijoueur, même sur
 un serveur français (repli anglais de la 0.5.2). Le serveur lit maintenant lui-même les fichiers de traduction du mod,
-comme la radio de Dragon Bloodline 0.10.0. Rien ne change dans le monde : une partie en cours prend la version telle
+comme la radio d'un autre mod du même auteur. Rien ne change dans le monde : une partie en cours prend la version telle
 quelle (la chaîne est refaite à chaque chargement).
 
 ### Ce qui change pour les joueurs
@@ -2217,7 +2217,7 @@ quelle (la chaîne est refaite à chaque chargement).
   `S.own(langue)` lit `media/lua/shared/Translate/<langue>/IG_UI.json` par `getModFileReader("KnoxVisitor", …, false)`
   (chemin depuis le dossier `42` du mod), une seule fois par langue (fichier absent ou illisible : retenu comme absent),
   dans un `pcall` ; `S.parseJson` lit l'objet JSON plat (`\"`, `\\`, `\n`, `\t`) ; 3. sinon l'anglais.
-- Même méthode que `DBL_Radio.lua` (Dragon Bloodline 0.10.0, vérifiée sur serveur dédié et en partie hébergée).
+- Même méthode que la radio d'un autre mod du même auteur (vérifiée sur serveur dédié et en partie hébergée).
 
 ### Bancs
 
@@ -4451,7 +4451,7 @@ L en miroir et non, camion en accessoire et en véhicules, et les 4 rotations de
 ## 0.1.1 — 01/12/2026
 
 **Correction : le mod ne se chargeait pas en mode debug.** Premier lancement de la 0.1.0 par le joueur, le 01/12/2026
-(solo, `-debug`, avec Retro Ray Gun, Ray Saber, Ray Generator, Dragon Bloodline et Knox Parachute) : le jeu signalait
+(solo, `-debug`, avec Retro Ray Gun, Ray Saber, Ray Generator, Knox Parachute et un autre mod) : le jeu signalait
 une erreur à chaque chargement des mods.
 
 - ❌ 0.1.0 : `console.txt` : `Error found in LUA file: …/KV_SitePlan.lua`,
@@ -4470,7 +4470,7 @@ une erreur à chaque chargement des mods.
 - **Nouveau contrôle** `dev/kahlua_limits.py` : il compte les locales de chaque fonction comme Kahlua (avec
   `luac` 5.5) et signale celles qui dépassent 200. Son compte tombe pile sur l'erreur du jeu (la 201e locale est
   bien `fdx`, ligne 545, dans un `if` lui-même dans un `if`, comme la pile d'appels du journal). Tous les mods de la
-  série ont été contrôlés : aucun autre fichier ne dépasse (99 au plus, Dragon Bloodline).
+  série ont été contrôlés : aucun autre fichier ne dépasse (99 au plus).
 - Les autres lignes rouges du même journal viennent du jeu lui-même (polices `mainfont_0.png`, icône
   `Build_AnvilStone`, son `CorpseDrop`, `require` de fichiers vanilla) : elles étaient là avant les mods.
 

@@ -564,7 +564,7 @@ sont celles du M-994 et de la M-377.
   langue, et partent de là chez tous les joueurs (un joueur demande les noms des chaînes au serveur :
   `ZomboidRadio.Init` @57-93). Or un serveur, dédié ou hébergé, ne charge pas les traductions des mods : `getText` y
   rend la clé (« Missing translation "IGUI_KV_BeaconChannel" » au journal, essai du 2026-12-05) et `getTextOrNull`
-  rend nil (essai du 2026-12-06). Ordre suivi depuis la 0.5.4, comme Dragon Bloodline 0.10.0 (`DBL_Radio.lua`) :
+  rend nil (essai du 2026-12-06). Ordre suivi depuis la 0.5.4, comme la radio d'un autre mod du même auteur :
   1. `getTextOrNull(clé)` : la traduction chargée par le jeu (solo), sans ligne d'erreur au journal ;
   2. sinon nos fichiers, lus par le serveur : `getModFileReader("KnoxVisitor", "media/lua/shared/Translate/<langue>/IG_UI.json", false)`
      (chemin depuis le dossier `42` du mod), lus une seule fois par langue et analysés par `S.parseJson` ; la langue
